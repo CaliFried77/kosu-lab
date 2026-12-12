@@ -14,7 +14,7 @@ Koşu Lab bütün koşularını okur ve sana özel bir model kurar. Genel formü
 - **Hava durumu:** Rüzgârın rotana etkisi ve koşu için en uygun saat.
 - **Analiz:** Modelin ne kadar doğru olduğu kendi verinle sınanır: nabız tahmini hatası, eşik nabzının üç yöntemle karşılaştırması, yarış tahminlerinin geri testi.
 - **Bildirim:** Seçtiğin saatte günün antrenmanı.
-- **Toparlanma (isteğe bağlı):** Saatinin gece ölçtüğü uyku, dinlenik nabız ve HRV Health Connect'ten okunur. Toparlanma eksikse günün sert antrenmanı kolaya çevrilir (Kiviniemi ve ark. 2007).
+- **Toparlanma (isteğe bağlı):** Saatinin gece ölçtüğü uyku, dinlenik nabız ve (varsa) HRV Intervals.icu'dan okunur. Toparlanma eksikse günün sert antrenmanı kolaya çevrilir (Kiviniemi ve ark. 2007).
 
 Her sayının yanındaki (?) işareti, o sayının nasıl hesaplandığını ve kaynağını açar.
 
@@ -26,7 +26,7 @@ Her sayının yanındaki (?) işareti, o sayının nasıl hesaplandığını ve 
    - **Authorization Callback Domain** alanına `localhost` yaz.
    - Sayfadaki **Client ID** ve **Client Secret** değerlerini Koşu Lab'in ilk açılış ekranına gir.
 
-3. (İsteğe bağlı) Uyku, dinlenik nabız ve HRV için: saatinin verisi Health Connect'e gidiyorsa Ayarlar'daki "Huawei verisini bağla (Health Connect)" düğmesine bas. Huawei Health doğrudan Health Connect'e aktarmadığı için arada [Health Sync](https://play.google.com/store/apps/details?id=nl.appyhapps.healthsync) gibi bir köprü uygulaması gerekir. Samsung, Garmin, Fitbit gibi saatlerin çoğu kendi uygulamalarından aktarır.
+3. (İsteğe bağlı) Uyku ve dinlenik nabız için ücretsiz bir [Intervals.icu](https://intervals.icu) hesabı aç ve Huawei Health'e bağla ([rehber](https://www.intervals.icu/integrations/huawei/)). Sonra intervals.icu → Settings → Developer Settings'teki sporcu kimliğini ve API key'i Koşu Lab'de Analiz > Ayarlar > "Huawei verisi" bölümüne gir. Garmin, Polar, Oura gibi Intervals.icu'ya bağlanan başka saatler de aynı yoldan çalışır.
 
 Her kullanıcı kendi Strava uygulamasını kullandığı için verin yalnız senin telefonunla Strava arasında kalır. Koşu Lab'in sunucusu yoktur.
 
@@ -35,7 +35,7 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
 ## Gizlilik
 
 - Koşu verilerin, Strava anahtarların ve ayarların yalnızca telefonunda saklanır.
-- Uygulama yalnızca şu adreslere bağlanır: Strava (koşuların), telefondaki Health Connect (isteğe bağlı), Open-Meteo (hava durumu), OpenStreetMap ve CARTO (harita) ve bu depo (güncellemeler).
+- Uygulama yalnızca şu adreslere bağlanır: Strava (koşuların), Intervals.icu (isteğe bağlı, uyku ve dinlenik nabız), Open-Meteo (hava durumu), OpenStreetMap ve CARTO (harita) ve bu depo (güncellemeler).
 
 ## Hesaplar ve kaynaklar
 

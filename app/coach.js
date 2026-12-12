@@ -28,7 +28,7 @@
 
     // Maks. nabız: son 365 günde kaydedilen en yüksek değer (göğüs bandı verisi; filtre yok). Ayarlar'dan elle girilebilir.
     const hrmaxAuto = runs.reduce((m, r) => r.t > now - 365 * DAY && perf[r.id] && perf[r.id].mx > m ? perf[r.id].mx : m, 0) || null;
-    const hrmax = +S.max || hrmaxAuto || 190, rest = +S.rest || +S.restAuto || 60; // restAuto: Health Connect'ten son 14 günün medyanı
+    const hrmax = +S.max || hrmaxAuto || 190, rest = +S.rest || +S.restAuto || 60; // restAuto: saatten (Intervals.icu) son 14 günün medyanı
 
     // Kişisel nabız ~ hız modeli (son 180 gün, yetersizse 365)
     let pool = withHr.filter(r => r.t > now - 180 * DAY); if (pool.length < 10) pool = withHr.filter(r => r.t > now - 365 * DAY);
@@ -142,7 +142,7 @@
   // Bugünün önerisi. Kurallar sırayla: aşırı yük → bugün koştun mu → dün kalite/uzun → yorgunluk → uzun koşu vakti → kalite vakti → kolay.
   // Kişisel nabız–hız modelinden: bu nabızda koşabileceğin hız (m/s). Kolay tempo, nabız hedefiyle çelişmesin diye Daniels yerine bu kullanılır.
   const vAtHr = (A, hr) => A.reg && A.reg.b > 5 && A.reg.r2 > 0.3 ? Math.max(1.2, (hr - A.reg.a) / A.reg.b) : null;
-  // ---- Toparlanma (Health Connect: Huawei Health → Health Sync → Health Connect) ----
+  // ---- Toparlanma (Huawei Health → Intervals.icu wellness) ----
   // Dinlenik nabız: bugünkü değer, son 60 günün ortalamasından ≥ 5 atım yüksekse uyarı (Buchheit 2014: günlük oynama ~3–5 atım).
   // HRV: günlük ln(RMSSD); bugünkü değer 60 günlük ortalamanın 1 SD altındaysa düşük. HRV düşükken kolay, normalken planlı
   // antrenman yapan grup aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007). 7 günlük ortalama ile ±0,5 SD (Plews 2012) eğilim için.
@@ -168,9 +168,9 @@
         if (out.hrv.fresh && out.hrv.z <= -1) out.flags.push('HRV normalin altında'); else if (out.hrv.fresh && out.hrv.z >= 0) out.good.push('HRV normal');
       }
     }
-    const SL = (H.sleep || []).filter(x => x.e > now - 18 * 36e5 && x.e <= now + 36e5).sort((a, b) => b.min - a.min)[0];
+    const SL = (H.sleep || []).filter(x => x.e > now - 18 * 36e5 && x.e <= now + 6 * 36e5).sort((a, b) => b.min - a.min)[0];
     if (SL) {
-      const h = (SL.min - (SL.awake || 0)) / 60; out.sleep = { h, deep: SL.deep, rem: SL.rem, end: SL.e };
+      const h = (SL.min - (SL.awake || 0)) / 60; out.sleep = { h, deep: SL.deep, rem: SL.rem, score: SL.score, end: SL.e };
       if (h < 6) out.flags.push(num1(h) + ' saat uyku'); else if (h >= 7) out.good.push('uyku yeterli');
     }
     out.level = out.flags.length >= 2 ? 2 : out.flags.length;
