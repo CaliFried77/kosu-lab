@@ -14,7 +14,7 @@ Koşu Lab bütün koşularını okur ve sana özel bir model kurar. Genel formü
 - **Hava durumu:** Rüzgârın rotana etkisi ve koşu için en uygun saat.
 - **Analiz:** Modelin ne kadar doğru olduğu kendi verinle sınanır: nabız tahmini hatası, eşik nabzının üç yöntemle karşılaştırması, yarış tahminlerinin geri testi.
 - **Bildirim:** Seçtiğin saatte günün antrenmanı.
-- **Toparlanma (isteğe bağlı):** Saatinin gece ölçtüğü uyku, dinlenik nabız ve (varsa) HRV Intervals.icu'dan okunur. Toparlanma eksikse günün sert antrenmanı kolaya çevrilir (Kiviniemi ve ark. 2007).
+- **Toparlanma (isteğe bağlı):** Saatinin gece ölçtüğü uyku, dinlenik nabız ve (varsa) HRV Intervals.icu'dan okunur; koşular yine Strava'dan gelir. Sabah nabzının 7 günlük eğilimi, uyku borcu, kendi verinden toparlanma süren (sert koşudan sonra sabah nabzın kaç gün yüksek kalıyor) ve uykunun/sabah nabzının koşu nabzına etkisi güven aralığıyla hesaplanır. Toparlanma eksikse günün sert antrenmanı kolaya çevrilir.
 
 Her sayının yanındaki (?) işareti, o sayının nasıl hesaplandığını ve kaynağını açar.
 
@@ -49,7 +49,7 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
 | Yarış tahmini | Daniels eşdeğeri ve kişisel dayanıklılık eğimi (mesafe uzadıkça VDOT kaybı) |
 | Nabız kayması | Friel aerobik ayrışma (Pa:HR), en az 40 dakikalık sabit koşular |
 | Ara verme | Coyle 1984, 1986; Houmard 1992; Mujika & Padilla 2000; ve kendi verinle karşılaştırma |
-| Toparlanma | Dinlenik nabız (Buchheit 2014), HRV ln(RMSSD) (Kiviniemi 2007; Plews 2012), uyku (Milewski 2014) |
+| Toparlanma | Dinlenik nabız eğilimi (Buchheit 2014), HRV ln(RMSSD) (Kiviniemi 2007; Plews 2012), uyku ≥ 7 sa (Watson 2015; Van Dongen 2003; Milewski 2014), koşu sonrası toparlanma süresi (Stanley 2013), uyku/sabah nabzı → koşu nabzı (Pearson r, Fisher %95 aralığı) |
 | Yük çeşitliliği | Foster (1998) monotonluk ve zorlanma |
 | Rüzgâr | Pugh (1971) hava direnci, logaritmik rüzgâr profili |
 
@@ -65,7 +65,7 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
   Kendi imza anahtarınla imzalamak için `shell/android/keystore.properties` dosyası oluştur. Bu dosya ve anahtar depoda yoktur.
 - `test/`: Fizyolojisi bilinen sentetik koşucularla model testleri. Algoritma değişikliğinden sonra hepsi geçmeli:
   ```
-  node test/synth.js && node test/profile.js && node test/detr.js
+  node test/synth.js && node test/profile.js && node test/detr.js && node test/well.js
   ```
 - Kök dizindeki `version.json` ve `bundle-*.zip` dosyaları, uygulamanın kendini güncellemek için okuduğu paketlerdir.
 
