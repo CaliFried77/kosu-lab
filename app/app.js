@@ -83,6 +83,7 @@ addEventListener('hashchange', route);
 
 /* ---------- açıklamalar: her değerin yanındaki (?) düğmesi alttan bir sayfa açar ---------- */
 const GLOSS = {
+  rec: ['Toparlanma', 'Huawei saatinin gece ölçtüğü değerler (Huawei Health → Health Sync → Health Connect). Dinlenik nabız son 60 günün ortalamasından 5 atım ya da daha yüksekse, HRV (RMSSD) kendi normalinin 1 standart sapma altındaysa ya da uyku 6 saatin altındaysa gösterge zayıf sayılır. İkisi birden zayıfsa günün kalite ya da uzun koşusu kolaya çevrilir: HRV\'ye göre antrenman yapan koşucular aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007). Dinlenik nabız ayrıca TRIMP hesabında kullanılır (Ayarlar\'da elle girmediysen son 14 günün medyanı).', 'HRV: günlük ln(RMSSD), normal = son 60 günün ortalaması (son 7 gün hariç); 7 günlük ortalama eğilim içindir (Plews 2012)'],
   fiber: ['Lif eğilimi', 'Kas lifi tipini ölçemeyiz (bunun için biyopsi gerekir). Bu bir eğilim: antrenman kaslara neyi öğretiyor? Çoğunlukla kolay ve uzun koşu kasları oksidatif, yorulmaz yöne (tip I); tempo ve üstü güç ve hız yönüne (tip II) iter. Varsa yarış benzeri eforlarda mesafe uzadıkça hız kaybın da eklenir: hızını uzun mesafede çok kaybeden koşucu güç tipine yakındır.', 'eğilim = 0,8 × (orta/2 + sert − 0,1) / 0,5 + 0,2 × (2× mesafede VDOT kaybı / 3), 0 = tip I yönü, 1 = tip II yönü'],
   drift: ['Nabız kayması', 'Sabit tempolu, en az 40 dakikalık koşularda ikinci yarıda nabzın hıza göre ne kadar yükseldiği (Friel\'in aerobik ayrışması). %5\'in altı, o süreyi aerobik olarak rahat taşıdığını gösterir. Saniye saniye nabız ve hız verisinden hesaplanır.', 'kayma = (hız₁/nabız₁ − hız₂/nabız₂) ÷ (hız₁/nabız₁), son 180 gün, medyan'],
   cad: ['Kadans', 'Dakikadaki adım sayısı, son 20 koşunun medyanı. Figürün koşu animasyonu bu hızda döner. Adım uzunluğu = hız ÷ kadans.', 'Strava koşu kadansı tek bacak sayar; uygulama ikiyle çarpar'],
@@ -171,6 +172,7 @@ async function sync(force) {
     if (A) { const n = await DATA.syncLT(src, st, A.lthr); if (n) recompute(); }
     if (A) { const n = await DATA.syncDec(src, st).catch(() => 0); if (n) recompute(); }
     ensureWxHist();
+    if (!HC.d || Date.now() - HC.d.at > 3 * 36e5) hcSync();
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time >= 600).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
     syncUI(res.stop ? 'err' : 'on', (res.left ? 'Nabız verisi işleniyor, ' + (tot - res.left) + '/' + tot : 'Güncel, ' + st.runs.length + ' koşu'));
     if (res.stop) banner(errText({code: res.stop}));
@@ -186,7 +188,8 @@ function recompute() {
   if (!st.runs.length) return;
   if (st.wxh) for (const r of st.runs) if (!r.wx && st.wxh[r.id]) { const [ws, wd, T] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, src: 'Open-Meteo arşivi'}; }
   const D = {runs: st.runs, perf: st.perf, lt: st.lt};
-  A = COACH.analyze(D, S); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); BT = COACH.backtest(D, S, A);
+  REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
+  A = COACH.analyze(D, S); A.rec = REC; A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); BT = COACH.backtest(D, S, A);
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
   for (const k in shown) shown[k] = false;
   render();
@@ -297,11 +300,49 @@ function nextCls(P) {
   return 'Dizel, 80/20 kuralına en yakın sınıf: burada kalmak gelişimin en sağlam yolu.';
 }
 
+/* ---------- Health Connect (yalnız APK): Huawei Health → Health Sync → Health Connect → burası ---------- */
+// Dinlenik nabız, HRV (RMSSD, ms) ve uyku son 60 gün okunur, telefonda saklanır. Koşular yine Strava'dan.
+const HC = {d: LS.get('kl.hc', null), busy: false}; let REC = null;
+const HCT = ['restingHeartRate', 'heartRateVariability', 'sleep'];
+const hcPlug = () => NATIVE && Capacitor.Plugins.Health;
+function hcMsg(t) { if ($('hcState')) $('hcState').textContent = t; }
+async function hcSync(ask) {
+  const H = hcPlug(); if (!H || HC.busy || (!S.hc && !ask)) return; HC.busy = true;
+  try {
+    const av = await H.isAvailable(); if (!av.available) { hcMsg('Health Connect bu telefonda yok ya da güncel değil (Play Store\'dan "Health Connect" kur).'); return; }
+    if (ask) { const a = await H.requestAuthorization({read: HCT, requestHistoryAccess: true}); S.hc = a.readAuthorized.length > 0; LS.set('kl.set', S); if (!S.hc) { hcMsg('İzin verilmedi.'); return; } }
+    const from = new Date(Date.now() - 60 * DAY).toISOString(), to = new Date().toISOString(), rd = t => H.readSamples({dataType: t, startDate: from, endDate: to, limit: 2000}).then(r => r.samples || []).catch(() => []);
+    const [rh, hv, sl] = await Promise.all(HCT.map(rd));
+    const mins = (x, st) => (x.stages || []).filter(g => g.stage === st).reduce((a, g) => a + g.durationMinutes, 0);
+    HC.d = {at: Date.now(),
+      rhr: rh.map(x => ({t: Date.parse(x.startDate), v: x.value})),
+      hrv: hv.map(x => ({t: Date.parse(x.startDate), v: x.value})),
+      sleep: sl.map(x => ({s: Date.parse(x.startDate), e: Date.parse(x.endDate), min: (Date.parse(x.endDate) - Date.parse(x.startDate)) / 6e4, deep: mins(x, 'deep'), rem: mins(x, 'rem'), awake: mins(x, 'awake')}))};
+    LS.set('kl.hc', HC.d);
+    hcMsg('Health Connect: ' + HC.d.rhr.length + ' dinlenik nabız, ' + HC.d.hrv.length + ' HRV, ' + HC.d.sleep.length + ' uyku kaydı (son 60 gün).' + (!HC.d.rhr.length && !HC.d.hrv.length && !HC.d.sleep.length ? ' Veri yok: Health Sync\'te Huawei Health → Health Connect eşitlemesi açık mı?' : ''));
+    recompute();
+  } catch (e) { hcMsg('Health Connect okunamadı: ' + (e.message || e)); }
+  finally { HC.busy = false; }
+}
+function renderRec() {
+  const box = $('rec'); if (!box) return; const R = REC;
+  box.hidden = !R; if (!R) return;
+  const sgn1 = x => (x > 0 ? '+' : '') + num(x), tile = (v, lab, sub, cls) => '<div><div class="n' + (cls ? ' ' + cls : '') + '">' + v + '</div><span>' + lab + '</span><span class="rs">' + esc(sub) + '</span></div>';
+  const t = [];
+  if (R.sleep) t.push(tile(num(R.sleep.h, 1) + '<small>sa</small>', 'Uyku', R.sleep.deep || R.sleep.rem ? 'derin ' + Math.round(R.sleep.deep) + ' dk · REM ' + Math.round(R.sleep.rem) + ' dk' : 'son gece', R.sleep.h < 6 ? 'warn' : ''));
+  if (R.rhr) t.push(tile(Math.round(R.rhr.now), 'Dinlenik nabız', R.rhr.base != null ? 'normal ' + Math.round(R.rhr.base) + ' · ' + sgn1(R.rhr.d) : 'ortalama için veri az', R.rhr.d >= 5 ? 'warn' : ''));
+  if (R.hrv) t.push(tile(Math.round(R.hrv.now) + '<small>ms</small>', 'HRV', R.hrv.base ? 'normal ' + Math.round(R.hrv.base) + ' ms' : 'ortalama için veri az', R.hrv.z <= -1 ? 'warn' : ''));
+  const old = [R.rhr, R.hrv].some(x => x && !x.fresh) ? ' Bazı değerler dünden eski; Health Sync eşitlemesini kontrol et.' : '';
+  box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3><div class="vitals" style="grid-template-columns:repeat(' + t.length + ',minmax(0,1fr))">' + t.join('') + '</div><p class="verdict">' + esc(R.level >= 2 ? 'Toparlanma eksik: bugünün antrenmanı kolaya çevrildi.' : R.level === 1 ? 'Bir gösterge zayıf (' + R.flags[0] + '); kendini dinle.' : R.good.length ? 'Hazırsın: ' + R.good.join(', ') + '.' : 'Belirgin bir sorun yok.') + esc(old) + '</p>';
+}
+if ($('hcGo')) $('hcGo').addEventListener('click', () => hcSync(true));
+
 /* ---------- ANTRENÖR ---------- */
 function renderAntrenor() {
   if (!A) return;
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = bestSlot(), last = st.runs[0];
+  renderRec();
   $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span><span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(best.s.day + ' ' + best.s.lab) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3><p class="lead">' + esc(pp[0]) + '</p>' + (pp.length > 2 ? '<p class="lead">' + esc(pp[2]) + '</p>' + more('Başka neler var?', '<p>' + esc(pp[1]) + '</p>') : pp[1] ? '<p class="lead">' + esc(pp[1]) + '</p>' : '');
   if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
@@ -1064,7 +1105,7 @@ async function nativeBoot() {
     if (!/activity:read_all/.test(q.get('scope') || '')) return setupScreen('Koşuları okuma izni ("activities") işaretli değildi. Tekrar dene ve tüm kutuları işaretle.');
     try { await AUTH.exchange({code: q.get('code'), grant_type: 'authorization_code'}); banner(''); start(); } catch (e) { setupScreen('Bağlantı kurulamadı: Client ID ya da Secret yanlış olabilir.'); }
   });
-  App.addListener('resume', () => { if (src) { sync(); wxFresh(); ensureBase(); } });
+  App.addListener('resume', () => { if (src) { sync(); wxFresh(); ensureBase(); } hcSync(); });
   const start = () => { src = DATA.restSource(AUTH); ensureBase(); wxFresh(); sync(); }; // hava ve harita senkronu beklemez
   if (!AUTH.c.refresh) { syncUI('err', 'Strava bağlı değil'); return setupScreen(); }
   start();

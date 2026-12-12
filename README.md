@@ -14,16 +14,19 @@ Koşu Lab bütün koşularını okur ve sana özel bir model kurar. Genel formü
 - **Hava durumu:** Rüzgârın rotana etkisi ve koşu için en uygun saat.
 - **Analiz:** Modelin ne kadar doğru olduğu kendi verinle sınanır: nabız tahmini hatası, eşik nabzının üç yöntemle karşılaştırması, yarış tahminlerinin geri testi.
 - **Bildirim:** Seçtiğin saatte günün antrenmanı.
+- **Toparlanma (isteğe bağlı):** Saatinin gece ölçtüğü uyku, dinlenik nabız ve HRV Health Connect'ten okunur. Toparlanma eksikse günün sert antrenmanı kolaya çevrilir (Kiviniemi ve ark. 2007).
 
 Her sayının yanındaki (?) işareti, o sayının nasıl hesaplandığını ve kaynağını açar.
 
 ## Kurulum
 
-1. [**kosu-lab.apk** dosyasını indir](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk) (sürüm 1.3) ve telefonda aç. Android "bilinmeyen kaynaklardan yükleme" izni isteyebilir.
+1. [**kosu-lab.apk** dosyasını indir](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk) (sürüm 1.4) ve telefonda aç. Android "bilinmeyen kaynaklardan yükleme" izni isteyebilir.
 2. Strava'ya bağlanmak için kendi (ücretsiz) Strava API uygulamanı oluştur. Bir kez yapılır:
    - [strava.com/settings/api](https://www.strava.com/settings/api) sayfasında bir uygulama oluştur. Ad ve web sitesi alanlarına istediğini yazabilirsin.
    - **Authorization Callback Domain** alanına `localhost` yaz.
    - Sayfadaki **Client ID** ve **Client Secret** değerlerini Koşu Lab'in ilk açılış ekranına gir.
+
+3. (İsteğe bağlı) Uyku, dinlenik nabız ve HRV için: saatinin verisi Health Connect'e gidiyorsa Ayarlar'daki "Huawei verisini bağla (Health Connect)" düğmesine bas. Huawei Health doğrudan Health Connect'e aktarmadığı için arada [Health Sync](https://play.google.com/store/apps/details?id=nl.appyhapps.healthsync) gibi bir köprü uygulaması gerekir. Samsung, Garmin, Fitbit gibi saatlerin çoğu kendi uygulamalarından aktarır.
 
 Her kullanıcı kendi Strava uygulamasını kullandığı için verin yalnız senin telefonunla Strava arasında kalır. Koşu Lab'in sunucusu yoktur.
 
@@ -32,7 +35,7 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
 ## Gizlilik
 
 - Koşu verilerin, Strava anahtarların ve ayarların yalnızca telefonunda saklanır.
-- Uygulama yalnızca şu adreslere bağlanır: Strava (koşuların), Open-Meteo (hava durumu), OpenStreetMap ve CARTO (harita) ve bu depo (güncellemeler).
+- Uygulama yalnızca şu adreslere bağlanır: Strava (koşuların), telefondaki Health Connect (isteğe bağlı), Open-Meteo (hava durumu), OpenStreetMap ve CARTO (harita) ve bu depo (güncellemeler).
 
 ## Hesaplar ve kaynaklar
 
@@ -46,6 +49,7 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
 | Yarış tahmini | Daniels eşdeğeri ve kişisel dayanıklılık eğimi (mesafe uzadıkça VDOT kaybı) |
 | Nabız kayması | Friel aerobik ayrışma (Pa:HR), en az 40 dakikalık sabit koşular |
 | Ara verme | Coyle 1984, 1986; Houmard 1992; Mujika & Padilla 2000; ve kendi verinle karşılaştırma |
+| Toparlanma | Dinlenik nabız (Buchheit 2014), HRV ln(RMSSD) (Kiviniemi 2007; Plews 2012), uyku (Milewski 2014) |
 | Yük çeşitliliği | Foster (1998) monotonluk ve zorlanma |
 | Rüzgâr | Pugh (1971) hava direnci, logaritmik rüzgâr profili |
 

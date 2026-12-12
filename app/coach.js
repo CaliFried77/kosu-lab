@@ -28,7 +28,7 @@
 
     // Maks. nabız: son 365 günde kaydedilen en yüksek değer (göğüs bandı verisi; filtre yok). Ayarlar'dan elle girilebilir.
     const hrmaxAuto = runs.reduce((m, r) => r.t > now - 365 * DAY && perf[r.id] && perf[r.id].mx > m ? perf[r.id].mx : m, 0) || null;
-    const hrmax = +S.max || hrmaxAuto || 190, rest = +S.rest || 60;
+    const hrmax = +S.max || hrmaxAuto || 190, rest = +S.rest || +S.restAuto || 60; // restAuto: Health Connect'ten son 14 günün medyanı
 
     // Kişisel nabız ~ hız modeli (son 180 gün, yetersizse 365)
     let pool = withHr.filter(r => r.t > now - 180 * DAY); if (pool.length < 10) pool = withHr.filter(r => r.t > now - 365 * DAY);
@@ -142,6 +142,40 @@
   // Bugünün önerisi. Kurallar sırayla: aşırı yük → bugün koştun mu → dün kalite/uzun → yorgunluk → uzun koşu vakti → kalite vakti → kolay.
   // Kişisel nabız–hız modelinden: bu nabızda koşabileceğin hız (m/s). Kolay tempo, nabız hedefiyle çelişmesin diye Daniels yerine bu kullanılır.
   const vAtHr = (A, hr) => A.reg && A.reg.b > 5 && A.reg.r2 > 0.3 ? Math.max(1.2, (hr - A.reg.a) / A.reg.b) : null;
+  // ---- Toparlanma (Health Connect: Huawei Health → Health Sync → Health Connect) ----
+  // Dinlenik nabız: bugünkü değer, son 60 günün ortalamasından ≥ 5 atım yüksekse uyarı (Buchheit 2014: günlük oynama ~3–5 atım).
+  // HRV: günlük ln(RMSSD); bugünkü değer 60 günlük ortalamanın 1 SD altındaysa düşük. HRV düşükken kolay, normalken planlı
+  // antrenman yapan grup aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007). 7 günlük ortalama ile ±0,5 SD (Plews 2012) eğilim için.
+  // Uyku: son gece < 6 saat uyarı (Milewski 2014: < 8 saat uyuyan genç sporcularda sakatlık riski 1,7 kat).
+  function recovery(H, now = Date.now()) {
+    if (!H) return null;
+    const day = t => dayStart(t), byDay = (arr, f = x => x) => { const m = new Map(); for (const x of arr || []) { const k = day(x.t); (m.get(k) || m.set(k, []).get(k)).push(f(x.v)); } return [...m].map(([k, v]) => ({ t: k, v: mean(v) })).sort((a, b) => a.t - b.t); };
+    const sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); };
+    const d0 = day(now), out = { flags: [], good: [] };
+    const R = byDay((H.rhr || []).filter(x => x.v > 25 && x.v < 120 && x.t > now - 61 * DAY));
+    if (R.length) {
+      const cur = R[R.length - 1], base = R.filter(x => x.t < cur.t).map(x => x.v);
+      out.rest = Math.round(median(R.filter(x => x.t > now - 14 * DAY).map(x => x.v)) || cur.v);
+      out.rhr = { now: cur.v, t: cur.t, fresh: cur.t >= d0 - DAY, base: base.length >= 7 ? mean(base) : null, n: base.length };
+      if (out.rhr.base != null) { out.rhr.d = cur.v - out.rhr.base; if (out.rhr.fresh && out.rhr.d >= 5) out.flags.push('dinlenik nabız ' + Math.round(out.rhr.d) + ' atım yüksek'); else if (out.rhr.fresh && out.rhr.d <= -2) out.good.push('dinlenik nabız düşük'); }
+    }
+    const V = byDay((H.hrv || []).filter(x => x.v > 3 && x.v < 300 && x.t > now - 61 * DAY), v => Math.log(v));
+    if (V.length) {
+      const cur = V[V.length - 1], base = V.filter(x => x.t < cur.t - 6 * DAY).map(x => x.v), r7 = V.filter(x => x.t > cur.t - 7 * DAY).map(x => x.v);
+      out.hrv = { now: Math.exp(cur.v), t: cur.t, fresh: cur.t >= d0 - DAY, n: base.length };
+      if (base.length >= 10) {
+        const m = mean(base), s = sd(base) || 0.05; Object.assign(out.hrv, { base: Math.exp(m), z: (cur.v - m) / s, roll: Math.exp(mean(r7)), rollZ: (mean(r7) - m) / s });
+        if (out.hrv.fresh && out.hrv.z <= -1) out.flags.push('HRV normalin altında'); else if (out.hrv.fresh && out.hrv.z >= 0) out.good.push('HRV normal');
+      }
+    }
+    const SL = (H.sleep || []).filter(x => x.e > now - 18 * 36e5 && x.e <= now + 36e5).sort((a, b) => b.min - a.min)[0];
+    if (SL) {
+      const h = (SL.min - (SL.awake || 0)) / 60; out.sleep = { h, deep: SL.deep, rem: SL.rem, end: SL.e };
+      if (h < 6) out.flags.push(num1(h) + ' saat uyku'); else if (h >= 7) out.good.push('uyku yeterli');
+    }
+    out.level = out.flags.length >= 2 ? 2 : out.flags.length;
+    return out.rhr || out.hrv || out.sleep ? out : null;
+  }
   function coach(A) {
     const z = RM.hrZones(A.lthr), pz = A.V.v ? RM.paceZones(A.V.v) : null, now = A.now, seed = dayStart(now);
     const cls = A.runs.slice(-15).map(r => ({ r, ...classify(r, A) }));
@@ -158,6 +192,10 @@
     let w = decide(st, A, P, seed);
     // ara uzadıkça: plazma hacmi kaybı (Coyle 1986) ve nabız uyarısı öneriye eklenir
     if (st.cd >= 4 && st.cd < 99) w = { ...w, why: w.why + ' ' + st.cd + ' günlük arada plazma hacmin tahminen ~%' + r0(-LIT.pv(st.cd) * 100) + ' azaldı; ilk km\'lerde nabız aynı tempoda ~' + r0(LIT.hr(st.cd) * 0.875 * A.lthr) + ' atım yüksek çıkabilir.' + (st.cd >= 14 ? ' İki haftayı geçen arada VO2max da düşmeye başlar; bu hafta yalnız kolay koşu.' : ' Ara uzadıkça bu etki büyür.') };
+    // toparlanma: iki gösterge kötüyse kalite/uzun koşu kolaya çevrilir, biri kötüyse not düşülür
+    const R = A.rec;
+    if (R && R.level >= 2 && ['thr', 'int', 'spd', 'long'].includes(w.kind)) w = { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında. ' + w.type + ' yarına kalsın.', why: 'Toparlanma göstergelerin düşük: ' + R.flags.join(', ') + '. HRV ve dinlenik nabız bozukken kolay, normalken planlı antrenman yapan koşucular aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007).', rec: true };
+    else if (R && R.level === 1 && w.kind !== 'rest') w = { ...w, why: w.why + ' Not: ' + R.flags[0] + '; ısınmada kendini dinle, ağır gelirse kolaya çevir.' };
     if (st.cd === 0) {
       const tm = decide({ ...st, cd: 1, sinceQ: isQ(last) ? 1 : st.sinceQ + 1, sinceL: isL(last) ? 1 : st.sinceL + 1 }, A, P, seed + DAY);
       w = { type: 'Bugün koştun', kind: 'done', text: num1(last.r.dist / 1000) + ' km ' + last.name.toLocaleLowerCase('tr') + ' koşu tamam' + (last.hr ? ', ortalama nabız ' + r0(last.hr) : '') + '. Bugünün geri kalanında bol su ve uyku.', why: 'Yarın için: ' + tm.type.toLocaleLowerCase('tr') + '. ' + tm.text, tomorrow: tm };
@@ -539,6 +577,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { recovery, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
