@@ -1,0 +1,37 @@
+// Telefona yeniden kurmadan güncelleme: GitHub'daki version.json daha yeni bir paket gösterirse indirir.
+// Yeni paket uygulama arka plana geçince ya da "Yenile"ye basınca devreye girer; açılmazsa eklenti eski sürüme döner.
+(() => {
+  const VER = '__VER__', BASE = 'https://raw.githubusercontent.com/CaliFried77/kosu-lab/main/';
+  const U = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.CapacitorUpdater;
+  if (!U) return;
+  U.notifyAppReady(); // 10 sn içinde çağrılmazsa paket bozuk sayılıp geri alınır
+  let pending = null;
+  const note = () => {
+    if (document.getElementById('updNote')) return;
+    const b = document.createElement('button');
+    b.id = 'updNote'; b.type = 'button'; b.textContent = 'Yeni sürüm hazır · yenile';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:99;border:0;border-radius:6px;padding:10px 16px;font:600 14px "Atkinson Hyperlegible Next",sans-serif;background:#FFB547;color:#101B2E';
+    b.onclick = () => U.set({id: pending.id});
+    document.body.appendChild(b);
+  };
+  const check = async () => {
+    if (pending) return note();
+    try {
+      const r = await fetch(BASE + 'version.json?t=' + Date.now(), {cache: 'no-store'});
+      if (!r.ok) return say('denetlenemedi (' + r.status + ')');
+      const {version, file, sha256} = await r.json();
+      if (!version || version === VER) return say('güncel');
+      say('yeni sürüm ' + version + ' indiriliyor');
+      pending = await U.download({url: BASE + file, version, checksum: sha256}); // eklenti 9 sağlama toplamı olmadan indirmez
+      say('yeni sürüm ' + version + ' hazır, yeniden açınca geçer');
+      await U.next({id: pending.id});
+      note();
+    } catch (e) { say('güncelleme hatası: ' + (e && e.message || e)); }
+  };
+  let state = 'denetleniyor';
+  const say = t => { state = t; const p = document.getElementById('updState'); if (p) p.textContent = 'Uygulama sürümü ' + VER + ' · ' + t; };
+  const ver = () => { const s = document.getElementById('stravaReset'); if (s) { s.insertAdjacentHTML('afterend', '<p id="updState" style="opacity:.6;font-size:12px;margin-top:8px"></p>'); say(state); } };
+  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', ver) : ver();
+  setTimeout(check, 3000); // açılıştaki Strava senkronunun önünü kesmesin
+  Capacitor.Plugins.App.addListener('resume', check);
+})();

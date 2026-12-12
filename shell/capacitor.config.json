@@ -1,0 +1,26 @@
+{
+  "appId": "com.kerem.kosulab",
+  "appName": "Koşu Lab",
+  "webDir": "www",
+  "android": {
+    "appendUserAgent": "KosuLab/1.0 (kisisel kosu uygulamasi)"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "SystemBars": {
+      "insetsHandling": "css"
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "statsUrl": "",
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_kosu",
+      "iconColor": "#C9361E"
+    }
+  }
+}

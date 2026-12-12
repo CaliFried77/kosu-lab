@@ -1,3 +1,70 @@
-# Koşu Lab güncellemeleri
+# Koşu Lab
 
-Koşu Lab Android uygulamasının telefona yeniden kurulmadan güncellenmesi için paketler. `version.json` en son paketi gösterir; uygulama açılışta buna bakar. Kişisel veri içermez.
+Strava verinden çalışan, kişisel bir koşu antrenörü. Android uygulaması, Türkçe.
+
+![Karakter: dayanıklılık, dengeli ve güç tipi koşucu](docs/karakter.png)
+
+Koşu Lab bütün koşularını okur ve sana özel bir model kurar. Genel formüller yerine senin nabız–hız ilişkini, eşiğini ve dayanıklılığını kendi verinden hesaplar. Bunları bir oyun karakteri kartı gibi gösterir. Yapay zekâ kullanmaz: antrenör notları kurallardan ve senin sayılarından üretilir.
+
+## Neler var?
+
+- **Karakter:** Altı stat (aerobik motor, eşik, dayanıklılık, sürat, verimlilik, kondisyon), seviye ve koşucu sınıfı. Koşan figürün görünüşü antrenmanından değişir: kas yapısı lif eğiliminden, adım hızı gerçek kadansından, duruşu yorgunluğundan gelir.
+- **Antrenör:** Günün antrenmanı, kısa bir antrenör notu, haftalık plan, ara verme etkisi ve hedef yarış planı. Bir önceki tavsiyeye uyup uymadığını da hatırlar.
+- **Koşular:** Her koşu için harita, kilometre bölümleri, nabız bölgeleri ve aynı rotadaki koşularla karşılaştırma.
+- **Hava durumu:** Rüzgârın rotana etkisi ve koşu için en uygun saat.
+- **Analiz:** Modelin ne kadar doğru olduğu kendi verinle sınanır: nabız tahmini hatası, eşik nabzının üç yöntemle karşılaştırması, yarış tahminlerinin geri testi.
+- **Bildirim:** Seçtiğin saatte günün antrenmanı.
+
+Her sayının yanındaki (?) işareti, o sayının nasıl hesaplandığını ve kaynağını açar.
+
+## Kurulum
+
+1. [Sürümler](../../releases/latest) sayfasından `kosu-lab.apk` dosyasını telefona indir ve aç. Android "bilinmeyen kaynaklardan yükleme" izni isteyebilir.
+2. Strava'ya bağlanmak için kendi (ücretsiz) Strava API uygulamanı oluştur. Bir kez yapılır:
+   - [strava.com/settings/api](https://www.strava.com/settings/api) sayfasında bir uygulama oluştur. Ad ve web sitesi alanlarına istediğini yazabilirsin.
+   - **Authorization Callback Domain** alanına `localhost` yaz.
+   - Sayfadaki **Client ID** ve **Client Secret** değerlerini Koşu Lab'in ilk açılış ekranına gir.
+
+Her kullanıcı kendi Strava uygulamasını kullandığı için verin yalnız senin telefonunla Strava arasında kalır. Koşu Lab'in sunucusu yoktur.
+
+Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni sürüm hazır · yenile" düğmesi çıkar. Yeniden kurulum yalnızca yeni bir telefon izni ya da yerel özellik gerektiğinde gerekir.
+
+## Gizlilik
+
+- Koşu verilerin, Strava anahtarların ve ayarların yalnızca telefonunda saklanır.
+- Uygulama yalnızca şu adreslere bağlanır: Strava (koşuların), Open-Meteo (hava durumu), OpenStreetMap ve CARTO (harita) ve bu depo (güncellemeler).
+
+## Hesaplar ve kaynaklar
+
+| Ne | Nasıl |
+|---|---|
+| VO2max | Daniels & Gilbert (1979) VDOT denklemleri, en iyi eforlarından |
+| Eşik | Kritik hız (Monod & Scherrer 1965; Jones ve ark. 2019), MLSS ≈ %95 CS |
+| Eşik nabzı (LTHR) | Kişisel nabız–hız modeli, Friel saha testi penceresi ve en sert 25–70 dk koşu |
+| Nabız bölgeleri | Friel, LTHR yüzdeleri |
+| Antrenman yükü | Banister TRIMP; fitness / yorgunluk / form (CTL 42 gün, ATL 7 gün) |
+| Yarış tahmini | Daniels eşdeğeri ve kişisel dayanıklılık eğimi (mesafe uzadıkça VDOT kaybı) |
+| Nabız kayması | Friel aerobik ayrışma (Pa:HR), en az 40 dakikalık sabit koşular |
+| Ara verme | Coyle 1984, 1986; Houmard 1992; Mujika & Padilla 2000; ve kendi verinle karşılaştırma |
+| Yük çeşitliliği | Foster (1998) monotonluk ve zorlanma |
+| Rüzgâr | Pugh (1971) hava direnci, logaritmik rüzgâr profili |
+
+**Sınırlar:** En iyi eforlar çoğunlukla antrenman koşularından gelir. Bir yarış ya da test koşusu değerleri keskinleştirir. "Lif eğilimi" bir biyopsi değildir; antrenman yoğunluğundan çıkarılan bir eğilimdir. Uygulama tıbbi bir araç değildir.
+
+## Geliştirme
+
+- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `data.js` Strava / Open-Meteo bağlantısı, `app.js` arayüz, `runner.js` koşan figür.
+- `shell/`: Capacitor Android kabuğu. Derlemek için Node, JDK 21 ve Android SDK gerekir:
+  ```
+  cd shell && npm ci && KOSU_SRC=../app npm run apk
+  ```
+  Kendi imza anahtarınla imzalamak için `shell/android/keystore.properties` dosyası oluştur. Bu dosya ve anahtar depoda yoktur.
+- `test/`: Fizyolojisi bilinen sentetik koşucularla model testleri. Algoritma değişikliğinden sonra hepsi geçmeli:
+  ```
+  node test/synth.js && node test/profile.js && node test/detr.js
+  ```
+- Kök dizindeki `version.json` ve `bundle-*.zip` dosyaları, uygulamanın kendini güncellemek için okuduğu paketlerdir.
+
+## Lisans
+
+[MIT](LICENSE)

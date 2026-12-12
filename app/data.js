@@ -1,0 +1,192 @@
+// Veri katmanı. Uygulama yalnızca bu arayüzü kullanır; APK sürümünde aynı fonksiyonlar Strava REST API ve
+// Open-Meteo ile yeniden yazılır (window.SOURCE değişir), geri kalan kod aynı kalır.
+(function (root) {
+  const DAY = 864e5;
+  const errCode = e => (e && e.code) || 'upstream_error';
+
+  // ---- claude.ai bağlayıcıları (Strava MCP + AccuWeather) ----
+  function mcpSource(mcp) {
+    const call = (srv, tool, input, stale, refresh) => mcp.callTool(srv, tool, input, { cache: { staleTime: stale, gcTime: 7 * DAY, refresh: !!refresh } }).then(r => r.payload);
+    let wxSrv = null;
+    async function wx(tool, q) {
+      const names = wxSrv ? [wxSrv] : ['AccuWeather®', 'AccuWeather'];
+      for (const n of names) {
+        try { const p = await call(n, tool, { queryParams: q }, 30 * 60e3); wxSrv = n; return p; }
+        catch (e) { if (n === names[names.length - 1] || !['server_not_connected', 'not_in_manifest', 'server_not_found'].includes(errCode(e))) throw e; }
+      }
+    }
+    const kmh = s => { const m = /([\d.]+)/.exec(s || ''); return m ? +m[1] : 0; };
+    return {
+      name: 'Strava (claude.ai)',
+      // Koşular, en yeniden eskiye, sayfa sayfa
+      runs: (offset, first, refresh) => call('Strava', 'search_activities', { sport_types: ['Run', 'TrailRun', 'VirtualRun'], first, offset }, 5 * 60e3, refresh)
+        .then(p => ({ items: (p.activities || []).map(norm), next: p.has_next_page ? p.next_offset : null, total: p.total_count })),
+      // Rota çizgileri (harita arka planı ve rüzgâr sayfası için), sayfa sayfa
+      polys: (offset, refresh) => call('Strava', 'search_activities', { sport_types: ['Run', 'TrailRun'], first: 100, offset, include_polyline: true }, 30 * 60e3, refresh)
+        .then(p => ({ items: (p.activities || []).filter(a => a.reduced_polyline).map(a => [String(a.id), a.reduced_polyline]), next: p.has_next_page ? p.next_offset : null })),
+      // Tek koşunun akışları (koşu detayı). Geçmiş koşu değişmez: 30 gün önbellek.
+      streams: id => call('Strava', 'get_activity_streams', { activity_id: String(id), streams: ['time', 'distance', 'heart_rate', 'velocity_smooth', 'altitude', 'cadence', 'location'], resolution: 600 }, 30 * DAY),
+      perf: id => call('Strava', 'get_activity_performance', { activity_id: String(id) }, 30 * DAY).then(p => ({
+        hr: p.has_heartrate ? p.average_heartrate : null, mx: p.has_heartrate ? p.max_heartrate : null,
+        be: Object.fromEntries((p.best_efforts || []).map(b => [b.type_value || b.name, b.value]))
+      })),
+      hrStream: id => call('Strava', 'get_activity_streams', { activity_id: String(id), streams: ['time', 'heart_rate'], resolution: 400 }, 30 * DAY)
+        .then(p => ({ time: p.time, hr: p.heart_rate })),
+      profile: () => call('Strava', 'get_athlete_profile', {}, DAY),
+      allBest: () => call('Strava', 'get_athlete_best_efforts', { sports: ['Run'], best_effort_types: ['Fastest5k', 'Fastest10k', 'FastestHalfMarathon', 'FastestMarathon'] }, DAY).then(p => p.efforts || []),
+      zones: () => call('Strava', 'get_athlete_zones', {}, DAY),
+      wxSearch: q => wx('widgets-search-claude', { query: q }).then(p => (p && p.results || []).map(r => ({ key: r.locationKey, name: r.name }))),
+      // Tahmin dilimleri: {t, lab, day, dir(°, geldiği yön), kmh (10 m), gust, temp, feel, rain(%), phrase, coarse}
+      wxForecast: async key => {
+        const q = { locationKey: key, unit: 'metric', lang: 'tr' };
+        const [h, d] = await Promise.all([wx('widgets-hourly-claude', q), wx('widgets-daily-claude', q).catch(() => null)]);
+        const out = (h && h.hourlyForecast || []).map(x => ({ t: new Date(x.date).getTime(), lab: new Date(x.date).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), day: x.dayOfWeek, dir: x.extended.windDegrees, kmh: x.extended.windValue ?? kmh(x.extended.wind), gust: x.extended.gustsValue, temp: x.temperatureValue, feel: x.realFeelValue, rain: x.precipValue, phrase: x.phrase }));
+        const last = out.length ? out[out.length - 1].t : 0;
+        for (const x of (d && d.dailyForecast || [])) for (const [part, off, name] of [['day', 0, 'Gündüz'], ['night', 12, 'Gece']]) {
+          const p = x[part]; if (!p) continue; const t = new Date(x.date).getTime() + off * 36e5; if (t <= last) continue;
+          out.push({ t, lab: name, day: x.dayOfWeek + ' ' + x.shortDisplayDate, dir: p.extended.windDegrees, kmh: kmh(p.extended.wind), gust: kmh(p.extended.gusts), temp: p.temperature, feel: p.realFeelValue, rain: p.precipValue, phrase: p.phrase, coarse: true });
+        }
+        return out.filter(s => s.t > Date.now() - 36e5);
+      }
+    };
+  }
+  // ---- APK: Strava REST API + Open-Meteo (aynı arayüz) ----
+  // auth: {token(): Promise<string>} — OAuth jetonunu tazeleyerek verir (app.js)
+  function restSource(auth) {
+    const API = 'https://www.strava.com/api/v3';
+    async function get(url) {
+      const r = await fetch(url, { headers: url.startsWith(API) ? { Authorization: 'Bearer ' + await auth.token() } : {} });
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { code: r.status === 401 ? 'needs_reauth' : r.status === 429 ? 'rate_limited' : r.status >= 500 ? 'server_unavailable' : 'tool_error' });
+      return r.json();
+    }
+    const RUN = ['Run', 'TrailRun', 'VirtualRun'];
+    // Strava adları büyük harfli gelir ("5K", "Half-Marathon"); küçük harfle eşle
+    const BE = { '400m': 'Fastest400', '1/2 mile': 'FastestHalfMile', '1k': 'Fastest1k', '1 mile': 'FastestMile', '2 mile': 'Fastest2Mile', '5k': 'Fastest5k', '10k': 'Fastest10k', '15k': 'Fastest15k', '10 mile': 'Fastest10Mile', '20k': 'Fastest20k', 'half-marathon': 'FastestHalfMarathon', '30k': 'Fastest30k', 'marathon': 'FastestMarathon' }, be = n => BE[String(n).toLowerCase()];
+    const page = (offset, n) => get(API + '/athlete/activities?per_page=' + n + '&page=' + (Math.floor(offset / n) + 1));
+    // Strava akışları tam çözünürlükte gelir; MCP'deki gibi ~600 noktaya seyrelt
+    const thin = (o, max) => { const n = (o.time || []).length, k = Math.max(1, Math.ceil(n / max)), out = {}; for (const key in o) out[key] = o[key].filter((_, i) => i % k === 0 || i === n - 1); return out; };
+    const streams = async (id, keys, max) => {
+      const j = await get(API + '/activities/' + id + '/streams?key_by_type=true&keys=' + keys.join(','));
+      const m = { heartrate: 'heart_rate', latlng: 'location' }, o = {};
+      for (const k in j) o[m[k] || k] = k === 'cadence' ? j[k].data.map(x => x * 2) : j[k].data; // Strava koşu kadansı tek bacak
+      return thin(o, max);
+    };
+    const WMO = c => c === 0 ? 'Açık' : c <= 2 ? 'Az bulutlu' : c === 3 ? 'Kapalı' : c <= 48 ? 'Sis' : c <= 57 ? 'Çisenti' : c <= 67 ? 'Yağmur' : c <= 77 ? 'Kar' : c <= 82 ? 'Sağanak' : c <= 86 ? 'Kar sağanağı' : 'Gök gürültülü';
+    return {
+      name: 'Strava',
+      runs: (offset, first) => page(offset, first).then(a => ({ items: a.filter(x => RUN.includes(x.sport_type)).map(normRest), next: a.length === first ? offset + first : null, total: null })),
+      polys: offset => page(offset, 200).then(a => ({ items: a.filter(x => RUN.includes(x.sport_type) && x.map && x.map.summary_polyline).map(x => [String(x.id), x.map.summary_polyline]), next: a.length === 200 ? offset + 200 : null })),
+      streams: id => streams(id, ['time', 'distance', 'heartrate', 'velocity_smooth', 'altitude', 'cadence', 'latlng'], 600),
+      perf: id => get(API + '/activities/' + id).then(p => ({
+        hr: p.has_heartrate ? p.average_heartrate : null, mx: p.has_heartrate ? p.max_heartrate : null,
+        be: Object.fromEntries((p.best_efforts || []).filter(b => be(b.name)).map(b => [be(b.name), b.elapsed_time])), v: 2
+      })),
+      perfV: 2, // eski sürümün eşleyemediği en iyi eforlar için kayıtlar bir kez yeniden çekilir
+      hrStream: id => streams(id, ['time', 'heartrate'], 4000).then(p => ({ time: p.time, hr: p.heart_rate })),
+      profile: () => get(API + '/athlete').then(a => ({ first_name: a.firstname, last_name: a.lastname, weight: a.weight, location: { city: a.city }, shoes: (a.shoes || []).map(g => ({ id: g.id, name: g.name || g.nickname || 'Ayakkabı', km: (g.distance || 0) / 1000, primary: !!g.primary, retired: !!g.retired })) })),
+      allBest: async () => [], // REST'te yok: rekorlar koşu başına en iyi eforlardan çıkarılır (app.js best())
+      zones: () => get(API + '/athlete/zones'),
+      wxSearch: q => get('https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name=' + encodeURIComponent(q))
+        .then(j => (j.results || []).map(r => ({ key: r.latitude + ',' + r.longitude, name: r.name + (r.admin1 && r.admin1 !== r.name ? ', ' + r.admin1 : '') }))),
+      // Strava REST koşularında hava kaydı yok: geçmiş saatlik rüzgâr/sıcaklık Open-Meteo arşivinden (yerel saat, m/s)
+      wxHistory: (key, d0, d1) => { const [la, lo] = key.split(','); return get('https://archive-api.open-meteo.com/v1/archive?latitude=' + la + '&longitude=' + lo + '&start_date=' + d0 + '&end_date=' + d1 + '&hourly=temperature_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=auto').then(j => j.hourly); },
+      // 24 saat saatlik, sonra 3 saatte bir (kaba) dilim; saatler cihazın yerel saati
+      wxForecast: async key => {
+        const [la, lo] = key.split(','), h = (await get('https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=auto&forecast_days=3')).hourly;
+        const now = Date.now(), out = [];
+        h.time.forEach((ts, i) => {
+          const t = new Date(ts).getTime(), ahead = (t - now) / 36e5; if (ahead < -1 || ahead > 60) return;
+          const coarse = ahead > 24; if (coarse && new Date(t).getHours() % 3) return;
+          out.push({ t, lab: new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), day: new Date(t).toLocaleDateString('tr-TR', { weekday: 'short' }), dir: h.wind_direction_10m[i], kmh: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], temp: h.temperature_2m[i], feel: h.apparent_temperature[i], rain: h.precipitation_probability[i] ?? 0, phrase: WMO(h.weather_code[i]), coarse });
+        });
+        return out.filter(s => s.t > now - 36e5);
+      }
+    };
+  }
+  // Strava REST özetini aynı biçime çevir. start_date_local yerel saattir ama sonunda 'Z' taşır.
+  function normRest(a) {
+    return { id: String(a.id), t: new Date(String(a.start_date_local).replace('Z', '')).getTime(), dist: a.distance || 0, time: a.moving_time || 0, v: a.average_speed || 0, re: a.suffer_score ?? null, wx: null, name: a.name || '', sport: a.sport_type, cad: a.average_cadence ? a.average_cadence * 2 : null, elev: a.total_elevation_gain ?? null, loc: a.location_city || '', gear: a.gear_id || null };
+  }
+  // Strava özetini uygulamanın tek biçimine çevir. start_local yerel saattir.
+  function norm(a) {
+    const s = a.summary || {};
+    return { id: String(a.id), t: new Date(a.start_local).getTime(), dist: s.distance || 0, time: s.moving_time || 0, v: s.avg_speed || 0, re: s.relative_effort ?? null, wx: a.weather || null, name: a.name || '', sport: a.sport_type, cad: s.avg_cadence || null, elev: s.elevation_gain ?? null, loc: a.location_summary || '' };
+  }
+
+  // ---- Yerel önbellek + senkron ----
+  const KEY = 'kl.v2';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
+  const save = st => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  function store() {
+    return Object.assign({ runs: [], perf: {}, lt: {}, dec: {}, profile: null, allBest: [], zones: null, lastFull: 0, lastSync: 0, total: 0 }, load() || {});
+  }
+
+  // Tüm geçmişi (haftada bir) ya da sadece yeni koşuları çeker
+  async function syncRuns(src, st, onProg, force) {
+    const full = force || !st.runs.length || Date.now() - st.lastFull > 7 * DAY;
+    const byId = new Map(st.runs.map(r => [r.id, r]));
+    if (full) {
+      const all = []; let off = 0, total = 0;
+      while (off != null) { const p = await src.runs(off, 100, force); all.push(...p.items); total = p.total || all.length; off = p.next; onProg && onProg('Koşu geçmişi: ' + all.length + '/' + total); }
+      st.runs = all; st.lastFull = Date.now(); st.total = total;
+    } else {
+      const p = await src.runs(0, 30, true); let fresh = 0;
+      for (const r of p.items) { if (!byId.has(r.id)) fresh++; byId.set(r.id, r); }
+      st.runs = [...byId.values()]; st.total = p.total || st.runs.length;
+      if (fresh === p.items.length && p.next != null) return syncRuns(src, st, onProg, true); // boşluk var: tam senkron
+    }
+    st.runs.sort((a, b) => b.t - a.t); st.lastSync = Date.now(); save(st);
+    return st;
+  }
+  // Nabız/en iyi efor verisi eksik koşuları sırayla tamamlar (Strava istek sınırına saygılı: tur başına ≤ max)
+  async function syncPerf(src, st, onProg, max = 40) {
+    const need = r => r.time >= 600 && (!st.perf[r.id] || (src.perfV && st.perf[r.id].v !== src.perfV && !st.perf[r.id].err));
+    const todo = st.runs.filter(need).slice(0, max);
+    let done = 0, stop = null;
+    const worker = async () => {
+      while (todo.length && !stop) {
+        const r = todo.shift();
+        try { st.perf[r.id] = await src.perf(r.id); }
+        catch (e) { const c = errCode(e); if (c === 'server_unavailable' || c === 'rate_limited' || c === 'needs_reauth' || c === 'server_not_connected') stop = c; else st.perf[r.id] = { hr: null, mx: null, be: {}, err: 1 }; }
+        done++; onProg && onProg(done, todo.length + done);
+        if (done % 8 === 0) save(st);
+      }
+    };
+    await Promise.all([worker(), worker()]); save(st);
+    return { done, left: st.runs.filter(need).length, stop };
+  }
+  // Friel penceresi için en sert 3 koşunun nabız akışı
+  async function syncLT(src, st, lthrGuess) {
+    const RM = root.RM;
+    const c = st.runs.filter(r => r.t > Date.now() - 365 * DAY && r.time >= 1800 && st.perf[r.id] && st.perf[r.id].hr >= 0.95 * lthrGuess && !(r.id in st.lt))
+      .sort((a, b) => st.perf[b.id].hr - st.perf[a.id].hr).slice(0, 3);
+    for (const r of c) { try { const s = await src.hrStream(r.id); st.lt[r.id] = RM.frielWindow(s.time, s.hr) || 0; } catch { break; } }
+    save(st); return c.length;
+  }
+
+  // Nabız kayması (aerobik ayrışma) için son 180 günün ≥ 40 dk koşularının akışı; tur başına ≤ 4, sonuç kalıcı
+  async function syncDec(src, st) {
+    const RM = root.RM; st.dec = st.dec || {};
+    const c = st.runs.filter(r => r.t > Date.now() - 180 * DAY && r.time >= 2400 && st.perf[r.id] && st.perf[r.id].hr && !(r.id in st.dec)).sort((a, b) => b.t - a.t).slice(0, 4);
+    let n = 0;
+    for (const r of c) {
+      try { const s = await src.streams(r.id), d = s.heart_rate && s.velocity_smooth ? RM.decoupling(s.time, s.velocity_smooth, s.heart_rate) : null; st.dec[r.id] = d ? { p: +d.pahr.toFixed(4), s: d.steady ? 1 : 0 } : 0; n++; }
+      catch { break; }
+    }
+    if (n) save(st); return n;
+  }
+
+  // Tüm koşuların rota çizgileri: ayrı anahtar (büyük), haftada bir tam yenileme, arada yalnız ilk sayfa
+  const PK = 'kl.polys';
+  function polyStore() { try { return JSON.parse(localStorage.getItem(PK)) || { at: 0, p: {} }; } catch { return { at: 0, p: {} }; } }
+  async function syncPolys(src, ps, st, force) {
+    const full = force || Date.now() - ps.at > 7 * DAY || st.runs.filter(r => !(r.id in ps.p)).length > 100;
+    let off = 0;
+    do { const pg = await src.polys(off, force); for (const [id, p] of pg.items) ps.p[id] = p; off = full ? pg.next : null; } while (off != null);
+    if (full) { for (const r of st.runs) if (!(r.id in ps.p)) ps.p[r.id] = ''; ps.at = Date.now(); } // '' = GPS'siz (bant) koşu
+    try { localStorage.setItem(PK, JSON.stringify(ps)); } catch {}
+    return ps;
+  }
+
+  root.DATA = { mcpSource, restSource, store, save, syncRuns, syncPerf, syncLT, syncDec, errCode, polyStore, syncPolys };
+})(this);
