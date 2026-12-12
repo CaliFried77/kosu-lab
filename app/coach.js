@@ -162,6 +162,7 @@
     return { n, r, lo, hi, b: sxy / sxx, sig: lo > 0 || hi < 0 };
   }
   const SLEEP_NEED = 7;
+  const hm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' sa' + (m % 60 ? ' ' + m % 60 + ' dk' : ''); }; // 5,37 → "5 sa 22 dk"
   function wellness(H, A, now = (A && A.now) || Date.now()) {
     if (!H || !H.days || !H.days.length) return null;
     const kNow = lday(now), W = H.days.map(x => { const t = new Date(x.d + 'T08:00:00').getTime(); return { ...x, t, k: lday(t) }; }).filter(x => x.k <= kNow).sort((a, b) => a.k - b.k);
@@ -207,8 +208,8 @@
       if (w7.length >= 4) { o.avg7 = mean(w7.map(x => x.sl)); o.debt7 = w7.reduce((s, x) => s + Math.max(0, SLEEP_NEED - x.sl), 0); o.n7 = w7.length; }
       if (w60.length >= 14) o.avg60 = mean(w60.map(x => x.sl));
       o.short14 = S.filter(x => x.k > kNow - 14 && x.sl < 6).length;
-      if (o.h != null && o.h < 6) out.flags.push(num1(o.h) + ' saat uyku');
-      else if (o.avg7 != null && o.avg7 < 6) out.flags.push('son 7 gece ortalama ' + num1(o.avg7) + ' saat uyku');
+      if (o.h != null && o.h < 6) out.flags.push(hm(o.h) + ' uyku');
+      else if (o.avg7 != null && o.avg7 < 6) out.flags.push('son 7 gece ortalama ' + hm(o.avg7) + ' uyku');
       else if (o.h >= SLEEP_NEED) out.good.push('uyku yeterli');
     }
     out.level = out.flags.length >= 2 ? 2 : out.flags.length;
@@ -388,10 +389,10 @@
     // 3b) koşudan önceki gece ve o sabah (Intervals.icu)
     const W0 = A.rec && A.rec.at ? A.rec.at(lday(r.t)) : null;
     if (W0 && (W0.sl != null || W0.rdev != null)) {
-      const bad = [W0.sl != null && W0.sl < 6.5 ? 'önceki gece ' + num1(W0.sl) + ' saat uyumuşsun' : null, W0.rdev != null && W0.rdev >= 4 ? 'o sabah dinlenik nabzın normalinden ' + r0(W0.rdev) + ' atım yüksekti' : null].filter(Boolean);
+      const bad = [W0.sl != null && W0.sl < 6.5 ? 'önceki gece ' + hm(W0.sl) + ' uyumuşsun' : null, W0.rdev != null && W0.rdev >= 4 ? 'o sabah dinlenik nabzın normalinden ' + r0(W0.rdev) + ' atım yüksekti' : null].filter(Boolean);
       const md = out.find(i => i.k === 'Model');
       if (bad.length) { const t = bad.join(', '); add('Öncesi', md && md.tone === 'warn' ? 0.7 : 0.45, t[0].toLocaleUpperCase('tr') + t.slice(1) + '. ' + (md && md.tone === 'warn' ? 'Nabzın beklenenden yüksek çıkmasında bunun payı olabilir.' : md ? 'Buna rağmen nabzın normal çıktı.' : 'Böyle günlerde aynı tempo daha ağır gelebilir.'), 'warn'); }
-      else add('Öncesi', 0.2, 'Koşuya dinlenmiş girdin: ' + [W0.sl != null ? num1(W0.sl) + ' saat uyku' : null, W0.rdev != null ? 'sabah nabzı normal' : null].filter(Boolean).join(', ') + '.');
+      else add('Öncesi', 0.2, 'Koşuya dinlenmiş girdin: ' + [W0.sl != null ? hm(W0.sl) + ' uyku' : null, W0.rdev != null ? 'sabah nabzı normal' : null].filter(Boolean).join(', ') + '.');
     }
     // 4) ayrışma
     if (dec && dec.steady) add('Ayrışma', 0.6, dec.pahr < 0.05 ? ['Aerobik ayrışma ' + pctS(dec.pahr) + ': ikinci yarıda nabız hıza sadık kaldı. Bu süre aerobik kapasiten içinde (Friel: < %5).', 'Nabız kayması ' + pctS(dec.pahr) + ', sınırın (%5) altında. Bu süre için aerobik temelin yeterli.'] : ['Aerobik ayrışma ' + pctS(dec.pahr) + ': ikinci yarıda aynı hız için nabzın kaydı (' + r0(dec.hr1) + ' → ' + r0(dec.hr2) + '). Bu süre şu an aerobik sınırının üstünde; uzun kolay koşular bunu düzeltir.', 'Nabız ikinci yarıda ' + pctS(dec.pahr) + ' kaydı (Friel sınırı %5). Bu süreyi daha kolay tempoda tekrarlamak dayanıklılığı geliştirir.'], dec.pahr < 0.05 ? 'good' : 'warn');
@@ -599,8 +600,8 @@
     const h = R.rhr, sl = R.sleep, RP = R.resp, PF = R.perf, N = R.night;
     if (h && h.trend === 1) T('Sabah nabzı', 0.72, 'warn', 0.8, 'Sabah nabzın bir haftadır normalinin ' + num1(h.d7) + ' atım üstünde (bu hafta ' + r0(h.r7) + ', normalde ' + r0(h.base) + ').', 'Tek gecelik yükselme önemsiz; birkaç gün sürünce genelde biriken yorgunluk, az uyku, sıcak, alkol ya da başlayan bir hastalık vardır (Buchheit 2014).', 'Bu hafta sert antrenmanı bir iki gün ertele, uykuya öncelik ver.');
     else if (h && h.trend === -1) T('Sabah nabzı', 0.4, 'good', 0.75, 'Sabah nabzın bu hafta normalinin ' + num1(-h.d7) + ' atım altında.', 'İyi toparlanıyorsun; aerobik gelişim de dinlenik nabzı zamanla düşürür.', null);
-    if (sl && sl.avg7 != null && sl.avg7 < 6.5) T('Uyku', 0.5 + Math.min(0.3, (6.5 - sl.avg7) * 0.3), 'warn', 0.7, 'Son ' + sl.n7 + ' gecede ortalama ' + num1(sl.avg7) + ' saat uyumuşsun.', 'Kısa uyku fark edilmeden birikiyor: iki hafta boyunca gecede 6 saat uyuyanlarda dikkat, iki gece hiç uyumamış kadar düştü ve kendileri bunu fark etmedi (Van Dongen 2003).', 'Bu hafta yatışı yarım saat öne çek; sert antrenmanı iyi uyuduğun gecenin ertesine koy.');
-    else if (sl && sl.avg7 >= 7.5) T('Uyku', 0.3, 'good', 0.7, 'Bu hafta uykun iyi: gecede ortalama ' + num1(sl.avg7) + ' saat.', 'Toparlanmanın en ucuz yolu bu.', null);
+    if (sl && sl.avg7 != null && sl.avg7 < 6.5) T('Uyku', 0.5 + Math.min(0.3, (6.5 - sl.avg7) * 0.3), 'warn', 0.7, 'Son ' + sl.n7 + ' gecede ortalama ' + hm(sl.avg7) + ' uyumuşsun.', 'Kısa uyku fark edilmeden birikiyor: iki hafta boyunca gecede 6 saat uyuyanlarda dikkat, iki gece hiç uyumamış kadar düştü ve kendileri bunu fark etmedi (Van Dongen 2003).', 'Bu hafta yatışı yarım saat öne çek; sert antrenmanı iyi uyuduğun gecenin ertesine koy.');
+    else if (sl && sl.avg7 >= 7.5) T('Uyku', 0.3, 'good', 0.7, 'Bu hafta uykun iyi: gecede ortalama ' + hm(sl.avg7) + '.', 'Toparlanmanın en ucuz yolu bu.', null);
     if (RP && RP.hard.n >= 5 && RP.hard.j[1].n >= 5) {
       const m1 = RP.hard.j[1], up = m1.m - m1.ci > 0, days = RP.rt - 1;
       T('Toparlanma süresi', 0.36, 'info', 0.75, up ? 'Senin verinde sert koşulardan sonra sabah nabzın ' + (RP.rt > 3 ? 'üç sabahtan uzun' : days === 1 ? 'yalnız ertesi sabah' : days + ' sabah') + ' yüksek kalıyor (ertesi sabah +' + num1(m1.m) + ' atım, ' + RP.hard.n + ' koşu).' : 'Sert koşulardan sonraki sabah bile nabzın normal çıkıyor (' + RP.hard.n + ' koşu).',
@@ -687,6 +688,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { recovery, wellness, lday, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hm, recovery, wellness, lday, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
