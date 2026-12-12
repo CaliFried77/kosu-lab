@@ -319,14 +319,14 @@ async function hcSync(ask) {
       hrv: hv.map(x => ({t: Date.parse(x.startDate), v: x.value})),
       sleep: sl.map(x => ({s: Date.parse(x.startDate), e: Date.parse(x.endDate), min: (Date.parse(x.endDate) - Date.parse(x.startDate)) / 6e4, deep: mins(x, 'deep'), rem: mins(x, 'rem'), awake: mins(x, 'awake')}))};
     LS.set('kl.hc', HC.d);
-    hcMsg('Health Connect: ' + HC.d.rhr.length + ' dinlenik nabız, ' + HC.d.hrv.length + ' HRV, ' + HC.d.sleep.length + ' uyku kaydı (son 60 gün).' + (!HC.d.rhr.length && !HC.d.hrv.length && !HC.d.sleep.length ? ' Veri yok: Health Sync\'te Huawei Health → Health Connect eşitlemesi açık mı?' : ''));
+    hcMsg('Health Connect: ' + HC.d.rhr.length + ' dinlenik nabız, ' + HC.d.hrv.length + ' HRV, ' + HC.d.sleep.length + ' uyku kaydı (son 60 gün).' + (!HC.d.rhr.length && !HC.d.hrv.length && !HC.d.sleep.length ? ' Veri yok: Health Sync\'te Huawei Health → Health Connect eşitlemesi açık mı?' : new Set(HC.d.rhr.map(x => COACH.dayStart(x.t))).size < 14 ? ' Az: Health Sync yalnız bağlandığın günden sonrasını aktarır; eski günler için Health Sync menüsündeki geçmiş veri eşitlemesini çalıştır. Normal değerlerin 7 günlük veriden sonra hesaplanır.' : ''));
     recompute();
   } catch (e) { hcMsg('Health Connect okunamadı: ' + (e.message || e)); }
   finally { HC.busy = false; }
 }
 function renderRec() {
   const box = $('rec'); if (!box) return; const R = REC;
-  box.hidden = !R; if (!R) return;
+  box.hidden = !R; if ($('sRest')) $('sRest').placeholder = R && R.rest ? 'saatten ' + R.rest : '60'; if (!R) return;
   const sgn1 = x => (x > 0 ? '+' : '') + num(x), tile = (v, lab, sub, cls) => '<div><div class="n' + (cls ? ' ' + cls : '') + '">' + v + '</div><span>' + lab + '</span><span class="rs">' + esc(sub) + '</span></div>';
   const t = [];
   if (R.sleep) t.push(tile(num(R.sleep.h, 1) + '<small>sa</small>', 'Uyku', R.sleep.deep || R.sleep.rem ? 'derin ' + Math.round(R.sleep.deep) + ' dk · REM ' + Math.round(R.sleep.rem) + ' dk' : 'son gece', R.sleep.h < 6 ? 'warn' : ''));
@@ -343,7 +343,7 @@ function renderAntrenor() {
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = bestSlot(), last = st.runs[0];
   renderRec();
-  $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span><span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(best.s.day + ' ' + best.s.lab) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
+  $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--heat)"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'zayıf' : 'iyi') + '</span>' : '') + '<span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(best.s.day + ' ' + best.s.lab) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3><p class="lead">' + esc(pp[0]) + '</p>' + (pp.length > 2 ? '<p class="lead">' + esc(pp[2]) + '</p>' + more('Başka neler var?', '<p>' + esc(pp[1]) + '</p>') : pp[1] ? '<p class="lead">' + esc(pp[1]) + '</p>' : '');
   if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
   gauge(A.L.tsb);
