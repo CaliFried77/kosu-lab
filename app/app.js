@@ -327,7 +327,7 @@ async function hcSync(ask) {
   if (!NATIVE || HC.busy || !ICU.key) { if (ask) hcMsg('API anahtarını gir.'); return; } HC.busy = true;
   try {
     const ymd = t => new Date(t).toLocaleDateString('sv-SE'), id = (ICU.id || '0').replace(/^i/i, '') === '0' ? '0' : 'i' + String(ICU.id).replace(/^i/i, '');
-    const full = ask || !HC.d || !HC.d.full || Date.now() - HC.d.full > DAY, from = Date.now() - (full ? 365 : 14) * DAY;
+    const full = ask || !HC.d || !HC.d.full || HC.d.v < 3 || Date.now() - HC.d.full > DAY, from = Date.now() - (full ? 365 : 14) * DAY;
     const r = await fetch('https://intervals.icu/api/v1/athlete/' + id + '/wellness?oldest=' + ymd(from) + '&newest=' + ymd(Date.now()), {headers: {Authorization: 'Basic ' + btoa('API_KEY:' + ICU.key), Accept: 'application/json'}});
     if (r.status === 401 || r.status === 403) { hcMsg('Intervals.icu anahtarı kabul etmedi; Developer Settings\'teki API key\'i ve sporcu kimliğini kontrol et.'); return; }
     if (!r.ok) { hcMsg('Intervals.icu yanıt vermedi (' + r.status + ').'); return; }
@@ -337,7 +337,7 @@ async function hcSync(ask) {
     for (const x of rows) if (x && /^\d{4}-\d\d-\d\d$/.test(x.id)) { const o = keep(x); if (Object.keys(o).length > 1) m.set(o.d, o); else m.delete(o.d); }
     const inv = full ? {} : HC.d.inv || {};
     if (full) for (const x of rows) for (const k in x) if (k !== 'id' && k !== 'updated' && has(x[k])) inv[k] = (inv[k] || 0) + 1;
-    HC.d = {v: 2, at: Date.now(), full: full ? Date.now() : HC.d.full, inv, n: full ? rows.length : HC.d.n, days: [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1)};
+    HC.d = {v: 3, at: Date.now(), full: full ? Date.now() : HC.d.full, inv, n: full ? rows.length : HC.d.n, days: [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1)};
     LS.set('kl.icu.w', HC.d);
     hcMsg(hcText());
     recompute();
@@ -430,6 +430,23 @@ function renderRec() {
   }
   const today = R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Sabah nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
   box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3><div class="zone"><span>Durum</span><b class="' + lv[1] + '">' + lv[0] + '</b></div>' + (R.flags.length ? '<p class="sub rsub">Zayıf: ' + esc(R.flags.join(', ')) + '</p>' : R.good.length ? '<p class="sub rsub">' + esc(R.good.join(', ')) + '</p>' : '') + rows + strip + '<p class="verdict">' + esc(today) + '</p>';
+}
+// Analiz > Kilo: tartının ölçümleri (Huawei → Intervals.icu), 1/3/6/12 ay önceki en yakın ölçümle fark
+function kgTrend(days, now = Date.now()) {
+  const pts = (days || []).filter(x => x.kg > 30 && x.kg < 200).map(x => ({x: new Date(x.d + 'T12:00').getTime(), y: x.kg})).filter(p => p.x > now - 366 * DAY);
+  if (!pts.length) return null; const last = pts[pts.length - 1];
+  const at = m => { const t = last.x - m * 30.44 * DAY; let b = null; for (const p of pts) if (Math.abs(p.x - t) <= 20 * DAY && (!b || Math.abs(p.x - t) < Math.abs(b.x - t))) b = p; return b; };
+  return {pts, last, rows: [1, 3, 6, 12].map(m => ({m, p: at(m)})).filter(r => r.p && r.p !== last)};
+}
+function renderKg() {
+  const box = $('kgCard'), K = kgTrend(HC.d && HC.d.days); if (!box) return; box.hidden = !K; if (!K) return;
+  const sg = x => { const q = Math.round(x * 10) / 10; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), 1); }, dt = t => new Date(t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'});
+  chart('chKg', K.pts, {dots: true, smooth: K.pts.length > 5, yf: v => num(v, 1), vf: v => num(v, 1)});
+  const r = K.rows.find(x => x.m === 6) || K.rows[K.rows.length - 1], d = r ? K.last.y - r.p.y : 0, per = r ? (r.m === 12 ? 'Son bir yılda' : 'Son ' + r.m + ' ayda') : '';
+  $('kgTxt').innerHTML = '<p class="verdict">' + esc(!r ? 'Karşılaştırmak için daha eski ölçüm yok.' : Math.abs(d) < 0.5 ? per + ' kilon sabit: ' + num(K.last.y, 1) + ' kg.' : per + ' ' + num(Math.abs(d), 1) + ' kg ' + (d < 0 ? 'verdin' : 'aldın') + '. Şimdi ' + num(K.last.y, 1) + ' kg.') + '</p>' +
+    (K.rows.length ? '<div class="scroll"><table class="nums"><tr><th>Ne zaman</th><th class="r">Kilo</th><th class="r">Fark</th></tr><tr><td>Son ölçüm (' + esc(dt(K.last.x)) + ')</td><td class="r">' + num(K.last.y, 1) + '</td><td class="r">–</td></tr>' +
+      K.rows.map(x => '<tr><td>' + (x.m === 12 ? '1 yıl' : x.m + ' ay') + ' önce</td><td class="r">' + num(x.p.y, 1) + '</td><td class="r">' + sg(K.last.y - x.p.y) + '</td></tr>').join('') + '</table></div>' : '') +
+    '<p class="sub">' + K.pts.length + ' ölçüm. Her satır o tarihe en yakın tartı ölçümüyle karşılaştırılır.</p>';
 }
 // Analiz > Toparlanma: sabah nabzı eğilimi, koşudan sonraki sabahlar, uyku, uyku/sabah nabzı → koşu nabzı
 function renderWell() {
@@ -699,7 +716,7 @@ function renderAnaliz() {
   const wk = [], w0 = new Date(); w0.setHours(0, 0, 0, 0); w0.setDate(w0.getDate() - (w0.getDay() + 6) % 7);
   for (let i = 15; i >= 0; i--) { const s = w0.getTime() - i * 7 * DAY; wk.push({x: s, y: st.runs.filter(r => r.t >= s && r.t < s + 7 * DAY).reduce((t, r) => t + r.dist / 1000, 0)}); }
   chart('chWeek', wk, {type: 'bar', y0: 0, xf: t => dshort(t) + '–' + dshort(t + 6 * DAY), vf: v => num(v, 1), unit: 'km'});
-  renderWell(); renderInv();
+  renderWell(); renderInv(); renderKg();
   // bölgeler
   const hz = RM.hrZones(A.lthr), h0 = Math.round(0.75 * A.lthr), h1 = Math.max(A.hrmax, hz[6].lo + 8), hp = x => (Math.min(h1, Math.max(h0, x)) - h0) / (h1 - h0) * 100;
   $('zHr').innerHTML = zoneRows(hz.map((z, i, a) => ({name: z.name, t: i === 0 ? '< ' + a[1].lo : i === a.length - 1 ? z.lo + '+' : z.lo + '–' + z.hi, a: hp(i ? z.lo : h0), b: hp(i === a.length - 1 ? h1 : z.hi + 1)}))) + '<p class="mute">atım/dk, eşik nabzı ' + Math.round(A.lthr) + ', maks. ' + Math.round(A.hrmax) + '</p>';
