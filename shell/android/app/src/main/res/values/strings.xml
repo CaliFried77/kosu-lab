@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Finiş</string>
-    <string name="title_activity_main">Finiş</string>
-    <string name="widget_label">Finiş madalyası</string>
+    <string name="app_name">K.A.U</string>
+    <string name="title_activity_main">K.A.U</string>
+    <string name="widget_label">K.A.U madalyası</string>
     <string name="widget_desc">Madalyanın ortasında güncel genel puanın</string>
     <string name="package_name">com.kerem.kosulab</string>
     <string name="custom_url_scheme">com.kerem.kosulab</string>

@@ -1,10 +1,10 @@
-# Finiş (eski adıyla Koşu Lab)
+# K.A.U · Koşu analiz uygulaması (eski adıyla Koşu Lab)
 
 Strava verinden çalışan, kişisel bir koşu antrenörü. Android uygulaması, Türkçe.
 
 ![Karakter: dayanıklılık, dengeli ve güç tipi koşucu](docs/karakter.png)
 
-Finiş bütün koşularını okur ve sana özel bir model kurar. Genel formüller yerine senin nabız–hız ilişkini, eşiğini ve dayanıklılığını kendi verinden hesaplar. Bunları bir oyun karakteri kartı gibi gösterir. Yapay zekâ kullanmaz: antrenör notları kurallardan ve senin sayılarından üretilir.
+K.A.U bütün koşularını okur ve sana özel bir model kurar. Genel formüller yerine senin nabız–hız ilişkini, eşiğini ve dayanıklılığını kendi verinden hesaplar. Bunları bir oyun karakteri kartı gibi gösterir. Yapay zekâ kullanmaz: antrenör notları kurallardan ve senin sayılarından üretilir.
 
 ## Neler var?
 

@@ -375,7 +375,7 @@ function medalSync() {
 async function medalState() {
   const OVR = ovrP(), el = $('medalSt'); if (!OVR || !el) return;
   $('medalBox').hidden = false;
-  try { const r = await OVR.status(); el.textContent = r.placed ? 'Ana ekranda ' + r.placed + ' madalya var; genel puan değişince sayı kendiliğinden güncellenir.' : r.canPin ? 'Ana ekranda henüz yok.' : 'Ana ekranı basılı tut › Bileşenler › Finiş madalyası.'; $('medalGo').hidden = !!r.placed || !r.canPin; } catch (e) { el.textContent = ''; }
+  try { const r = await OVR.status(); el.textContent = r.placed ? 'Ana ekranda ' + r.placed + ' madalya var; genel puan değişince sayı kendiliğinden güncellenir.' : r.canPin ? 'Ana ekranda henüz yok.' : 'Ana ekranı basılı tut › Bileşenler › K.A.U madalyası.'; $('medalGo').hidden = !!r.placed || !r.canPin; } catch (e) { el.textContent = ''; }
 }
 if ($('medalGo')) { $('medalGo').addEventListener('click', async () => { try { await ovrP().pin(); } catch (e) {} setTimeout(medalState, 4000); }); medalState(); }
 function renderRec() {
