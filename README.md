@@ -21,7 +21,7 @@ Her sayının yanındaki (?) işareti, o sayının nasıl hesaplandığını ve 
 
 ## Kurulum
 
-1. [**kosu-lab.apk** dosyasını indir](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk) (sürüm 1.7) ve telefonda aç. Android "bilinmeyen kaynaklardan yükleme" izni isteyebilir.
+1. [**kosu-lab.apk** dosyasını indir](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk) (sürüm 1.8) ve telefonda aç. Android "bilinmeyen kaynaklardan yükleme" izni isteyebilir.
 2. Strava'ya bağlanmak için kendi (ücretsiz) Strava API uygulamanı oluştur. Bir kez yapılır:
    - [strava.com/settings/api](https://www.strava.com/settings/api) sayfasında bir uygulama oluştur. Ad ve web sitesi alanlarına istediğini yazabilirsin.
    - **Authorization Callback Domain** alanına `localhost` yaz.
