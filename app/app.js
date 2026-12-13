@@ -86,7 +86,7 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 
 /* ---------- açıklamalar: her değerin yanındaki (?) düğmesi alttan bir sayfa açar ---------- */
 const GLOSS = {
-  rec: ['Toparlanma', 'Huawei saatinin gece ölçtüğü değerler (Huawei Health → Intervals.icu, Huawei\'nin resmi bağlantısı). Sabah nabzı normalinden (son 60 gün, son hafta hariç) tek günde 5 atım ya da günlük oynamanın 1,5 katı kadar yüksekse, ya da 7 günlük ortalaması normal bandın üstündeyse; uyku son gece ya da son 7 gece ortalamasında 6 saatin altındaysa; HRV gelirse kendi normalinin 1 standart sapma altındaysa gösterge zayıf sayılır. İki gösterge birden zayıfsa günün kalite ya da uzun koşusu kolaya çevrilir. Ayrıca kendi verinden çıkan toparlanma süren (Analiz > Koşudan sonra) dolmadan sert antrenman önerilmez. Dinlenik nabız TRIMP hesabında da kullanılır.', 'zayıf gösterge sayısı ≥ 2 → kolay gün'],
+  rec: ['Toparlanma', 'Huawei saatinin ölçtüğü değerler (Huawei Health → Intervals.icu, Huawei\'nin resmi bağlantısı). Sabah nabzı, saatin o gün için bulduğu dinlenik nabızdır: saat gün boyu hareketsiz anlarda ölçer, değer gece yarısı sıfırlanır ve gün içinde değişir. Bu yüzden hesaplarda gün bitmiş en son değer kullanılır; bugünün o ana kadarki değeri yalnız bilgi olarak gösterilir. Sabah nabzı normalinden (son 60 gün, son hafta hariç) tek günde 5 atım ya da günlük oynamanın 1,5 katı kadar yüksekse, ya da 7 günlük ortalaması normal bandın üstündeyse; uyku son gece ya da son 7 gece ortalamasında 6 saatin altındaysa; HRV gelirse kendi normalinin 1 standart sapma altındaysa gösterge zayıf sayılır. İki gösterge birden zayıfsa günün kalite ya da uzun koşusu kolaya çevrilir. Ayrıca kendi verinden çıkan toparlanma süren (Analiz > Koşudan sonra) dolmadan sert antrenman önerilmez. Dinlenik nabız TRIMP hesabında da kullanılır.', 'zayıf gösterge sayısı ≥ 2 → kolay gün'],
   w_rhr: ['Sabah nabzı', 'Saatin gece ölçtüğü en düşük dinlenme nabzı. Normal = son 60 günün ortalaması (son hafta hariç, Plews 2012\'nin HRV için önerdiği gibi). Günden güne 3–5 atım oynaması normaldir (Buchheit 2014), bu yüzden tek sabah yerine 7 günlük ortalamaya bakılır. Bant: normal ± 0,75 standart sapma (en az 2 atım); 7 günlük ortalamanın standart hatasının yaklaşık iki katı.', 'eğilim uyarısı: 7 gün ort. − normal ≥ max(2; 0,75·SD)'],
   w_resp: ['Koşudan sonra', 'Kendi verinden kişisel toparlanma süren. Her koşudan sonraki sabahlarda dinlenik nabzın, o koşudan önceki 4 haftanın medyanından ne kadar saptığı ortalandı. Koşular yüke (TRIMP) göre ikiye bölündü. Renkli hücreler, %95 güven aralığı sıfırın üstünde kalan, yani nabzın o sabah gerçekten yüksek olduğu günlerdir. Sert antrenmandan sonra kalbi yavaşlatan sinir sistemi 24–48 saatte toparlanır (Stanley 2013).', 'sapma = sabah nabzı − önceki 28 günün medyanı'],
   w_sleep: ['Uyku', 'Huawei\'nin ölçtüğü uyku süresi (Intervals.icu üzerinden). Yetişkinler için önerilen en az 7 saat (Watson 2015, AASM/SRS uzlaşısı). Bir deneyde iki hafta boyunca gecede 6 saat uyuyanların dikkati, iki gece hiç uyumayanlar kadar bozuldu (Van Dongen 2003); 8 saatten az uyuyan genç sporcularda sakatlık 1,7 kat sık görüldü (Milewski 2014). Bilek saatleri uyku süresini laboratuvar ölçümüne göre birkaç on dakika farklı ölçebilir; bu yüzden tek gecenin değerinden çok gidişata güvenilir.', '7 saatin altında kalan = Σ max(0; 7 − uyku), son 7 gece'],
@@ -319,9 +319,9 @@ function nextCls(P) {
 const HC = {d: LS.get('kl.icu.w', null), busy: false}; let REC = null;
 const ICU = LS.get('kl.icu', {});
 localStorage.removeItem('kl.icu.d'); // 2026.1212.2320 biçimi
-const ICU_KEEP = {restingHR: 'rhr', hrv: 'hrv', sleepSecs: 'sl', sleepScore: 'ss', avgSleepingHR: 'shr'};
-const ICU_NAME = {restingHR: 'Dinlenik nabız', hrv: 'HRV (RMSSD)', sleepSecs: 'Uyku süresi', sleepScore: 'Uyku puanı', avgSleepingHR: 'Uykuda ortalama nabız', hrvSDNN: 'HRV (SDNN)', sleepQuality: 'Uyku kalitesi (elle)', steps: 'Adım', weight: 'Kilo', bodyFat: 'Yağ oranı', systolic: 'Tansiyon (büyük)', diastolic: 'Tansiyon (küçük)', vo2max: 'VO2max (saatin)', spO2: 'SpO2', respiration: 'Solunum', readiness: 'Hazırlık puanı', menstrualPhase: 'Döngü', menstrualPhasePredicted: 'Döngü (tahmin)', kcalConsumed: 'Alınan kalori', ctl: 'Intervals fitness (CTL)', atl: 'Intervals yorgunluk (ATL)', rampRate: 'Intervals artış hızı', ctlLoad: 'Intervals yük', atlLoad: 'Intervals yük', sportInfo: 'Intervals spor özeti', soreness: 'Kas ağrısı (elle)', fatigue: 'Yorgunluk (elle)', stress: 'Stres', mood: 'Ruh hali', motivation: 'Motivasyon', injury: 'Sakatlık (elle)', hydration: 'Sıvı', lactate: 'Laktat', abdomen: 'Bel çevresi', baevskySI: 'Baevsky stres indeksi', bloodGlucose: 'Kan şekeri', hydrationVolume: 'Sıvı miktarı', comments: 'Not'};
-const ICU_WHY = {steps: 'koşu dışı hareket, gerekmiyor', weight: 'hesaplarda kullanılmıyor', bodyFat: 'gerekmiyor', vo2max: 'VO2max koşularından hesaplanıyor', ctl: 'yük Strava koşularından', atl: 'yük Strava koşularından', rampRate: 'yük Strava koşularından', ctlLoad: 'yük Strava koşularından', atlLoad: 'yük Strava koşularından', sportInfo: 'koşular Strava\'dan', hrvSDNN: 'RMSSD yeterli', systolic: 'gerekmiyor', diastolic: 'gerekmiyor'};
+const ICU_KEEP = {restingHR: 'rhr', hrv: 'hrv', sleepSecs: 'sl', sleepScore: 'ss', avgSleepingHR: 'shr', weight: 'kg'};
+const ICU_NAME = {restingHR: 'Dinlenik nabız', hrv: 'HRV (RMSSD)', sleepSecs: 'Uyku süresi', sleepScore: 'Uyku puanı', avgSleepingHR: 'Uykuda ortalama nabız', hrvSDNN: 'HRV (SDNN)', sleepQuality: 'Uyku kalitesi (1 iyi, 4 kötü)', tempWeight: 'Kilo önceki günden mi', tempRestingHR: 'Dinlenik nabız önceki günden mi', steps: 'Adım', weight: 'Kilo', bodyFat: 'Yağ oranı', systolic: 'Tansiyon (büyük)', diastolic: 'Tansiyon (küçük)', vo2max: 'VO2max (saatin)', spO2: 'SpO2', respiration: 'Solunum', readiness: 'Hazırlık puanı', menstrualPhase: 'Döngü', menstrualPhasePredicted: 'Döngü (tahmin)', kcalConsumed: 'Alınan kalori', ctl: 'Intervals kondisyonu (CTL)', atl: 'Intervals yorgunluk (ATL)', rampRate: 'Intervals artış hızı', ctlLoad: 'Intervals yük', atlLoad: 'Intervals yük', sportInfo: 'Intervals spor özeti', soreness: 'Kas ağrısı (elle)', fatigue: 'Yorgunluk (elle)', stress: 'Stres', mood: 'Ruh hali', motivation: 'Motivasyon', injury: 'Sakatlık (elle)', hydration: 'Sıvı', lactate: 'Laktat', abdomen: 'Bel çevresi', baevskySI: 'Baevsky stres indeksi', bloodGlucose: 'Kan şekeri', hydrationVolume: 'Sıvı miktarı', comments: 'Not'};
+const ICU_WHY = {steps: 'koşu dışı hareket, gerekmiyor', sleepQuality: 'uyku puanının kaba özeti', tempWeight: 'Intervals.icu işareti, ölçüm değil', tempRestingHR: 'Intervals.icu işareti, ölçüm değil', bodyFat: 'gerekmiyor', vo2max: 'VO2max koşularından hesaplanıyor', ctl: 'yük Strava koşularından', atl: 'yük Strava koşularından', rampRate: 'yük Strava koşularından', ctlLoad: 'yük Strava koşularından', atlLoad: 'yük Strava koşularından', sportInfo: 'koşular Strava\'dan', hrvSDNN: 'RMSSD yeterli', systolic: 'gerekmiyor', diastolic: 'gerekmiyor'};
 function hcMsg(t) { if ($('hcState')) $('hcState').textContent = t; }
 async function hcSync(ask) {
   if (!NATIVE || HC.busy || !ICU.key) { if (ask) hcMsg('API anahtarını gir.'); return; } HC.busy = true;
@@ -331,8 +331,8 @@ async function hcSync(ask) {
     const r = await fetch('https://intervals.icu/api/v1/athlete/' + id + '/wellness?oldest=' + ymd(from) + '&newest=' + ymd(Date.now()), {headers: {Authorization: 'Basic ' + btoa('API_KEY:' + ICU.key), Accept: 'application/json'}});
     if (r.status === 401 || r.status === 403) { hcMsg('Intervals.icu anahtarı kabul etmedi; Developer Settings\'teki API key\'i ve sporcu kimliğini kontrol et.'); return; }
     if (!r.ok) { hcMsg('Intervals.icu yanıt vermedi (' + r.status + ').'); return; }
-    const rows = (await r.json()) || [], has = v => v != null && v !== 0 && v !== '' && !(Array.isArray(v) && !v.length);
-    const keep = x => { const o = {d: x.id}; for (const k in ICU_KEEP) if (typeof x[k] === 'number' && x[k] > 0) o[ICU_KEEP[k]] = k === 'sleepSecs' ? Math.round(x[k] / 36) / 100 : x[k]; return o; }; // sl: saat
+    const rows = (await r.json()) || [], has = v => v != null && v !== 0 && v !== false && v !== '' && !(Array.isArray(v) && !v.length);
+    const keep = x => { const o = {d: x.id}; for (const k in ICU_KEEP) if (typeof x[k] === 'number' && x[k] > 0 && !(k === 'weight' && x.tempWeight)) o[ICU_KEEP[k]] = k === 'sleepSecs' ? Math.round(x[k] / 36) / 100 : x[k]; return o; }; // sl: saat
     const m = new Map(full ? [] : (HC.d.days || []).map(x => [x.d, x]));
     for (const x of rows) if (x && /^\d{4}-\d\d-\d\d$/.test(x.id)) { const o = keep(x); if (Object.keys(o).length > 1) m.set(o.d, o); else m.delete(o.d); }
     const inv = full ? {} : HC.d.inv || {};
@@ -347,7 +347,7 @@ async function hcSync(ask) {
 function hcText() {
   const D = HC.d; if (!D || !D.days) return '';
   const c = k => D.days.filter(x => x[k] != null).length;
-  return D.days.length ? 'Intervals.icu: ' + c('rhr') + ' gün dinlenik nabız, ' + c('sl') + ' gece uyku' + (c('hrv') ? ', ' + c('hrv') + ' gün HRV' : '') + ' (ilk kayıt ' + new Date(D.days[0].d + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}) + ').' : 'Veri yok: Huawei Health\'te Intervals.icu bağlantısı açık mı? İlk aktarım birkaç dakika sürebilir.';
+  return D.days.length ? 'Intervals.icu: ' + c('rhr') + ' gün dinlenik nabız, ' + c('sl') + ' gece uyku' + (c('hrv') ? ', ' + c('hrv') + ' gün HRV' : '') + (c('kg') ? ', ' + c('kg') + ' gün kilo' : '') + ' (ilk kayıt ' + new Date(D.days[0].d + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}) + ').' : 'Veri yok: Huawei Health\'te Intervals.icu bağlantısı açık mı? İlk aktarım birkaç dakika sürebilir.';
 }
 // Saatin kaydı hangi güne ait: bugün / dün / tarih (Huawei bugünün kaydını göndermediyse son kayıt dünündür)
 function recDay(t) { const d = COACH.lday(Date.now()) - COACH.lday(t); return d <= 0 ? 'bugün' : d === 1 ? 'dün' : new Date(t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}); }
@@ -361,7 +361,7 @@ async function icuRaw() {
     const rows = ((await r.json()) || []).filter(x => x && x.id).sort((a, b) => a.id < b.id ? 1 : -1);
     const has = v => v != null && v !== '' && !(Array.isArray(v) && !v.length);
     const ks = [...new Set(rows.flatMap(x => Object.keys(x).filter(k => k !== 'id' && has(x[k]))))].sort((a, b) => (b in ICU_KEEP) - (a in ICU_KEEP) || (k => k === 'updated')(a) - (k => k === 'updated')(b) || String(ICU_NAME[a] || a).localeCompare(String(ICU_NAME[b] || b), 'tr'));
-    const fmt = (k, v) => !has(v) ? '–' : k === 'sleepSecs' ? COACH.hm(v / 3600) : k === 'updated' ? new Date(v).toLocaleString('tr-TR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : typeof v === 'number' ? num(v, Number.isInteger(v) ? 0 : 1) : typeof v === 'object' ? 'var' : esc(String(v));
+    const fmt = (k, v) => !has(v) ? '–' : k === 'sleepSecs' ? COACH.hm(v / 3600) : k === 'updated' ? new Date(v).toLocaleString('tr-TR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : typeof v === 'number' ? num(v, Number.isInteger(v) ? 0 : 1) : typeof v === 'boolean' ? (v ? 'evet' : 'hayır') : typeof v === 'object' ? 'var' : esc(String(v));
     const head = rows.map(x => '<th class="r">' + esc(new Date(x.id + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'short'})) + '</th>').join('');
     box.innerHTML = '<p class="sub">Intervals.icu\'nun son 7 günde gönderdiği her alan, olduğu gibi. Bu tablo saklanmıyor. "Güncellendi" satırı, Huawei\'nin o günün kaydını en son ne zaman gönderdiğini gösterir.</p><div class="scroll"><table><tr><th>Alan</th>' + head + '</tr>' +
       ks.map(k => '<tr><td>' + esc(k === 'updated' ? 'Güncellendi' : ICU_NAME[k] || k) + '</td>' + rows.map(x => '<td class="r">' + fmt(k, x[k]) + '</td>').join('') + '</tr>').join('') + '</table></div>' +
@@ -372,7 +372,7 @@ async function icuRaw() {
 function renderInv() {
   const box = $('icuInv'), D = HC.d; if (!box) return; box.hidden = !(D && D.inv); if (box.hidden) return;
   const ks = Object.keys(D.inv).sort((a, b) => (b in ICU_KEEP) - (a in ICU_KEEP) || D.inv[b] - D.inv[a]), last = D.days[D.days.length - 1];
-  const lastTxt = last ? new Date(last.d + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ': ' + [last.sl != null ? 'uyku ' + Math.floor(last.sl) + ' sa ' + Math.round(last.sl % 1 * 60) + ' dk' : null, last.ss != null ? 'uyku puanı ' + last.ss : null, last.rhr != null ? 'dinlenik nabız ' + last.rhr : null].filter(Boolean).join(', ') : '–';
+  const lastTxt = last ? new Date(last.d + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ': ' + [last.sl != null ? 'uyku ' + Math.floor(last.sl) + ' sa ' + Math.round(last.sl % 1 * 60) + ' dk' : null, last.ss != null ? 'uyku puanı ' + last.ss : null, last.rhr != null ? 'dinlenik nabız ' + last.rhr + (last.d === new Date().toLocaleDateString('sv-SE') ? ' (gün bitmedi, değişebilir)' : '') : null].filter(Boolean).join(', ') : '–';
   box.innerHTML = more('Gelen veri', '<p class="sub">Son bir yılın ' + D.n + ' günlük kaydında dolu alanlar. Yalnız işaretli olanlar saklanıyor; gerisi okununca atılıyor.</p><div class="scroll"><table><tr><th>Alan</th><th class="r">Gün</th><th>Durum</th></tr>' +
     ks.map(k => '<tr><td>' + esc(ICU_NAME[k] || k) + '</td><td class="r">' + D.inv[k] + '</td><td class="' + (k in ICU_KEEP ? 'ok">✓ kullanılıyor' : 'mute">' + esc(ICU_WHY[k] || 'alınmıyor')) + '</td></tr>').join('') + '</table></div>' +
     '<p class="sub">Son kayıt ' + esc(lastTxt) + '. Huawei Health\'teki değerle aynı mı, bir bak.</p>') +
@@ -401,7 +401,7 @@ async function medalState() {
 if ($('medalGo')) { $('medalGo').addEventListener('click', async () => { try { await ovrP().pin(); } catch (e) {} setTimeout(medalState, 4000); }); medalState(); }
 function renderRec() {
   const box = $('rec'); if (!box) return; const R = REC;
-  box.hidden = !R; if ($('sRest')) $('sRest').placeholder = R && R.rest ? 'saatten ' + R.rest : '60'; if (!R) return;
+  box.hidden = !R; if ($('sRest')) $('sRest').placeholder = R && R.rest ? 'saatten ' + R.rest : '60'; if ($('sKg')) $('sKg').placeholder = icuKg() ? 'tartıdan ' + num(icuKg(), 1) : ''; if (!R) return;
   const hm = COACH.hm, sl = R.sleep, h = R.rhr, RP = R.resp, row = (lab, val, cls, sub) => '<div class="zone"><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b></div>' + (sub ? '<p class="sub rsub">' + sub + '</p>' : '');
   const sFlag = sl && (sl.h < 6 || sl.avg7 < 6), hFlag = h && h.base != null && ((h.fresh && h.d >= h.thr1) || h.trend === 1);
   const lv = R.level >= 2 ? ['Eksik', 'warn'] : R.level ? ['Orta', 'warn'] : ['İyi', 'ok'];
@@ -409,7 +409,7 @@ function renderRec() {
   if (sl && (sl.h != null || sl.avg7 != null)) rows += row('Dün gece uyku', sl.h != null ? hm(sl.h) : '–', sl.h < 6 ? 'warn' : '', [sl.score ? 'uyku puanı ' + Math.round(sl.score) : null, sl.avg7 != null ? 'son 7 gece ortalaman ' + hm(sl.avg7) + (sl.avg60 != null ? ' (normalde ' + hm(sl.avg60) + ')' : '') : null, sl.debt7 >= 0.5 ? 'uyku borcu ' + hm(sl.debt7) : null].filter(Boolean).join(' · '));
   if (h) {
     const dd = h.d == null ? null : Math.round(h.d * 10) / 10, rel = dd == null ? 'normal için en az 10 sabah gerekiyor' : 'normalin ' + Math.round(h.base) + ', ' + recDay(h.t) + (Math.abs(dd) < 1 ? ' normalinde' : ' ' + num(Math.abs(dd), 1) + ' atım ' + (dd > 0 ? 'yüksek' : 'düşük'));
-    rows += row('Sabah nabzı', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' · bu hafta ' + (h.trend === 1 ? 'ortalama ' + num(h.d7, 1) + ' atım yüksek' : h.trend === -1 ? 'normalin altında' : 'normal aralıkta') : '') + (h.fresh ? '' : ' · ölçüm dünden eski'));
+    rows += row('Sabah nabzı', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' · bu hafta ' + (h.trend === 1 ? 'ortalama ' + num(h.d7, 1) + ' atım yüksek' : h.trend === -1 ? 'normalin altında' : 'normal aralıkta') : '') + (h.fresh ? '' : ' · ölçüm dünden eski') + (h.prov != null ? ' · bugün şu ana kadar ' + Math.round(h.prov) + ', gün bitince kesinleşir' : ''));
   }
   if (R.hrv) rows += row('HRV', Math.round(R.hrv.now) + ' ms', R.hrv.z <= -1 ? 'warn' : '', R.hrv.base ? 'normalde ' + Math.round(R.hrv.base) + ' ms' : 'normal için veri az');
   if (RP && A && A.byDay) {
@@ -422,11 +422,11 @@ function renderRec() {
   if (S7.size || H7.size) {
     const W = 320, cw = W / 7, Y = v => 56 - Math.min(10, v) / 10 * 50;
     for (let i = 0; i < 7; i++) {
-      const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), r = H7.get(k), t = new Date(new Date(Date.now() - (6 - i) * DAY).setHours(12));
+      const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(new Date(Date.now() - (6 - i) * DAY).setHours(12));
       if (v != null) strip += '<rect x="' + (x - 9) + '" y="' + Y(v) + '" width="18" height="' + (58 - Y(v)) + '" rx="2" fill="' + (v < 6 ? 'var(--acc)' : 'var(--blue)') + '"/><text x="' + x + '" y="70" text-anchor="middle" class="sv">' + Math.floor(v) + ':' + String(Math.round(v % 1 * 60) % 60).padStart(2, '0') + '</text>';
-      strip += '<text x="' + x + '" y="85" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="108" text-anchor="middle" class="rv' + (r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '">' + (r != null ? r : '–') + '</text>';
+      strip += '<text x="' + x + '" y="85" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="108" text-anchor="middle" class="rv' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
     }
-    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' 112"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk ve üstündeki saat uyku süresi (kesikli çizgi 7 saat), alttaki sayı sabah nabzı</p>';
+    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' 112"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk ve üstündeki saat uyku süresi (kesikli çizgi 7 saat), alttaki sayı sabah nabzı' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '</p>';
   }
   const today = R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Sabah nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
   box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3><div class="zone"><span>Durum</span><b class="' + lv[1] + '">' + lv[0] + '</b></div>' + (R.flags.length ? '<p class="sub rsub">Zayıf: ' + esc(R.flags.join(', ')) + '</p>' : R.good.length ? '<p class="sub rsub">' + esc(R.good.join(', ')) + '</p>' : '') + rows + strip + '<p class="verdict">' + esc(today) + '</p>';
@@ -993,7 +993,9 @@ function bestSlot() {
   const pts = decoded(rt.id), ev = slotEval(pts, {pace: typePace(wType), mass: kgOf(), z0: 0.1}), c = chooseSlot(ev);
   return c.pick < 0 ? null : {s: WX.slots[c.pick], d: ev[c.pick].d, rev: ev[c.pick].best === 'rev'};
 }
-const kgOf = () => +S.kg || (st.profile && st.profile.weight) || 70;
+// kilo: elle girilen, yoksa tartının (Huawei → Intervals.icu) son ölçümü, yoksa Strava profili
+const icuKg = () => { const d = HC.d && HC.d.days; if (d) for (let i = d.length - 1; i >= 0; i--) if (d[i].kg > 30 && d[i].kg < 200) return d[i].kg; return null; };
+const kgOf = () => +S.kg || icuKg() || (st.profile && st.profile.weight) || 70;
 const sgn = x => (x >= 0 ? '+' : '−') + fmtT(Math.abs(x));
 const hourLab = s => s.day + ' ' + s.lab;
 
@@ -1028,7 +1030,7 @@ function renderRoute() {
   const basis = more('Neye göre hesaplandı?', '<dl class="basis">' +
     '<dt>Rota</dt><dd>' + num(rt.dist / 1000, 2) + ' km, ' + rt.n + ' kez koştuğun güzergâh' + (dir === 'rev' ? ' (ters yönde)' : '') + '. Çizgi en son koşundan: ' + esc(new Date(rt.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'})) + (ref && ref.name ? ', "' + esc(ref.name) + '"' : '') + '.</dd>' +
     '<dt>Tempo</dt><dd><b>' + F(pace) + '/km</b>. ' + esc(paceBasis(wType)) + ' Koşu türü bugünün antrenör önerisinden gelir; üstteki düğmelerden değiştirebilirsin.</dd>' +
-    '<dt>Hava</dt><dd>' + esc(hourLab(s)) + ' tahmini: ' + esc(COMPASS[Math.round(s.dir / 22.5) % 16]) + ' ' + Math.round(s.kmh) + ' km/sa, ' + Math.round(s.temp) + '°. Kilo ' + kgOf() + ' kg.</dd>' +
+    '<dt>Hava</dt><dd>' + esc(hourLab(s)) + ' tahmini: ' + esc(COMPASS[Math.round(s.dir / 22.5) % 16]) + ' ' + Math.round(s.kmh) + ' km/sa, ' + Math.round(s.temp) + '°. Kilo ' + num(kgOf(), kgOf() % 1 ? 1 : 0) + ' kg.</dd>' +
     (ref ? '<dt>Gerçekte</dt><dd>O koşunun süresi ' + fmtT(ref.time) + ' (' + F(ref.time / ref.dist * 1000) + '/km' + (refHr ? ', nabız ' + Math.round(refHr) : '') + ').</dd>' : '') + '</dl>');
   $('rOut').innerHTML = '<h3>Aynı eforla tahmini süre</h3><p class="sub">' + num(res.dist / 1000, 2) + ' km rotan, ' + esc(tn.toLocaleLowerCase('tr')) + ' koşu temposu ' + F(pace) + '/km</p><div class="big">' + fmtT(res.windy) + '</div>' +
     '<div class="chips"><span>Durgun hava ' + fmtT(res.still) + '</span><span style="color:' + (res.delta > 0 ? 'var(--heat)' : 'var(--sea)') + '">Rüzgâr ' + sgn(res.delta) + '</span>' + (hr ? '<span>Nabız ~' + Math.round(hr) + '</span>' : '') + '</div>' +

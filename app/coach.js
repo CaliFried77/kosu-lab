@@ -166,7 +166,9 @@
   function wellness(H, A, now = (A && A.now) || Date.now()) {
     if (!H || !H.days || !H.days.length) return null;
     const kNow = lday(now), W = H.days.map(x => { const t = new Date(x.d + 'T08:00:00').getTime(); return { ...x, t, k: lday(t) }; }).filter(x => x.k <= kNow).sort((a, b) => a.k - b.k);
-    const R = W.filter(x => x.rhr > 25 && x.rhr < 120), RM_ = new Map(R.map(x => [x.k, x.rhr]));
+    // Huawei dinlenik nabzı gün boyu ölçer, gece yarısı sıfırlanır: bugünün değeri gün bitene kadar kesin değil (sabah erken yüksek gelir)
+    const td = new Date(now).toLocaleDateString('sv-SE'), prov = W.find(x => x.d === td && x.rhr > 25 && x.rhr < 120);
+    const R = W.filter(x => x.d !== td && x.rhr > 25 && x.rhr < 120), RM_ = new Map(R.map(x => [x.k, x.rhr]));
     const S = W.filter(x => x.sl > 1 && x.sl < 16), SM = new Map(S.map(x => [x.k, x]));
     const base = k => { const a = R.filter(x => x.k < k - 7 && x.k >= k - 60).map(x => x.rhr); return a.length >= 10 ? msd(a) : null; };
     // yerel normal: önceki 4 haftanın sabahları; koşu verisi varsa yalnız önceki 2 gün koşulmamış (dinlenmiş) sabahlar, yoksa normal koşu sonrası yükselmeyle şişer
@@ -177,7 +179,7 @@
     if (R.length) {
       const cur = R[R.length - 1], b = base(cur.k), r7 = R.filter(x => x.k > kNow - 7).map(x => x.rhr);
       out.rest = Math.round(median(R.filter(x => x.k > kNow - 14).map(x => x.rhr)) || cur.rhr);
-      const o = out.rhr = { now: cur.rhr, t: cur.t, fresh: cur.k >= kNow - 1, base: b ? b.m : null, sd: b ? Math.max(1, b.s) : null, n: R.length };
+      const o = out.rhr = { now: cur.rhr, t: cur.t, fresh: cur.k >= kNow - 1, base: b ? b.m : null, sd: b ? Math.max(1, b.s) : null, n: R.length, prov: prov ? prov.rhr : null };
       o.series = R.filter(x => x.k > kNow - 90).map(x => ({ t: x.t, v: x.rhr, r7: (a => a.length >= 4 ? mean(a) : null)(R.filter(y => y.k <= x.k && y.k > x.k - 7).map(y => y.rhr)) }));
       if (b) {
         o.d = cur.rhr - b.m; o.thr1 = Math.max(5, 1.5 * o.sd); o.thr7 = Math.max(2, 0.75 * o.sd);

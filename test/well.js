@@ -67,6 +67,7 @@ const fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' 
 // 3) uç durumlar: boş, tek gün, yalnız uyku
 chk('boş veri null', C.wellness(null) === null && C.wellness({ days: [] }) === null);
 { const W = C.wellness({ days: [{ d: ymd(NOW), sl: 7.2 }] }, null, NOW); chk('yalnız uyku çalışır', W && W.sleep && W.sleep.h === 7.2 && !W.rhr); }
-{ const W = C.wellness({ days: [{ d: ymd(NOW), rhr: 70 }] }, null, NOW); chk('tek sabah: normal yok, uyarı yok', W && W.rhr.base == null && W.level === 0); }
+{ const W = C.wellness({ days: [{ d: ymd(NOW - DAY), rhr: 70 }] }, null, NOW); chk('tek sabah: normal yok, uyarı yok', W && W.rhr.base == null && W.level === 0); }
+{ const W = C.wellness({ days: [{ d: ymd(NOW - DAY), rhr: 50 }, { d: ymd(NOW), rhr: 70 }] }, null, NOW); chk('bugünün dinlenik nabzı kesin sayılmaz', W.rhr.now === 50 && W.rhr.prov === 70 && W.rhr.fresh, JSON.stringify(W.rhr)); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('well tamam');
