@@ -10,14 +10,15 @@ function run(s, o = {}) {
   const time = [], v = [], hr = [], alt = [], dist = []; let vl = v0, d = 0, h = 0, slow = 0;
   for (let i = 0; i < N; i++) {
     const t = i * dt; slow += gauss(0.004) - slow * 0.02;
-    let vt = v0 * (1 + slow); if (o.surge && t >= o.surge[0] && t < o.surge[0] + o.surge[1]) vt = o.surge[2];
+    let vt = v0 * (1 + slow); if (o.stop && t >= o.stop[0] && t < o.stop[0] + o.stop[1]) vt = 0; if (o.surge && t >= o.surge[0] && t < o.surge[0] + o.surge[1]) vt = o.surge[2];
     if (o.reps && t > 600 && t < 600 + o.reps * 240 && (t - 600) % 240 < 90) vt = v0 * 1.35;
     const g = o.hill && t >= o.hill[0] && t < o.hill[0] + o.hill[1] ? o.hill[2] : 0; d += vt * dt; h += vt * dt * g / 100;
     vl += (1 - Math.exp(-dt / 35)) * (vt * (1 + 0.033 * g) - vl);
     let x = 60 + B * vl + 6 * t / 3600 - 25 * Math.exp(-t / 90);
     if (o.ev && t >= o.ev[0] && t < o.ev[0] + o.ev[1]) x += o.ev[2] * Math.min(1, (t - o.ev[0]) / 30);
     if (o.ev && t >= o.ev[0] + o.ev[1]) x += o.ev[2] * Math.exp(-(t - o.ev[0] - o.ev[1]) / 40);
-    time.push(t); v.push(Math.max(0, vt + gauss(0.2))); hr.push(Math.round(x + gauss(1.2))); alt.push(h); dist.push(d);
+    if (o.pause && o.stop && t >= o.stop[0] && t < o.stop[0] + o.stop[1]) continue; // saat duraklatınca akışta boşluk
+    time.push(t); v.push(vt ? Math.max(0, vt + gauss(0.2)) : 0); hr.push(Math.round(x + gauss(1.2))); alt.push(h); dist.push(d);
   }
   return { time, v, hr, alt, dist };
 }
@@ -37,6 +38,9 @@ const E = (s, b = 30) => RM.events(s.time, s.v, s.hr, { b, dist: s.dist, alt: s.
 { let fa = 0; for (let k = 0; k < 20; k++) fa += E(run(400 + k, { hill: [1800, 180, 4] })).ev.length; console.log({ yokusAlarm: fa + '/20' }); chk('yokuşta yanlış alarm ≤ 1/20', fa <= 1, fa); }
 // 5) interval: 6 tekrar → hızlanma sayılmaz (reps'e bırakılır)
 { let n = 0; for (let k = 0; k < 10; k++) n += E(run(500 + k, { reps: 6 })).ev.filter(x => x.k === 'srg').length; chk('intervalde hızlanma işaretlenmez', n === 0, n); }
+// 5b) duruş: 20. dk'da 40 sn (trafik ışığı); hız sıfır ya da saat duraklatmış (akışta boşluk) → tek duruş, nabız olayı yok
+{ let ok = 0; for (let k = 0; k < 20; k++) { const r = E(run(700 + k, { stop: [1200, 40], pause: k % 2 === 1 })), st = r.ev.filter(x => x.k === 'stop'); if (st.length === 1 && Math.abs(st[0].t0 - 1200) <= 14 && !r.ev.some(x => x.k !== 'stop')) ok++; }
+  console.log({ durusBulundu: ok + '/20' }); chk('duruş 20/20 bulunuyor, başka olay yok', ok === 20, ok); }
 // 6) hesaplara giriş: temizlenmiş nabız modele ve yoruma, gerçek nabız yüke
 { global.RM = RM; const C = require(SRC + '/coach.js'), NOW = Date.UTC(2026, 11, 10), runs = [], perf = {};
   for (let k = 0; k < 30; k++) { const v = 2.4 + (k % 6) * 0.15, r = { id: 'r' + k, t: NOW - (30 - k) * 3 * 864e5, dist: v * 3600, time: 3600, v, name: 'Run', sport: 'Run' }; runs.push(r); perf[r.id] = { hr: 60 + 38 * v + 4, mx: 185, be: {}, v: 2 }; }

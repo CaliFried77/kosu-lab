@@ -48,7 +48,7 @@ const fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' 
   chk('uyku etkisi −2,5 ±1,2 ve anlamlı', Math.abs(W.perf.sleep.b + 2.5) < 1.2 && W.perf.sleep.sig, W.perf.sleep.b.toFixed(2));
   chk('sabah nabzı etkisi 0,8 ±0,4 ve anlamlı', Math.abs(W.perf.rhr.b - 0.8) < 0.4 && W.perf.rhr.sig, W.perf.rhr.b.toFixed(2));
   chk('koşu gecesi −0,5 sa ±0,25', Math.abs(W.night.d + 0.5) < 0.25 && Math.abs(W.night.d) > W.night.ci, W.night.d.toFixed(2));
-  A.rec = W; const tp = C.insights(A, null).map(x => x.k); chk('gözlemlerde uyku etkisi var', tp.includes('Uyku etkisi'), tp.join(','));
+  A.rec = W; const tp = C.topics(A, null, null, {}).map(x => x.k); chk('antrenör konularında uyku etkisi var', tp.includes('Uyku etkisi'), tp.join(','));
 }
 // 2) etkisiz koşucular: yalancı anlamlılık oranı (%95 aralık → beklenen ~%5)
 {

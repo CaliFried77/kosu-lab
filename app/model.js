@@ -197,6 +197,11 @@
       const d = o.dist ? o.dist[j] - o.dist[i] : v.slice(i, j).reduce((x, y, q) => x + y * w[i + q], 0);
       ev.push({ k: 'srg', t0: time[i], t1: time[j], d: Math.round(d), v: d / Math.max(1, time[j] - time[i]), hm, at: o.dist ? o.dist[i] : null });
     }
+    // duruşlar (trafik ışığı, bağcık...): hız < 1 m/s ya da saat duraklatmışsa akışta zaman boşluğu; ≥ 8 sn, ilk 1 dk ve son 30 sn hariç.
+    // Duruş ve ardından 45 sn (nabız yeniden yükselirken) ortalama nabızdan çıkar; Strava'nın ortalama hızı zaten hareket süresinden.
+    { let a = null; const stopAt = i => v[i] < 1 || (o.dist && time[i + 1] - time[i] > 15 && (o.dist[i + 1] - o.dist[i]) / (time[i + 1] - time[i]) < 0.7);
+      for (let i = 0; i < n - 1; i++) { const on = stopAt(i); if (on && a == null) a = i; if ((!on || i === n - 2) && a != null) { const e = on ? i + 1 : i, t0 = time[a], t1 = time[e];
+        if (t1 - t0 >= 8 && t0 >= 60 && t1 <= time[n - 1] - 30) { ev.push({ k: 'stop', t0, t1, at: o.dist ? o.dist[a] : null }); for (let q = a; q < n && time[q] <= t1 + 45; q++) mask[q] = true; } a = null; } } }
     // nabız sapmaları: eşik üstü (≥ max(6, 2,5σ)) çekirdek, 1σ'ya kadar genişlet; ≥ 45 sn, ≤ 20 dk, koşu bitmeden geri inmiş, tempo ±%6
     const hi = Math.max(6, 2.5 * sig), lo = sig, hrC = hr.slice();
     for (let i = 0; i < n; i++) {
@@ -207,12 +212,13 @@
       let p0 = s0; while (p0 > 0 && time[s0] - time[p0 - 1] <= 180) p0--;
       const vin = mean(vE, s0, s1), vpre = mean(vE, p0, Math.max(p0, s0 - 1)); if (!vin || !vpre || Math.abs(vin / vpre - 1) > 0.06) continue;
       let pk = 0, ex = 0, ww = 0; for (let j = s0; j <= s1; j++) { if (hr[j] > 40) { const d = hr[j] - exp[j]; pk = Math.max(pk, d); ex += d * w[j]; ww += w[j]; hrC[j] = exp[j]; } }
+      let jo = s0; while (jo < s1 && !(hr[jo] - exp[jo] >= 0.7 * pk)) jo++; const on = time[jo] - time[s0], dvp = vin / vpre - 1; // başlangıç hızı (sn) ve tempo değişimi: sebep tahmini için
       const pv = ev[ev.length - 1];
       if (pv && pv.k === 'hr' && time[s0] - pv.t1 <= 60) { const a = pv.t1 - pv.t0, c = time[s1] - time[s0]; pv.dh = (pv.dh * a + (ww ? ex / ww : 0) * c) / (a + c); pv.t1 = time[s1]; pv.pk = Math.max(pv.pk, pk); } // 1 dk'dan kısa arayla gelen parçalar tek olay
-      else ev.push({ k: 'hr', t0: time[s0], t1: time[s1], dh: ww ? ex / ww : 0, pk, at: o.dist ? o.dist[s0] : null });
+      else ev.push({ k: 'hr', t0: time[s0], t1: time[s1], dh: ww ? ex / ww : 0, pk, at: o.dist ? o.dist[s0] : null, on, dvp });
     }
     ev.sort((x, y) => x.t0 - y.t0);
-    const avg = (arr, f) => { let x = 0, k = 0; for (let i = 0; i < n; i++) if (arr[i] > 40 * (arr === v ? 0 : 1) && f(i)) { x += arr[i] * w[i]; k += w[i]; } return k ? x / k : null; };
+    const avg = (arr, f) => { let x = 0, k = 0; for (let i = 0; i < n; i++) if (arr[i] > (arr === v ? 1 : 40) && f(i)) { x += arr[i] * w[i]; k += w[i]; } return k ? x / k : null; };
     const all = () => true, keep = i => !mask[i], cov = avg(time.map(() => 50), keep) && w.reduce((s, x, i) => s + (mask[i] ? 0 : x), 0) / (w.reduce((s, x) => s + x, 0) || 1);
     const h0 = avg(hr, all), hC = cov >= 0.6 ? avg(hrC, keep) : avg(hrC, all), v0 = avg(v, all), vC = cov >= 0.6 ? avg(v, keep) : v0;
     return { ev, dh: h0 && hC ? hC - h0 : 0, dv: v0 && vC ? vC - v0 : 0, hrC, mask, exp, sig };

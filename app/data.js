@@ -88,8 +88,10 @@
       zones: () => get(API + '/athlete/zones'),
       wxSearch: q => get('https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name=' + encodeURIComponent(q))
         .then(j => (j.results || []).map(r => ({ key: r.latitude + ',' + r.longitude, name: r.name + (r.admin1 && r.admin1 !== r.name ? ', ' + r.admin1 : '') }))),
-      // Strava REST koşularında hava kaydı yok: geçmiş saatlik rüzgâr/sıcaklık Open-Meteo arşivinden (yerel saat, m/s)
-      wxHistory: (key, d0, d1) => { const [la, lo] = key.split(','); return get('https://archive-api.open-meteo.com/v1/archive?latitude=' + la + '&longitude=' + lo + '&start_date=' + d0 + '&end_date=' + d1 + '&hourly=temperature_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=auto').then(j => j.hourly); },
+      // Strava REST koşularında hava kaydı yok: geçmiş saatlik rüzgâr/sıcaklık/yağış Open-Meteo'dan (yerel saat, m/s, mm).
+      // Arşiv son ~5 günü içermez: son 90 günün koşuları tahmin servisinin geçmiş günlerinden (past_days), daha eskiler arşivden.
+      wxHistory: (key, d0, d1, recent) => { const [la, lo] = key.split(','), q = 'latitude=' + la + '&longitude=' + lo + '&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms'; // saatler GMT: uygulama koşu saatini UTC ile eşler
+        return get(recent ? 'https://api.open-meteo.com/v1/forecast?' + q + '&forecast_days=1&past_days=' + Math.min(92, Math.ceil((Date.now() - Date.parse(d0)) / DAY) + 1) : 'https://archive-api.open-meteo.com/v1/archive?' + q + '&start_date=' + d0 + '&end_date=' + d1).then(j => j.hourly); },
       // 24 saat saatlik, sonra 3 saatte bir (kaba) dilim; saatler cihazın yerel saati
       wxForecast: async key => {
         const [la, lo] = key.split(','), h = (await get('https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=auto&forecast_days=3')).hourly;

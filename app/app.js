@@ -95,7 +95,7 @@ const GLOSS = {
   drift: ['Nabız kayması', 'Sabit tempolu, en az 40 dakikalık koşularda ikinci yarıda nabzın hıza göre ne kadar yükseldiği (Friel\'in aerobik ayrışması). %5\'in altı, o süreyi aerobik olarak rahat taşıdığını gösterir. Saniye saniye nabız ve hız verisinden hesaplanır.', 'kayma = (hız₁/nabız₁ − hız₂/nabız₂) ÷ (hız₁/nabız₁), son 180 gün, medyan'],
   cad: ['Kadans', 'Dakikadaki adım sayısı, son 20 koşunun medyanı. Figürün koşu animasyonu bu hızda döner. Adım uzunluğu = hız ÷ kadans.', 'Strava koşu kadansı tek bacak sayar; uygulama ikiyle çarpar'],
   gap: ['Ara', 'Son koşundan bu yana geçen gün. 4 günden sonra figürün baskısı soluklaşmaya başlar: kan plazması ilk günlerde, VO2max iki haftadan sonra düşer.', 'soluklaşma = (gün − 3) / 25, en çok %70'],
-  note: ['Antrenörün notu', 'Yapay zekâ kullanılmaz. Uygulama verinden 20 kadar konu çıkarır (son koşu, ara, yoğunluk, sıklık, yük, gelişim, nabız kayması, karakter değişimi, rekor, hedef, tavsiyeye uyum, uyku, sabah nabzı, toparlanma süresi). Her konunun önemi ve ne kadar emin olunduğu puanlanır; en önemli iki konu seçilip bir antrenörün konuşma sırasıyla (gözlem, neden, ne yapmalı) cümleye dökülür. Son günlerde söylenen konular geri plana düşer; verilen tavsiyeye uyup uymadığın ertesi gün konuşulur.', 'emin olunmayan konularda "bence", "galiba" gibi ifadeler kullanılır'],
+  note: ['Antrenörün notu', 'Yapay zekâ kullanılmaz. Uygulama verinden 20 kadar konu çıkarır (son koşu, ara, yoğunluk, sıklık, yük, gelişim, nabız kayması, karakter değişimi, rekor, hedef, tavsiyeye uyum, uyku, sabah nabzı, toparlanma süresi). Her konunun önemi ve ne kadar emin olunduğu puanlanır; en önemli iki konu seçilip bir antrenörün konuşma sırasıyla (gözlem, neden, ne yapmalı) cümleye dökülür. Son günlerde söylenen konular geri plana düşer; verilen tavsiyeye uyup uymadığın ertesi gün konuşulur. Notun bugün anlattığı konular aşağıdaki gözlemlerde tekrar edilmez.', 'emin olunmayan konularda "bence", "galiba" gibi ifadeler kullanılır'],
   ovr: ['Genel puan', 'Altı statın ortalaması. Her stat kendi bilimsel ölçüsünden 0–99 ölçeğine çevrilir; ham değer statın altında yazar.', 'genel = ortalama(aerobik, eşik, dayanıklılık, sürat, verimlilik, kondisyon)'],
   lvl: ['Seviye ve XP', 'XP, tüm koşularının toplam antrenman yüküdür (TRIMP). Uzun ve sert koşu daha çok, kısa kolay koşu daha az XP verir. Seviyeler gittikçe uzar.', 'seviye = ⌊√(XP / 300)⌋ + 1'],
   aero: ['Aerobik motor', 'VO2max\'ın koşu karşılığı (Daniels VDOT). Son 120 günde 1 milden uzun en iyi eforundan hesaplanır.', 'puan: VDOT 20 → 0, VDOT 70 → 99'],
@@ -121,7 +121,7 @@ const GLOSS = {
   m_pred: ['Yarış tahmini doğruluğu', 'Geçmişteki her yarış benzeri efor, yalnızca ondan önceki verilerle tahmin edilip gerçeğiyle karşılaştırılır.', 'sapma = ortalama |tahmin − gerçek| / gerçek'],
   m_dan: ['Daniels denetimi', 'Formül, Daniels\'ın yayımlanmış tablosuyla karşılaştırılır: VDOT 50 için 5K tabloda 19:57.', ''],
   m_wind: ['Rüzgâr modeli', 'Rüzgâr etkisi (~birkaç saniye) koşudan koşuya değişen süre gürültüsünden küçük olduğu için kendi verinle sınanamıyor; fizik modeline dayanır.', ''],
-  detr: ['Ara verme etkisi', 'Koşmadığın günlerde antrenman uyumları geri gider. Önce kan plazması azalır (günler), sonra kalbin atım hacmi ve VO2max (haftalar), kaslardaki aerobik enzimlerin yarısı ~12 günde kaybolur. Senin değerin: aradan sonraki koşunun nabzı, aynı hızda beklenen nabızdan ve aradan önceki son 5 koşunun sapmasından ne kadar farklı; bu fark ara uzunluğuna bağlanır.', 'Δnabız = (nabız − model(hız, sıcaklık)) − ortalama(önceki ≤5 koşu, ≤60 gün)\nΔnabız = a + b·ln(ara)   → ikiye katlanınca b·ln2\nplazma(d) ≈ −%12·(1 − e^(−d/14))   VO2max(d) ≈ −%16·(1 − e^(−d/30))'],
+  detr: ['Ara verme etkisi', 'Koşmadığın günlerde antrenman uyumları geri gider. Önce kan plazması azalır (günler), sonra kalbin atım hacmi ve VO2max (haftalar), kaslardaki aerobik enzimlerin yarısı ~12 günde kaybolur. Senin değerin: aradan sonraki koşunun nabzı, aynı hızda beklenen nabızdan ve aradan önceki son 5 koşunun sapmasından ne kadar farklı; bu fark ara uzunluğuna bağlanır.', 'Δnabız = (nabız − model(hız, sıcaklık)) − ortalama(önceki ≤5 koşu, ≤60 gün)\nΔnabız = a + b·ln(ara)   → ikiye katlanınca b·ln2\nbeklenen nabza eklenen = k·b·(ln ara − ln tipik ara),  k = b² / (b² + se²)\nplazma(d) ≈ −%12·(1 − e^(−d/14))   VO2max(d) ≈ −%16·(1 − e^(−d/30))'],
   effv: ['Her koşudan VO2max', 'Runalyze\'ın efektif VO2max fikrinin kişisel modelli hâli. Her koşunun hızı, senin nabız–hız eğiminle eşik nabzına taşınır; o hız Daniels\'ta VO2max\'ın %88\'i sayılır. Yarış benzeri eforlarınla kalibre edilir. VDOT en iyi eforlarını, bu ise her koşudaki güncel formunu gösterir.', 'v_eşik = v + (LTHR − nabız) / b    (nabız = a + b·v)\nVO2max = VO2(v_eşik) / 0,88 × k\nk = medyan(yarış VDOT / ham değer)'],
   mono: ['Monotonluk ve zorlanma', 'Foster (1998): haftanın günlük yükleri birbirine çok benziyorsa (hep orta sert, dinlenme yok) monotonluk yükselir. 2\'nin üstü, yüksek haftalık yükle birlikte hastalık ve aşırı yüklenme riskiyle ilişkili bulunmuş.', 'monotonluk = ortalama(günlük TRIMP) / std(günlük TRIMP)   (7 gün, boş günler 0)\nzorlanma = haftalık TRIMP × monotonluk'],
   ready: ['Yarış hazırlığı', 'Runalyze\'ın maraton formu gibi bir antrenör kuralı: haftalık km (2/3) ve uzun koşu (1/3), yaygın planların zirve hedefleriyle kıyaslanır. Bilimsel bir eşik değil; uzun mesafe tahminlerinin fazla iyimser olduğunu gösterir.', 'hazırlık = 2/3·min(1, haftalık km / hedef) + 1/3·min(1, uzun koşu / hedef)\nhedef: 5K 25/8 · 10K 35/12 · YM 45/18 · M 65/30 km'],
@@ -195,7 +195,7 @@ $('refresh').addEventListener('click', () => { if (!src) return boot(); sync(tru
 
 function recompute() {
   if (!st.runs.length) return;
-  if (st.wxh) for (const r of st.runs) if (!r.wx && st.wxh[r.id]) { const [ws, wd, T] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, src: 'Open-Meteo arşivi'}; }
+  if (st.wxh) for (const r of st.runs) if ((!r.wx || r.wx.src) && st.wxh[r.id]) { const [ws, wd, T, pr, p12] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, precip: pr, rain12: p12, src: 'Open-Meteo'}; } // pr: koşu saatlerinde yağış, p12: önceki 12 saat (mm)
   const D = {runs: st.runs, perf: st.perf, lt: st.lt};
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
   A = COACH.analyze(D, S); REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); BT = COACH.backtest(D, S, A);
@@ -406,10 +406,10 @@ function renderRec() {
   const sFlag = sl && (sl.h < 6 || sl.avg7 < 6), hFlag = h && h.base != null && ((h.fresh && h.d >= h.thr1) || h.trend === 1);
   const lv = R.level >= 2 ? ['Eksik', 'warn'] : R.level ? ['Orta', 'warn'] : ['İyi', 'ok'];
   let rows = '';
-  if (sl && (sl.h != null || sl.avg7 != null)) rows += row('Dün gece uyku', sl.h != null ? hm(sl.h) : '–', sl.h < 6 ? 'warn' : '', [sl.score ? 'uyku puanı ' + Math.round(sl.score) : null, sl.avg7 != null ? 'son 7 gece ortalaman ' + hm(sl.avg7) + (sl.avg60 != null ? ' (normalde ' + hm(sl.avg60) + ')' : '') : null, sl.debt7 >= 0.5 ? 'uyku borcu ' + hm(sl.debt7) : null].filter(Boolean).join(' · '));
+  if (sl && (sl.h != null || sl.avg7 != null)) rows += row('Dün gece uyku', sl.h != null ? hm(sl.h) : '–', sl.h < 6 ? 'warn' : '', [sl.score ? 'Uyku puanı ' + Math.round(sl.score) + '.' : null, sl.avg7 != null ? 'Son 7 gecede ortalama ' + hm(sl.avg7) + ' uyudun' + (sl.avg60 != null ? ', normalde ' + hm(sl.avg60) : '') + '.' : null, sl.debt7 >= 0.5 ? 'Uyku borcun ' + hm(sl.debt7) + '.' : null].filter(Boolean).join(' '));
   if (h) {
-    const dd = h.d == null ? null : Math.round(h.d * 10) / 10, rel = dd == null ? 'normal için en az 10 sabah gerekiyor' : 'normalin ' + Math.round(h.base) + ', ' + recDay(h.t) + (Math.abs(dd) < 1 ? ' normalinde' : ' ' + num(Math.abs(dd), 1) + ' atım ' + (dd > 0 ? 'yüksek' : 'düşük'));
-    rows += row('Sabah nabzı', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' · bu hafta ' + (h.trend === 1 ? 'ortalama ' + num(h.d7, 1) + ' atım yüksek' : h.trend === -1 ? 'normalin altında' : 'normal aralıkta') : '') + (h.fresh ? '' : ' · ölçüm dünden eski') + (h.prov != null ? ' · bugün şu ana kadar ' + Math.round(h.prov) + ', gün bitince kesinleşir' : ''));
+    const dd = h.d == null ? null : Math.round(h.d * 10) / 10, rel = dd == null ? 'Normal aralığını bulmak için en az 10 sabah gerekiyor.' : 'Normalin ' + Math.round(h.base) + (Math.abs(dd) < 1 ? '; ' + recDay(h.t) + ' normalindeydi.' : '; ' + recDay(h.t) + ' ' + Math.round(Math.abs(dd)) + ' atım ' + (dd > 0 ? 'yüksekti.' : 'düşüktü.'));
+    rows += row('Sabah nabzı', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' Haftalık ortalaman ' + (h.trend === 1 ? 'normalin ' + num(h.d7, 1) + ' atım üstünde.' : h.trend === -1 ? 'normalin altında.' : 'normal aralıkta.') : '') + (h.fresh ? '' : ' Son ölçüm dünden eski.') + (h.prov != null ? ' Bugün şu ana kadar ' + Math.round(h.prov) + '; gün bitince kesinleşir.' : ''));
   }
   if (R.hrv) rows += row('HRV', Math.round(R.hrv.now) + ' ms', R.hrv.z <= -1 ? 'warn' : '', R.hrv.base ? 'normalde ' + Math.round(R.hrv.base) + ' ms' : 'normal için veri az');
   if (RP && A && A.byDay) {
@@ -429,7 +429,7 @@ function renderRec() {
     strip = '<svg class="rec7" viewBox="0 0 ' + W + ' 112"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk ve üstündeki saat uyku süresi (kesikli çizgi 7 saat), alttaki sayı sabah nabzı' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '</p>';
   }
   const today = R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Sabah nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
-  box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3><div class="zone"><span>Durum</span><b class="' + lv[1] + '">' + lv[0] + '</b></div>' + (R.flags.length ? '<p class="sub rsub">Zayıf: ' + esc(R.flags.join(', ')) + '</p>' : R.good.length ? '<p class="sub rsub">' + esc(R.good.join(', ')) + '</p>' : '') + rows + strip + '<p class="verdict">' + esc(today) + '</p>';
+  box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3><div class="zone"><span>Durum</span><b class="' + lv[1] + '">' + lv[0] + '</b></div>' + rows + strip + '<p class="verdict">' + esc(today) + '</p>';
 }
 // Analiz > Kilo: tartının ölçümleri (Huawei → Intervals.icu), 1/3/6/12 ay önceki en yakın ölçümle fark
 function kgTrend(days, now = Date.now()) {
@@ -473,7 +473,7 @@ function renderWell() {
     const hm = COACH.hm;
     $('wSleep').innerHTML = '<div class="chips">' + (sl.avg7 != null ? '<span>Son 7 gece ort. ' + hm(sl.avg7) + '</span>' : '') + (sl.avg60 != null ? '<span>60 gece ort. ' + hm(sl.avg60) + '</span>' : '') + (sl.debt7 != null ? '<span' + (sl.debt7 >= 5 ? ' class="warn"' : '') + '>Uyku borcu ' + hm(sl.debt7) + '</span>' : '') + '</div>' +
       (sl.avg7 != null ? '<p class="verdict">' + esc(sl.avg7 < 6 ? 'Bu hafta uyku belirgin kısa; toparlanma ve sert antrenmanın verimi bundan etkilenir.' : sl.avg7 < SLEEP7 ? 'Bu hafta uyku önerilen 7 saatin biraz altında.' : 'Bu hafta uyku yeterli.') + '</p>' : '') +
-      more('Uyku borcu nedir?', '<p>Son 7 gecede 7 saatin altında kalan sürelerin toplamı. 7 saat, yetişkinler için önerilen en az süre (Watson 2015).</p>') + (N ? more('Koştuğun geceler', '<p>Koştuğun günlerin gecesi ortalama ' + hm(N.run) + ' (' + N.nRun + ' gece), koşmadığın günlerin gecesi ' + hm(N.rest) + ' (' + N.nRest + '). ' + (Math.abs(N.d) > N.ci ? 'Fark ' + Math.round(Math.abs(N.d) * 60) + ' dakika; tesadüf olamayacak kadar belirgin.' : 'Aradaki ' + Math.round(Math.abs(N.d) * 60) + ' dakikalık fark tesadüf sınırları içinde, yani belirgin bir fark yok.') + (N.score != null ? ' Uyku puanı farkı ' + sg(N.score, 0) + '.' : '') + '</p><p>Akşam egzersizi uykuyu genelde bozmaz; yatmaya bir saatten az kala biten sert antrenman uykuya dalmayı geciktirebilir (Stutz 2019).</p>') : '');
+      more('Uyku borcu nedir?', '<p>Son 7 gecede 7 saatin altında kalan sürelerin toplamı. 7 saat, yetişkinler için önerilen en az süre (Watson 2015).</p>') + (N ? more('Koştuğun geceler', '<p>Koştuğun günlerin gecesi ortalama ' + hm(N.run) + ' (' + N.nRun + ' gece), koşmadığın günlerin gecesi ' + hm(N.rest) + ' (' + N.nRest + '). ' + (Math.abs(N.d) > N.ci ? 'Fark ' + Math.round(Math.abs(N.d) * 60) + ' dakika; tesadüf olamayacak kadar belirgin.' : 'Aradaki ' + Math.round(Math.abs(N.d) * 60) + ' dakikalık fark tesadüf sınırları içinde, yani belirgin bir fark yok.') + (N.score != null ? (Math.abs(N.score) < 2 ? ' Uyku puanın da neredeyse aynı.' : ' Uyku puanın koştuğun gecelerde ortalama ' + Math.round(Math.abs(N.score)) + ' puan ' + (N.score > 0 ? 'yüksek.' : 'düşük.')) : '') + '</p><p>Akşam egzersizi uykuyu genelde bozmaz; yatmaya bir saatten az kala biten sert antrenman uykuya dalmayı geciktirebilir (Stutz 2019).</p>') : '');
   } else { chart('chSleep', []); $('wSleep').innerHTML = '<p class="sub">Uyku kaydı yok.</p>'; }
   // uyku ve sabah nabzı → koşu nabzı. Beklenen yön: az uyku ve yüksek sabah nabzı koşu nabzını artırır. Ters yönde anlamlı çıkan
   // sonuç fizyolojik değil (başka etken ya da ölçüm hatası); "etki var" denmez, antrenör de kullanmaz.
@@ -524,8 +524,9 @@ function renderAntrenor() {
   ].slice(0, n);
   $('plan').innerHTML = ses.map((s, i) => '<div class="plan"><div class="d">' + (i + 1) + '. koşu<br>' + s[0] + '</div><div>' + esc(s[1]) + '</div></div>').join('') + '<p class="sub">Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Sert günlerin arasına bir kolay gün koy.</p>';
   renderGoal(); renderDetr(); renderWeek(); renderMono(); renderReady(); renderShoes();
-  // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede
-  const ins = COACH.insights(A, A30), row = i => '<div class="ins"><b>' + esc(i.k) + '</b><p>' + esc(i.t) + '</p></div>';
+  // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
+  const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VO2max'}, told = nt.said.map(k => NK[k] || k);
+  const ins = COACH.insights(A, A30).filter(i => !told.includes(i.k)), row = i => '<div class="ins"><b>' + esc(i.k) + '</b><p>' + esc(i.t) + '</p></div>';
   $('ins').innerHTML = ins.slice(0, 4).map(row).join('') + (ins.length > 4 ? more('Diğer gözlemler (' + (ins.length - 4) + ')', ins.slice(4).map(row).join('')) : '');
 }
 function gauge(tsb) {
@@ -570,9 +571,11 @@ function renderDetr() {
     cal += '<i class="' + (fut ? 'fut' : v >= 10 ? 'k3' : v >= 6 ? 'k2' : v ? 'k1' : '') + (k === +d0 ? ' now' : '') + '" title="' + esc(dshort(k) + (v ? ', ' + num(v, 1) + ' km' : '')) + '"></i>'; }
   const bar = (n, v, mx, t) => '<div class="dbar"><span>' + n + '</span><b>' + t + '</b><div class="zb"><i style="left:0;width:0;background:var(--heat)" data-w="' + Math.min(100, Math.abs(v) / mx * 100).toFixed(1) + '"></i></div></div>';
   const pv = L.pv(g), hr = L.hr(g), vo = L.vo2(g), en = L.enz(g);
+  // nabız satırı: verin yeterliyse senin etkin (model beklentisinin kullandığı değer), değilse literatür
+  const G = COACH.gapEff(A, Date.now()), me = D && g <= D.maxGap ? G.off : null;
   let h = '<div class="cal">' + cal + '</div><div class="calk"><span>12 hafta önce</span><span>en uzun ara ' + gMax + ' gün</span><span>bugün</span></div>' +
     '<div class="dnow"><div><div class="n">' + g + '</div><span>gün ara</span></div><div><b>' + esc(stg[1]) + '</b><p>' + esc(stg[2]) + '</p></div></div>' +
-    bar('Plazma hacmi', pv, 0.12, '−%' + num(-pv * 100, 1)) + bar('Aynı tempoda nabız', hr, 0.11, '+' + Math.round(hr * hrE) + ' atım') + bar('VO2max', vo, 0.16, '−%' + num(-vo * 100, 1)) + bar('Kas enzimleri', en, 1, '−%' + Math.round(-en * 100));
+    bar('Plazma hacmi', pv, 0.12, '−%' + num(-pv * 100, 1)) + (me != null ? bar('Aynı tempoda nabız, sende', me / hrE, 0.11, Math.abs(me) < 0.5 ? 'değişmiyor' : (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım') : bar('Aynı tempoda nabız', hr, 0.11, '+' + Math.round(hr * hrE) + ' atım')) + bar('VO2max', vo, 0.16, '−%' + num(-vo * 100, 1)) + bar('Kas enzimleri', en, 1, '−%' + Math.round(-en * 100));
   // kişisel karşılaştırma: ara gruplarına göre aradan sonraki koşuda nabız farkı, sen ve literatür yan yana
   h += '<h4>Sen ve literatür</h4><p class="sub">Aradan sonraki koşuda nabzın, aynı tempoda, kaç atım yüksek çıkıyor?</p>';
   if (!D) h += '<p class="mute">Nabız kayıtlı en az 15 koşu gerekiyor.</p>';
@@ -583,8 +586,8 @@ function renderDetr() {
     const sg = v => v == null ? '–' : (v >= 0 ? '+' : '−') + num(Math.abs(v), 1);
     h += '<div class="cmpk"><span><i class="me"></i>Sen</span><span><i class="lit"></i>Literatür</span></div>' + rows.map(r => '<div class="cmp' + (r.now ? ' now' : '') + '"><div class="cl"><b>' + r.lab + '</b><span>' + (r.now ? 'şu an' : r.n + ' koşu') + '</span></div><div class="cb"><em style="left:' + z0 + '%"></em>' + hb(r.me, 'me') + hb(r.lit, 'lit') + '</div><div class="cv"><b>' + sg(r.me) + '</b><span>' + sg(r.lit) + '</span></div></div>').join('');
     const g14 = Math.max(14, D.gMed + 7), p14 = D.pers(g14), l14 = D.lit(g14), ratio = l14 > 0 ? p14 / l14 : null;
-    h += '<p class="verdict">' + (!D.sig ? 'Senin verinde etki henüz belirgin değil; antrenör şimdilik literatürü esas alıyor.' : ratio != null && ratio < 0.6 ? 'Aradan literatürün beklediğinden az etkileniyorsun (~' + (ratio < 0.4 ? 'üçte biri' : 'yarısı') + ').' : ratio != null && ratio > 1.4 ? 'Aradan beklenenden fazla etkileniyorsun: kısa ama sık koşular sende çok değerli.' : 'Senin verin literatürle uyumlu.') + '</p>' +
-      more('Nasıl hesaplandı?', '<p>' + D.pts.length + ' koşunun her birinde nabzı, aynı hız' + (D.fitT ? ' ve sıcaklıkta' : 'ta') + ' beklenen değerle ve aradan önceki son koşularınla kıyasladım. Genelde ' + D.gMed + ' günde bir koşuyorsun; ara ikiye katlandıkça nabzın <b>' + sg(D.perDbl) + ' atım</b> değişiyor (belirsizlik ±' + num(D.se * Math.LN2, 1) + '). ' + g14 + ' günlük arada modelin ' + sg(p14) + ', literatür ' + sg(l14) + ' atım öngörüyor.</p><p class="mute">Literatür değerleri senin tipik aranla (' + D.gMed + ' gün) kıyaslanarak verildi; düşük hacimli koşucularda plazma kazanımı da kaybı da küçüktür. En uzun ölçülmüş aran ' + D.maxGap + ' gün, ötesi tahmin.</p>');
+    h += '<p class="verdict">' + (!D.sig ? 'Senin verinde ara etkisi henüz belirgin değil. Kişisel model, koşu raporundaki beklenen nabza bu yüzden literatürün öngördüğünü değil, verinin desteklediği kadarını ekliyor' + (me == null || Math.abs(me) < 0.5 ? '; şu an bu neredeyse sıfır.' : ': şu an ' + (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım.') : (ratio != null && ratio < 0.6 ? 'Aradan literatürün beklediğinden az etkileniyorsun (' + (ratio < 0.4 ? 'üçte biri kadar' : 'yarısı kadar') + ').' : ratio != null && ratio > 1.4 ? 'Aradan beklenenden fazla etkileniyorsun: kısa ama sık koşular sende çok değerli.' : 'Senin verin literatürle uyumlu.') + ' Koşu raporundaki beklenen nabız bu kişisel etkiyi kullanıyor.') + '</p>' +
+      more('Nasıl hesaplandı?', '<p>' + D.pts.length + ' koşunun her birinde nabzı, aynı hız' + (D.fitT ? ' ve sıcaklıkta' : 'ta') + ' beklenen değerle ve aradan önceki son koşularınla kıyasladım. Genelde ' + D.gMed + ' günde bir koşuyorsun; ara ikiye katlandıkça nabzın <b>' + sg(D.perDbl) + ' atım</b> değişiyor (belirsizlik ±' + num(D.se * Math.LN2, 1) + '). ' + g14 + ' günlük arada senin eğrin ' + sg(p14) + ', literatür ' + sg(l14) + ' atım öngörüyor. Eğri ne kadar belirsizse beklenen nabza o kadar az yansır: şu an etkinin %' + Math.round(G.k * 100) + ' kadarı kullanılıyor.</p><p class="mute">Literatür değerleri senin tipik aranla (' + D.gMed + ' gün) kıyaslanarak verildi; düşük hacimli koşucularda plazma kazanımı da kaybı da küçüktür. En uzun ölçülmüş aran ' + D.maxGap + ' gün, ötesi tahmin.</p>');
   }
   // antrenör notu: kısa hâli görünür, ayrıntısı açılır bölümde
   h += '<div class="note"><b>Antrenör:</b> Koşmadığın her gün etki büyür. ' + (g >= 7 ? g + ' gündür ara veriyorsun: ilk koşuyu kolay tut, tempoya değil nabza göre koş.' : g >= 3 ? 'Bugün ya da yarın koşarsan kayıp önemsiz kalır.' : 'Şu an uyumların tam.') + '</div>' +
@@ -709,7 +712,7 @@ function renderAnaliz() {
   chart('chVdot', vt, {yf: v => num(v), vf: v => 'VDOT ' + num(v, 1)});
   const E = COACH.effVO2(A);
   $('effTxt').innerHTML = E ? '<div class="chips"><span>Son 30 gün ' + (E.now ? num(E.now, 1) : '–') + '</span><span>VDOT ' + num(A.V.v, 1) + '</span>' + (E.prev && E.now ? '<span>önceki 30 gün ' + num(E.prev, 1) + '</span>' : '') + '</div>' +
-    (E.now && A.V.v - E.now > 2 ? '<p class="verdict">Son koşular aynı nabızda daha yavaş: kolay bir dönemdesin ya da en iyi eforların eski.</p>' : '') +
+    (E.now && A.V.v - E.now > 2 ? '<p class="verdict">Son koşularında aynı nabızla daha yavaşsın. Yorgunluk, ara ya da hava etkisi olabilir; VDOT\'u belirleyen en iyi eforların da eskimiş olabilir.</p>' : '') +
     more('Ayrıntı', '<p>Son 30 gün = bu dönemdeki ' + E.nNow + ' koşunun ortalaması. VDOT en iyi eforlarından gelir. Kalibrasyon ×' + num(E.k, 2) + (E.nCal ? ', ' + E.nCal + ' yarış benzeri efordan.' : '; yarış eforu yok, düzeltmesiz.') + '</p>') : '<p class="mute">Nabız–hız modeli için veri bekleniyor.</p>';
   chart('chEff', E ? E.series.filter(x => x.t > Date.now() - 365 * DAY).map(x => ({x: x.t, y: x.v})) : [], {dots: true, smooth: true, yf: v => num(v), vf: v => 'VO2max ' + num(v, 1)});
   chart('chEf', efSeries(), {dots: true, smooth: true, yf: v => num(v, 2), vf: v => num(v, 2) + ' m/atım'});
@@ -737,9 +740,9 @@ function renderAnaliz() {
     ['Koşu türü', 'Ortalama nabzın LTHR\'ye oranı: < %85 toparlanma, < %90 kolay, < %95 tempo, ≥ %95 eşik, ≥ %97 ve uzun değilse yarış eforu. Uzun: son 90 günün medyan mesafesinin 1,3 katı ya da ≥ 10 km ya da ≥ 75 dk. Akış verisiyle: son km\'ler ilk km\'lerden ≥ %7 hızlıysa progresif; medyan hızın %15 üstünde ≥ 30 sn süren ≥ 3 bölüm varsa interval.'],
     ['Antrenör', 'Sırayla: TSB < −25 dinlenme; bugün koştuysan yarının önerisi; dün kalite ya da uzun koşu yaptıysan toparlanma; TSB < −10 kolay; 10+ gündür (ya da son kalite yeniyse 7+ gündür) uzun koşu yoksa uzun koşu; 4+ gündür kalite yoksa en zayıf iki kalite statını (eşik, aerobik, sürat) haftalık dönüşümle hedefleyen antrenman; 3+ gün ara varsa dönüş koşusu; aksi hâlde aerobik baz. Aynı türün birkaç yazılışı var, güne göre seçilir.'],
     ['Her koşudan VO2max', 'Runalyze\'ın efektif VO2max fikri, kişisel modelle: koşu hızı nabız–hız eğiminle eşik nabzına taşınır, Daniels\'ta bu hız VO2max\'ın %88\'i sayılır; yarış benzeri eforların VDOT\'uyla kalibre edilir. Genel %HRmax→%VO2max formülü (Swain 1994) sentetik testte 3–5 puan saptığı için kullanılmadı.'],
-    ['Ara verme', 'Literatür eğrileri: plazma hacmi 2–4 haftada ~%12 düşer, aynı tempoda nabız ~%11 artar (Coyle, Hemmert & Coggan 1986); 14 günde plazma −%5, nabız +11 atım (Houmard ve ark. 1992), eğri zaman sabiti 14 gün; VO2max 12–21 günde ~%7, 56 günde ~%16 (Coyle ve ark. 1984); oksidatif enzimlerin yarı ömrü ~12 gün. Kişisel etki: her koşunun beklenen nabızdan sapması, aradan önceki son koşulara göre; ln(ara gün) üzerine regresyon.'],
+    ['Ara verme', 'Literatür eğrileri: plazma hacmi 2–4 haftada ~%12 düşer, aynı tempoda nabız ~%11 artar (Coyle, Hemmert & Coggan 1986); 14 günde plazma −%5, nabız +11 atım (Houmard ve ark. 1992), eğri zaman sabiti 14 gün; VO2max 12–21 günde ~%7, 56 günde ~%16 (Coyle ve ark. 1984); oksidatif enzimlerin yarı ömrü ~12 gün. Kişisel etki: her koşunun beklenen nabızdan sapması, aradan önceki son koşulara göre; ln(ara gün) üzerine regresyon. Koşu raporundaki beklenen nabza bu kişisel etki eklenir: eğim belirsizliğine göre sıfıra doğru küçültülür (b² / (b² + se²)), verindeki en uzun aranın ötesine taşınmaz.'],
     ['Yük çeşitliliği', 'Foster (1998) monotonluk = günlük TRIMP ortalaması / standart sapması (7 gün); zorlanma = haftalık yük × monotonluk.'],
-    ['Gözlemler ve koşu raporu', 'Her gözlem bir önem puanıyla üretilir (değişimin büyüklüğü, risk, rekor yakınlığı); en önemli dördü gösterilir. Koşu raporu: kişisel nabız modelinin beklentisi, aerobik ayrışma (Friel Pa:HR, ısınma sonrası iki yarı), tempo dağılımı, adım, bölge süresi, en iyi eforlar, o saatin hava kaydıyla geriye dönük rüzgâr hesabı.']
+    ['Gözlemler ve koşu raporu', 'Her gözlem bir önem puanıyla üretilir (değişimin büyüklüğü, risk, rekor yakınlığı); en önemli dördü gösterilir. Koşu raporu: kişisel nabız modelinin beklentisi, aerobik ayrışma (Friel Pa:HR, ısınma sonrası iki yarı), tempo dağılımı, adım, bölge süresi, en iyi eforlar, o saatin hava kaydıyla geriye dönük rüzgâr hesabı. Koşu içi olaylar: tempo sabitken nabzın kişisel modelden 30 saniye boyunca belirgin sapıp kendiliğinden inmesi (en az 45 sn), medyan hızın %15 üstünde 30 sn ve daha uzun hızlanmalar ve duruşlar bulunur; nabız sapması tempoya uygun nabızla değiştirilir, hızlanma ve duruş nabız–hız modeline girmez, yük hesabı ham nabızla yapılır. Sebep tahmini o saatin yağışı ve sıcaklığı, sapmanın aniliği ve tempo düşüşüne dayanır.']
   ].map(([k, t]) => '<p><b>' + k + ':</b> ' + esc(t) + '</p>').join('') + '<p class="mute">En iyi eforlar antrenman koşularından gelir; gerçek bir yarış ya da test koşusu değerleri keskinleştirir.</p>';
 }
 
@@ -912,7 +915,7 @@ function buildRoutes() {
   }
   ROUTES = [...g.values()].sort((a, b) => b.n - a.n || b.t - a.t).slice(0, 20);
   const sel = $('rRoute');
-  sel.innerHTML = ROUTES.map(a => '<option value="' + esc(a.key) + '">' + esc(num(a.dist / 1000, 1) + ' km, ' + a.n + ' kez koştun, son ' + dshort(a.t)) + '</option>').join('') || '<option value="">Rota bekleniyor…</option>';
+  sel.innerHTML = ROUTES.map(a => '<option value="' + esc(a.key) + '">' + esc(num(a.dist / 1000, 1) + ' km, ' + a.n + ' kez koştun, en son ' + new Date(a.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'})) + '</option>').join('') || '<option value="">Rota bekleniyor…</option>';
   sel.value = pickRoute() || '';
 }
 function pickRoute() {
@@ -964,17 +967,23 @@ async function loadWx(query) {
   }
 }
 // tahmin 30 dakikadan eskiyse yenile (uygulama arka planda saatlerce açık kalabiliyor)
-// Strava REST koşularında hava kaydı yok → rüzgâr modelinin sınaması ve sıcaklık düzeltmesi için koşunun orta saatindeki
-// rüzgâr/sıcaklık Open-Meteo arşivinden (son 365 gün; arşiv ~5 gün geriden gelir). Günde en çok birkaç kez sorar.
+// Strava REST koşularında hava kaydı yok → rüzgâr modelinin sınaması, sıcaklık düzeltmesi ve olay sebepleri için koşunun orta
+// saatindeki rüzgâr/sıcaklık ile koşu boyunca ve önceki 12 saatteki yağış Open-Meteo'dan: son 88 gün tahmin servisinin geçmiş
+// günlerinden (arşiv ~5 gün geriden gelir), daha eskisi arşivden (son 365 gün). Saatler GMT. Günde en çok birkaç kez sorar.
 // shortcut: tüm koşular tahmin konumunun havasıyla eşlenir; başka şehirdeki koşular için koşu başlangıç noktası kullanılmalı.
 async function ensureWxHist() {
   if (!src || !src.wxHistory || !WX.key) return;
-  const h = st.wxh || (st.wxh = {}), now = Date.now(), miss = st.runs.filter(r => !r.wx && !h[r.id] && r.t > now - 365 * DAY && r.t < now - 6 * DAY);
+  // eksik: hiç kaydı yok ya da eski biçim (yağışsız; saatleri yerel saatle karıştırıp 3 saat kaymıştı); Strava'nın kendi hava kaydı (src yok) olan koşular atlanır
+  const h = st.wxh || (st.wxh = {}), now = Date.now(), miss = st.runs.filter(r => !(r.wx && !r.wx.src) && (!h[r.id] || h[r.id].length < 5) && r.t > now - 365 * DAY && r.t + r.time * 1000 < now - 36e5);
   if (!miss.length || now - (st.wxhAt || 0) < 6 * 36e5) return; st.wxhAt = now;
-  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const iso = t => new Date(t).toISOString().slice(0, 10), sum = (P, i0, i1) => { let x = 0; for (let i = Math.max(0, i0); i < i1; i++) x += P[i] || 0; return Math.round(x * 10) / 10; };
   try {
-    const H = await src.wxHistory(WX.key, iso(Math.min(...miss.map(r => r.t))), iso(Math.max(...miss.map(r => r.t)) + DAY)), idx = new Map(H.time.map((s, i) => [Date.parse(s + ':00Z'), i]));
-    for (const r of miss) { const i = idx.get(Math.round((r.t + r.time * 500) / 36e5) * 36e5); if (i != null && H.wind_speed_10m[i] != null && H.wind_direction_10m[i] != null) h[r.id] = [H.wind_speed_10m[i], H.wind_direction_10m[i], H.temperature_2m[i]]; }
+    for (const grp of [miss.filter(r => r.t > now - 88 * DAY), miss.filter(r => r.t <= now - 88 * DAY)]) {
+      if (!grp.length) continue;
+      const H = await src.wxHistory(WX.key, iso(Math.min(...grp.map(r => r.t)) - DAY), iso(Math.max(...grp.map(r => r.t)) + DAY), grp[0].t > now - 88 * DAY), idx = new Map(H.time.map((s, i) => [Date.parse(s + ':00Z'), i])), P = H.precipitation || [];
+      for (const r of grp) { const i = idx.get(Math.round((r.t + r.time * 500) / 36e5) * 36e5), i0 = idx.get(Math.floor(r.t / 36e5) * 36e5);
+        if (i != null && H.wind_speed_10m[i] != null && H.wind_direction_10m[i] != null) h[r.id] = [H.wind_speed_10m[i], H.wind_direction_10m[i], H.temperature_2m[i], i0 != null ? sum(P, i0 + 1, i0 + 1 + Math.max(1, Math.ceil(r.time / 3600))) : null, i0 != null ? sum(P, i0 - 11, i0 + 1) : null]; } // yağış değeri önceki saatin toplamı
+    }
     DATA.save(st); recompute();
   } catch (e) { st.wxhAt = now - 5 * 36e5; console.warn('hava arşivi', e); } // hata: ~1 saat sonra yeniden dene
 }
@@ -1034,7 +1043,7 @@ function renderRoute() {
   const habTxt = ch.hh.txt ? 'Genelde ' + ch.hh.txt + ' arası koşuyorsun' : '';
   const other = e.best === 'rev' ? e.a : e.b, gain = other.delta - Math.min(e.a.delta, e.b.delta);
   $('wBest').innerHTML = '<div class="k">' + (WX.sel == null ? 'Önerilen saat' : 'Seçtiğin saat') + ', ' + esc(WX.place || '') + '</div><div class="n">' + esc(hourLab(s)) + '</div>' +
-    '<p>' + (e.best === 'rev' ? '<b>Ters yönde</b> koş' : '<b>Her zamanki yönünde</b> koş') + (gain >= 5 ? ': diğer yöne göre ' + fmtT(gain) + ' kazanırsın.' : '; iki yön arasında fark yok.') + '</p>' +
+    '<p>' + (e.best === 'rev' ? '<b>Ters yönde</b> koş' : '<b>Her zamanki yönünde</b> koş') + (gain >= 5 ? ': diğer yöne göre ' + (gain < 60 ? Math.round(gain) + ' saniye' : fmtT(gain)) + ' kazanırsın.' : '; iki yön arasında fark yok.') + '</p>' +
     '<div class="chips"><span>Rüzgâr ' + esc(COMPASS[Math.round(s.dir / 22.5) % 16]) + ' ' + Math.round(s.kmh) + ' km/sa</span><span>' + Math.round(s.temp) + '° (hissedilen ' + Math.round(s.feel) + '°)</span><span>Yağış %' + Math.round(s.rain) + '</span><span>Rüzgâr etkisi ' + sgn(e.d) + '</span></div>' +
     (WX.sel == null && habTxt ? '<p class="why">' + habTxt + (ch.hab ? '; bu saatler içindeki en az rüzgârlı ve kuru dilim seçildi.' : '; o saatler tahmin aralığında değil, tüm dilimlerin en iyisi seçildi.') + '</p>' : '');
   // saat dilimleri
@@ -1111,7 +1120,7 @@ async function renderRun(id) {
     '<div class="card"><h3>Nabız bölgelerinde süre</h3><div class="split" id="rdZbar"></div><div id="rdZ"></div></div>' +
     '<div class="card"><h3>Kilometreler</h3><table id="rdKm" class="nums"></table></div>' +
     '<div class="card" id="rdSame" hidden><h3>Aynı rotada</h3><p class="mute" id="rdSameTxt"></p><svg class="ch" id="rdSameCh"></svg><div class="scroll"><table id="rdSameT"></table></div></div>' +
-    (r.wx ? '<p class="mute">Hava (' + (r.wx.src || 'Strava') + '): ' + esc([r.wx.condition, isFinite(r.wx.temperature) ? Math.round(r.wx.temperature) + ' °C' : null, r.wx.wind_direction && isFinite(r.wx.wind_speed) ? COMPASS[EN.indexOf(r.wx.wind_direction)] + ' ' + Math.round(r.wx.wind_speed * 3.6) + ' km/sa rüzgâr' : null, isFinite(r.wx.humidity) ? 'nem %' + r.wx.humidity : null].filter(Boolean).join(', ')) + '</p>' : '') + '</div>';
+    (r.wx ? '<p class="mute">Hava (' + (r.wx.src || 'Strava') + '): ' + esc([r.wx.condition, isFinite(r.wx.temperature) ? Math.round(r.wx.temperature) + ' °C' : null, r.wx.wind_direction && isFinite(r.wx.wind_speed) ? COMPASS[EN.indexOf(r.wx.wind_direction)] + ' ' + Math.round(r.wx.wind_speed * 3.6) + ' km/sa rüzgâr' : null, isFinite(r.wx.humidity) ? 'nem %' + r.wx.humidity : null, r.wx.precip >= 0.1 ? 'koşu sırasında ' + num(r.wx.precip, 1) + ' mm yağış' : r.wx.rain12 >= 0.5 ? 'öncesindeki 12 saatte ' + num(r.wx.rain12, 1) + ' mm yağış' : null].filter(Boolean).join(', ')) + '</p>' : '') + '</div>';
   scrollTo(0, 0);
   let s = SCACHE.get(id);
   if (!s && src) { try { s = await src.streams(id); SCACHE.set(id, s); } catch (e) { s = null; } }
@@ -1125,7 +1134,7 @@ async function renderRun(id) {
   }
   const rep = COACH.runReport(r, s || {}, A, {wind});
   $('rdTitle').textContent = rep.kind.name + ' koşu';
-  $('rdRep').innerHTML = (s ? '' : '<p class="mute">Akış verisi alınamadı; yorum özet veriden.</p>') + '<p class="lead">' + esc(COACH.runNote(rep, r)) + '</p>' + more('Bulgular tek tek (' + Math.min(6, rep.items.length) + ')', rep.items.slice(0, 6).map(insRow).join(''));
+  $('rdRep').innerHTML = (s ? '' : '<p class="mute">Akış verisi alınamadı; yorum özet veriden.</p>') + '<p class="lead">' + esc(COACH.runNote(rep, r)) + '</p>' + (rest => rest.length ? more('Diğer bulgular (' + rest.length + ')', rest.map(insRow).join('')) : '')(rep.items.filter(i => !rep.lead.includes(i)).slice(0, 8));
   RD = {s, pts, rep, r}; drawRun(); sameRoute(r);
 }
 let RD = null, polyDone = false;
