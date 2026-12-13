@@ -179,7 +179,7 @@ async function sync(force) {
     const res = await DATA.syncPerf(src, st, (d, n) => syncUI('busy', 'Nabız verisi işleniyor ' + d + '/' + n), 40);
     recompute();
     if (A) { const n = await DATA.syncLT(src, st, A.lthr); if (n) recompute(); }
-    if (A) { const n = await DATA.syncDec(src, st).catch(() => 0); if (n) recompute(); }
+    if (A) { const n = await DATA.syncDec(src, st, A.reg && A.reg.b).catch(() => 0); if (n) recompute(); }
     ensureWxHist();
     if (!HC.d || Date.now() - HC.d.at > 3 * 36e5) hcSync();
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time >= 600).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
@@ -673,7 +673,7 @@ function draw(id) {
   }
 }
 const ro = new ResizeObserver(() => { for (const id in charts) draw(id); renderMap(); drawRun(); }); ro.observe(document.querySelector('main'));
-function efSeries() { return A ? A.withHr.filter(r => r.t > Date.now() - 365 * DAY).map(r => ({x: r.t, y: r.v * 60 / st.perf[r.id].hr})) : []; }
+function efSeries() { return A ? A.withHr.filter(r => r.t > Date.now() - 365 * DAY).map(r => ({x: r.t, y: r.v * 60 / A.perf[r.id].hr})) : []; } // olaylar ayıklanmış hız ve nabız
 
 /* ---------- ANALİZ ---------- */
 // Bölge satırı: ad + değer tek satırda (kırılmaz), altında ortak eksende bölgenin kapladığı aralık (a–b, 0–100)
@@ -1115,6 +1115,7 @@ async function renderRun(id) {
   scrollTo(0, 0);
   let s = SCACHE.get(id);
   if (!s && src) { try { s = await src.streams(id); SCACHE.set(id, s); } catch (e) { s = null; } }
+  if (s && A && st.perf[id] && st.perf[id].hr && !(st.dec[id] && st.dec[id].e)) { st.dec[id] = DATA.decOf(RM, s, r, A.reg && A.reg.b); DATA.save(st); } // olay özeti: bir sonraki hesapta modele girer
   if (location.hash !== '#kosu/' + id) return;
   const pts = s && s.location && s.location.length > 2 ? s.location : decoded(id);
   let wind = null;
@@ -1176,6 +1177,9 @@ function trace() {
   const hr = s.heart_rate || [], hv = hr.filter(x => x > 40), h0 = Math.min(...hv), h1 = Math.max(...hv), YH = h => T + (1 - (h - h0) / ((h1 - h0) || 1)) * (H - T - B) * 0.62;
   const al = s.altitude || [], a0 = Math.min(...al), a1 = Math.max(...al), YA = a => H - B - (a - a0) / ((a1 - a0) || 1) * (H - T - B) * 0.28;
   let g = '';
+  // koşu içi olaylar: nabız sapması (kırmızı) ve hızlanma (mavi) bantları
+  const tm = s.time || [], ix = t => { const i = tm.findIndex(x => x >= t); return i < 0 ? n - 1 : i; };
+  for (const e of (RD.rep && RD.rep.ev) || []) { const a = X(d[ix(e.t0)]), b = Math.max(a + 3, X(d[ix(e.t1)])), c = e.k === 'hr' ? 'var(--acc)' : 'var(--blue)'; g += '<rect x="' + a.toFixed(1) + '" width="' + (b - a).toFixed(1) + '" y="' + T + '" height="' + (H - T - B) + '" fill="' + c + '" fill-opacity=".14"/><text x="' + (b > W - R - 40 ? b : (a + b) / 2).toFixed(1) + '" y="' + (H - B - 4) + '" text-anchor="' + (b > W - R - 40 ? 'end' : 'middle') + '" style="fill:' + c + ';font-weight:600">' + (e.k === 'hr' ? 'nabız' : 'hızlanma') + '</text>'; }
   if (al.length) g += '<path d="M' + X(d[0]) + ',' + (H - B) + al.map((a, i) => 'L' + X(d[i]).toFixed(1) + ',' + YA(a).toFixed(1)).join('') + 'L' + X(d[n - 1]) + ',' + (H - B) + 'Z" fill="var(--mute)" fill-opacity=".18"/><text x="' + (W - R + 4) + '" y="' + (H - B - 2) + '">' + Math.round(a1 - a0) + ' m</text>';
   for (let k = 0; k <= Math.floor(dx); k += Math.max(1, Math.ceil(dx / 6))) g += '<line x1="' + X(k * 1000) + '" x2="' + X(k * 1000) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--line)"/><text x="' + X(k * 1000) + '" y="' + (H - 5) + '" text-anchor="middle">' + k + ' km</text>';
   const line = (vals, Y, col) => { let p = '', on = false; vals.forEach((y, i) => { if (y == null || !(y > 0)) { on = false; return; } p += (on ? 'L' : 'M') + X(d[i]).toFixed(1) + ',' + Y(y).toFixed(1); on = true; }); return '<path d="' + p + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>'; };

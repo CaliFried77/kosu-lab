@@ -161,6 +161,63 @@
     return out.length >= 3 ? out : [];
   }
 
-  const api = { DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps };
+  // Koşu içi olaylar (akış verisinden, saf):
+  //  - 'srg' hızlanma: 20 sn ortalama hız medyanın %15 üstünde ≥ 30 sn (koşuda en çok 2 kez; daha çoksa interval/fartlek sayılır, reps'e bırakılır)
+  //  - 'hr' nabız sapması: tempo (yokuş düzeltmeli) değişmeden nabız kişisel beklentinin belirgin üstüne çıkıp sonra geri iniyor (dikkat dağılması, ani soğuk, stres...)
+  // Beklenen nabız = a + b·hız(gecikmeli, τ 35 sn; HR kinetiği) + c·zaman (kalp kayması); b kişisel modelden (o.b), a ve c bu koşudan sağlam (aykırı ayıklamalı) uyumla.
+  // Dönüş: {ev, dh, dv, hrC, mask}: dh/dv = temizlenmiş ortalama − akış ortalaması (nabız, hız); hrC sapma yerine beklenen nabızlı akış; mask[i] = hızlanma ya da toparlanma kuyruğu
+  function events(time, v, hr, o = {}) {
+    const n = time && time.length; if (!n || !v || !hr || n < 30 || time[n - 1] - time[0] < 900) return null;
+    const w = weights(time), mv = v.filter(x => x > 1).sort((a, b) => a - b), med = mv[mv.length >> 1]; if (!med) return null;
+    // yokuş düzeltmesi: %1 eğim ≈ %3,3 efor (yaklaşık GAP); eğim 50 m'lik pencereden
+    const vE = v.map((x, i) => { if (!o.alt || !o.dist) return x; let j = i; while (j > 0 && o.dist[i] - o.dist[j] < 50) j--; const dd = o.dist[i] - o.dist[j], g = dd > 20 ? clamp((o.alt[i] - o.alt[j]) / dd * 100, -15, 15) : 0; return x * (1 + 0.033 * g); });
+    const vL = []; vE.forEach((x, i) => { const dt = i ? Math.max(0, time[i] - time[i - 1]) : 0; vL.push(i ? vL[i - 1] + (1 - Math.exp(-dt / 35)) * (x - vL[i - 1]) : x); });
+    const roll = (arr, W) => arr.map((_, i) => { let s = 0, k = 0; for (let j = i; j >= 0 && time[i] - time[j] < W; j--) if (arr[j] != null) { s += arr[j]; k++; } return k ? s / k : null; });
+    const vS = roll(v, 20);
+    // hızlanmalar
+    const mask = new Array(n).fill(false), ev = []; let srg = [], st = null;
+    vS.forEach((x, i) => { const on = x > 1.15 * med; if (on && st == null) st = i; if ((!on || i === n - 1) && st != null) { if (time[i] - time[st] >= 30) { let a = st; while (a > 0 && vS[a - 1] > 1.07 * med) a--; srg.push([a, i]); } st = null; } }); // başlangıç: hızlanmanın ilk anına (%7) kadar geri
+    const srgT = srg.reduce((a, [i, j]) => a + time[j] - time[i], 0);
+    if (srg.length > 2 || srgT > 0.25 * (time[n - 1] - time[0])) srg = [];
+    // beklenen nabız uyumu (ısınma ilk 6 dk ve hızlanmalar dışında)
+    const b = o.b > 0 ? o.b : 25, T = time.map(t => t / 3600), use = time.map((t, i) => t >= 360 && hr[i] > 40 && v[i] > 1 && !srg.some(([a, c]) => i >= a && i <= c + 30));
+    let a0 = 0, c0 = 0, sig = 3;
+    for (let it = 0; it < 4; it++) {
+      const ix = []; for (let i = 0; i < n; i++) if (use[i] && (it === 0 || Math.abs(hr[i] - (a0 + b * vL[i] + c0 * T[i])) <= Math.max(6, 2.5 * sig))) ix.push(i);
+      if (ix.length < 20) return null;
+      const L = linreg(ix.map(i => T[i]), ix.map(i => hr[i] - b * vL[i])); a0 = L.a; c0 = clamp(L.b, -5, 25);
+      const rs = ix.map(i => Math.abs(hr[i] - (a0 + b * vL[i] + c0 * T[i]))).sort((x, y) => x - y); sig = Math.max(1.5, 1.4826 * rs[rs.length >> 1]);
+    }
+    const exp = vL.map((x, i) => a0 + b * x + c0 * T[i]), res = roll(hr.map((h, i) => h > 40 ? h - exp[i] : null), 30);
+    // hızlanma kuyruğu: nabız beklentiye dönene kadar (en çok 3 dk)
+    for (const [i, j] of srg) {
+      let k = j; while (k + 1 < n && time[k + 1] - time[j] <= 180 && res[k + 1] != null && res[k + 1] > 2 * sig) k++;
+      for (let q = i; q <= k; q++) mask[q] = true;
+      let hm = 0; for (let q = i; q <= j; q++) hm = Math.max(hm, hr[q] || 0);
+      const d = o.dist ? o.dist[j] - o.dist[i] : v.slice(i, j).reduce((x, y, q) => x + y * w[i + q], 0);
+      ev.push({ k: 'srg', t0: time[i], t1: time[j], d: Math.round(d), v: d / Math.max(1, time[j] - time[i]), hm, at: o.dist ? o.dist[i] : null });
+    }
+    // nabız sapmaları: eşik üstü (≥ max(6, 2,5σ)) çekirdek, 1σ'ya kadar genişlet; ≥ 45 sn, ≤ 20 dk, koşu bitmeden geri inmiş, tempo ±%6
+    const hi = Math.max(6, 2.5 * sig), lo = sig, hrC = hr.slice();
+    for (let i = 0; i < n; i++) {
+      if (!(time[i] >= 360 && !mask[i] && res[i] != null && res[i] > hi)) continue;
+      let s0 = i, s1 = i; while (s0 > 0 && !mask[s0 - 1] && res[s0 - 1] != null && res[s0 - 1] > lo) s0--; while (s1 + 1 < n && !mask[s1 + 1] && res[s1 + 1] != null && res[s1 + 1] > lo) s1++;
+      i = s1; const dur = time[s1] - time[s0]; if (dur < 45 || dur > 1200 || s1 >= n - 2 || time[s0] < 300) continue;
+      const mean = (arr, p, q) => { let x = 0, k = 0; for (let j = p; j <= q; j++) if (!mask[j] && arr[j] > 1) { x += arr[j] * w[j]; k += w[j]; } return k ? x / k : null; };
+      let p0 = s0; while (p0 > 0 && time[s0] - time[p0 - 1] <= 180) p0--;
+      const vin = mean(vE, s0, s1), vpre = mean(vE, p0, Math.max(p0, s0 - 1)); if (!vin || !vpre || Math.abs(vin / vpre - 1) > 0.06) continue;
+      let pk = 0, ex = 0, ww = 0; for (let j = s0; j <= s1; j++) { if (hr[j] > 40) { const d = hr[j] - exp[j]; pk = Math.max(pk, d); ex += d * w[j]; ww += w[j]; hrC[j] = exp[j]; } }
+      const pv = ev[ev.length - 1];
+      if (pv && pv.k === 'hr' && time[s0] - pv.t1 <= 60) { const a = pv.t1 - pv.t0, c = time[s1] - time[s0]; pv.dh = (pv.dh * a + (ww ? ex / ww : 0) * c) / (a + c); pv.t1 = time[s1]; pv.pk = Math.max(pv.pk, pk); } // 1 dk'dan kısa arayla gelen parçalar tek olay
+      else ev.push({ k: 'hr', t0: time[s0], t1: time[s1], dh: ww ? ex / ww : 0, pk, at: o.dist ? o.dist[s0] : null });
+    }
+    ev.sort((x, y) => x.t0 - y.t0);
+    const avg = (arr, f) => { let x = 0, k = 0; for (let i = 0; i < n; i++) if (arr[i] > 40 * (arr === v ? 0 : 1) && f(i)) { x += arr[i] * w[i]; k += w[i]; } return k ? x / k : null; };
+    const all = () => true, keep = i => !mask[i], cov = avg(time.map(() => 50), keep) && w.reduce((s, x, i) => s + (mask[i] ? 0 : x), 0) / (w.reduce((s, x) => s + x, 0) || 1);
+    const h0 = avg(hr, all), hC = cov >= 0.6 ? avg(hrC, keep) : avg(hrC, all), v0 = avg(v, all), vC = cov >= 0.6 ? avg(v, keep) : v0;
+    return { ev, dh: h0 && hC ? hC - h0 : 0, dv: v0 && vC ? vC - v0 : 0, hrC, mask, exp, sig };
+  }
+
+  const api = { DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);

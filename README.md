@@ -66,7 +66,7 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
   Kendi imza anahtarınla imzalamak için `shell/android/keystore.properties` dosyası oluştur. Bu dosya ve anahtar depoda yoktur.
 - `test/`: Fizyolojisi bilinen sentetik koşucularla model testleri. Algoritma değişikliğinden sonra hepsi geçmeli:
   ```
-  node test/synth.js && node test/profile.js && node test/detr.js && node test/well.js
+  node test/synth.js && node test/profile.js && node test/detr.js && node test/well.js && node test/events.js
   ```
 - Kök dizindeki `version.json` ve `bundle-*.zip` dosyaları, uygulamanın kendini güncellemek için okuduğu paketlerdir.
 

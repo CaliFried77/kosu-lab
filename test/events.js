@@ -1,0 +1,55 @@
+// Koşu içi olay testi (RM.events): bilinen olaylar eklenmiş sentetik akışlar.
+// Tempo sabitken nabız sapması bulunuyor mu, hızlanma ölçülüyor mu; olaysız koşuda, yokuşta, intervalde yanlış alarm var mı?
+// Çalıştır: node test/events.js   (kaynak: KOSU_SRC ya da ../app)
+const SRC = process.env.KOSU_SRC || require('path').join(__dirname, '../app');
+const RM = require(SRC + '/model.js');
+let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, gauss = s => { let u = 0; for (let i = 0; i < 12; i++) u += rnd(); return (u - 6) * s; };
+// 6 sn aralıklı akış (uygulama ~600 nokta çeker); gerçek nabız = 60 + B·hız (τ 35 sn gecikmeli, yokuş düzeltmeli) + kayma + olay; ölçüm gürültüsü göğüs bandı düzeyinde
+function run(s, o = {}) {
+  seed = s; const dt = 6, N = Math.round((o.min || 60) * 60 / dt), B = o.B || 38, v0 = o.v0 || 2.6;
+  const time = [], v = [], hr = [], alt = [], dist = []; let vl = v0, d = 0, h = 0, slow = 0;
+  for (let i = 0; i < N; i++) {
+    const t = i * dt; slow += gauss(0.004) - slow * 0.02;
+    let vt = v0 * (1 + slow); if (o.surge && t >= o.surge[0] && t < o.surge[0] + o.surge[1]) vt = o.surge[2];
+    if (o.reps && t > 600 && t < 600 + o.reps * 240 && (t - 600) % 240 < 90) vt = v0 * 1.35;
+    const g = o.hill && t >= o.hill[0] && t < o.hill[0] + o.hill[1] ? o.hill[2] : 0; d += vt * dt; h += vt * dt * g / 100;
+    vl += (1 - Math.exp(-dt / 35)) * (vt * (1 + 0.033 * g) - vl);
+    let x = 60 + B * vl + 6 * t / 3600 - 25 * Math.exp(-t / 90);
+    if (o.ev && t >= o.ev[0] && t < o.ev[0] + o.ev[1]) x += o.ev[2] * Math.min(1, (t - o.ev[0]) / 30);
+    if (o.ev && t >= o.ev[0] + o.ev[1]) x += o.ev[2] * Math.exp(-(t - o.ev[0] - o.ev[1]) / 40);
+    time.push(t); v.push(Math.max(0, vt + gauss(0.2))); hr.push(Math.round(x + gauss(1.2))); alt.push(h); dist.push(d);
+  }
+  return { time, v, hr, alt, dist };
+}
+const fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
+const E = (s, b = 30) => RM.events(s.time, s.v, s.hr, { b, dist: s.dist, alt: s.alt });
+// 1) olaysız koşular: yanlış alarm (model eğimi 30, gerçek 38: kişisel eğim tam bilinmese de)
+{ let fa = 0; for (let k = 0; k < 40; k++) { const r = E(run(100 + k)); fa += r.ev.length; } console.log({ yanlisAlarm: fa + '/40' }); chk('olaysız koşuda yanlış alarm ≤ 2/40', fa <= 2, fa); }
+// 2) nabız sapması: 25. dk'da 4 dk +12 atım, tempo aynı
+{ let hit = 0, dh = 0; for (let k = 0; k < 20; k++) { const r = E(run(200 + k, { ev: [1500, 240, 12] })), e = r.ev.find(x => x.k === 'hr'); if (e && e.t0 < 1600 && e.t1 > 1650 && r.ev.length === 1) hit++; dh += r.dh; }
+  console.log({ sapmaBulundu: hit + '/20', ortalamaDuzeltme: +(dh / 20).toFixed(2) }); chk('nabız sapması ≥ 18/20 bulunuyor', hit >= 18, hit); chk('ortalama nabız düzeltmesi ~ −1 atım', dh / 20 < -0.5 && dh / 20 > -2, (dh / 20).toFixed(2)); }
+// 3) hızlanma: 40. dk'da 200 sn 4,0 m/s (800 m), temiz ortalama nabız hızlanmasız koşuya ±1,5
+{ let ok = 0, dd = [], er = []; for (let k = 0; k < 20; k++) { const s = run(300 + k, { surge: [2400, 200, 4.0] }), r = E(s), base = run(300 + k), h0 = base.hr.reduce((a, x) => a + x, 0) / base.hr.length, h1 = s.hr.reduce((a, x) => a + x, 0) / s.hr.length;
+    const e = r.ev.filter(x => x.k === 'srg'); if (e.length === 1 && !r.ev.some(x => x.k === 'hr')) { ok++; dd.push(e[0].d); } er.push(h1 + r.dh - h0); }
+  console.log({ hizlanmaBulundu: ok + '/20', mesafe: dd.length ? Math.round(dd.reduce((a, x) => a + x) / dd.length) : null, temizNabizHatasi: +(er.reduce((a, x) => a + x) / er.length).toFixed(2) });
+  chk('hızlanma 20/20 bulunuyor, nabız olayı sayılmıyor', ok === 20, ok); chk('hızlanma mesafesi 800 ±150', dd.every(x => Math.abs(x - 800) < 150), dd.join(',')); chk('temiz nabız ±1,5', er.every(x => Math.abs(x) < 1.5), er.map(x => x.toFixed(1)).join(',')); }
+// 4) yokuş: 3 dk %4 eğim, tempo aynı → yükseklik verisiyle olay yok
+{ let fa = 0; for (let k = 0; k < 20; k++) fa += E(run(400 + k, { hill: [1800, 180, 4] })).ev.length; console.log({ yokusAlarm: fa + '/20' }); chk('yokuşta yanlış alarm ≤ 1/20', fa <= 1, fa); }
+// 5) interval: 6 tekrar → hızlanma sayılmaz (reps'e bırakılır)
+{ let n = 0; for (let k = 0; k < 10; k++) n += E(run(500 + k, { reps: 6 })).ev.filter(x => x.k === 'srg').length; chk('intervalde hızlanma işaretlenmez', n === 0, n); }
+// 6) hesaplara giriş: temizlenmiş nabız modele ve yoruma, gerçek nabız yüke
+{ global.RM = RM; const C = require(SRC + '/coach.js'), NOW = Date.UTC(2026, 11, 10), runs = [], perf = {};
+  for (let k = 0; k < 30; k++) { const v = 2.4 + (k % 6) * 0.15, r = { id: 'r' + k, t: NOW - (30 - k) * 3 * 864e5, dist: v * 3600, time: 3600, v, name: 'Run', sport: 'Run' }; runs.push(r); perf[r.id] = { hr: 60 + 38 * v + 4, mx: 185, be: {}, v: 2 }; }
+  const s = run(600, { ev: [1500, 240, 12], surge: [2400, 200, 4.0] }), last = runs[runs.length - 1], dc = require(SRC + '/data.js');
+  const D0 = { runs, perf, lt: {} }, A0 = C.analyze(D0, { rest: 50, max: 190 }, NOW);
+  const q = RM.events(s.time, s.v, s.hr, { b: A0.reg.b, dist: s.dist, alt: s.alt });
+  const D1 = { runs, perf, lt: {}, dec: { [last.id]: { dh: q.dh, dv: q.dv, e: q.ev } } }, A1 = C.analyze(D1, { rest: 50, max: 190 }, NOW);
+  chk('temiz nabız modele girer', Math.abs(A1.perf[last.id].hr - (perf[last.id].hr + q.dh)) < 1e-9 && A1.perf[last.id].hr0 === perf[last.id].hr);
+  chk('yük gerçek nabızla', Math.abs(A1.L.atl - A0.L.atl) < 1e-9, A1.L.atl + ' / ' + A0.L.atl);
+  const rep = C.runReport(last, { time: s.time, velocity_smooth: s.v, heart_rate: s.hr, distance: s.dist, altitude: s.alt }, A1), ks = rep.items.map(x => x.k);
+  console.log(rep.items.filter(x => ['Olay', 'Hızlanma', 'Temiz'].includes(x.k)).map(x => x.k + ': ' + x.t).join('\n'));
+  chk('raporda olay ve hızlanma', ks.includes('Olay') && ks.includes('Hızlanma') && rep.ev.length === 2, ks.join(','));
+}
+chk('kısa akış null', RM.events([0, 1], [2, 2], [150, 150]) === null);
+if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
+console.log('events tamam');
