@@ -1,7 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Koşu Lab</string>
-    <string name="title_activity_main">Koşu Lab</string>
+    <string name="app_name">Finiş</string>
+    <string name="title_activity_main">Finiş</string>
+    <string name="widget_label">Finiş madalyası</string>
+    <string name="widget_desc">Madalyanın ortasında güncel genel puanın</string>
     <string name="package_name">com.kerem.kosulab</string>
     <string name="custom_url_scheme">com.kerem.kosulab</string>
 </resources>

@@ -1,6 +1,6 @@
 {
   "appId": "com.kerem.kosulab",
-  "appName": "Koşu Lab",
+  "appName": "Finiş",
   "webDir": "www",
   "android": {
     "appendUserAgent": "KosuLab/1.0 (kisisel kosu uygulamasi)"

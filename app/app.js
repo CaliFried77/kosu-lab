@@ -200,6 +200,7 @@ function recompute() {
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
   A = COACH.analyze(D, S); REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); BT = COACH.backtest(D, S, A);
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
+  medalSync();
   for (const k in shown) shown[k] = false;
   render();
   ensureBase(); // yeni bir bölgede koştuysan altlığa o bölge eklenir
@@ -363,6 +364,20 @@ if ($('icuKey')) {
   hcMsg(hcText());
 }
 localStorage.removeItem('kl.hc'); // eski Health Connect önbelleği (1.4) artık kullanılmıyor
+// Ana ekran madalyası (APK 1.6+): bileşenin ortasındaki sayı genel puan; değişince yenilenir
+// recompute bu satırdan önce çalışabilir: eklentiyi her çağrıda bul (const TDZ hatası olmasın)
+function ovrP() { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Ovr; }
+function medalSync() {
+  const OVR = ovrP(); if (!OVR || !A || A.ovr == null) return;
+  const v = Math.round(A.ovr); if (LS.get('kl.ovrW') === v) return;
+  OVR.set({ovr: v}).then(() => LS.set('kl.ovrW', v)).catch(() => {});
+}
+async function medalState() {
+  const OVR = ovrP(), el = $('medalSt'); if (!OVR || !el) return;
+  $('medalBox').hidden = false;
+  try { const r = await OVR.status(); el.textContent = r.placed ? 'Ana ekranda ' + r.placed + ' madalya var; genel puan değişince sayı kendiliğinden güncellenir.' : r.canPin ? 'Ana ekranda henüz yok.' : 'Ana ekranı basılı tut › Bileşenler › Finiş madalyası.'; $('medalGo').hidden = !!r.placed || !r.canPin; } catch (e) { el.textContent = ''; }
+}
+if ($('medalGo')) { $('medalGo').addEventListener('click', async () => { try { await ovrP().pin(); } catch (e) {} setTimeout(medalState, 4000); }); medalState(); }
 function renderRec() {
   const box = $('rec'); if (!box) return; const R = REC;
   box.hidden = !R; if ($('sRest')) $('sRest').placeholder = R && R.rest ? 'saatten ' + R.rest : '60'; if (!R) return;
