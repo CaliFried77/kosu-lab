@@ -349,6 +349,25 @@ function hcText() {
   const c = k => D.days.filter(x => x[k] != null).length;
   return D.days.length ? 'Intervals.icu: ' + c('rhr') + ' gün dinlenik nabız, ' + c('sl') + ' gece uyku' + (c('hrv') ? ', ' + c('hrv') + ' gün HRV' : '') + ' (ilk kayıt ' + new Date(D.days[0].d + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}) + ').' : 'Veri yok: Huawei Health\'te Intervals.icu bağlantısı açık mı? İlk aktarım birkaç dakika sürebilir.';
 }
+// Saatin kaydı hangi güne ait: bugün / dün / tarih (Huawei bugünün kaydını göndermediyse son kayıt dünündür)
+function recDay(t) { const d = COACH.lday(Date.now()) - COACH.lday(t); return d <= 0 ? 'bugün' : d === 1 ? 'dün' : new Date(t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}); }
+// Ayarlar > Son 7 günün ham kaydı: Intervals.icu'nun gün gün gönderdiği her alan, olduğu gibi (saklanmaz)
+async function icuRaw() {
+  const box = $('icuRaw'); if (!box || !ICU.key) return; box.innerHTML = '<p class="sub">Okunuyor…</p>';
+  try {
+    const ymd = t => new Date(t).toLocaleDateString('sv-SE'), id = (ICU.id || '0').replace(/^i/i, '') === '0' ? '0' : 'i' + String(ICU.id).replace(/^i/i, '');
+    const r = await fetch('https://intervals.icu/api/v1/athlete/' + id + '/wellness?oldest=' + ymd(Date.now() - 6 * DAY) + '&newest=' + ymd(Date.now()), {headers: {Authorization: 'Basic ' + btoa('API_KEY:' + ICU.key), Accept: 'application/json'}});
+    if (!r.ok) { box.innerHTML = '<p class="sub">Intervals.icu yanıt vermedi (' + r.status + ').</p>'; return; }
+    const rows = ((await r.json()) || []).filter(x => x && x.id).sort((a, b) => a.id < b.id ? 1 : -1);
+    const has = v => v != null && v !== '' && !(Array.isArray(v) && !v.length);
+    const ks = [...new Set(rows.flatMap(x => Object.keys(x).filter(k => k !== 'id' && has(x[k]))))].sort((a, b) => (b in ICU_KEEP) - (a in ICU_KEEP) || (k => k === 'updated')(a) - (k => k === 'updated')(b) || String(ICU_NAME[a] || a).localeCompare(String(ICU_NAME[b] || b), 'tr'));
+    const fmt = (k, v) => !has(v) ? '–' : k === 'sleepSecs' ? COACH.hm(v / 3600) : k === 'updated' ? new Date(v).toLocaleString('tr-TR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : typeof v === 'number' ? num(v, Number.isInteger(v) ? 0 : 1) : typeof v === 'object' ? 'var' : esc(String(v));
+    const head = rows.map(x => '<th class="r">' + esc(new Date(x.id + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'short'})) + '</th>').join('');
+    box.innerHTML = '<p class="sub">Intervals.icu\'nun son 7 günde gönderdiği her alan, olduğu gibi. Bu tablo saklanmıyor. "Güncellendi" satırı, Huawei\'nin o günün kaydını en son ne zaman gönderdiğini gösterir.</p><div class="scroll"><table><tr><th>Alan</th>' + head + '</tr>' +
+      ks.map(k => '<tr><td>' + esc(k === 'updated' ? 'Güncellendi' : ICU_NAME[k] || k) + '</td>' + rows.map(x => '<td class="r">' + fmt(k, x[k]) + '</td>').join('') + '</tr>').join('') + '</table></div>' +
+      (rows.length ? '' : '<p class="sub">Son 7 günde hiç kayıt yok.</p>');
+  } catch (e) { box.innerHTML = '<p class="sub">Okunamadı: ' + esc(e.message || String(e)) + '</p>'; }
+}
 // Ayarlar > Gelen veri: Intervals.icu'nun gönderdiği her alan, kaç günde dolu, kullanılıyor mu
 function renderInv() {
   const box = $('icuInv'), D = HC.d; if (!box) return; box.hidden = !(D && D.inv); if (box.hidden) return;
@@ -356,7 +375,9 @@ function renderInv() {
   const lastTxt = last ? new Date(last.d + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ': ' + [last.sl != null ? 'uyku ' + Math.floor(last.sl) + ' sa ' + Math.round(last.sl % 1 * 60) + ' dk' : null, last.ss != null ? 'uyku puanı ' + last.ss : null, last.rhr != null ? 'dinlenik nabız ' + last.rhr : null].filter(Boolean).join(', ') : '–';
   box.innerHTML = more('Gelen veri', '<p class="sub">Son bir yılın ' + D.n + ' günlük kaydında dolu alanlar. Yalnız işaretli olanlar saklanıyor; gerisi okununca atılıyor.</p><div class="scroll"><table><tr><th>Alan</th><th class="r">Gün</th><th>Durum</th></tr>' +
     ks.map(k => '<tr><td>' + esc(ICU_NAME[k] || k) + '</td><td class="r">' + D.inv[k] + '</td><td class="' + (k in ICU_KEEP ? 'ok">✓ kullanılıyor' : 'mute">' + esc(ICU_WHY[k] || 'alınmıyor')) + '</td></tr>').join('') + '</table></div>' +
-    '<p class="sub">Son kayıt ' + esc(lastTxt) + '. Huawei Health\'teki değerle aynı mı, bir bak.</p>');
+    '<p class="sub">Son kayıt ' + esc(lastTxt) + '. Huawei Health\'teki değerle aynı mı, bir bak.</p>') +
+    '<button type="button" class="ghost" id="icuRawGo" style="margin-top:8px">Son 7 günün ham kaydını göster</button><div id="icuRaw"></div>';
+  $('icuRawGo').addEventListener('click', icuRaw);
 }
 if ($('icuKey')) {
   $('icuId').value = ICU.id || ''; $('icuKey').value = ICU.key || '';
@@ -387,7 +408,7 @@ function renderRec() {
   let rows = '';
   if (sl && (sl.h != null || sl.avg7 != null)) rows += row('Dün gece uyku', sl.h != null ? hm(sl.h) : '–', sl.h < 6 ? 'warn' : '', [sl.score ? 'uyku puanı ' + Math.round(sl.score) : null, sl.avg7 != null ? 'son 7 gece ortalaman ' + hm(sl.avg7) + (sl.avg60 != null ? ' (normalde ' + hm(sl.avg60) + ')' : '') : null, sl.debt7 >= 0.5 ? 'uyku borcu ' + hm(sl.debt7) : null].filter(Boolean).join(' · '));
   if (h) {
-    const dd = h.d == null ? null : Math.round(h.d * 10) / 10, rel = dd == null ? 'normal için en az 10 sabah gerekiyor' : 'normalin ' + Math.round(h.base) + (Math.abs(dd) < 1 ? ', bugün normalinde' : ', bugün ' + num(Math.abs(dd), 1) + ' atım ' + (dd > 0 ? 'yüksek' : 'düşük'));
+    const dd = h.d == null ? null : Math.round(h.d * 10) / 10, rel = dd == null ? 'normal için en az 10 sabah gerekiyor' : 'normalin ' + Math.round(h.base) + ', ' + recDay(h.t) + (Math.abs(dd) < 1 ? ' normalinde' : ' ' + num(Math.abs(dd), 1) + ' atım ' + (dd > 0 ? 'yüksek' : 'düşük'));
     rows += row('Sabah nabzı', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' · bu hafta ' + (h.trend === 1 ? 'ortalama ' + num(h.d7, 1) + ' atım yüksek' : h.trend === -1 ? 'normalin altında' : 'normal aralıkta') : '') + (h.fresh ? '' : ' · ölçüm dünden eski'));
   }
   if (R.hrv) rows += row('HRV', Math.round(R.hrv.now) + ' ms', R.hrv.z <= -1 ? 'warn' : '', R.hrv.base ? 'normalde ' + Math.round(R.hrv.base) + ' ms' : 'normal için veri az');
