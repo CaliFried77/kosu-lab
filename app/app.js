@@ -691,7 +691,7 @@ function renderHrTrend() {
   seg.innerHTML = H.zones.map((x, i) => '<button type="button" data-i="' + i + '" aria-pressed="' + (i === k) + '">' + x.name + '<small>' + F(1000 / x.v) + '/km</small></button>').join('');
   seg.onclick = e => { const b = e.target.closest('button'); if (b) { hrZ = +b.dataset.i; renderHrTrend(); } };
   const mon = t => t === last ? 'Bugün' : new Date(t).toLocaleDateString('tr-TR', new Date(t).getFullYear() === new Date().getFullYear() ? {month: 'long'} : {month: 'long', year: 'numeric'});
-  chart('chHrTr', H.rows.filter(r => r.hr[k] != null).map(r => ({x: r.t, y: r.hr[k]})), {dots: true, span: 8, yf: v => num(v), vf: v => num(v) + ' nabız', xf: mon});
+  chart('chHrTr', H.rows.filter(r => r.hr[k] != null).map(r => ({x: r.t, y: r.hr[k]})), {dots: true, span: 8, cols: [ZCOL[['Z2', 'Z3', 'Z4'].indexOf(z.name) + 1] || 'var(--acc)'], yf: v => num(v), vf: v => num(v) + ' nabız', xf: mon}); // çizgi rengi Nabız bölgeleri kartındaki bölge rengi
   const S = COACH.hrTrendSay(A, k), cell = (r, i) => { const p = H.rows[i - 1], v = r.hr[k], d = p && p.hr[k] != null && v != null ? Math.round(v) - Math.round(p.hr[k]) : 0;
     return '<div' + (r.t === last ? ' class="now"' : '') + ' title="' + esc(mon(r.t)) + '"><span>' + (r.t === last ? 'Bugün' : esc(new Date(r.t).toLocaleDateString('tr-TR', {month: 'short'}))) + '</span><b class="n">' + (v == null ? '–' : Math.round(v)) + '</b><i' + (d ? ' class="' + (d < 0 ? 'dn' : 'up') + '"' : '') + '>' + (d ? (d > 0 ? '+' : '−') + Math.abs(d) : '') + '</i></div>'; };
   const empty = H.rows.some(r => r.hr[k] == null);
