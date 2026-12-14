@@ -546,6 +546,26 @@
     const series = pts.map(p => ({ t: p.r.t, id: p.r.id, v: p.x * k })), rec = series.filter(x => x.t > A.now - 30 * DAY), prev = series.filter(x => x.t > A.now - 60 * DAY && x.t <= A.now - 30 * DAY);
     return { series, k, nCal: cal.length, n: pts.length, now: rec.length ? mean(rec.map(x => x.v)) : null, nNow: rec.length, prev: prev.length ? mean(prev.map(x => x.v)) : null };
   }
+  // Model beklentisinin ay ay değişimi: her ay sonunda yalnız o güne kadarki veriyle (analyze ile aynı havuz: son 180 gün, azsa 365)
+  // nabız ~ hız + sıcaklık modeli kurulur; Z2/Z3/Z4 orta nabzına BUGÜN karşılık gelen sabit tempolarda o modelin beklediği nabız.
+  // Sıcaklık sabit (koşularının medyanı) tutulur, yoksa yaz ayları form kaybı gibi görünür. Sıcaklık verisi azsa yalnız hız.
+  function hrTrend(A, months = 12) {
+    const rs = A.withHr; if (!A.lthr || rs.length < 6) return null;
+    const hr = r => A.perf[r.id].hr, tOf = r => r.wx && isFinite(r.wx.temperature) ? r.wx.temperature : null;
+    const ts = rs.map(tOf).filter(x => x != null).sort((a, b) => a - b), Tref = ts.length >= 8 ? Math.round(ts[ts.length >> 1]) : null;
+    const fitAt = end => {
+      let p = rs.filter(r => r.t <= end && r.t > end - 180 * DAY); if (p.length < 10) p = rs.filter(r => r.t <= end && r.t > end - 365 * DAY);
+      if (p.length < 6) return null;
+      const w = Tref != null ? p.filter(r => tOf(r) != null) : [], f2 = w.length >= 8 ? RM.linreg2(w.map(r => r.v), w.map(tOf), w.map(hr)) : null;
+      if (f2 && f2.b > 5) return { a: f2.a + f2.c * Tref, b: f2.b, n: p.length, T: true };
+      const f = RM.linreg(p.map(r => r.v), p.map(hr)); return f && f.b > 5 ? { a: f.a, b: f.b, n: p.length, T: false } : null;
+    };
+    const d = new Date(A.now), rows = [];
+    for (let i = months - 1; i >= 0; i--) { const t = i ? new Date(d.getFullYear(), d.getMonth() - i + 1, 1).getTime() - 1 : A.now; rows.push({ t, f: fitAt(t) }); }
+    const cur = rows.filter(r => r.f).pop(); if (!cur) return null;
+    const zones = RM.hrZones(A.lthr).slice(1, 4).map(z => { const mid = (z.lo + z.hi) / 2; return { name: z.name.split(' ')[0], mid, v: (mid - cur.f.a) / cur.f.b }; }).filter(z => z.v > 1.2);
+    return { Tref, zones, rows: rows.map(r => ({ t: r.t, n: r.f ? r.f.n : 0, T: r.f ? r.f.T : null, hr: zones.map(z => r.f ? r.f.a + r.f.b * z.v : null) })) };
+  }
   // Monotonluk ve zorlanma (Foster 1998): haftalık günlük yükün ortalaması ÷ standart sapması; zorlanma = haftalık yük × monotonluk.
   // shortcut: TRIMP erkek katsayısıyla; kadın sporcu ayarı Ayarlar'a eklenirse buraya geçirilmeli.
   function monotony(A) {
@@ -744,6 +764,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { gapEff, hm, recovery, wellness, lday, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, gapEff, hm, recovery, wellness, lday, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
