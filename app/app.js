@@ -112,7 +112,7 @@ const GLOSS = {
   trimp: ['TRIMP', 'Banister\'ın antrenman yükü: süre, nabzın dinlenik ile maks. arasındaki yeri ve bu yere göre üstel bir ağırlık.', 'TRIMP = dk × ΔHR × 0,64 × e^(1,92 × ΔHR)\nΔHR = (ort. nabız − dinlenik) / (maks − dinlenik)'],
   split: ['Yoğunluk dağılımı', 'Koşu süresinin kolay, orta ve sert koşulara dağılımı. Her koşu ortalama nabzına göre tek bir sınıfa girer. Seiler\'in araştırmasına göre dayanıklılık sporcuları antrenman süresinin ~%80\'ini kolay geçirir.', 'ortalama nabız: kolay < %89 LTHR ≤ orta < %95 LTHR ≤ sert'],
   ef: ['Aerobik verimlilik', 'Aynı nabızla ne kadar hızlı koştuğun. Zamanla yükseliyorsa aerobik sistemin gelişiyor.', 'EF = hız (m/dk) / ortalama nabız'],
-  hrtr: ['Model beklentisi', 'Koşu raporundaki "kişisel modelin beklediği nabız" her ay farklıdır, çünkü model her ay o güne kadarki koşularınla yeniden kurulur. Bu kart her ayın sonunda kurulan modeli aynı üç tempoda sorgular. Tempolar bugünkü modelin Z2, Z3 ve Z4 orta nabzına karşılık gelen tempolardır, bu yüzden son satır her zaman bölge ortasıdır. Eski aylarda bu tempoda daha yüksek nabız bekleniyorsa form gelişmiştir. Her ayın modeli yalnız o tarihe kadarki koşuları görür (son 180 gün, azsa 365). Sıcaklık koşularının ortanca sıcaklığında sabit tutulur, yoksa yaz ayları form kaybı gibi görünürdü. Sıcaklık kaydı az olan aylarda yalnız hız kullanılır. Yeterli koşu olmayan aylar boş kalır. Sentetik testte (bilinen form değişimi ve sıcaklık etkisi) değişimi ±2 atım içinde buldu; sıcaklıksız model aynı testte mevsimi 6 atımlık form değişimi sanıyordu.', 'nabız = a + b·hız + c·sıcaklık   (her ay sonunda yeniden kurulur)\nbölge temposu = (bölge orta nabzı − a − c·T) / b   (bugünkü modelden)\nT = koşularının ortanca sıcaklığı'],
+  hrtr: ['Model beklentisi', 'Koşu raporundaki "kişisel modelin beklediği nabız" her ay farklıdır, çünkü model her ay o güne kadarki koşularınla yeniden kurulur. Bu kart her ayın sonunda kurulan modeli aynı üç tempoda sorgular; üstteki seçiciden bölgeyi seçersin, kart en çok koştuğun bölgeyle açılır. Antrenör notu ve gözlemler de en çok koştuğun bölgenin son üç aylık (anlamlı değilse 12 aylık) değişimini konuşur. Tempolar bugünkü modelin Z2, Z3 ve Z4 orta nabzına karşılık gelen tempolardır, bu yüzden son satır her zaman bölge ortasıdır. Eski aylarda bu tempoda daha yüksek nabız bekleniyorsa form gelişmiştir. Her ayın modeli yalnız o tarihe kadarki koşuları görür (son 180 gün, azsa 365). Sıcaklık koşularının ortanca sıcaklığında sabit tutulur, yoksa yaz ayları form kaybı gibi görünürdü. Sıcaklık kaydı az olan aylarda yalnız hız kullanılır. Yeterli koşu olmayan aylar boş kalır. Sentetik testte (bilinen form değişimi ve sıcaklık etkisi) değişimi ±2 atım içinde buldu; sıcaklıksız model aynı testte mevsimi 6 atımlık form değişimi sanıyordu.', 'nabız = a + b·hız + c·sıcaklık   (her ay sonunda yeniden kurulur)\nbölge temposu = (bölge orta nabzı − a − c·T) / b   (bugünkü modelden)\nT = koşularının ortanca sıcaklığı'],
   zhr: ['Nabız bölgeleri', 'Joe Friel\'in eşik nabzına (LTHR) dayalı 7 bölgesi.', 'Z1 < %85 · Z2 %85–89 · Z3 %90–94 · Z4 %95–99\nZ5a %100–102 · Z5b %103–106 · Z5c ≥ %107'],
   zpace: ['Tempo bölgeleri', 'Daniels\'ın VDOT\'a göre antrenman tempoları; her bölge VO2max\'ın belli bir yüzdesine denk gelir.', 'Kolay %59–74 · Maraton %75–84 · Eşik %83–88\nİnterval %95–100 · Tekrar %105–110'],
   pred: ['Yarış tahmini', 'Daniels eşdeğeri, senin kişisel dayanıklılık eğiminle düzeltilir: mesafe uzadıkça VDOT\'un ne kadar düşüyorsa tahmin o kadar yavaşlar.', 'VDOT(d) = VDOT₀ + eğim × ln(d / d₀)'],
@@ -637,6 +637,7 @@ function draw(id) {
   const all = series.flat(); if (!all.length) { svg.innerHTML = '<text x="' + W / 2 + '" y="' + H / 2 + '" text-anchor="middle">Henüz yeterli veri yok</text>'; return; }
   const ys = all.map(p => p.y).concat(o.band ? [o.band[0], o.band[1]] : [], o.ref != null ? [o.ref] : []);
   let x0 = Math.min(...all.map(p => p.x)), x1 = Math.max(...all.map(p => p.x)), y0 = o.y0 ?? Math.min(...ys), y1 = Math.max(...ys);
+  if (o.span && y1 - y0 < o.span) { const c = (y0 + y1) / 2; y0 = c - o.span / 2; y1 = c + o.span / 2; } // düz seride eksen tek sayıya çökmesin
   if (x0 === x1) { x0--; x1++; } if (o.type === 'bar' && data.length > 1) { const h = (x1 - x0) / (data.length - 1) / 2; x0 -= h; x1 += h; } const pad = (y1 - y0) * 0.12 || 1; if (o.y0 == null) y0 -= pad; y1 += pad;
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - Rr), Y = y => Tp + (1 - (y - y0) / (y1 - y0)) * (H - Tp - B);
   let g = '';
@@ -679,20 +680,23 @@ function draw(id) {
 const ro = new ResizeObserver(() => { for (const id in charts) draw(id); renderMap(); drawRun(); }); ro.observe(document.querySelector('main'));
 function efSeries() { return A ? A.withHr.filter(r => r.t > Date.now() - 365 * DAY).map(r => ({x: r.t, y: r.v * 60 / A.perf[r.id].hr})) : []; } // olaylar ayıklanmış hız ve nabız
 
-// Analiz > Model beklentisi: her ay sonunda kurulan nabız modeli, bugünkü Z2/Z3/Z4 tempolarında kaç nabız bekliyordu
+// Analiz > Model beklentisi: her ay sonunda kurulan nabız modeli, bugünkü Z2/Z3/Z4 tempolarında kaç nabız bekliyordu.
+// Bölgeler aynı anda değil, seçiciden tek tek: grafik, tablo ve yorum seçilen bölgenin. Açılışta en çok koştuğun bölge.
+let hrZ = null;
 function renderHrTrend() {
-  const H = COACH.hrTrend(A), box = $('hrTr'); if (!box) return;
-  if (!H || !H.zones.length) { chart('chHrTr', []); box.innerHTML = ''; return; }
-  const cols = ['var(--sea)', 'var(--heat)', 'var(--amber)'].slice(3 - H.zones.length), yNow = new Date().getFullYear();
-  const mon = t => new Date(t).toLocaleDateString('tr-TR', new Date(t).getFullYear() === yNow ? {month: 'long'} : {month: 'long', year: 'numeric'});
-  const lab = (r, i) => i === H.rows.length - 1 ? 'Bugün' : mon(r.t);
-  chart('chHrTr', H.zones.map((z, k) => H.rows.filter(r => r.hr[k] != null).map(r => ({x: r.t, y: r.hr[k]}))), {multi: true, dots: true, cols, names: H.zones.map(z => z.name), yf: v => num(v), xf: t => t === H.rows[H.rows.length - 1].t ? 'Bugün' : mon(t)});
-  const ok = H.rows.filter(r => r.hr[0] != null), a = ok[0], b = ok[ok.length - 1], d = b.hr[0] - a.hr[0], z = H.zones[0];
-  const head = z.name + ' temposunda (' + F(1000 / z.v) + '/km) model ' + mon(a.t) + ' sonunda ' + Math.round(a.hr[0]) + ' nabız bekliyordu, bugün ' + Math.round(b.hr[0]) + ' bekliyor';
-  box.innerHTML = (ok.length > 1 ? '<p class="verdict">' + (Math.abs(d) < 2 ? head + '. Aerobik formun yerinde.' : d < 0 ? head + ': aynı tempoyu ' + Math.round(-d) + ' atım daha düşük nabızla koşuyorsun.' : head + ': aynı tempo artık ' + Math.round(d) + ' atım daha yüksek nabız istiyor. Ara, yorgunluk ya da az koşu bunu yapar.') + '</p>' : '') +
-    '<table class="nums"><tr><th>Ay</th>' + H.zones.map(z => '<th class="r">' + z.name + ' <span class="mute">' + F(1000 / z.v) + '</span></th>').join('') + '</tr>' +
-    H.rows.map((r, i) => [r, i]).reverse().map(([r, i]) => '<tr><td>' + lab(r, i) + '</td>' + r.hr.map(h => '<td class="r">' + (h == null ? '–' : Math.round(h)) + '</td>').join('') + '</tr>').join('') + '</table>' +
-    '<p class="mute">Tempolar dk/km' + (H.Tref != null ? ', sıcaklık ' + H.Tref + ' °C kabul edildi' : '') + '.' + (ok.length < H.rows.length ? ' Boş aylarda o tarihe kadar yeterli koşu yok.' : '') + '</p>';
+  const H = COACH.hrTrend(A), box = $('hrTr'), seg = $('hrZ'); if (!box) return;
+  if (!H) { seg.innerHTML = ''; chart('chHrTr', []); box.innerHTML = ''; return; }
+  const k = hrZ != null && hrZ < H.zones.length ? hrZ : H.main, z = H.zones[k], last = H.rows[H.rows.length - 1].t;
+  seg.innerHTML = H.zones.map((x, i) => '<button type="button" data-i="' + i + '" aria-pressed="' + (i === k) + '">' + x.name + '<small>' + F(1000 / x.v) + '/km</small></button>').join('');
+  seg.onclick = e => { const b = e.target.closest('button'); if (b) { hrZ = +b.dataset.i; renderHrTrend(); } };
+  const mon = t => t === last ? 'Bugün' : new Date(t).toLocaleDateString('tr-TR', new Date(t).getFullYear() === new Date().getFullYear() ? {month: 'long'} : {month: 'long', year: 'numeric'});
+  chart('chHrTr', H.rows.filter(r => r.hr[k] != null).map(r => ({x: r.t, y: r.hr[k]})), {dots: true, span: 8, cols: [['var(--sea)', 'var(--heat)', 'var(--amber)'][['Z2', 'Z3', 'Z4'].indexOf(z.name)] || 'var(--acc)'], yf: v => num(v), vf: v => num(v) + ' nabız', xf: mon});
+  const S = COACH.hrTrendSay(A, k), ok = H.rows.filter(r => r.hr[k] != null).length;
+  box.innerHTML = (S ? '<p class="verdict">' + esc(S.text[0]) + '</p>' + S.text.slice(1).map(t => '<p class="sub">' + esc(t) + '</p>').join('') : '') +
+    '<table class="nums"><tr><th>Ay</th><th class="r">Beklenen nabız</th><th class="r">Aylık fark</th></tr>' +
+    H.rows.map((r, i) => { const p = H.rows[i - 1], d = p && p.hr[k] != null && r.hr[k] != null ? r.hr[k] - p.hr[k] : null;
+      return '<tr><td>' + mon(r.t) + '</td><td class="r">' + (r.hr[k] == null ? '–' : Math.round(r.hr[k])) + '</td><td class="r' + (d != null && Math.abs(d) >= 1 ? (d < 0 ? ' ok' : ' warn') : '') + '">' + (d == null ? '' : Math.abs(d) < 0.5 ? '0' : (d > 0 ? '+' : '−') + Math.round(Math.abs(d))) + '</td></tr>'; }).reverse().join('') + '</table>' +
+    '<p class="mute">' + z.name + ' temposu ' + F(1000 / z.v) + '/km' + (H.Tref != null ? ', sıcaklık ' + H.Tref + ' °C kabul edildi' : '') + '.' + (ok < H.rows.length ? ' Boş aylarda o tarihe kadar yeterli koşu yok.' : '') + '</p>';
 }
 /* ---------- ANALİZ ---------- */
 // Bölge satırı: ad + değer tek satırda (kırılmaz), altında ortak eksende bölgenin kapladığı aralık (a–b, 0–100)

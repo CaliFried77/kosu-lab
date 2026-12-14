@@ -29,6 +29,12 @@ for (const p of [{ drop: 8, kT: 0.5, s: 3 }, { drop: 0, kT: 0.6, s: 7 }, { drop:
   chk('drop ' + p.drop + ': değişim ±2 atım', Math.abs(ch - want) <= 2);
   chk('drop ' + p.drop + ': mevsim sızmıyor (≤2 atım; sıcaklıksız modelde 3,6)', wig <= 2);
   chk('drop ' + p.drop + ': bugün = bölge ortası', H.zones.every((z, k) => Math.abs(H.rows[11].hr[k] - z.mid) < 0.01));
+  // yorum ve antrenör konusu: yön doğru, metinde bozuk sayı yok
+  const txt = H.zones.map((_, k) => C.hrTrendSay(A, k).text.join(' ')).join(' '), TT = C.trendTopic(A), tp = C.topics(A, null, null, {}).find(t => t.k === 'Model beklentisi');
+  console.log('  ana bölge', H.zones[H.main].name, '| konu:', TT ? TT.tone + ' · ' + TT.obs : 'yok');
+  chk('drop ' + p.drop + ': yorum metni temiz', !/NaN|undefined|null|Infinity/.test(txt) && txt.length > 80);
+  chk('drop ' + p.drop + ': antrenör konusu yönü', p.drop >= 6 ? TT && TT.tone === 'good' : p.drop === 0 ? !TT : !TT || TT.tone === 'warn');
+  chk('drop ' + p.drop + ': konu notta ve gözlemde', !TT || (tp && C.insights(A, null).some(i => i.k === 'Model beklentisi')));
 }
 // veri azken: boş satırlar null, hata yok
 { const D = runner({ drop: 0, kT: 0, s: 5 }); D.runs = D.runs.slice(-12); const A = C.analyze(D, { lthr: 175, max: 195, rest: 55 }, NOW), H = C.hrTrend(A);

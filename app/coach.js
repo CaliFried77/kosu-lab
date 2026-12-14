@@ -347,13 +347,14 @@
       const dl = A.lthr - A30.lthr, dv = (A.V.v || 0) - (A30.V.v || 0);
       if (A30.V.v && Math.abs(dv) >= 0.8) add('VO2max', 0.65, 'VDOT 30 günde ' + num1(A30.V.v) + ' → ' + num1(A.V.v) + (dv > 0 ? '. Tempo bölgelerin buna göre hızlandı.' : '. Son dönemde sert efor az; bir 5K testi değeri tazeler.'));
       if (Math.abs(dl) >= 2) add('Eşik nabzı', 0.5, 'Eşik nabzın 30 günde ' + r0(A30.lthr) + ' → ' + r0(A.lthr) + '. Nabız bölgelerin otomatik güncellendi.');
-      if (A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) add('Kolay tempo', 0.6, ['Aynı kolay nabızda (' + r0(0.85 * A.lthr) + ') hızın 30 günde ' + fmtPace(1000 / A30.vEasy) + ' → ' + fmtPace(1000 / A.vEasy) + '/km. ' + (c > 0 ? 'Aerobik motorun gelişiyor.' : 'Yorgunluk ya da sıcaklık etkisi olabilir.'), 'Kolay nabızdaki tempon ' + (c > 0 ? 'hızlandı' : 'yavaşladı') + ': ' + fmtPace(1000 / A30.vEasy) + ' → ' + fmtPace(1000 / A.vEasy) + '/km (30 gün).']); }
+      if (!trendTopic(A) && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) add('Kolay tempo', 0.6, ['Aynı kolay nabızda (' + r0(0.85 * A.lthr) + ') hızın 30 günde ' + fmtPace(1000 / A30.vEasy) + ' → ' + fmtPace(1000 / A.vEasy) + '/km. ' + (c > 0 ? 'Aerobik motorun gelişiyor.' : 'Yorgunluk ya da sıcaklık etkisi olabilir.'), 'Kolay nabızdaki tempon ' + (c > 0 ? 'hızlandı' : 'yavaşladı') + ': ' + fmtPace(1000 / A30.vEasy) + ' → ' + fmtPace(1000 / A.vEasy) + '/km (30 gün).']); }
     }
     if (A.easyShare != null) add('Yoğunluk', A.easyShare < 0.6 ? 0.6 + (0.6 - A.easyShare) * 0.5 : 0.25, A.easyShare < 0.6 ? [cap1(easyTxt(A.easyShare)) + ' (kolay: ortalama nabız ' + RM.hrZones(A.lthr)[1].hi + ' altında). Her koşu orta ya da sert olunca eşik ve dayanıklılık yavaş gelişir; kolay günleri gerçekten kolay koş.', cap1(easyTxt(A.easyShare)) + '. İyi dayanıklılık koşucularında bu pay %80 civarında (Seiler 2010); sende tersine dönmüş.'] : 'Kolay ve sert koşu dengen iyi: koşu sürenin ' + pcP(A.easyShare) + ' kolay koşulardan.');
     if (A.regT) add('Sıcaklık', Math.abs(A.regT.c) >= 0.3 ? 0.45 : 0.18, Math.abs(A.regT.c) < 0.3 ? 'Hava sıcaklığı nabzını neredeyse hiç etkilemiyor: ' + A.regT.n + ' koşuda, aynı hızda 10 derecelik fark nabzını ' + (Math.abs(A.regT.c) < 0.1 ? '1 atımdan az' : r0(Math.abs(A.regT.c) * 10) + ' atım kadar') + ' değiştiriyor.' : 'Aynı hızda hava 1 °C ısındıkça nabzın ' + num1(Math.abs(A.regT.c)) + ' atım ' + (A.regT.c > 0 ? 'artıyor' : 'azalıyor') + ' (' + A.regT.n + ' koşu). ' + (A.regT.c > 0 ? 'Sıcak günlerde tempoyu düşür.' : ''));
     if (A.slope != null) add('Dayanıklılık', A.slope < -2 ? 0.5 : 0.25, 'Mesafe ikiye katlandıkça VDOT\'un ' + num1(-A.slope * Math.LN2) + ' puan düşüyor. ' + (A.slope < -2 ? 'En büyük kazancı uzun koşular ve haftalık hacim getirir.' : 'Uzun mesafede hızını iyi koruyorsun.'));
     const ef = A.withHr.filter(r => r.t > now - 365 * DAY).map(r => r.v * 60 / A.perf[r.id].hr);
     if (ef.length >= 10) { const m = a => a.reduce((s, x) => s + x, 0) / a.length, d = m(ef.slice(-5)) / m(ef.slice(-10, -5)) - 1; add('Verimlilik', Math.min(0.6, Math.abs(d) * 8), 'Son 5 koşuda aerobik verimliliğin (hız ÷ nabız) ' + pctS(d) + (d >= 0 ? ' arttı.' : ' düştü. Sebebi yorgunluk, sıcak hava ya da son koşuların türü olabilir.')); }
+    const TT = trendTopic(A); if (TT) add(TT.k, TT.s, TT.obs + ' ' + TT.why + (TT.act ? ' ' + TT.act : ''));
     // ara ve toparlanma konuları burada yok: Ara verme ve Toparlanma kartları ile Analiz'deki Toparlanma bölümü anlatıyor
     return out.sort((a, b) => b.s - a.s);
   }
@@ -563,8 +564,42 @@
     const d = new Date(A.now), rows = [];
     for (let i = months - 1; i >= 0; i--) { const t = i ? new Date(d.getFullYear(), d.getMonth() - i + 1, 1).getTime() - 1 : A.now; rows.push({ t, f: fitAt(t) }); }
     const cur = rows.filter(r => r.f).pop(); if (!cur) return null;
-    const zones = RM.hrZones(A.lthr).slice(1, 4).map(z => { const mid = (z.lo + z.hi) / 2; return { name: z.name.split(' ')[0], mid, v: (mid - cur.f.a) / cur.f.b }; }).filter(z => z.v > 1.2);
-    return { Tref, zones, rows: rows.map(r => ({ t: r.t, n: r.f ? r.f.n : 0, T: r.f ? r.f.T : null, hr: zones.map(z => r.f ? r.f.a + r.f.b * z.v : null) })) };
+    const zones = RM.hrZones(A.lthr).slice(1, 4).map(z => { const mid = (z.lo + z.hi) / 2; return { name: z.name.split(' ')[0], lo: z.lo, hi: z.hi, mid, v: (mid - cur.f.a) / cur.f.b }; }).filter(z => z.v > 1.2);
+    if (!zones.length) return null;
+    // en çok koştuğun bölge (son 90 günün ortalama nabızları; altı ilk, üstü son bölgeye sayılır): antrenör bunu konuşur, kart bununla açılır
+    const cnt = zones.map(() => 0); for (const r of rs.filter(r => r.t > A.now - 90 * DAY)) { const h = hr(r), k = zones.findIndex(z => h <= z.hi + 0.5); cnt[k < 0 ? zones.length - 1 : k]++; }
+    return { Tref, zones, main: cnt.indexOf(Math.max(...cnt)), cnt, rows: rows.map(r => ({ t: r.t, n: r.f ? r.f.n : 0, T: r.f ? r.f.T : null, hr: zones.map(z => r.f ? r.f.a + r.f.b * z.v : null) })) };
+  }
+  const trendOf = A => A._ht !== undefined ? A._ht : (A._ht = hrTrend(A));
+  // Bir bölgenin model beklentisi yorumu: 12 ay ve son ~3 ay değişimi, en düşük ay, o tempodaki koşu sayısı.
+  // Analiz kartı bunu yazar; antrenör notu ve gözlemler aynı sayıları (d3, d12) kullanır.
+  function hrTrendSay(A, k) {
+    const H = trendOf(A); if (!H || !H.zones[k]) return null;
+    const z = H.zones[k], ok = H.rows.filter(r => r.hr[k] != null); if (ok.length < 2) return null;
+    const yNow = new Date(A.now).getFullYear(), mon = t => new Date(t).toLocaleDateString('tr-TR', new Date(t).getFullYear() === yNow ? { month: 'long' } : { month: 'long', year: 'numeric' });
+    const a = ok[0], b = ok[ok.length - 1], m3 = H.rows[H.rows.length - 4] && H.rows[H.rows.length - 4].hr[k] != null ? H.rows[H.rows.length - 4] : null;
+    const d12 = b.hr[k] - a.hr[k], d3 = m3 ? b.hr[k] - m3.hr[k] : null, low = ok.reduce((m, r) => r.hr[k] < m.hr[k] ? r : m, ok[0]);
+    const near = A.withHr.filter(r => r.t > A.now - 180 * DAY && Math.abs(r.v / z.v - 1) <= 0.05).length; // bu tempoya ±%5 yakın koşular
+    const pace = fmtPace(1000 / z.v) + '/km', ch = (d, up, dn) => Math.abs(d) < 2 ? 'değişmedi' : d < 0 ? r0(-d) + ' atım ' + dn : r0(d) + ' atım ' + up;
+    const L = [z.name + ' temposunda (' + pace + ') model ' + mon(a.t) + ' sonunda ' + r0(a.hr[k]) + ' nabız bekliyordu, bugün ' + r0(b.hr[k]) + ' bekliyor. ' +
+      (Math.abs(d12) < 2 ? 'Bu tempoda formun yerinde.' : d12 < 0 ? 'Aynı tempoyu ' + r0(-d12) + ' atım daha düşük nabızla koşuyorsun.' : 'Aynı tempo artık ' + r0(d12) + ' atım daha yüksek nabız istiyor.')];
+    if (m3 && ok.length > 4) L.push(mon(m3.t) + ' sonundan bu yana ' + ch(d3, 'yükseldi', 'düştü') + (Math.abs(d3) >= 2 && Math.abs(d12) >= 2 && Math.sign(d3) === Math.sign(d12) && Math.abs(d3) >= 0.6 * Math.abs(d12) ? '; değişimin çoğu bu son aylarda geldi.' : '.'));
+    if (low !== b && b.hr[k] - low.hr[k] >= 2) L.push('En düşük beklenti ' + mon(low.t) + ' sonundaydı (' + r0(low.hr[k]) + '); bugün ondan ' + r0(b.hr[k] - low.hr[k]) + ' atım yüksek.');
+    L.push(['Z2 aerobik tabanını gösterir: burada nabzın düşmesi kalbin her atımda daha çok kan pompaladığı anlamına gelir.', 'Z3 tempo koşularının bölgesi: burada nabzın düşmesi tempolu koşuların sana daha hafif geldiği demektir.', 'Z4 eşik temposunun hemen altı: burada nabzın düşmesi eşik temponun hızlandığı demektir.'][['Z2', 'Z3', 'Z4'].indexOf(z.name)] || '');
+    if (near < 3) L.push('Son altı ayda bu tempoya yakın ' + (near ? 'yalnız ' + near + ' koşun var' : 'hiç koşun yok') + '; bu bölgedeki değerler modelin diğer tempolardan çıkardığı tahmin, daha az kesin.');
+    return { z, k, d12, d3, a, b, m3, low, near, mon, pace, text: L.filter(Boolean) };
+  }
+  // Antrenör notu ve gözlemler için tek konu: en çok koştuğun bölgede son ~3 ayın değişimi (anlamlıysa), yoksa 12 ayın.
+  function trendTopic(A) {
+    const H = trendOf(A); if (!H) return null;
+    const S = hrTrendSay(A, H.main); if (!S) return null;
+    const most = 'En çok koştuğun ' + S.z.name + ' temposunda (' + S.pace + ')';
+    const use3 = S.d3 != null && Math.abs(S.d3) >= 3, d = use3 ? S.d3 : S.d12; if (!use3 && Math.abs(S.d12) < 4) return null;
+    const since = use3 ? S.mon(S.m3.t) + ' sonundan' : S.mon(S.a.t) + ' sonundan', good = d < 0, conf = S.near >= 3 ? 0.8 : 0.5;
+    return { k: 'Model beklentisi', s: (use3 ? 0.5 : 0.35) + Math.min(0.25, Math.abs(d) / 20), tone: good ? 'good' : 'warn', conf,
+      obs: most + ' modelin beklediği nabız ' + since + ' bu yana ' + r0(Math.abs(d)) + ' atım ' + (good ? 'düştü.' : 'yükseldi.'),
+      why: good ? 'Bu tek bir iyi gün değil; ay ay kurulan modelin gösterdiği kalıcı bir gelişme. Aerobik motor büyüdükçe kalp aynı işi daha az atımla yapar.' : 'Bu tek bir kötü gün değil, aylardır süren bir kayma; genelde koşu sıklığı azalınca ya da uzun aralar girince olur.',
+      act: good ? null : 'Haftaya bir kolay koşu ekle; bu kaymayı en hızlı döndüren şey sıklık.' };
   }
   // Monotonluk ve zorlanma (Foster 1998): haftalık günlük yükün ortalaması ÷ standart sapması; zorlanma = haftalık yük × monotonluk.
   // shortcut: TRIMP erkek katsayısıyla; kadın sporcu ayarı Ayarlar'a eklenirse buraya geçirilmeli.
@@ -716,7 +751,9 @@
     if (A.L.ctl > 5 && A.L.atl / A.L.ctl > 1.3) T('Yük', 0.8, 'warn', 0.75, 'Bu hafta yükün alışık olduğunun ' + num1(A.L.atl / A.L.ctl) + ' katına çıktı.', 'Kaslar buna çabuk uyar ama tendon ve bağlar daha yavaş; ani artışlar sakatlıkların en sık sebebi.', 'Önümüzdeki 3–4 gün kolay git, uzun koşuyu biraz ertele.');
     const km = (a, b2) => A.runs.filter(r => r.t > now - a * DAY && r.t <= now - b2 * DAY).reduce((x, r) => x + r.dist, 0) / 1000, k1 = km(28, 0), k0 = km(56, 28);
     if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (c >= 0.3) T('Hacim', 0.55, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinden ' + pctS(c) + ' fazla.', 'Kalp ve kaslar bu artışa hızlı uyar, tendon ve kemik daha yavaş.', 'Gelecek hafta hacmi sabit tut, sonra haftada en fazla %10 artır.'); else if (c >= 0.12) T('Hacim', 0.35, 'good', 0.9, 'Hacmin kontrollü artıyor: dört haftada ' + r0(k0) + ' km\'den ' + r0(k1) + ' km\'ye.', 'Bu hızla hem gelişirsin hem sakatlanmazsın.', null); else if (c <= -0.3) T('Hacim', 0.5, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinin ' + pctS(c) + ' altında.', 'Kondisyon birkaç haftada geriler; kayıp yavaş başlar ama birikir.', 'Haftaya kısa bir kolay koşu eklemek düşüşü durdurur.'); }
-    if (A30 && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) T('Gelişim', 0.6, c > 0 ? 'good' : 'warn', 0.7, c > 0 ? 'Aynı kolay nabızda artık ' + fmtPace(1000 / A.vEasy) + '/km koşuyorsun; bir ay önce ' + fmtPace(1000 / A30.vEasy) + '/km idi.' : 'Aynı kolay nabızdaki temponun bir ayda ' + fmtPace(1000 / A30.vEasy) + '/km\'den ' + fmtPace(1000 / A.vEasy) + '/km\'ye yavaşladı.', c > 0 ? 'Aerobik motorun büyüyor: kalp aynı işi daha az atımla yapıyor.' : 'Yorgunluk, sıcaklık ya da ara etkisi olabilir; tek başına alarm değil.', null); }
+    // model beklentisi eğilimi (Analiz kartıyla aynı sayılar); varsa 30 günlük kolay tempo konusu aynı şeyi söyleyeceği için atlanır
+    const TT = trendTopic(A); if (TT) T(TT.k, TT.s, TT.tone, TT.conf, TT.obs, TT.why, TT.act);
+    if (!TT && A30 && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) T('Gelişim', 0.6, c > 0 ? 'good' : 'warn', 0.7, c > 0 ? 'Aynı kolay nabızda artık ' + fmtPace(1000 / A.vEasy) + '/km koşuyorsun; bir ay önce ' + fmtPace(1000 / A30.vEasy) + '/km idi.' : 'Aynı kolay nabızdaki temponun bir ayda ' + fmtPace(1000 / A30.vEasy) + '/km\'den ' + fmtPace(1000 / A.vEasy) + '/km\'ye yavaşladı.', c > 0 ? 'Aerobik motorun büyüyor: kalp aynı işi daha az atımla yapıyor.' : 'Yorgunluk, sıcaklık ya da ara etkisi olabilir; tek başına alarm değil.', null); }
     if (A30 && A30.V.v && A.V.v && Math.abs(A.V.v - A30.V.v) >= 0.8) { const up = A.V.v > A30.V.v; T('VDOT', 0.55, up ? 'good' : 'info', 0.8, 'VDOT değerin bir ay önce ' + num1(A30.V.v) + ' iken şimdi ' + num1(A.V.v) + '.', up ? 'Tempo bölgelerini buna göre hızlandırdım.' : 'Son dönemde sert efor az; bu biraz da ölçüm eksikliği.', up ? null : 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.'); }
     const Pf = ctx.prof, Pp = ctx.prev;
     if (Pf && Pf.drift && Pf.drift.n >= 2) { const m = Pf.drift.med, cf = Math.min(0.9, 0.4 + Pf.drift.n * 0.1); if (m < 0.05) T('Kayma', 0.42, 'good', cf, 'Uzun koşularında nabzın sona kadar sabit kalıyor (son ' + Pf.drift.n + ' koşuda kayma ' + driftTxt(m) + ').', 'Yani aerobik tabanın o süreyi rahat taşıyor.', null); else T('Kayma', 0.55, 'warn', cf, 'Uzun koşuların ikinci yarısında nabzın aynı tempoda ' + driftTxt(m) + ' yukarı kayıyor.', 'Bu süre aerobik tabanının biraz üstünde demek.', 'Uzun koşuları biraz daha yavaş koş; kayma %5\'in altına inince süreyi uzat.'); }
@@ -764,6 +801,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, gapEff, hm, recovery, wellness, lday, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
