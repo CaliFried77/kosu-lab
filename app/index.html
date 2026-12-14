@@ -193,6 +193,8 @@ svg.ch.tall{height:240px;touch-action:pan-y;cursor:crosshair}
 .seg button{flex:1;min-height:42px;background:transparent;color:var(--ink);border:0;padding:0 8px;display:grid;line-height:1.1;place-items:center;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em}.seg button+button{border-left:2px solid var(--edge)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg small{font-size:11px;opacity:.8;font-weight:400;text-transform:none}
 .wbest{border-left-width:10px;border-left-color:var(--sea)}.wbest .n{font-size:44px;margin:6px 0;color:var(--sea);text-transform:uppercase}.wbest .why{color:var(--mute);font-size:14px}
+.mgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:2px solid var(--edge);background:var(--surface);margin:12px 0 4px}.mgrid>div{text-align:center;padding:8px 2px 6px;border-left:2px solid var(--edge);border-top:2px solid var(--edge)}.mgrid>div:nth-child(6n+1){border-left:0}.mgrid>div:nth-child(-n+6){border-top:0}
+.mgrid span{display:block;font:500 10px var(--mono);letter-spacing:.03em;text-transform:uppercase;color:var(--mute)}.mgrid .n{display:block;font-size:24px;margin:3px 0 1px}.mgrid i{display:block;font:500 11px var(--mono);font-style:normal;min-height:14px;color:var(--mute)}.mgrid i.dn{color:var(--sea)}.mgrid i.up{color:var(--heat)}.mgrid .now{background:var(--ink);color:var(--bg)}.mgrid .now span,.mgrid .now i{color:inherit;opacity:.85}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:8px}
 .tile{padding:10px;border:2px solid var(--edge);background:var(--bg);position:relative}.tile span{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);display:block;padding-right:22px}.tile .n{font-size:34px;margin:4px 0}.tile b{font:500 12px var(--mono);display:block;line-height:1.35}
 .tile .info{position:absolute;top:8px;right:8px;width:18px;height:18px;font-size:10px}
@@ -291,7 +293,7 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
     <div class="card"><h3 data-k-info="vdot">VO2max (VDOT)</h3><p class="sub">Her ay sonunda, önceki 90 günün en iyi eforlarından</p><svg class="ch" id="chVdot"></svg></div>
     <div class="card"><h3 data-k-info="effv">Her koşudan VO2max</h3><div id="effTxt"></div><svg class="ch" id="chEff"></svg></div>
     <div class="card"><h3 data-k-info="ef">Aerobik verimlilik</h3><p class="sub">Hız ÷ nabız; yükseliyorsa aynı nabızla daha hızlısın</p><svg class="ch" id="chEf"></svg></div>
-    <div class="card"><h3 data-k-info="hrtr">Model beklentisi</h3><p class="sub">Aynı tempoda modelin beklediği nabız, her ay sonunda; düşüyorsa form gelişiyor</p><div class="seg" id="hrZ" style="margin-top:10px" role="group" aria-label="Nabız bölgesi"></div><svg class="ch" id="chHrTr"></svg><div id="hrTr"></div></div>
+    <div class="card"><h3 data-k-info="hrtr">Model beklentisi</h3><p class="sub">Aynı tempoda modelin beklediği nabız, her ay sonunda</p><div class="seg" id="hrZ" style="margin:10px 0 8px" role="group" aria-label="Nabız bölgesi"></div><svg class="ch" id="chHrTr"></svg><div id="hrTr"></div></div>
     <div class="card"><h3>Haftalık mesafe</h3><p class="sub">Son 16 hafta, km</p><svg class="ch" id="chWeek"></svg></div>
     <div class="card" id="kgCard" hidden><h3>Kilo</h3><p class="sub">Tartının ölçümleri (<span lang="en">Huawei Health</span>), son 1 yıl, kg; çizgi son 5 ölçümün ortalaması</p><svg class="ch" id="chKg"></svg><div id="kgTxt"></div></div>
     <div id="wellSec" hidden>

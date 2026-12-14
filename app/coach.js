@@ -571,23 +571,28 @@
     return { Tref, zones, main: cnt.indexOf(Math.max(...cnt)), cnt, rows: rows.map(r => ({ t: r.t, n: r.f ? r.f.n : 0, T: r.f ? r.f.T : null, hr: zones.map(z => r.f ? r.f.a + r.f.b * z.v : null) })) };
   }
   const trendOf = A => A._ht !== undefined ? A._ht : (A._ht = hrTrend(A));
-  // Bir bölgenin model beklentisi yorumu: 12 ay ve son ~3 ay değişimi, en düşük ay, o tempodaki koşu sayısı.
-  // Analiz kartı bunu yazar; antrenör notu ve gözlemler aynı sayıları (d3, d12) kullanır.
+  // Bir bölgenin model beklentisi yorumu: 12 ay ve son ~3 ay değişimi, en düşük ay, o tempodaki koşu sayısı. Tek paragraf olarak
+  // okunsun diye cümleler birbirine bağlanır; aynı şeyi iki kez söylemez (12 ay da 3 ay da değişmediyse 3 ay cümlesi yok).
+  // Analiz kartı bunu yazar; antrenör notu ve gözlemler aynı sayıları (d3, d12) kullanır. Ay adları cümle içinde küçük harf.
   function hrTrendSay(A, k) {
     const H = trendOf(A); if (!H || !H.zones[k]) return null;
     const z = H.zones[k], ok = H.rows.filter(r => r.hr[k] != null); if (ok.length < 2) return null;
-    const yNow = new Date(A.now).getFullYear(), mon = t => new Date(t).toLocaleDateString('tr-TR', new Date(t).getFullYear() === yNow ? { month: 'long' } : { month: 'long', year: 'numeric' });
+    const yNow = new Date(A.now).getFullYear(), mon = t => new Date(t).toLocaleDateString('tr-TR', new Date(t).getFullYear() === yNow ? { month: 'long' } : { month: 'long', year: 'numeric' }).toLocaleLowerCase('tr');
     const a = ok[0], b = ok[ok.length - 1], m3 = H.rows[H.rows.length - 4] && H.rows[H.rows.length - 4].hr[k] != null ? H.rows[H.rows.length - 4] : null;
     const d12 = b.hr[k] - a.hr[k], d3 = m3 ? b.hr[k] - m3.hr[k] : null, low = ok.reduce((m, r) => r.hr[k] < m.hr[k] ? r : m, ok[0]);
     const near = A.withHr.filter(r => r.t > A.now - 180 * DAY && Math.abs(r.v / z.v - 1) <= 0.05).length; // bu tempoya ±%5 yakın koşular
-    const pace = fmtPace(1000 / z.v) + '/km', ch = (d, up, dn) => Math.abs(d) < 2 ? 'değişmedi' : d < 0 ? r0(-d) + ' atım ' + dn : r0(d) + ' atım ' + up;
-    const L = [z.name + ' temposunda (' + pace + ') model ' + mon(a.t) + ' sonunda ' + r0(a.hr[k]) + ' nabız bekliyordu, bugün ' + r0(b.hr[k]) + ' bekliyor. ' +
-      (Math.abs(d12) < 2 ? 'Bu tempoda formun yerinde.' : d12 < 0 ? 'Aynı tempoyu ' + r0(-d12) + ' atım daha düşük nabızla koşuyorsun.' : 'Aynı tempo artık ' + r0(d12) + ' atım daha yüksek nabız istiyor.')];
-    if (m3 && ok.length > 4) L.push(mon(m3.t) + ' sonundan bu yana ' + ch(d3, 'yükseldi', 'düştü') + (Math.abs(d3) >= 2 && Math.abs(d12) >= 2 && Math.sign(d3) === Math.sign(d12) && Math.abs(d3) >= 0.6 * Math.abs(d12) ? '; değişimin çoğu bu son aylarda geldi.' : '.'));
-    if (low !== b && b.hr[k] - low.hr[k] >= 2) L.push('En düşük beklenti ' + mon(low.t) + ' sonundaydı (' + r0(low.hr[k]) + '); bugün ondan ' + r0(b.hr[k] - low.hr[k]) + ' atım yüksek.');
-    L.push(['Z2 aerobik tabanını gösterir: burada nabzın düşmesi kalbin her atımda daha çok kan pompaladığı anlamına gelir.', 'Z3 tempo koşularının bölgesi: burada nabzın düşmesi tempolu koşuların sana daha hafif geldiği demektir.', 'Z4 eşik temposunun hemen altı: burada nabzın düşmesi eşik temponun hızlandığı demektir.'][['Z2', 'Z3', 'Z4'].indexOf(z.name)] || '');
-    if (near < 3) L.push('Son altı ayda bu tempoya yakın ' + (near ? 'yalnız ' + near + ' koşun var' : 'hiç koşun yok') + '; bu bölgedeki değerler modelin diğer tempolardan çıkardığı tahmin, daha az kesin.');
-    return { z, k, d12, d3, a, b, m3, low, near, mon, pace, text: L.filter(Boolean) };
+    // yazılan farklar yazılan (yuvarlanmış) sayıların farkı: "170, bugün 162; 8 atım" tutarlı kalsın
+    const pace = fmtPace(1000 / z.v) + '/km', L = [], dd = (x, y) => r0(x) - r0(y), D12 = dd(b.hr[k], a.hr[k]), D3 = m3 ? dd(b.hr[k], m3.hr[k]) : 0;
+    L.push(z.name + ' temposunda (' + pace + ') modelin beklediği nabız ' + mon(a.t) + ' sonunda ' + r0(a.hr[k]) + ', bugün ' + r0(b.hr[k]) + '; ' +
+      (Math.abs(d12) < 2 ? 'bu tempoda formun yerinde.' : D12 < 0 ? 'aynı tempoyu artık ' + -D12 + ' atım daha düşük nabızla koşuyorsun.' : 'aynı tempo artık ' + D12 + ' atım daha yüksek nabız istiyor.'));
+    if (m3 && ok.length > 4) {
+      if (Math.abs(d3) >= 2) L.push(Math.abs(d12) >= 2 && Math.sign(d3) === Math.sign(d12) && Math.abs(d3) >= 0.6 * Math.abs(d12) ? 'Bunun çoğu son üç ayda geldi: ' + mon(m3.t) + ' sonundan bu yana ' + Math.abs(D3) + ' atım.' : 'Son üç ayda, ' + mon(m3.t) + ' sonundan bu yana, ' + Math.abs(D3) + ' atım ' + (D3 < 0 ? 'düştü.' : 'yükseldi.'));
+      else if (Math.abs(d12) >= 2) L.push('Son üç ayda ise yerinde saydı; değişim daha önceki aylarda geldi.');
+    }
+    if (low !== b && r0(low.hr[k]) < r0(a.hr[k]) && dd(b.hr[k], low.hr[k]) >= 2) L.push('En düşük beklenti ' + mon(low.t) + ' sonundaydı (' + r0(low.hr[k]) + '); bugün ondan ' + dd(b.hr[k], low.hr[k]) + ' atım yüksek.');
+    if (near < 3) L.push('Son altı ayda bu tempoya yakın ' + (near ? 'yalnız ' + near + ' koşun var' : 'hiç koşun yok') + '; buradaki değerler modelin başka tempolardan çıkardığı tahmin, o yüzden daha az kesin.');
+    const why = ['Z2 aerobik tabanını gösterir: burada nabzın düşmesi kalbin her atımda daha çok kan pompaladığı anlamına gelir.', 'Z3 tempo koşularının bölgesidir: burada nabzın düşmesi tempolu koşuların sana daha hafif geldiğini gösterir.', 'Z4 eşik temposunun hemen altıdır: burada nabzın düşmesi eşik temponun hızlandığını gösterir.'][['Z2', 'Z3', 'Z4'].indexOf(z.name)] || '';
+    return { z, k, d12, d3, a, b, m3, low, near, mon, pace, text: L, why };
   }
   // Antrenör notu ve gözlemler için tek konu: en çok koştuğun bölgede son ~3 ayın değişimi (anlamlıysa), yoksa 12 ayın.
   function trendTopic(A) {
@@ -597,9 +602,9 @@
     const use3 = S.d3 != null && Math.abs(S.d3) >= 3, d = use3 ? S.d3 : S.d12; if (!use3 && Math.abs(S.d12) < 4) return null;
     const since = use3 ? S.mon(S.m3.t) + ' sonundan' : S.mon(S.a.t) + ' sonundan', good = d < 0, conf = S.near >= 3 ? 0.8 : 0.5;
     return { k: 'Model beklentisi', s: (use3 ? 0.5 : 0.35) + Math.min(0.25, Math.abs(d) / 20), tone: good ? 'good' : 'warn', conf,
-      obs: most + ' modelin beklediği nabız ' + since + ' bu yana ' + r0(Math.abs(d)) + ' atım ' + (good ? 'düştü.' : 'yükseldi.'),
-      why: good ? 'Bu tek bir iyi gün değil; ay ay kurulan modelin gösterdiği kalıcı bir gelişme. Aerobik motor büyüdükçe kalp aynı işi daha az atımla yapar.' : 'Bu tek bir kötü gün değil, aylardır süren bir kayma; genelde koşu sıklığı azalınca ya da uzun aralar girince olur.',
-      act: good ? null : 'Haftaya bir kolay koşu ekle; bu kaymayı en hızlı döndüren şey sıklık.' };
+      obs: most + ' modelin beklediği nabız ' + since + ' bu yana ' + Math.abs(r0(S.b.hr[S.k]) - r0((use3 ? S.m3 : S.a).hr[S.k])) + ' atım ' + (good ? 'düştü.' : 'yükseldi.'),
+      why: good ? 'Bu tek bir iyi günden gelmiyor; ay ay kurulan model kalıcı bir gelişme görüyor. Aerobik motor büyüdükçe kalp aynı işi daha az atımla yapar.' : 'Bu tek bir kötü günden gelmiyor; ay ay kurulan model aylardır süren bir kayma görüyor. Genelde koşular seyrekleşince ya da yorgunluk birikince olur.',
+      act: good ? null : 'Önümüzdeki haftalarda koşuları sıklaştır ve çoğunu kolay tut; bu kayma genelde birkaç haftada döner.' };
   }
   // Monotonluk ve zorlanma (Foster 1998): haftalık günlük yükün ortalaması ÷ standart sapması; zorlanma = haftalık yük × monotonluk.
   // shortcut: TRIMP erkek katsayısıyla; kadın sporcu ayarı Ayarlar'a eklenirse buraya geçirilmeli.
