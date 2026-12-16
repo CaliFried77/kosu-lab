@@ -265,7 +265,8 @@
     const P = {
       e1: z[1].lo, e2: z[1].hi, rz: z[0].hi, z4: z[3].lo + '–' + z[4].lo,
       ep: vAtHr(A, (z[1].lo + z[1].hi) / 2) ? fmtPace(1000 / vAtHr(A, (z[1].lo + z[1].hi) / 2)) : pz ? fmtPace(1000 / ((pz[0].slow + pz[0].fast) / 2)) : null, tp: A.mlss ? fmtPace(1000 / A.mlss) : pz ? fmtPace(1000 / pz[2].slow) : null,
-      mp: A.pred(42195) ? fmtPace(A.pred(42195) / 42.195) : pz ? fmtPace(1000 / pz[1].slow) : null, // kişisel maraton tahmini (dayanıklılık eğimiyle) ip: pz ? fmtPace(1000 / pz[3].slow) : null, rp: pz ? fmtPace(1000 / pz[4].slow) : null,
+      mp: A.pred(42195) ? fmtPace(A.pred(42195) / 42.195) : pz ? fmtPace(1000 / pz[1].slow) : null, // kişisel maraton tahmini (dayanıklılık eğimiyle)
+      ip: pz ? fmtPace(1000 / pz[3].slow) : null, rp: pz ? fmtPace(1000 / pz[4].slow) : null,
       km: Math.round(Math.min(Math.max(10, A.longest * 1.1), A.longest + 3)) || 10, fk: A.pred(5000) ? fmtPace(A.pred(5000) / 5) : null
     };
     // Kalite türü: en zayıf iki kalite statı haftadan haftaya dönüşümlü hedeflenir
@@ -303,7 +304,7 @@
     if (sinceQ >= 4 && cd >= 1 && cd < 7 && !(es != null && es < 0.3 && last && isQ(last))) {
       const k = weak ? weak.key : 'thr', why = 'Son kalite antrenmanın ' + (sinceQ > 30 ? 'bir aydan daha önceydi' : sinceQ + ' gün önceydi') + '. ' + (weak ? 'Kalite statların içinde en düşüğü ' + weak.name + ' (' + weak.score + '); bu antrenman onu hedefliyor.' : '');
       if (k === 'aero' && P.ip) return T('VO2max interval', 'int', ['15 dk ısınma + 5 × 3 dk ' + P.ip + '/km, aralarda 2 dk yavaş koşu + 10 dk soğuma.', '15 dk ısınma + 6 × 800 m (' + P.ip + '/km), aralarda 400 m yavaş koşu.', '15 dk ısınma + 4 × 4 dk ' + P.ip + '/km, aralarda 3 dk yavaş koşu.'], why);
-      if (k === 'spd' && P.fk) return T('5K temposu', 'spd', ['15 dk ısınma + 5 × 1 km 5K temposunda (' + P.fk + '/km), aralarda 2 dk yavaş koşu + 10 dk soğuma.', '15 dk ısınma + 3 × 1,6 km (' + P.fk + '/km), aralarda 3 dk yavaş koşu.', '15 dk ısınma + 10 × 400 m (' + P.rp + '/km), aralarda 200 m yavaş koşu; ardından 6 dk sürekli 5K temposu.'], why);
+      if (k === 'spd' && P.fk) return T('5K temposu', 'spd', ['15 dk ısınma + 5 × 1 km 5K temposunda (' + P.fk + '/km), aralarda 2 dk yavaş koşu + 10 dk soğuma.', '15 dk ısınma + 3 × 1,6 km (' + P.fk + '/km), aralarda 3 dk yavaş koşu.', '15 dk ısınma + 10 × 400 m (' + (P.rp || P.fk) + '/km), aralarda 200 m yavaş koşu; ardından 6 dk sürekli 5K temposu.'], why);
       return T('Eşik antrenmanı', 'thr', ['15 dk ısınma + 3 × 8 dk eşik temposu (' + P.tp + '/km, nabız ' + P.z4 + '), aralarda 2 dk yavaş koşu + 10 dk soğuma.', '15 dk ısınma + 2 × 12 dk eşik temposu (' + P.tp + '/km), aralarda 3 dk yavaş koşu.', '15 dk ısınma + 20 dk sürekli tempo (' + P.tp + '–' + (P.mp || P.tp) + '/km) + 10 dk soğuma.', '15 dk ısınma + 5 × 5 dk eşik temposu (nabız ' + P.z4 + '), aralarda 1 dk yavaş koşu.'], why);
     }
     if (cd >= 3) return T('Dönüş koşusu', 'easy', ['40 dk kolay + 6 × 20 sn hızlanma (aralarda tam dinlen).', '35–45 dk kolay; ilk 10 dk özellikle yavaş başla, nabız ' + P.e2 + ' altında.', '40 dk kolay koşu, son 10 dk\'da 4 × 20 sn akıcı hızlanma.'], cd + ' gündür koşmadın. Kalite antrenmanından önce vücudu yeniden alıştır.' + (es != null && es < 0.6 ? ' Üstelik ' + easyTxt(es) + '.' : ''));
