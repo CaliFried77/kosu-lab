@@ -888,8 +888,9 @@
     const at = t => { let i = time.findIndex(x => x >= t); return i < 0 ? time.length - 1 : i; };
     const avg = (arr, i0, i1) => { let x = 0, n = 0; for (let i = i0; i <= i1; i++) if (arr[i] > 0) { x += arr[i]; n++; } return n ? x / n : null; };
     // (a) tekrarlar: süre, mesafe, tempo, ortalama ve en yüksek nabız; ardından gelen toparlanmanın süresi ve sonundaki nabız
-    if (rep.reps && rep.reps.length && time && v) out.reps = rep.reps.map(([t0, t1], k) => {
-      const i0 = at(t0), i1 = Math.max(i0, at(t1) - 1), d = dist ? dist[i1] - dist[i0] : avg(v, i0, i1) * (t1 - t0), nx = rep.reps[k + 1];
+    // yalnız koşu tekrarlı (int) sınıflandıysa: seyrek akışta progresif bitişin dalgalı hızı da tekrar gibi görünebiliyor
+    if (rep.kind && rep.kind.k === 'int' && rep.reps && rep.reps.length && time && v) out.reps = rep.reps.map(([t0, t1], k) => {
+      const i0 = at(t0), i1 = Math.max(i0, at(t1) - 1), d = dist ? dist[at(t1)] - dist[i0] : avg(v, i0, i1) * (t1 - t0), nx = rep.reps[k + 1]; // mesafe süreyle aynı aralıktan [t0, t1]
       const row = { n: k + 1, dur: t1 - t0, dist: d, pace: d > 0 ? (t1 - t0) / d * 1000 : null, hr: hr ? avg(hr, i0, i1) : null, hrMax: hr ? Math.max(...hr.slice(i0, i1 + 1)) : null };
       if (nx && hr) { const j = Math.max(i1, at(nx[0]) - 1); row.rec = { dur: nx[0] - t1, hrEnd: hr[j], drop: row.hrMax - hr[j] }; }
       return row; });
@@ -905,7 +906,7 @@
       if (sim.length >= 2) out.similar = { rows: [...sim, r].map(x => ({ id: x.id, t: x.t, pace: 1000 / x.v, hr: mhr(x), adj: mhr(x) + b * (r.v - x.v) })), d: h0 - (mhr(sim[0]) + b * (r.v - sim[0].v)) }; }
     // (e) uyaran: nabız bölgesi gruplarında süre (Z1–Z3 aerobik taban, Z4–Z5a eşik, Z5b–Z5c anaerobik kapasite)
     if (rep.zt) { const g = [rep.zt.slice(0, 3), rep.zt.slice(3, 5), rep.zt.slice(5)].map(a => a.reduce((x, y) => x + y, 0)), T = g.reduce((x, y) => x + y, 0);
-      if (T > 0) out.gain = { min: g.map(x => x / 60), main: g[2] >= 120 ? 2 : g[1] >= 600 || g[1] / T >= 0.3 ? 1 : 0 }; }
+      if (T > 0) out.gain = { min: g.map(x => x / 60), main: g[2] >= 120 || g[1] >= 600 || g[1] / T >= 0.3 ? (g[2] > g[1] ? 2 : 1) : 0 }; }
     // (f) sonraki koşu: yalnız son koşuda, bugünün kararından
     if (ctx.next) out.next = ctx.next;
     return out;

@@ -23,5 +23,13 @@ const easy = { id: 'e', t: NOW - 1800e3, dist: 7000, time: 7000 / 2.7, v: 2.7, n
 const A2 = C.analyze({ runs, perf, lt: {}, dec: {} }, { rest: 50, max: 192, lthr: 182 }, NOW), V2 = C.runReview(easy, {}, C.runReport(easy, {}, A2), A2, {});
 chk('5.4d benzer koşular bulundu, son satır bu koşu', V2.similar && V2.similar.rows.length >= 3 && V2.similar.rows[V2.similar.rows.length - 1].id === 'e', JSON.stringify(V2.similar && V2.similar.rows.map(x => x.id)));
 chk('5.4d düzeltilmiş nabız: ilk benzer koşudan bu yana düştü (eski koşular 3 atım yüksekti)', V2.similar && V2.similar.d < -1, V2.similar && V2.similar.d);
+// seyrek akış (≈23 sn), sabit koşu + dalgalı hızlı bitiş: tekrar tablosu çıkmamalı (koşu tekrarlı sınıflanmadı)
+const T3 = [], V3 = [], H3 = [], D3 = []; for (let i = 0; i < 120; i++) { const f = i >= 100, x = f ? (i % 3 === 2 ? 2.9 : 3.6) : 2.6 + (i % 3) * 0.05; T3.push(i * 23); V3.push(x); H3.push(f ? 185 : 166); D3.push(i ? D3[i - 1] + x * 23 : 0); }
+const s3 = { time: T3, velocity_smooth: V3, heart_rate: H3, distance: D3 }, r3 = { id: 'p', t: NOW - 900e3, dist: D3[119], time: T3[119], name: 'Run', sport: 'Run' }; r3.v = r3.dist / r3.time;
+const rep3 = C.runReport(r3, s3, A), V4 = C.runReview(r3, s3, rep3, A, {});
+chk('5.4a seyrek akışta hızlı bitiş: RM.reps dalgayı tekrar sanıyor ama koşu tekrarlı değilse tablo yok', RM.reps(T3, V3).length >= 3 && rep3.kind.k !== 'int' && !V4.reps, rep3.kind.k + ' ' + (V4.reps && V4.reps.length));
+// asıl uyaran: eşikte 31 dk, anaerobikte 13 dk → eşik (2 dk eşiğini geçen anaerobik süre tek başına baskın sayılmaz)
+const G = C.runReview(r3, {}, { kind: { k: 'easy' }, zt: [60, 60, 0, 1200, 660, 700, 80] }, A, {}).gain;
+chk('5.4e asıl uyaran en çok süre geçen yoğun grup', G && G.main === 1, G && G.main);
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('review tamam');
