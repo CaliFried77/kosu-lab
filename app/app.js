@@ -157,6 +157,7 @@ const banner = m => { $('banner').innerHTML = m ? '<div class="banner">' + esc(m
 function errText(e) {
   const c = DATA.errCode(e);
   if (NATIVE && c === 'needs_reauth') return 'Strava oturumu düştü. Ayarlar\'daki "Strava bağlantısını sıfırla" ile yeniden bağlan.';
+  if (c === 'offline') return 'İnternet bağlantısı yok; nabız verisi bağlantı gelince inmeye devam edecek.';
   if (NATIVE && c === 'tool_error') return 'Strava\'dan veri alınamadı. İnternet bağlantını kontrol et.';
   if (c === 'server_not_connected' || c === 'selection_required') return 'Strava bağlı değil: claude.ai → Ayarlar → Bağlayıcılar\'dan bağla.';
   if (c === 'needs_reauth') return 'Strava oturumu düşmüş: claude.ai → Ayarlar → Bağlayıcılar\'dan yeniden bağla.';
@@ -1311,6 +1312,7 @@ async function nativeBoot() {
 }
 if (NATIVE) { $('stravaReset').hidden = false; for (const e of document.querySelectorAll('.nat')) e.hidden = false; }
 $('stravaReset').addEventListener('click', () => { AUTH.c = {}; src = null; setupScreen(); });
+$('perfRetry').addEventListener('click', () => { for (const id in st.perf) if (st.perf[id].err) delete st.perf[id]; DATA.save(st); sync(true); }); // indirilemeyen nabız kayıtlarını hemen yeniden dene
 
 async function boot() {
   buildRoutes(); route();

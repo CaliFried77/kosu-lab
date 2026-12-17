@@ -142,14 +142,16 @@
   }
   // Nabız/en iyi efor verisi eksik koşuları sırayla tamamlar (Strava istek sınırına saygılı: tur başına ≤ max)
   async function syncPerf(src, st, onProg, max = 40) {
-    const need = r => r.time >= 600 && (!st.perf[r.id] || (src.perfV && st.perf[r.id].v !== src.perfV && !st.perf[r.id].err));
+    // err: başarısız indirmenin zamanı; 3 gün sonra yeniden denenir (eski kayıtlardaki err: 1 hemen denenir)
+    const need = r => { const p = st.perf[r.id]; return r.time >= 600 && (!p || (p.err ? Date.now() - p.err > 3 * DAY : src.perfV && p.v !== src.perfV)); };
     const todo = st.runs.filter(need).slice(0, max);
     let done = 0, stop = null;
     const worker = async () => {
       while (todo.length && !stop) {
         const r = todo.shift();
         try { st.perf[r.id] = await src.perf(r.id); }
-        catch (e) { const c = errCode(e); if (c === 'server_unavailable' || c === 'rate_limited' || c === 'needs_reauth' || c === 'server_not_connected') stop = c; else st.perf[r.id] = { hr: null, mx: null, be: {}, err: 1 }; }
+        catch (e) { const c = e && e.code ? errCode(e) : 'offline'; // kodsuz hata = bağlantı yok: koşuyu işaretleme, senkronu durdur
+          if (['offline', 'server_unavailable', 'rate_limited', 'needs_reauth', 'server_not_connected'].includes(c)) stop = c; else st.perf[r.id] = { hr: null, mx: null, be: {}, err: Date.now() }; }
         done++; onProg && onProg(done, todo.length + done);
         if (done % 8 === 0) save(st);
       }

@@ -167,7 +167,7 @@ nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width
 nav.tabs a[aria-current=page]{opacity:1;color:var(--ink);background:var(--bg);border-top-color:var(--amber)}
 section[hidden]{display:none}
 .setup{padding:18px 0 8px;display:grid;gap:12px}.setup h2{margin:0;font:32px/1 var(--num)}.setup p{margin:0}.setup .err{color:var(--heat)}.setup label{display:grid;gap:4px}
-#stravaReset{margin-top:12px;background:none;color:var(--heat)}
+#stravaReset,#perfRetry{margin-top:12px;background:none;color:var(--heat)}
 .banner{border:2px solid var(--edge);border-left:8px solid var(--heat);padding:10px 14px;margin:14px 0;background:var(--surface)}
 
 /* koşular: her koşu küçük bir oyuncu kartı */
@@ -318,6 +318,7 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
       <p class="mute">Dinlenik nabız antrenman yükü (TRIMP) hesabında kullanılır. Boş bırakırsan saatinden (Intervals.icu) gelen son 14 sabahın medyanı kullanılır; elle girersen sabah yataktan kalkmadan ölç. Kilo rüzgâr hesabında kullanılır; boş bırakırsan tartının Huawei Health'e gönderdiği son ölçüm alınır.</p>
       <div class="nat" hidden><h4 style="margin:16px 0 4px;font:18px var(--num);text-transform:uppercase"><span lang="en">Huawei</span> verisi (<span lang="en">Intervals.icu</span>)</h4><p class="mute" style="font-size:13px;margin:0 0 8px">Uyku ve dinlenik nabız için. intervals.icu → Settings → Developer Settings'teki API key'i gir.</p><div class="form"><label>Sporcu kimliği (boş olabilir)<input id="icuId" autocomplete="off" placeholder="i123456"></label><label>API key<input id="icuKey" type="password" autocomplete="off"></label></div><button type="button" id="hcGo" class="ghost" style="margin-top:8px">Bağla</button><p id="hcState" class="mute" style="font-size:12px;margin:6px 0 10px"></p><div id="icuInv" hidden></div></div>
       <div id="medalBox" hidden><h4 style="margin:16px 0 4px;font:18px var(--num);text-transform:uppercase">Ana ekran madalyası</h4><p class="mute" style="font-size:13px;margin:0 0 8px">Uygulama simgesiyle aynı madalya, ortasında güncel genel puanın. Simgenin yanına ya da yerine koyabilirsin; dokununca uygulama açılır.</p><button type="button" id="medalGo" class="ghost">Ana ekrana ekle</button><p id="medalSt" class="mute" style="font-size:12px;margin-top:8px"></p></div>
+      <button type="button" id="perfRetry" class="ghost">Nabız verisini yeniden indir</button>
       <button type="button" id="stravaReset" class="ghost" hidden>Strava bağlantısını sıfırla</button><p id="mapState" class="mute" style="font-size:12px;margin-top:8px"></p>
     </div></details>
     <details class="card"><summary>Yöntemler ve kaynaklar</summary><div class="mc" id="methods"></div></details>
