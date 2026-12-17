@@ -30,6 +30,8 @@ const STR = { 8001: strOf(S1), 8002: strOf(S2) };
     return p.evaluate(() => { const d = document.getElementById('rdDrift'), s = document.getElementById('rdSim');
       return { kart: !document.getElementById('rdRev').hidden, km: d ? [d.getBoundingClientRect().height, d.querySelectorAll('circle,path,polyline').length] : null, benzer: s ? [s.getBoundingClientRect().height, s.querySelectorAll('circle').length] : null }; }); };
   const a1 = await look(8001), a2 = await look(8002);
+  await look(8001); const zl = await p.evaluate(() => ({ bar: [...document.querySelectorAll('#rdZbar i')].map(i => i.textContent).filter(Boolean), names: [...document.querySelectorAll('#rdZ .zone span')].map(s => s.textContent.split(' ')[0]) }));
+  chk('10.5 bölge çubuğu etiketleri bölge adlarıyla aynı (Z6/Z7 yok)', zl.bar.length && zl.bar.every(x => zl.names.includes(x)), JSON.stringify(zl));
   const iRun = async () => p.evaluate(() => ({ sec: !document.getElementById('kosular').hidden && getComputedStyle(document.getElementById('kosular')).display !== 'none', title: !!document.getElementById('rdTitle'), yok: /bulunamadı/.test(document.getElementById('runDet').textContent) }));
   await look('i555'); const i1 = await iRun(); await p.reload(); await p.waitForTimeout(4000); const i2 = await iRun();
   chk('9.1 "i…" kimlikli koşu bağlantıyla açılır', i1.title && !i1.yok, JSON.stringify(i1));

@@ -574,7 +574,7 @@ function renderRec() {
     const W = 320, cw = W / 7, Y = v => 84 - (Math.max(4, Math.min(10, v)) - 4) / 6 * 80;
     for (let i = 0; i < 7; i++) {
       const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
-      if (v != null) { const y = Math.min(Y(v), 82), inb = 84 - y >= 18; strip += '<rect x="' + (x - 15) + '" y="' + y + '" width="30" height="' + (84 - y) + '" rx="2" fill="' + (v < COACH.SLEEP_LOW ? 'var(--acc)' : 'var(--blue)') + '"/><text x="' + x + '" y="' + (inb ? y + 13 : y - 4) + '" text-anchor="middle" class="sv' + (inb ? ' in' : '') + '">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
+      if (v != null) { const y = Math.min(Y(v), 82), inb = 84 - y >= 18; strip += '<rect x="' + (x - 15) + '" y="' + y + '" width="30" height="' + (84 - y) + '" rx="2" fill="' + (v < COACH.SLEEP_LOW ? 'var(--bad)' : 'var(--good)') + '"/><text x="' + x + '" y="' + (inb ? y + 13 : y - 4) + '" text-anchor="middle" class="sv' + (inb ? ' in' : '') + '">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
       strip += '<text x="' + x + '" y="100" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="123" text-anchor="middle" class="rv' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
     }
     strip = '<svg class="rec7" viewBox="0 0 ' + W + ' 127"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk uyku süresi (ölçek 4–10 saat, kesikli çizgi 7 saat), en alttaki sayı dinlenik nabız' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '</p>';
@@ -612,7 +612,7 @@ function renderWell() {
   } else { chart('chRhr', []); $('wRhr').innerHTML = '<p class="sub">Dinlenik nabız kaydı yok.</p>'; }
   // koşudan sonra
   if (RP) {
-    const c = (g, j) => g.j[j].n >= 3 ? '<b class="' + (g.j[j].m - g.j[j].ci > 0 ? 'warn' : '') + '">' + sg(g.j[j].m) + '</b>' : '<span class="mute">–</span>';
+    const c = (g, j) => g.j[j].n >= 3 ? '<b class="' + (g.j[j].m - g.j[j].ci > 0 ? 'bad' : '') + '">' + sg(g.j[j].m) + '</b>' : '<span class="mute">–</span>';
     const rtTxt = RP.rt > 3 ? 'Sert koşulardan sonra dinlenik nabzın üç sabah sonra bile normalin üstünde.' : RP.rt === 1 ? 'Sert koşulardan sonraki sabah bile nabzın normal aralıkta: hızlı toparlanıyorsun.' : 'Sert koşulardan sonra dinlenik nabzın ' + (RP.rt === 2 ? 'ertesi sabah yüksek, ikinci sabah' : (RP.rt - 1) + ' sabah yüksek, ' + RP.rt + '. sabah') + ' normale dönüyor.';
     $('wResp').innerHTML = '<p class="verdict">' + esc(rtTxt) + '</p><div class="scroll"><table class="nums"><tr><th>Sabah</th><th class="r">Sert (' + RP.hard.n + ')</th><th class="r">Hafif (' + RP.easy.n + ')</th></tr>' +
       ['Koşu sabahı', '1. sabah', '2. sabah', '3. sabah'].map((l, j) => '<tr><td>' + l + '</td><td class="r">' + c(RP.hard, j) + '</td><td class="r">' + c(RP.easy, j) + '</td></tr>').join('') + '</table></div><p class="sub">Kırmızı: o dinlenik nabzın normalinden açıkça (istatistik olarak) yüksek.</p>' +
@@ -620,7 +620,7 @@ function renderWell() {
   } else $('wResp').innerHTML = '<p class="sub">En az 8 koşu ve öncesinde 4 haftalık dinlenik nabız gerekiyor. Veri biriktikçe burada kişisel toparlanma süren çıkacak.</p>';
   // uyku
   if (sl && sl.series.length) {
-    chart('chSleep', sl.series.map(p => ({x: p.t, y: p.v})), {type: 'bar', y0: 0, ref: sl.need, barCol: p => p.y < COACH.SLEEP_LOW ? 'var(--acc)' : 'var(--blue)', vf: v => COACH.hm(v), yf: v => num(v)});
+    chart('chSleep', sl.series.map(p => ({x: p.t, y: p.v})), {type: 'bar', y0: 0, ref: sl.need, barCol: p => p.y < COACH.SLEEP_LOW ? 'var(--bad)' : 'var(--good)', vf: v => COACH.hm(v), yf: v => num(v)});
     const hm = COACH.hm;
     $('wSleep').innerHTML = '<div class="chips">' + (sl.avg7 != null ? '<span>Son 7 gece ort. ' + hm(sl.avg7) + '</span>' : '') + (sl.avg60 != null ? '<span>60 gece ort. ' + hm(sl.avg60) + '</span>' : '') + (sl.debt7 != null ? '<span' + (sl.debt7 >= 5 ? ' class="warn"' : '') + '>Uyku borcu ' + hm(sl.debt7) + '</span>' : '') + '</div>' +
       (sl.avg7 != null ? '<p class="verdict">' + esc(sl.avg7 < COACH.SLEEP_LOW ? 'Bu hafta uyku belirgin kısa; toparlanma ve sert antrenmanın verimi bundan etkilenir.' : sl.avg7 < SLEEP7 ? 'Bu hafta uyku önerilen 7 saatin biraz altında.' : 'Bu hafta uyku yeterli.') + '</p>' : '') +
@@ -651,7 +651,7 @@ function renderAntrenor() {
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = bestSlot(), last = st.runs[0];
   safe(renderRec);
-  $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--heat)"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : 'iyi') + '</span>' : '') + '<span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
+  $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : 'iyi') + '</span>' : '') + '<span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3><p class="lead">' + esc(pp[0]) + '</p>' + (pp.length > 2 ? '<p class="lead">' + esc(pp[2]) + '</p>' + more('Başka neler var?', '<p>' + esc(pp[1]) + '</p>') : pp[1] ? '<p class="lead">' + esc(pp[1]) + '</p>' : '');
   if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
   // haftalık plan
@@ -667,7 +667,7 @@ function gauge(tsb) {
   // −40…+30 aralığı: yüklenme / verimli / nötr / taze / form kaybı (Coggan)
   const lo = -40, hi = 30, a = v => Math.PI * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)), R = 90;
   const arc = (v1, v2, c) => { const p = v => [Math.cos(a(v)) * R, -Math.sin(a(v)) * R]; const [x1, y1] = p(v1), [x2, y2] = p(v2); return '<path d="M' + x1 + ',' + y1 + ' A' + R + ',' + R + ' 0 0 1 ' + x2 + ',' + y2 + '" stroke="' + c + '" stroke-width="16" fill="none"/>'; };
-  const zones = [[-40, -30, 'var(--heat)'], [-30, -10, 'var(--amber)'], [-10, 5, 'var(--line)'], [5, 25, 'var(--sea)'], [25, 30, 'var(--mute)']];
+  const zones = [[-40, -30, 'var(--bad)'], [-30, -10, 'var(--caution)'], [-10, 5, 'var(--rule)'], [5, 25, 'var(--good)'], [25, 30, 'var(--caution)']]; // 10.3 renk = anlam
   const lab = tsb < -30 ? 'Aşırı yük' : tsb < -10 ? 'Gelişim bölgesi' : tsb < 5 ? 'Dengede' : tsb < 25 ? 'Taze, yarışa hazır' : 'Form kaybı riski';
   const ang = a(tsb) * 180 / Math.PI;
   $('gauge').innerHTML = zones.map(z => arc(z[0], z[1], z[2])).join('') + '<g id="ndl" style="transform:rotate(' + (reduce ? -ang : 0) + 'deg);transition:transform 1.2s cubic-bezier(.3,1.4,.5,1)"><line x1="0" y1="0" x2="' + (R - 22) + '" y2="0" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></g><circle r="7" fill="var(--ink)"/><text y="38" text-anchor="middle" style="font-size:28px;fill:var(--ink)">' + num(tsb) + '</text><text y="56" text-anchor="middle" style="fill:var(--mute)">' + esc(lab) + '</text>';
@@ -686,7 +686,7 @@ function renderGoal() {
   if (!d || !t) { box.innerHTML = '<p class="mute">Bir yarış mesafesi ve tarih seç; bugünkü formundan başlayan haftalık plan çıkarayım.</p>'; return; }
   const p = COACH.racePlan(A, d, t);
   if (!p) { box.innerHTML = '<p class="mute">Tarih 1–30 hafta arasında olmalı.</p>'; return; }
-  const wk = w => '<div class="gw' + (w.i === 1 ? ' now' : '') + '"><div class="gh"><b>' + w.i + '. hafta</b><span class="kind" style="--k:' + ({Baz: 'var(--blue)', 'Gelişim': '#f08a2c', Zirve: 'var(--acc)', Azaltma: 'var(--up)'})[w.ph] + '">' + w.ph + '</span><span class="mute">' + dshort(w.t) + '</span></div><div class="rm"><b>' + w.km + ' km</b><span>' + w.runs + ' koşu</span>' + (w.long ? '<span>uzun ' + w.long + ' km</span>' : '') + '</div><p>' + esc(w.key) + '</p></div>';
+  const wk = w => '<div class="gw' + (w.i === 1 ? ' now' : '') + '"><div class="gh"><b>' + w.i + '. hafta</b><span class="kind" style="--k:' + ({Baz: 'var(--ph-base)', 'Gelişim': 'var(--ph-build)', Zirve: 'var(--ph-peak)', Azaltma: 'var(--ph-taper)'})[w.ph] + '">' + w.ph + '</span><span class="mute">' + dshort(w.t) + '</span></div><div class="rm"><b>' + w.km + ' km</b><span>' + w.runs + ' koşu</span>' + (w.long ? '<span>uzun ' + w.long + ' km</span>' : '') + '</div><p>' + esc(w.key) + '</p></div>';
   box.innerHTML = '<p><b>' + esc(p.nm[0].toLocaleUpperCase('tr') + p.nm.slice(1)) + '</b>, ' + p.W + ' hafta sonra. Şu anki tahminin <b>' + fmtT(p.pred) + '</b> (' + F(p.pred / d * 1000) + '/km). Plan haftalık ~' + p.k0 + ' km\'den (son 4 haftanın ortalaması + en çok %10) ve haftada ' + A.wkN + ' koşuyla başlıyor; koşu sayısı Ayarlar\'da.</p>' + p.weeks.slice(0, 2).map(wk).join('') + (p.W > 2 ? more('Tüm haftalar (' + p.W + ')', p.weeks.slice(2).map(wk).join('')) : '');
 }
 
@@ -708,7 +708,7 @@ function renderDetr() {
   let cal = '';
   for (let i = 0; i < 84; i++) { const t = new Date(w0); t.setDate(t.getDate() + i); const k = t.getTime(), v = km.get(k) || 0, fut = k > +d0;
     cal += '<i class="' + (fut ? 'fut' : v >= 10 ? 'k3' : v >= 6 ? 'k2' : v ? 'k1' : '') + (k === +d0 ? ' now' : '') + '" title="' + esc(dshort(k) + (v ? ', ' + num(v, 1) + ' km' : '')) + '"></i>'; }
-  const bar = (n, v, mx, t) => '<div class="dbar"><span>' + n + '</span><b>' + t + '</b><div class="zb"><i style="left:0;width:0;background:var(--heat)" data-w="' + Math.min(100, Math.abs(v) / mx * 100).toFixed(1) + '"></i></div></div>';
+  const bar = (n, v, mx, t) => '<div class="dbar"><span>' + n + '</span><b>' + t + '</b><div class="zb"><i style="left:0;width:0;background:var(--ink)" data-w="' + Math.min(100, Math.abs(v) / mx * 100).toFixed(1) + '"></i></div></div>';
   const pv = L.pv(g), hr = L.hr(g), vo = L.vo2(g), en = L.enz(g);
   // nabız satırı: verin yeterliyse senin etkin (model beklentisinin kullandığı değer), değilse literatür
   const G = COACH.gapEff(A, Date.now()), me = D && g <= D.maxGap ? G.off : null;
@@ -744,7 +744,7 @@ function renderWeek() {
   const d0 = new Date(COACH.dayStart(Date.now())); const ws = COACH.weekStart(Date.now()), left = 7 - (+d0 - ws) / DAY;
   const wr = A.runs.filter(r => COACH.dayStart(r.t) >= ws), km = wr.reduce((s, r) => s + r.dist, 0) / 1000;
   const P = COACH.weekPlan(A), tKm = P.km, tN = P.n; // haftalık plan kartıyla aynı hedef
-  const ring = (v, mx, lab, sub) => { const f = Math.min(1, v / mx), C = 2 * Math.PI * 26; return '<div class="ring"><svg viewBox="-32 -32 64 64"><circle r="26" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle r="26" fill="none" stroke="' + (f >= 1 ? 'var(--sea)' : 'var(--amber)') + '" stroke-width="8" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90)"/></svg><div><b>' + lab + '</b><span>' + sub + '</span></div></div>'; };
+  const ring = (v, mx, lab, sub) => { const f = Math.min(1, v / mx), C = 2 * Math.PI * 26; return '<div class="ring"><svg viewBox="-32 -32 64 64"><circle r="26" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle r="26" fill="none" stroke="' + (f >= 1 ? 'var(--good)' : 'var(--ink)') + '" stroke-width="8" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90)"/></svg><div><b>' + lab + '</b><span>' + sub + '</span></div></div>'; };
   box.innerHTML = '<div class="rings">' + ring(wr.length, tN, wr.length + '/' + tN, 'koşu') + ring(km, tKm, num(km, 1) + '/' + tKm, 'km') + '</div><p class="sub">Pazar\'a kadar ' + left + ' gün (' + (new Date().getHours() < 4 ? 'bu gece dahil: 04:00\'e kadar koşarsan önceki güne sayılır' : 'bugün dahil') + ')' + (wr.length >= tN ? ' · koşu hedefi tamam!' : tN - wr.length > left ? ' · 1–2 kısa kolay koşu yeter' : '') + '</p>';
 }
 // Monotonluk (Foster 1998): haftalık zorlanma çubukları + bu haftanın monotonluğu
@@ -757,7 +757,7 @@ function renderMono() {
 }
 function renderReady() {
   const R = COACH.readiness(A), g = +S.goalD;
-  $('ready').innerHTML = R.rows.map(r => '<div class="dbar' + (r.d === g ? ' goal' : '') + '"><span>' + r.n + (r.d === g ? ' · hedefin' : '') + '</span><b>%' + Math.round(r.p * 100) + '</b><div class="zb"><i style="left:0;width:0;background:' + (r.p >= 0.9 ? 'var(--sea)' : r.p >= 0.6 ? 'var(--amber)' : 'var(--heat)') + '" data-w="' + Math.round(r.p * 100) + '"></i></div></div>').join('') +
+  $('ready').innerHTML = R.rows.map(r => '<div class="dbar' + (r.d === g ? ' goal' : '') + '"><span>' + r.n + (r.d === g ? ' · hedefin' : '') + '</span><b>%' + Math.round(r.p * 100) + '</b><div class="zb"><i style="left:0;width:0;background:' + (r.p >= 0.9 ? 'var(--good)' : r.p >= 0.6 ? 'var(--caution)' : 'var(--bad)') + '" data-w="' + Math.round(r.p * 100) + '"></i></div></div>').join('') +
     '<p class="sub">Haftalık ' + num(R.wk, 1) + ' km (son ' + COACH.WIN.readyWk / 7 + ' hafta ort.) · uzun koşu ' + num(R.lg, 1) + ' km (son ' + COACH.WIN.ready / 7 + ' haftanın en uzun 3 koşusu ort.)</p>';
   bars($('ready'));
 }
@@ -765,7 +765,7 @@ function renderReady() {
 function renderShoes() {
   const sh = (st.profile && st.profile.shoes || []).filter(x => !x.retired).sort((a, b) => b.primary - a.primary || b.km - a.km);
   $('shoes').innerHTML = !st.profile || !st.profile.shoes ? '<p class="mute">Strava\'dan bekleniyor.</p>' : !sh.length ? '<p class="mute">Strava\'da kayıtlı ayakkabın yok (Ayarlar › Ekipman).</p>' :
-    sh.map(x => { const n = A.runs.filter(r => r.gear === x.id), last = n.length ? n[n.length - 1].t : null; return '<div class="dbar"><span>' + esc(x.name) + (x.primary ? ' · varsayılan' : '') + '</span><b>' + num(x.km) + ' km</b><div class="zb"><i style="left:0;width:0;background:' + (x.km >= 800 ? 'var(--heat)' : x.km >= 600 ? 'var(--amber)' : 'var(--sea)') + '" data-w="' + Math.min(100, x.km / 8).toFixed(1) + '"></i></div>' + (x.km >= 600 || last ? '<p class="sub" style="grid-column:1/-1">' + (x.km >= 800 ? 'Değiştirme zamanı. ' : x.km >= 600 ? 'Ömrünün sonuna yaklaşıyor. ' : '') + (last ? 'Son koşu: ' + new Date(last).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) : '') + '</p>' : '') + '</div>'; }).join('');
+    sh.map(x => { const n = A.runs.filter(r => r.gear === x.id), last = n.length ? n[n.length - 1].t : null; return '<div class="dbar"><span>' + esc(x.name) + (x.primary ? ' · varsayılan' : '') + '</span><b>' + num(x.km) + ' km</b><div class="zb"><i style="left:0;width:0;background:' + (x.km >= 800 ? 'var(--bad)' : x.km >= 600 ? 'var(--caution)' : 'var(--good)') + '" data-w="' + Math.min(100, x.km / 8).toFixed(1) + '"></i></div>' + (x.km >= 600 || last ? '<p class="sub" style="grid-column:1/-1">' + (x.km >= 800 ? 'Değiştirme zamanı. ' : x.km >= 600 ? 'Ömrünün sonuna yaklaşıyor. ' : '') + (last ? 'Son koşu: ' + new Date(last).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) : '') + '</p>' : '') + '</div>'; }).join('');
   bars($('shoes'));
 }
 /* ---------- grafik ---------- */
@@ -785,9 +785,9 @@ function draw(id) {
   let g = '';
   for (let i = 0; i <= 3; i++) { const v = y0 + (y1 - y0) * i / 3; g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + esc((o.yf || (v => num(v)))(v)) + '</text>'; }
   for (let i = 0; i < 4; i++) { const v = x0 + (x1 - x0) * i / 3; g += '<text x="' + X(v) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : i === 3 ? 'end' : 'middle') + '">' + esc((o.xa || dshort)(o.type === 'bar' ? data[Math.round((data.length - 1) * i / 3)].x : v)) + '</text>'; }
-  const cols = o.cols || ['var(--acc)', 'var(--blue)'];
+  const cols = o.cols || ['var(--ink)', 'var(--good)']; // 10.2 tek seride mürekkep; kırmızı yalnız eşik/dikkat
   if (o.band) g += '<rect x="' + L + '" width="' + (W - L - Rr) + '" y="' + Y(o.band[1]) + '" height="' + Math.max(1, Y(o.band[0]) - Y(o.band[1])) + '" fill="var(--blue)" fill-opacity=".13"/>';
-  if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="3" fill="' + (o.barCol ? o.barCol(p) : 'var(--acc)') + '"/>').join(''); }
+  if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="3" fill="' + (o.barCol ? o.barCol(p) : 'var(--ink)') + '"/>').join(''); }
   else series.forEach((pts, k) => {
     if (!pts.length) return; // ör. 1–3 dinlenik nabzında 7 günlük ortalama serisi boş
     const dOnly = o.dotOnly && o.dotOnly[k];
@@ -1278,7 +1278,7 @@ function renderMap() {
     // koşu yönü: her km'nin ortasında küçük mürekkep ok
     let acc = 0, nxt = 500;
     for (const s of res.segs) { acc += s.len; if (acc >= nxt) { nxt += 1000; g += '<path d="M-4.5,3.5 L0,-5 L4.5,3.5Z" fill="var(--edge)" transform="translate(' + ((f.X(s.a) + f.X(s.b)) / 2).toFixed(1) + ',' + ((f.Y(s.a) + f.Y(s.b)) / 2).toFixed(1) + ') rotate(' + s.brg.toFixed(0) + ')"/>'; } }
-  } else g += routeInk(f, RM.segments(pts).map(s => ({a: s.a, b: s.b, c: 'var(--amber)'})), w);
+  } else g += routeInk(f, RM.segments(pts).map(s => ({a: s.a, b: s.b, c: 'var(--paper-1)'})), w);
   g += startMark(f, pts[0]) + '</g>'; let ov = mapOver(f);
   // rüzgâr rozeti: okun yönü rüzgârın estiği yer
   if (par) { const bw = 104; ov += '<g transform="translate(' + (f.W - bw - 10) + ',10)"><rect x="3" y="3" width="' + bw + '" height="46" fill="var(--edge)"/><rect width="' + bw + '" height="46" fill="var(--surface)" stroke="var(--edge)" stroke-width="2"/><g transform="translate(23,23) rotate(' + (par.windFrom + 180) + ')"><path d="M0,12 L0,-10 M-6,-4 L0,-11 L6,-4" fill="none" stroke="var(--sea)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="44" y="20" style="fill:var(--ink);font:600 13px var(--mono)">' + esc(COMPASS[Math.round(par.windFrom / 22.5) % 16]) + '</text><text x="44" y="37" style="fill:var(--mute);font:500 11px var(--mono)">' + Math.round(par.u10 * 3.6) + ' km/sa</text></g>'; }
@@ -1286,7 +1286,7 @@ function renderMap() {
 }
 
 /* ---------- KOŞULAR ---------- */
-const KCOL = {rec: 'var(--sea)', easy: 'var(--sea)', long: 'var(--ink)', ltempo: 'var(--amber)', tempo: 'var(--amber)', thr: 'var(--heat)', race: 'var(--heat)', prog: 'var(--heat)', int: 'var(--heat)'};
+const KCOL = {rec: 'var(--good)', easy: 'var(--good)', long: 'var(--ink)', ltempo: 'var(--caution)', tempo: 'var(--caution)', thr: 'var(--bad)', race: 'var(--bad)', prog: 'var(--bad)', int: 'var(--bad)'}; // 10.3 yoğunluk: kolay → orta → sert
 const chip = c => '<span class="kind" style="--k:' + KCOL[c.k] + '">' + esc(c.name) + '</span>';
 let listN = 40;
 function renderKosular() {
@@ -1344,7 +1344,7 @@ function runReview(r, s, rep) {
   if (V.drift) h.push('<p><b>Nabız kayması:</b> ' + (V.drift.steady ? 'ikinci yarıda hız ÷ nabız oranı ilk yarıya göre %' + num(Math.abs(V.drift.pct), 1) + (V.drift.pct > 0 ? ' düştü' : ' arttı') + (V.drift.pct < 5 ? '; %5\'in altında, aerobik taban bu süreyi rahat taşıyor.' : '; %5\'in üstü, bu süre aerobik tabanının biraz üstünde.') : 'tempo yarılar arasında %5\'ten fazla değiştiği için kayma ölçülemedi (sabit tempolu koşu gerekir).') + '</p>');
   if (V.km.length >= 2) h.push('<p class="sub">Grafik: her km\'de hız ÷ nabız (m/atım); yükseliyorsa o km\'de aynı nabızla daha hızlıydın.</p>');
   if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). Bu tempoya göre düzeltilmiş nabzın ilkinden bu yana ' + (Math.abs(V.similar.d) < 1 ? 'değişmedi.' : Math.round(Math.abs(V.similar.d)) + ' atım ' + (V.similar.d < 0 ? 'düştü: aynı tempo daha kolay geliyor.' : 'yükseldi.')) + '</p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dyear(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div><svg class="ch" id="rdSim"></svg><p class="sub">Grafik: her benzer koşunda bu koşunun temposuna düzeltilmiş nabız; büyük kırmızı nokta bu koşu. Düşüyorsa aynı tempo daha az nabızla koşuluyor.</p>');
-  if (V.gain) c.push('<h4 class="mh">Bu koşu neyi çalıştırdı?</h4>' + ['Aerobik taban (Z1–Z3)', 'Eşik (Z4–Z5a)', 'Anaerobik kapasite (Z5b–Z5c)'].map((n, i) => '<div class="dbar"><span>' + n + '</span><b>' + Math.round(V.gain.min[i]) + ' dk</b><div class="zb"><i style="left:0;width:0;background:' + ['var(--sea)', 'var(--amber)', 'var(--heat)'][i] + '" data-w="' + Math.min(100, V.gain.min[i] / Math.max(...V.gain.min) * 100).toFixed(1) + '"></i></div></div>').join('') + '<p class="sub">Asıl uyaran: ' + ['aerobik taban (kılcal damar, mitokondri, kalbin atım hacmi)', 'eşik (laktatı temizleme, eşik temposunu uzun taşıma)', 'anaerobik kapasite ve VO2max'][V.gain.main] + '. Nabız bölgesinde geçen süreden; kısa hızlanmalar dahil.</p>');
+  if (V.gain) c.push('<h4 class="mh">Bu koşu neyi çalıştırdı?</h4>' + ['Aerobik taban (Z1–Z3)', 'Eşik (Z4–Z5a)', 'Anaerobik kapasite (Z5b–Z5c)'].map((n, i) => '<div class="dbar"><span>' + n + '</span><b>' + Math.round(V.gain.min[i]) + ' dk</b><div class="zb"><i style="left:0;width:0;background:' + ['var(--good)', 'var(--caution)', 'var(--bad)'][i] + '" data-w="' + Math.min(100, V.gain.min[i] / Math.max(...V.gain.min) * 100).toFixed(1) + '"></i></div></div>').join('') + '<p class="sub">Asıl uyaran: ' + ['aerobik taban (kılcal damar, mitokondri, kalbin atım hacmi)', 'eşik (laktatı temizleme, eşik temposunu uzun taşıma)', 'anaerobik kapasite ve VO2max'][V.gain.main] + '. Nabız bölgesinde geçen süreden; kısa hızlanmalar dahil.</p>');
   if (V.next) c.push('<p><b>Sonraki koşu:</b> ' + esc(V.next.type) + '. ' + esc(V.next.text) + '</p>');
   const box = $('rdRev'); if (!box) return; box.hidden = !(h.length || c.length); $('rdRevB').innerHTML = h.join(''); $('rdRevC').innerHTML = c.join(''); bars(box);
   if (V.similar) chart('rdSim', V.similar.rows.map(x => ({x: x.t, y: x.adj})), {dots: true, hl: r.t, xf: dyear, yf: v => Math.round(v), vf: v => Math.round(v) + ' atım'}); // benzer koşularda aynı tempodaki nabız eğilimi
@@ -1372,7 +1372,7 @@ function drawRun() {
     attachZoom(svg, drawRun);
     const f = mapFrame(svg, pts), w = Math.min(2, Math.sqrt(f.z)); let g = '<g class="vp">' + mapBase(f);
     const hrs = s && s.location && s.heart_rate ? s.heart_rate : null;
-    g += routeInk(f, pts.slice(1).map((p, i) => ({a: pts[i], b: p, c: hrs ? ZCOL[zi(hrs[i + 1])] : 'var(--acc)'})), w);
+    g += routeInk(f, pts.slice(1).map((p, i) => ({a: pts[i], b: p, c: hrs ? ZCOL[zi(hrs[i + 1])] : 'var(--paper-1)'})), w);
     g += kmMarks(f, pts) + endMark(f, pts[pts.length - 1]) + startMark(f, pts[0]) + '</g>';
     svg.innerHTML = g; overlay(svg, mapOver(f));
     $('rdLeg').innerHTML = s && s.heart_rate ? z.map((q, i) => '<span><i style="background:' + ZCOL[i] + '"></i>' + esc(q.name.split(' ')[0]) + '</span>').join('') + '<span>● başlangıç ■ bitiş</span>' : '<span>Nabız akışı yok</span>';
@@ -1380,13 +1380,14 @@ function drawRun() {
   trace();
   if (rep.zt) {
     const T = rep.zt.reduce((a, b) => a + b, 0) || 1;
-    $('rdZbar').innerHTML = rep.zt.map((t, i) => '<i style="background:' + ZCOL[i] + ';width:' + (t / T * 100).toFixed(1) + '%">' + (t / T >= 0.12 ? 'Z' + (i + 1) : '') + '</i>').join('');
+    // 10.5 etiket bölge adından (önce Z6, Z7 yazıyordu); 10.4 Z5b/Z5c üstünde açık yazı
+    $('rdZbar').innerHTML = rep.zt.map((t, i) => '<i' + (i >= 5 ? ' class="lt"' : '') + ' style="background:' + ZCOL[i] + ';width:' + (t / T * 100).toFixed(1) + '%">' + (t / T >= 0.12 ? esc(z[i].name.split(' ')[0]) : '') + '</i>').join('');
     $('rdZ').innerHTML = rep.zt.map((t, i) => t > 0 ? '<div class="zone"><span>' + esc(z[i].name) + '</span><b>' + fmtT(t) + ' · %' + Math.round(t / T * 100) + '</b><div class="zb"><i style="left:0;width:' + (t / T * 100).toFixed(1) + '%;background:' + ZCOL[i] + '"></i></div></div>' : '').join('');
   } else { $('rdZbar').style.display = 'none'; $('rdZ').innerHTML = '<p class="mute">Nabız akışı yok.</p>'; }
   const sp = rep.splits;
   if (sp.length) {
     const fast = Math.min(...sp.map(x => x.pace)), slow = Math.max(...sp.map(x => x.pace));
-    $('rdKm').innerHTML = '<tr><th>Km</th><th>Tempo</th><th class="r">Nabız</th><th class="r">Adım</th><th class="r">Yük.</th></tr>' + sp.map(x => '<tr><td>' + (x.len < 950 ? num(x.len / 1000, 2) : x.km) + '</td><td><div class="pbar"><i style="width:' + (100 - (x.pace - fast) / ((slow - fast) || 1) * 55).toFixed(0) + '%;background:' + (x.hr ? ZCOL[zi(x.hr)] : 'var(--mute)') + '"></i><b>' + F(x.pace) + '</b></div></td><td class="r">' + (x.hr ? Math.round(x.hr) : '–') + '</td><td class="r">' + (x.cad ? Math.round(x.cad) : '–') + '</td><td class="r">' + (x.dAlt != null ? (Math.round(x.dAlt) > 0 ? '+' : Math.round(x.dAlt) < 0 ? '−' : '') + Math.abs(Math.round(x.dAlt)) : '–') + '</td></tr>').join('');
+    $('rdKm').innerHTML = '<tr><th>Km</th><th>Tempo</th><th class="r">Nabız</th><th class="r">Adım</th><th class="r">Yük.</th></tr>' + sp.map(x => '<tr><td>' + (x.len < 950 ? num(x.len / 1000, 2) : x.km) + '</td><td><div class="pbar' + (!x.hr ? ' nz' : zi(x.hr) >= 5 ? ' lt' : '') + '"><i style="width:' + (100 - (x.pace - fast) / ((slow - fast) || 1) * 55).toFixed(0) + '%;background:' + (x.hr ? ZCOL[zi(x.hr)] : 'var(--paper-2)') + '"></i><b>' + F(x.pace) + '</b></div></td><td class="r">' + (x.hr ? Math.round(x.hr) : '–') + '</td><td class="r">' + (x.cad ? Math.round(x.cad) : '–') + '</td><td class="r">' + (x.dAlt != null ? (Math.round(x.dAlt) > 0 ? '+' : Math.round(x.dAlt) < 0 ? '−' : '') + Math.abs(Math.round(x.dAlt)) : '–') + '</td></tr>').join('');
   } else $('rdKm').innerHTML = '<tr><td class="mute">Kilometre verisi yok.</td></tr>';
 }
 function trace() {
@@ -1406,10 +1407,10 @@ function trace() {
   for (let k = 0; k <= Math.floor(dx); k += Math.max(1, Math.ceil(dx / 6))) g += '<line x1="' + X(k * 1000) + '" x2="' + X(k * 1000) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--line)"/><text x="' + X(k * 1000) + '" y="' + (H - 5) + '" text-anchor="middle">' + k + ' km</text>';
   const line = (vals, Y, col) => { let p = '', on = false; vals.forEach((y, i) => { if (y == null || !(y > 0)) { on = false; return; } p += (on ? 'L' : 'M') + X(d[i]).toFixed(1) + ',' + Y(y).toFixed(1); on = true; }); return '<path d="' + p + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>'; };
   if (pc.length) g += line(pc, YP, 'var(--blue)') + '<text x="' + (L - 4) + '" y="' + (T + 4) + '" text-anchor="end" style="fill:var(--blue)">' + F(p0) + '</text><text x="' + (L - 4) + '" y="' + (YP(p1) + 4) + '" text-anchor="end" style="fill:var(--blue)">' + F(p1) + '</text>';
-  if (hv.length) g += line(hr.map(x => x > 40 ? x : null), YH, 'var(--acc)') + '<text x="' + (W - R + 4) + '" y="' + (T + 4) + '" style="fill:var(--acc)">' + h1 + '</text><text x="' + (W - R + 4) + '" y="' + (YH(h0) + 4) + '" style="fill:var(--acc)">' + h0 + '</text>';
+  if (hv.length) g += line(hr.map(x => x > 40 ? x : null), YH, 'var(--ink)') + '<text x="' + (W - R + 4) + '" y="' + (T + 4) + '" style="fill:var(--ink)">' + h1 + '</text><text x="' + (W - R + 4) + '" y="' + (YH(h0) + 4) + '" style="fill:var(--ink)">' + h0 + '</text>';
   g += '<g id="trCur" visibility="hidden"><line id="trL" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink)" stroke-dasharray="3 3"/><rect id="trB" y="0" height="17" fill="var(--surface)" stroke="var(--edge)" stroke-width="1.5"/><text id="trT" y="12.5" style="fill:var(--ink);font-weight:600"></text></g>';
   // başlık etiketleri; imleç kutusu görünürken gizlenir (üst üste binmesin)
-  g = '<g id="trLeg"><text x="' + L + '" y="10" style="fill:var(--blue);font-weight:600">tempo</text><text x="' + (L + 48) + '" y="10" style="fill:var(--acc);font-weight:600">nabız</text><text x="' + (L + 92) + '" y="10" style="font-weight:600">yükselti</text></g>' + g;
+  g = '<g id="trLeg"><text x="' + L + '" y="10" style="fill:var(--blue);font-weight:600">tempo</text><text x="' + (L + 48) + '" y="10" style="fill:var(--ink);font-weight:600">nabız</text><text x="' + (L + 92) + '" y="10" style="font-weight:600">yükselti</text></g>' + g;
   svg.innerHTML = g;
   const show = e => {
     const bb = svg.getBoundingClientRect(), x = (e.touches ? e.touches[0].clientX : e.clientX) - bb.left, m = Math.max(0, Math.min(dx * 1000, (x - L) / (W - L - R) * dx * 1000));

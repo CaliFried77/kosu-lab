@@ -115,6 +115,7 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
     if (dow === 2) chk('8.4 salı kalite (' + new Date(at).toLocaleDateString('tr-TR') + ')', ['thr', 'int', 'spd'].includes(c.kind), c.kind + ' ' + c.why);
     if (dow === 6) chk('8.4 cumartesi uzun (' + new Date(at).toLocaleDateString('tr-TR') + ')', c.kind === 'long', c.kind + ' ' + c.why);
     const sq = c.why.match(/Son kalite antrenmanın (\d+) gün/); if (sq && lastQ) chk('8.4 "son kalite N gün" gerçek', +sq[1] === Math.round((C.dayStart(at) - C.dayStart(lastQ)) / DAY), sq[1]);
+    chk('10 eşik temposu tahmini yokken kartta "null/km" yok', !/null|undefined|NaN/.test(c.text + c.why), c.text);
     const next = P.ses.find(x => !x.done && !x.opt); chk('8.4 kart ve plan aynı oturum', next && (next.k === c.kind || (c.kind === 'long' && P.ses.some(x => x.k === 'long' && !x.done))), (next && next.k) + ' / ' + c.kind);
     if (c.kind === 'long') run(day(d, 21), (P.ses.find(x => x.k === 'long') || { km: 10 }).km, 0.8, 75); else if (['thr', 'int', 'spd'].includes(c.kind)) lastQ = run(day(d, 21), 9, 0.93, 50).t; else run(day(d, 21), 6, 0.8, 40); }
   console.log('8.4 simülasyon:', log.map(x => x.join(' ')).join(' | ')); }
