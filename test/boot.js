@@ -124,7 +124,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
       if (u.includes('strava.com/api')) { n.api++; return r.fulfill({ json: u.includes('/athlete/activities') ? [] : u.includes('/activities/') ? { average_heartrate: 150, max_heartrate: 170, best_efforts: [] } : {} }); }
       return r.abort(); });
     await p.addInitScript(st => { window.__L = {};
-      window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener: (e, f) => { (window.__L[e] ||= []).push(f); } }, Browser: { open() {}, close: async () => {} } } };
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener: (e, f) => { (window.__L[e] ||= []).push(f); } }, Browser: { open(o) { window.__open = o.url; }, close: async () => {} } } };
       st = { ...st, perf: {} }; localStorage.setItem('kl.v2', JSON.stringify(st)); if (!sessionStorage.noAuth) localStorage.setItem('kl.strava', JSON.stringify({ id: '1', secret: 'x'.repeat(30), refresh: 'r', exp: 0 })); }, store);
     await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(4000);
     const L = await p.evaluate(() => Object.fromEntries(Object.entries(window.__L).map(([k, v]) => [k, v.length])));
@@ -138,6 +138,14 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.evaluate(() => { sessionStorage.noAuth = 1; localStorage.removeItem('kl.strava'); }); await p.reload(); await p.waitForTimeout(800);
     await p.evaluate(() => { document.getElementById('refresh').click(); document.getElementById('refresh').click(); }); await p.waitForTimeout(300);
     const L2 = await p.evaluate(() => window.__L.appUrlOpen.length); chk('1.8 Yenile dinleyiciyi çoğaltmıyor', L2 === 1, L2);
+    // 6 OAuth state: yetki isteği rastgele state taşır; dönüşte eşleşmeyen ya da hiç başlatılmamış istek kod değişimine gitmez
+    const tk0 = n.tok, o1 = await p.evaluate(async () => { document.getElementById('cId').value = '123'; document.getElementById('cSec').value = 'x'.repeat(30); document.getElementById('cGo').click();
+      window.__go = async q => { for (const f of window.__L.appUrlOpen) await f({ url: 'kosulab://localhost?code=c&scope=read,activity:read_all' + q }); };
+      const st = new URL(window.__open).searchParams.get('state'); await window.__go('&state=bad'); return [st, document.getElementById('banner').textContent]; });
+    await p.waitForTimeout(300); const tk1 = n.tok;
+    const st2 = await p.evaluate(async () => { document.getElementById('cGo').click(); const s2 = new URL(window.__open).searchParams.get('state'); await window.__go('&state=' + s2); return s2; });
+    await p.waitForTimeout(500);
+    chk('6 OAuth: state rastgele, yanlış state reddedildi, doğrusu kabul edildi', /^[0-9a-f]{32}$/.test(o1[0]) && o1[0] !== st2 && /başlatılmamış/.test(o1[1]) && tk1 === tk0 && n.tok > tk1, JSON.stringify([o1[0], st2, tk0, tk1, n.tok]));
     await br.close(); }
   // Kalıcı ayna: APK'da her kayıttan sonra uygulama klasörüne (Filesystem DATA) tam yedek; WebView verisi silinince açılışta oradan geri yüklenir
   { const dir = bundle(false), br = await chromium.launch(), errs = [];

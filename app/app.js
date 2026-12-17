@@ -1422,7 +1422,9 @@ function setupScreen(msg) {
   $('cGo').onclick = () => {
     const id = $('cId').value.trim(), secret = $('cSec').value.trim(); if (!/^\d+$/.test(id) || secret.length < 20) return setupScreen('Client ID sayı, Client Secret uzun bir metin olmalı.');
     AUTH.c = {id, secret};
-    Capacitor.Plugins.Browser.open({url: DATA.STRAVA.oauth + '/mobile/authorize?client_id=' + id + '&redirect_uri=' + encodeURIComponent(REDIRECT) + '&response_type=code&approval_prompt=auto&scope=read,activity:read_all,profile:read_all'});
+    // 6 OAuth state: dönüşteki kod yalnız bu uygulamanın başlattığı isteğe aitse kabul edilir (başka bir uygulamanın kosulab:// bağlantısıyla kod sokmasına karşı)
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); LS.set('kl.oauth', state);
+    Capacitor.Plugins.Browser.open({url: DATA.STRAVA.oauth + '/mobile/authorize?client_id=' + id + '&redirect_uri=' + encodeURIComponent(REDIRECT) + '&response_type=code&approval_prompt=auto&scope=read,activity:read_all,profile:read_all&state=' + state});
   };
 }
 const mkSrc = () => DATA.routed(DATA.restSource(AUTH), ICU.key ? DATA.intervalsSource(ICU) : null, S.src || ''); // 4.4 koşu kaynağı
@@ -1432,6 +1434,8 @@ async function nativeBoot() {
   App.addListener('appUrlOpen', async ({url}) => {
     if (!url.startsWith(REDIRECT)) return; Browser.close().catch(() => {});
     const q = new URL(url.replace(REDIRECT, 'https://localhost')).searchParams;
+    const want = LS.get('kl.oauth', null); localStorage.removeItem('kl.oauth');
+    if (!want || q.get('state') !== want) return setupScreen('Bu bağlantı isteği uygulamadan başlatılmamış ya da süresi geçmiş. "Strava ile bağlan"a yeniden bas.');
     if (!q.get('code')) return setupScreen('Strava izni verilmedi. Tekrar dene ve izinleri onayla.');
     if (!/activity:read_all/.test(q.get('scope') || '')) return setupScreen('Koşuları okuma izni ("activities") işaretli değildi. Tekrar dene ve tüm kutuları işaretle.');
     try { await AUTH.exchange({code: q.get('code'), grant_type: 'authorization_code'}); banner(''); start(); } catch (e) { setupScreen('Bağlantı kurulamadı: Client ID ya da Secret yanlış olabilir.'); }
