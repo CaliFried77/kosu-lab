@@ -406,10 +406,10 @@ function renderRec() {
   const box = $('rec'); if (!box) return; const R = REC;
   box.hidden = !R; if ($('sRest')) $('sRest').placeholder = R && R.rest ? 'saatten ' + R.rest : '60'; if ($('sKg')) $('sKg').placeholder = icuKg() ? 'tartıdan ' + num(icuKg(), 1) : ''; if (!R) return;
   const hm = COACH.hm, sl = R.sleep, h = R.rhr, RP = R.resp, row = (lab, val, cls, sub) => '<div class="zone"><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b></div>' + (sub ? '<p class="sub rsub">' + sub + '</p>' : '');
-  const sFlag = sl && (sl.h < 6 || sl.avg7 < 6), hFlag = h && h.base != null && ((h.fresh && h.d >= h.thr1) || h.trend === 1);
+  const SL = COACH.SLEEP_LOW, sFlag = sl && (sl.h < SL || sl.avg7 < SL), hFlag = h && h.base != null && ((h.fresh && h.d >= h.thr1) || h.trend === 1);
   const lv = R.level >= 2 ? ['Eksik', 'warn'] : R.level ? ['Orta', 'warn'] : ['İyi', 'ok'];
   let rows = '';
-  if (sl && (sl.h != null || sl.avg7 != null)) rows += row('Dün gece uyku', sl.h != null ? hm(sl.h) : '–', sl.h < 6 ? 'warn' : '', [sl.score ? 'Uyku puanı ' + Math.round(sl.score) + '.' : null, sl.avg7 != null ? 'Son 7 gecede ortalama ' + hm(sl.avg7) + ' uyudun' + (sl.avg60 != null ? ', normalde ' + hm(sl.avg60) : '') + '.' : null, sl.debt7 >= 0.5 ? 'Uyku borcun ' + hm(sl.debt7) + '.' : null].filter(Boolean).join(' '));
+  if (sl && (sl.h != null || sl.avg7 != null)) rows += row('Dün gece uyku', sl.h != null ? hm(sl.h) : '–', sl.h < SL ? 'warn' : '', [sl.score ? 'Uyku puanı ' + Math.round(sl.score) + '.' : null, sl.avg7 != null ? 'Son 7 gecede ortalama ' + hm(sl.avg7) + ' uyudun' + (sl.avg60 != null ? ', normalde ' + hm(sl.avg60) : '') + '.' : null, sl.debt7 >= 0.5 ? 'Uyku borcun ' + hm(sl.debt7) + '.' : null].filter(Boolean).join(' '));
   if (h) {
     const dd = h.d == null ? null : Math.round(h.d * 10) / 10, rel = dd == null ? 'Normal aralığını bulmak için en az 10 sabah gerekiyor.' : 'Normalin ' + Math.round(h.base) + (Math.abs(dd) < 1 ? '; ' + recDay(h.t) + ' normalindeydi.' : '; ' + recDay(h.t) + ' ' + Math.round(Math.abs(dd)) + ' atım ' + (dd > 0 ? 'yüksekti.' : 'düşüktü.'));
     rows += row('Sabah nabzı', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' Haftalık ortalaman ' + (h.trend === 1 ? 'normalin ' + num(h.d7, 1) + ' atım üstünde.' : h.trend === -1 ? 'normalin altında.' : 'normal aralıkta.') : '') + (h.fresh ? '' : ' Son ölçüm dünden eski.') + (h.prov != null ? ' Bugün şu ana kadar ' + Math.round(h.prov) + '; gün bitince kesinleşir.' : ''));
@@ -426,7 +426,7 @@ function renderRec() {
     const W = 320, cw = W / 7, Y = v => 56 - Math.min(10, v) / 10 * 50;
     for (let i = 0; i < 7; i++) {
       const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
-      if (v != null) strip += '<rect x="' + (x - 9) + '" y="' + Y(v) + '" width="18" height="' + (58 - Y(v)) + '" rx="2" fill="' + (v < 6 ? 'var(--acc)' : 'var(--blue)') + '"/><text x="' + x + '" y="70" text-anchor="middle" class="sv">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>';
+      if (v != null) strip += '<rect x="' + (x - 9) + '" y="' + Y(v) + '" width="18" height="' + (58 - Y(v)) + '" rx="2" fill="' + (v < COACH.SLEEP_LOW ? 'var(--acc)' : 'var(--blue)') + '"/><text x="' + x + '" y="70" text-anchor="middle" class="sv">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>';
       strip += '<text x="' + x + '" y="85" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="108" text-anchor="middle" class="rv' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
     }
     strip = '<svg class="rec7" viewBox="0 0 ' + W + ' 112"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk ve üstündeki saat uyku süresi (kesikli çizgi 7 saat), alttaki sayı sabah nabzı' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '</p>';
@@ -472,10 +472,10 @@ function renderWell() {
   } else $('wResp').innerHTML = '<p class="sub">En az 8 koşu ve öncesinde 4 haftalık sabah nabzı gerekiyor. Veri biriktikçe burada kişisel toparlanma süren çıkacak.</p>';
   // uyku
   if (sl && sl.series.length) {
-    chart('chSleep', sl.series.map(p => ({x: p.t, y: p.v})), {type: 'bar', y0: 0, ref: sl.need, barCol: p => p.y < 6 ? 'var(--acc)' : 'var(--blue)', vf: v => COACH.hm(v), yf: v => num(v)});
+    chart('chSleep', sl.series.map(p => ({x: p.t, y: p.v})), {type: 'bar', y0: 0, ref: sl.need, barCol: p => p.y < COACH.SLEEP_LOW ? 'var(--acc)' : 'var(--blue)', vf: v => COACH.hm(v), yf: v => num(v)});
     const hm = COACH.hm;
     $('wSleep').innerHTML = '<div class="chips">' + (sl.avg7 != null ? '<span>Son 7 gece ort. ' + hm(sl.avg7) + '</span>' : '') + (sl.avg60 != null ? '<span>60 gece ort. ' + hm(sl.avg60) + '</span>' : '') + (sl.debt7 != null ? '<span' + (sl.debt7 >= 5 ? ' class="warn"' : '') + '>Uyku borcu ' + hm(sl.debt7) + '</span>' : '') + '</div>' +
-      (sl.avg7 != null ? '<p class="verdict">' + esc(sl.avg7 < 6 ? 'Bu hafta uyku belirgin kısa; toparlanma ve sert antrenmanın verimi bundan etkilenir.' : sl.avg7 < SLEEP7 ? 'Bu hafta uyku önerilen 7 saatin biraz altında.' : 'Bu hafta uyku yeterli.') + '</p>' : '') +
+      (sl.avg7 != null ? '<p class="verdict">' + esc(sl.avg7 < COACH.SLEEP_LOW ? 'Bu hafta uyku belirgin kısa; toparlanma ve sert antrenmanın verimi bundan etkilenir.' : sl.avg7 < SLEEP7 ? 'Bu hafta uyku önerilen 7 saatin biraz altında.' : 'Bu hafta uyku yeterli.') + '</p>' : '') +
       more('Uyku borcu nedir?', '<p>Son 7 gecede 7 saatin altında kalan sürelerin toplamı. 7 saat, yetişkinler için önerilen en az süre (Watson 2015).</p>') + (N ? more('Koştuğun geceler', '<p>Koştuğun günlerin gecesi ortalama ' + hm(N.run) + ' (' + N.nRun + ' gece), koşmadığın günlerin gecesi ' + hm(N.rest) + ' (' + N.nRest + '). ' + (Math.abs(N.d) > N.ci ? 'Fark ' + Math.round(Math.abs(N.d) * 60) + ' dakika; tesadüf olamayacak kadar belirgin.' : 'Aradaki ' + Math.round(Math.abs(N.d) * 60) + ' dakikalık fark tesadüf sınırları içinde, yani belirgin bir fark yok.') + (N.score != null ? (Math.abs(N.score) < 2 ? ' Uyku puanın da neredeyse aynı.' : ' Uyku puanın koştuğun gecelerde ortalama ' + Math.round(Math.abs(N.score)) + ' puan ' + (N.score > 0 ? 'yüksek.' : 'düşük.')) : '') + '</p><p>Akşam egzersizi uykuyu genelde bozmaz; yatmaya bir saatten az kala biten sert antrenman uykuya dalmayı geciktirebilir (Stutz 2019).</p>') : '');
   } else { chart('chSleep', []); $('wSleep').innerHTML = '<p class="sub">Uyku kaydı yok.</p>'; }
   // uyku ve sabah nabzı → koşu nabzı. Beklenen yön: az uyku ve yüksek sabah nabzı koşu nabzını artırır. Ters yönde anlamlı çıkan
@@ -518,7 +518,7 @@ function renderAntrenor() {
   bars($('split'));
   // haftalık plan
   const WP = COACH.weekPlan(A);
-  $('plan').innerHTML = WP.ses.map((s, i) => '<div class="plan"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + '</div><div>' + esc(s.text) + '</div></div>').join('') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + WP.km + ' km (son 4 haftanın ortalaması ' + num(WP.k4, 1) + ' km + en çok %10). Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
+  $('plan').innerHTML = WP.ses.map((s, i) => '<div class="plan"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + '</div><div>' + esc(s.text) + '</div></div>').join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + WP.km + ' km (son 4 haftanın ortalaması ' + num(WP.k4, 1) + ' km + en çok %10). Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
   safe(renderGoal, renderDetr, renderWeek, renderMono, renderReady, renderShoes);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VO2max'}, told = nt.said.map(k => NK[k] || k);

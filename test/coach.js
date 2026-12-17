@@ -58,5 +58,15 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   chk('1.11 yarış planı 1. hafta ≤ son 4 hafta +%10', R.weeks[0].km <= Math.round(Math.max(8, C.weekPlan(A).k4 * 1.1)), R.weeks[0].km);
   chk('1.11 yarış planı seçilen koşu sayısıyla', R.weeks.every(w => w.runs === 2));
   chk('1.11 Sıklık notu seçilen sayıyı aşmıyor', !C.insights(A, null).some(i => i.k === 'Sıklık' && /3 koşu/.test(i.t))); }
+// 1.12 aynı ekranda çelişen öneri yok: kısıt (ör. son 7 günün yükü alışık olduğunun > 1,3 katı) varken hiçbir kartta kalite/uzun yok
+{ const days = []; for (let d = 90; d > 10; d -= 4) days.push(d); days.push(6, 5, 4, 3, 2); // son hafta her gün koşu
+  const D = hist(days), A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, NOW), L = C.limits(A), w = C.coach(A), P = C.weekPlan(A), R = C.racePlan(A, 10000, NOW + 10 * 7 * DAY), n = C.note(A, A, { mem: {} });
+  console.log('kısıt:', L.why.join('; '), '| bugün:', w.type, '| plan:', P.ses.map(s => s.name).join(', '), '| yarış 1. hafta:', R.weeks[0].key);
+  chk('1.12 kısıt bulundu', !L.hard && L.why.length > 0, JSON.stringify(L));
+  chk('1.12 Bugün kartında kalite/uzun yok', !['thr', 'int', 'spd', 'long'].includes(w.kind), w.kind);
+  chk('1.12 haftalık planda kalite/uzun yok', P.ses.every(s => ['easy', 'rec'].includes(s.k)), P.ses.map(s => s.k).join());
+  chk('1.12 yarış planı 1. hafta kalite yok', /yalnız kolay/.test(R.weeks[0].key), R.weeks[0].key);
+  chk('1.12 antrenör notu kalite/uzun önermiyor', !/eşik|uzun koşu var|interval/i.test(n.paras.join(' ')), n.paras.join(' | '));
+  const A2 = C.analyze(hist(regular.map(d => d - 39)), { rest: 50, max: 192, lthr: 182 }, NOW); chk('1.12 düzenli koşucuda kısıt yok', C.limits(A2).hard, C.limits(A2).why.join('; ')); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('coach tamam');
