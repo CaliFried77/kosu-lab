@@ -64,11 +64,11 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
   cd shell && npm ci && KOSU_SRC=../app npm run apk
   ```
   Kendi imza anahtarınla imzalamak için `shell/android/keystore.properties` dosyası oluştur. Bu dosya ve anahtar depoda yoktur.
-- `test/`: Fizyolojisi bilinen sentetik koşucularla model testleri. Algoritma değişikliğinden sonra hepsi geçmeli:
+- `test/`: Fizyolojisi bilinen sentetik koşucularla model testleri (`synth`, `profile`, `detr`, `well`, `events`, `trend`) ve uygulamanın açılış/bağlantı testi (`boot`, Playwright gerekir; yoksa atlanır). Her değişiklikten sonra hepsi geçmeli; tek komutla:
   ```
-  node test/synth.js && node test/profile.js && node test/detr.js && node test/well.js && node test/events.js
+  node test/all.js
   ```
-- Kök dizindeki `version.json` ve `bundle-*.zip` dosyaları, uygulamanın kendini güncellemek için okuduğu paketlerdir.
+- Kök dizindeki `version.json` ve `bundle-*.zip` dosyaları, uygulamanın kendini güncellemek için okuduğu paketlerdir. Yeni paketi `shell/` içinden `npm run ota` üretir ve gönderir (yalnız `main` dalında).
 
 ## Lisans
 
