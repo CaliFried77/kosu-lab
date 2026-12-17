@@ -3,7 +3,8 @@
 const fs = require('fs'), path = require('path'), os = require('os'), { chromium } = require('playwright');
 const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-')); for (const f of fs.readdirSync(SRC)) fs.copyFileSync(path.join(SRC, f), path.join(dir, f));
-const NOW = Date.now(), DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 19), acts = [], perf = {};
+const DAY = 864e5, NOW = Math.floor(Date.now() / DAY) * DAY + 10 * 3600e3, // koşular saat 10:00 (UTC): gerçek saate bağlı olunca gece testte Gece Kuşu açılıp Demir Kalp karttan düşüyordu
+   iso = t => new Date(t).toISOString().slice(0, 19), acts = [], perf = {};
 for (let k = 0; k < 60; k++) { const v = 2.6 + (k % 4) * 0.03, t = NOW - (k * 8 + 3) * DAY; acts.push({ id: 9000 + k, name: 'Run', sport_type: 'Run', start_local: iso(t), summary: { distance: v * 2700, moving_time: 2700, elapsed_time: 2700, avg_speed: v } }); perf[9000 + k] = { hr: 60 + 38 * v + (k % 3), be: [] }; }
 const race = (id, ago, d, T, be) => { acts.push({ id, name: 'Yarış', sport_type: 'Run', start_local: iso(NOW - ago * DAY), summary: { distance: d, moving_time: T, elapsed_time: T, avg_speed: d / T } }); perf[id] = { hr: 178, be: Object.entries(be).map(([type_value, value]) => ({ type_value, value })) }; };
 race(8001, 40, 5000, 1402, { FastestMile: 433, Fastest5k: 1402 }); race(8002, 60, 10000, 3027, { Fastest5k: 1500, Fastest10k: 3027 }); race(8003, 200, 21098, 7311, { Fastest10k: 3400, FastestHalfMarathon: 7311 });
