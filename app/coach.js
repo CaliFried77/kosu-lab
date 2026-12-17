@@ -25,6 +25,27 @@
   const vdotOf = e => RM.vdot(e.d, e.s);
   const maxVdot = eff => eff.filter(e => e.d >= 1609 && e.s >= 210).reduce((m, e) => { const v = vdotOf(e); return v > m.v ? { v, e } : m; }, { v: 0, e: null });
 
+  // 7.2–7.4 Koşu sınıfı: WMA yaş derecesi (Alan Jones 2025 yol tabloları) son 12 ayın en iyi eforlarından. Yaş = efor yılı − doğum yılı (yalnız yıl bilindiği için ±1).
+  // Genel = 5K/10K/YM yaş derecelerinin en yüksek ikisinin ortalaması (tek mesafe varsa o). Sürat = 1 mil/5K, Dayanıklılık = YM ve üstü, yoksa 15K–20K, yoksa 10K (en yüksek).
+  // Aerobik motor = VDOT'un FRIEND yüzdeliği (laboratuvar ölçümü değil: yaklaşık). Geçen yıl = aynı hesap 365 gün önce.
+  const CLS = { all: ['Fastest5k', 'Fastest10k', 'FastestHalfMarathon'], spd: [['FastestMile', 'Fastest5k']], end: [['FastestHalfMarathon', 'Fastest30k', 'FastestMarathon'], ['Fastest15k', 'Fastest10Mile', 'Fastest20k'], ['Fastest10k']] };
+  const KNAME = { FastestMile: '1 mil', Fastest5k: '5K', Fastest10k: '10K', Fastest15k: '15K', Fastest10Mile: '10 mil', Fastest20k: '20K', FastestHalfMarathon: 'Yarı maraton', Fastest30k: '30K', FastestMarathon: 'Maraton' };
+  function classAt(runs, perf, by, female, at) {
+    const eff = bestEfforts(runs, perf, at - 365 * DAY, at), ag = {};
+    for (const e of eff) { const p = RM.ageGrade(e.k, e.s, new Date(e.t).getFullYear() - by, female); if (p != null) ag[e.k] = { ...e, p, n: KNAME[e.k] }; }
+    const top = (ks, n) => ks.map(k => ag[k]).filter(Boolean).sort((a, b) => b.p - a.p).slice(0, n);
+    const all = top(CLS.all, 2), p = all.length ? mean(all.map(x => x.p)) : null;
+    const spd = top(CLS.spd[0], 1)[0] || null, end = CLS.end.map(g => top(g, 1)[0]).find(Boolean) || null;
+    let ve = bestEfforts(runs, perf, at - 120 * DAY, at); if (maxVdot(ve).v === 0 || ve.length < 3) ve = eff;
+    const v = maxVdot(ve).v || null, q = v ? RM.friendPct(v, new Date(at).getFullYear() - by, female) : null;
+    return { p, g: RM.gradeOf(p), used: all, spd: spd && { ...spd, g: RM.gradeOf(spd.p) }, end: end && { ...end, g: RM.gradeOf(end.p) }, aero: v ? { v, q, g: RM.friendGrade(q) } : null, ag };
+  }
+  function classes(A, S) {
+    const by = +S.by; if (!(by > 1900 && by <= new Date(A.now).getFullYear() - 5)) return null;
+    const f = !!S.female, now = classAt(A.runs, A.perf, by, f, A.now);
+    return { ...now, by, female: f, ver: RM.WMA.ver, prev: classAt(A.runs, A.perf, by, f, A.now - 365 * DAY) };
+  }
+
   // Tek bir tarih itibarıyla tüm metrikler (stat değişimi ve geri test için tekrar çağrılır)
   function analyze(D, S, asOf) {
     const now = asOf || Date.now();
@@ -916,6 +937,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { classes, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
