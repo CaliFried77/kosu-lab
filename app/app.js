@@ -574,7 +574,8 @@ function renderDetr() {
     '<div class="dnow"><div><div class="n">' + g + '</div><span>gün ara</span></div><div><b>' + esc(stg[1]) + '</b><p>' + esc(stg[2]) + '</p></div></div>' +
     bar('Plazma hacmi', pv, 0.12, '−%' + num(-pv * 100, 1)) + (me != null ? bar('Aynı tempoda nabız, sende', me / hrE, 0.11, Math.abs(me) < 0.5 ? 'değişmiyor' : (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım') : bar('Aynı tempoda nabız', hr, 0.11, '+' + Math.round(hr * hrE) + ' atım')) + bar('VO2max', vo, 0.16, '−%' + num(-vo * 100, 1)) + bar('Kas enzimleri', en, 1, '−%' + Math.round(-en * 100));
   // kişisel karşılaştırma: ara gruplarına göre aradan sonraki koşuda nabız farkı, sen ve literatür yan yana
-  h += '<h4>Sen ve literatür</h4><p class="sub">Aradan sonraki koşuda nabzın, aynı tempoda, kaç atım yüksek çıkıyor?</p>';
+  // fark tipik araya göre (sende önceki koşuların ortalaması, literatürde tipik aradaki etki): tipik aradan kısa aralarda eksi çıkar, 0 değil
+  h += '<h4>Sen ve literatür</h4><p class="sub">Aradan sonraki koşuda nabzın, aynı tempoda, kaç atım farklı? ' + (D ? 'Kıyas tipik aran (' + D.gMed + ' gün): ondan kısa aradan sonra eksi (daha düşük), uzun aradan sonra artı çıkar. Bütün geçmişinden ' + D.pts.length + ' koşu.' : '') + '</p>';
   if (!D) h += '<p class="mute">Nabız kayıtlı en az 15 koşu gerekiyor.</p>';
   else {
     const rows = D.B.map(q => ({lab: q.b > 900 ? q.a + '+ gün' : q.a + '–' + q.b + ' gün', me: q.n >= 2 ? q.d : null, n: q.n, lit: D.lit(Math.sqrt(q.a * Math.min(q.b, 42))), now: g >= q.a && g <= q.b}));

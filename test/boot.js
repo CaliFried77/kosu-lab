@@ -48,6 +48,8 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     // 2.7 ara verme takvimi: en uzun ara, kartın "N gün ara"sıyla aynı tanım (iki koşu günü arasındaki fark); koşular 3 günde bir
     await p.evaluate(() => { location.hash = '#antrenor'; }); await p.waitForTimeout(800);
     const cal = await p.evaluate(() => (document.querySelector('#detr .calk') || {}).textContent || '');
+    const sub = await p.evaluate(() => [...document.querySelectorAll('#detr .sub')].map(e => e.textContent).join(' | '));
+    chk('2.11 ara verme kıyası tipik arayı ve koşu sayısını yazar', /Kıyas tipik aran \(\d+ gün\).*Bütün geçmişinden \d+ koşu/.test(sub), sub);
     chk('2.7 takvimde en uzun ara gün farkı olarak (3 günde bir koşu → 3)', /12 haftada en uzun ara 3 gün/.test(cal), cal);
     // 0.3 analiz girişi: app.js'in kurduğu D, coach.analyze'ın okuduğu tüm alanları taşımalı
     const D = await p.evaluate(() => window.__D.map(d => Object.keys(d)));
