@@ -1,7 +1,7 @@
 // Aşama 2: aynı büyüklük her ekranda aynı sayı. Sentetik geçmişle tek kaynaktan okunan değerlerin tutarlılığı.
 // Çalıştır: node test/metrics.js   (kaynak: KOSU_SRC ya da ../app)
 const SRC = process.env.KOSU_SRC || require('path').join(__dirname, '../app');
-global.RM = require(SRC + '/model.js'); const C = require(SRC + '/coach.js');
+global.RM = require(SRC + '/model.js'); const C = require(SRC + '/coach.js'), { run } = require('./events.js');
 const DAY = 864e5, NOW = new Date(2026, 11, 10, 19, 0).getTime(), fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
 // nabız = 60 + 36·hız + 0,5·(sıcaklık − 15) + küçük gürültü; sıcaklık mevsimle 5–28 °C
 function hist(wx = true) {
@@ -31,5 +31,14 @@ for (const wx of [true, false]) {
   chk('2.2 A.longest = son ' + W.recent + ' günün en uzunu', Math.abs(A.longest - mx(W.recent)) < 1e-9);
   const top3 = A.runs.filter(r => r.t > NOW - W.ready * DAY).map(r => r.dist / 1000).sort((a, b) => b - a).slice(0, 3);
   chk('2.2 hazırlık uzun koşusu = son ' + W.ready + ' günün en uzun 3 koşusu ort.', Math.abs(R.lg - top3.reduce((a, b) => a + b) / 3) < 1e-9); }
+// 2.3 tek koşunun VDOT karşılığı ile bugünkü 5K tahmini ayrı adla; Sürat statı "en iyi 5K"
+{ const D = hist(false); D.runs.slice(-6).forEach((r, i) => { D.perf[r.id].be = { Fastest5k: 1500 + i * 10 }; });
+  const s = run(41, { min: 25, v0: 3.3 }), x = { id: 'x', t: NOW - 36e5, dist: s.dist[s.dist.length - 1], time: s.time[s.time.length - 1], name: 'Run', sport: 'Run' }; x.v = x.dist / x.time;
+  D.runs.push(x); D.perf.x = { hr: s.hr.reduce((a, b) => a + b) / s.hr.length, mx: Math.max(...s.hr), be: {} };
+  const A = C.analyze(D, S, NOW), rep = C.runReport(x, { time: s.time, velocity_smooth: s.v, heart_rate: s.hr, distance: s.dist, altitude: s.alt }, A);
+  const txt = JSON.stringify(rep), it = (txt.match(/Bu koşu tek başına VDOT[^"]*/) || [''])[0];
+  chk('2.3 koşu raporu: tek koşu karşılığı ve bugünkü tahmin ayrı', /tek başına VDOT/.test(it) && it.includes('bugünkü 5K tahminin ' + C.fmtT(A.pred(5000))), it || txt.slice(0, 200));
+  chk('2.3 Sürat statı "en iyi 5K"', A.stats.find(q => q.key === 'spd').raw.startsWith('en iyi 5K'), A.stats.find(q => q.key === 'spd').raw);
+  console.log(it); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');
