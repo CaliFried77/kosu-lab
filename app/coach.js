@@ -64,10 +64,12 @@
     const anchorD = V.e ? V.e.d : 5000;
     const pred = d => V.v ? RM.predictTime(V.v, anchorD, slope, d) : null;
 
-    // Antrenman yükü: TRIMP (nabız yoksa kişisel modelden tahmini nabız)
+    // Antrenman yükü: TRIMP (nabız yoksa kişisel modelden tahmini nabız), eşik nabzında 1 saat = 100 olacak şekilde ölçekli (hrTSS).
+    // Form eşikleri (TSB −25/−10/+25, Coggan) TSS ölçeğinde tanımlı; ham TRIMP'te eşikte 1 saat ≈ 150–215 olduğu için yük 1,5–2 kat şişiyordu.
+    const lu = RM.trimp(60, lthr, rest, hrmax, male) / 100;
     const hrOf = r => perf[r.id] && perf[r.id].hr ? perf[r.id].hr : reg ? reg.a + reg.b * r.v : null;
     const byDay = new Map();
-    for (const r of runs) { const h = (D.perf[r.id] && D.perf[r.id].hr) || hrOf(r); if (!h) continue; const k = lday(r.t); byDay.set(k, (byDay.get(k) || 0) + RM.trimp(r.time / 60, h, rest, hrmax, male)); }
+    for (const r of runs) { const h = (D.perf[r.id] && D.perf[r.id].hr) || hrOf(r); if (!h) continue; const k = lday(r.t); byDay.set(k, (byDay.get(k) || 0) + RM.trimp(r.time / 60, h, rest, hrmax, male) / lu); }
     const days = []; if (runs.length) for (let k = lday(runs[0].t); k <= lday(now); k++) days.push({ t: k * DAY + new Date(k * DAY).getTimezoneOffset() * 6e4 + DAY_CUT, load: byDay.get(k) || 0 });
     const load = RM.loadSeries(days), L = load[load.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
 
@@ -90,12 +92,12 @@
       { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: num1(longest) + ' km' + (slope != null ? ' · mesafe ×2: −' + num1(-slope * Math.LN2) + ' VDOT' : ''), how: 'Son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT kaybın' },
       { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? '5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? '' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'Son ' + effWin + ' günün en hızlı 5K\'sı (ya da 3K eforundan eşdeğeri)' },
       { key: 'eco', name: 'Verimlilik', score: vEasy ? RM.lin(vEasy, ...RM.SCALE.econ) : null, raw: vEasy ? Math.round(0.85 * lthr) + ' nabızda ' + fmtPace(1000 / vEasy) + '/km' : '–', how: 'Kolay nabızda (%85 LTHR) koşabildiğin hız, kişisel modelden' },
-      { key: 'fit', name: 'Kondisyon', score: RM.lin(L.ctl, ...RM.SCALE.fit), raw: 'CTL ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (Banister TRIMP)' }
+      { key: 'fit', name: 'Kondisyon', score: RM.lin(L.ctl, ...RM.SCALE.fit), raw: 'CTL ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (TRIMP, eşikte 1 saat = 100)' }
     ];
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
-    return { now, perf, runs, hrmax, hrmaxAuto, rest, lthr, lA, lB, lC, hard, reg, regMAE, regT, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
+    return { now, perf, runs, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -464,8 +466,8 @@
     if (ctx.wind) { const w = ctx.wind; if (Math.abs(w.delta) >= 15) add('Rüzgâr', 0.55, 'O saatin hava kaydına göre ' + w.dirTr + ' yönünden ' + r0(w.kmh) + ' km/sa rüzgâr vardı; bu rotada sana ~' + fmtT(Math.abs(w.delta)) + (w.delta > 0 ? ' kaybettirdi. Durgun havada süren ' + fmtT(r.time - w.delta) + ' civarında olurdu.' : ' kazandırdı.')); else add('Rüzgâr', 0.15, 'Rüzgârın süreye etkisi küçüktü (' + r0(Math.abs(w.delta)) + ' saniye).'); }
     if (r.wx && isFinite(r.wx.temperature)) { const T0 = r.wx.temperature; if (T0 >= 24) add('Sıcaklık', 0.5, 'Hava ' + T0.toFixed(0) + ' °C idi' + (A.regT && A.regT.c > 0.1 ? '; senin verine göre bu sıcaklık, 15 °C ile kıyaslandığında nabzını ~' + r0(A.regT.c * (T0 - 15)) + ' atım yükseltir.' : '. Sıcakta aynı tempo daha pahalıdır; böyle günlerde nabza göre koşmak doğru tercih.')); else if (T0 <= 4) add('Sıcaklık', 0.3, 'Hava ' + T0.toFixed(0) + ' °C idi; böyle soğukta ısınmayı uzatmak kas sakatlığı riskini azaltır.'); }
     // 9) yük
-    if (c.hr) { const tr = RM.trimp(r.time / 60, c.hr, A.rest, A.hrmax, true), av = A.recent.map(x => A.hrOf(x) ? RM.trimp(x.time / 60, A.hrOf(x), A.rest, A.hrmax, true) : 0).filter(Boolean); const m = av.length ? av.reduce((a, b) => a + b, 0) / av.length : null;
-      add('Yük', m && Math.abs(tr / m - 1) > 0.4 ? 0.45 : 0.2, 'Bu koşunun antrenman yükü ' + r0(tr) + ' TRIMP' + (m ? (Math.abs(tr / m - 1) < 0.1 ? '; son 8 haftadaki ortalama bir koşu kadar.' : '; son 8 haftadaki ortalama koşunun ' + num1(tr / m) + ' katı.') : '.')); }
+    if (c.hr) { const tr = RM.trimp(r.time / 60, c.hr, A.rest, A.hrmax, true) / A.lu, av = A.recent.map(x => A.hrOf(x) ? RM.trimp(x.time / 60, A.hrOf(x), A.rest, A.hrmax, true) / A.lu : 0).filter(Boolean); const m = av.length ? av.reduce((a, b) => a + b, 0) / av.length : null;
+      add('Yük', m && Math.abs(tr / m - 1) > 0.4 ? 0.45 : 0.2, 'Bu koşunun antrenman yükü ' + r0(tr) + ' (eşik nabzında 1 saat = 100)' + (m ? (Math.abs(tr / m - 1) < 0.1 ? '; son 8 haftadaki ortalama bir koşu kadar.' : '; son 8 haftadaki ortalama koşunun ' + num1(tr / m) + ' katı.') : '.')); }
     return { kind: c, splits: sp, zt, dec, reps: rp, ev: E ? E.ev : [], items: out.sort((a, b) => b.s - a.s) };
   }
 

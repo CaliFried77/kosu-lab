@@ -39,11 +39,11 @@ const fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' 
 {
   const { D, H, rest } = athlete(7, { m1: 4, m2: 1.5, sl: 2.5, rh: 0.8, night: -0.5 });
   const A = C.analyze(D, { rest, max: 192 }, NOW), W = C.wellness(H, A, NOW);
-  const P = W.resp, hard = P.hard.j[1].m, Lh = P.hard.L, exp1 = 4 * Lh / 100;
-  console.log({ rest: W.rest, base: +W.rhr.base.toFixed(1), resp: { n: P.n, rt: P.rt, hard1: +hard.toFixed(2), exp1: +exp1.toFixed(2), hard2: +P.hard.j[2].m.toFixed(2), slope: +(P.fit.b * 100).toFixed(2) }, perf: { sleep: [+W.perf.sleep.b.toFixed(2), W.perf.sleep.sig], rhr: [+W.perf.rhr.b.toFixed(2), W.perf.rhr.sig] }, night: +W.night.d.toFixed(2) });
+  const P = W.resp, hard = P.hard.j[1].m, Lh = P.hard.L, exp1 = 4 * Lh * A.lu / 100; // etki ham TRIMP başına; uygulama yükü eşikte 1 saat = 100 ölçeğinde (A.lu)
+  console.log({ rest: W.rest, base: +W.rhr.base.toFixed(1), resp: { n: P.n, rt: P.rt, hard1: +hard.toFixed(2), exp1: +exp1.toFixed(2), hard2: +P.hard.j[2].m.toFixed(2), slope: +(P.fit.b * 100 / A.lu).toFixed(2) }, perf: { sleep: [+W.perf.sleep.b.toFixed(2), W.perf.sleep.sig], rhr: [+W.perf.rhr.b.toFixed(2), W.perf.rhr.sig] }, night: +W.night.d.toFixed(2) });
   chk('dinlenik nabız normali ±1', Math.abs(W.rhr.base - 50 - 0.0) < 1.5, W.rhr.base);
   chk('ertesi sabah artışı ±%35', Math.abs(hard / exp1 - 1) < 0.35, hard.toFixed(2) + ' / ' + exp1.toFixed(2));
-  chk('yük eğimi 4/100 TRIMP ±1,2', Math.abs(P.fit.b * 100 - 4) < 1.2, (P.fit.b * 100).toFixed(2));
+  chk('yük eğimi 4/100 TRIMP ±1,2', Math.abs(P.fit.b * 100 / A.lu - 4) < 1.2, (P.fit.b * 100 / A.lu).toFixed(2));
   chk('toparlanma süresi 2–3 sabah', P.rt >= 2 && P.rt <= 3, P.rt);
   chk('uyku etkisi −2,5 ±1,2 ve anlamlı', Math.abs(W.perf.sleep.b + 2.5) < 1.2 && W.perf.sleep.sig, W.perf.sleep.b.toFixed(2));
   chk('sabah nabzı etkisi 0,8 ±0,4 ve anlamlı', Math.abs(W.perf.rhr.b - 0.8) < 0.4 && W.perf.rhr.sig, W.perf.rhr.b.toFixed(2));

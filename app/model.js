@@ -89,7 +89,7 @@
     endSlope: [-4, 0],   // VDOT kaybı / ln(mesafe)
     speed: [2.083, 5.208], // 5K hızı, m/s (40:00 → 16:00)
     econ: [1.8, 4.2],    // 0,85·LTHR nabzında hız, m/s
-    fit: [0, 110]        // CTL (TRIMP/gün)
+    fit: [0, 55]         // CTL (günlük yük, eşikte 1 saat = 100; ham TRIMP'te 110'du)
   };
 
   // ---- rüzgâr ----
