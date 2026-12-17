@@ -14,6 +14,13 @@ let chromium; try { ({ chromium } = require('playwright')); } catch { chromium =
         const d = x.getImageData(0, 0, 600, 900).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; out.push(n); }
       return out; });
     chk('5.5 12 pozda figür çiziliyor', ink.every(n => n > 20000), ink.join()); chk('5.5 çizimde hata yok', !errs.length, errs.join(' | '));
+    // 5.8 ekran dışındaki figür çizilmez, görününce çizilir
+    const p2 = await b.newPage({ viewport: { width: 400, height: 600 } });
+    await p2.setContent('<div style="height:3000px"></div><canvas id=r style="width:300px;display:block"></canvas>'); await p2.addScriptTag({ content: code });
+    const blank = () => p2.evaluate(() => { const c = document.getElementById('r'); if (!c.width) return true; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return false; return true; });
+    await p2.evaluate(() => RUNNER.mount(document.getElementById('r'), { fat: .3, mus: .5, sp: .5, cad: 178, stride: 1, bpm: 150 }, [])); await p2.waitForTimeout(900);
+    const off = await blank(); await p2.evaluate(() => document.getElementById('r').scrollIntoView()); await p2.waitForTimeout(900); const on = !(await blank());
+    chk('5.8 ekran dışındayken çizilmiyor, görününce çiziliyor', off && on, 'dışarıda boş: ' + off + ', içeride çizili: ' + on);
     await b.close();
   }
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }

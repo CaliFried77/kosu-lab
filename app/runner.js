@@ -234,9 +234,11 @@
     let ph = .18, last = performance.now(), slow = 1, tS = 0;
     const cyc = (look.cad || 165) / 120; // döngü/sn: kadans (adım/dk) ÷ 2 ÷ 60
     cv.onclick = () => { slow = slow === 1 ? .25 : 1; };
+    // 5.8 ekran dışındayken (kaydırılmış) çizme
+    let inView = typeof IntersectionObserver !== 'function'; if (!inView) new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; }).observe(cv);
     const frame = now => {
       if (me.stop || !cv.isConnected) return;
-      if (document.hidden || cv.offsetParent === null) { last = now; return setTimeout(() => requestAnimationFrame(frame), 400); }
+      if (document.hidden || cv.offsetParent === null || !inView) { last = now; return setTimeout(() => requestAnimationFrame(frame), 400); }
       if (cv.clientWidth !== W && !size()) return requestAnimationFrame(frame);
       const dt = Math.min(.05, (now - last) / 1000); last = now; ph += dt * cyc * slow; tS += dt * slow;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw(ctx, W, Hc, ph, look, C, labels, tS);

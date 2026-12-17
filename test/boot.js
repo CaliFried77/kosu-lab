@@ -52,6 +52,14 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     const af = await p.evaluate(() => ['sMax', 'sLthr', 'sRest', 'sKg'].map(id => [document.getElementById(id).placeholder, document.getElementById(id + 'Src').textContent]));
     console.log({ ayar: af });
     chk('5.6 maks. ve LTHR otomatik', /^otomatik \d+$/.test(af[0][0]) && /^otomatik \d+$/.test(af[1][0]) && /^Hesaplarda \d+: son 1 yılın/.test(af[0][1]) && /^Hesaplarda \d+: (kişisel modelinde|en sert 25–70 dk koşunun ortalama nabzı|Friel)/.test(af[1][1]), JSON.stringify(af));
+    // 5.8 gizli sekmedeki grafik sekme açılınca çizilir; sayfa uzayınca yeniden çizilmez, genişlik değişince çizilir
+    await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(800);
+    const g1 = await p.evaluate(() => { const s = document.getElementById('chWeek'); const n = s.querySelectorAll('path,rect,circle').length; if (s.firstElementChild) s.firstElementChild.setAttribute('data-m', '1'); document.querySelector('main').insertAdjacentHTML('beforeend', '<div id="tall" style="height:900px"></div>'); return n; });
+    await p.waitForTimeout(400); const g2 = await p.evaluate(() => !!document.querySelector('#chWeek [data-m]'));
+    await p.setViewportSize({ width: 400, height: 800 }); await p.waitForTimeout(400); const g3 = await p.evaluate(() => !!document.querySelector('#chWeek [data-m]'));
+    await p.evaluate(() => { document.getElementById('tall').remove(); location.hash = '#karakter'; });
+    console.log({ grafik: g1, yukseklik: g2, genislik: g3 });
+    chk('5.8 gizli sekmedeki grafik açılınca çizildi', g1 > 3, g1); chk('5.8 sayfa uzayınca yeniden çizilmedi', g2); chk('5.8 genişlik değişince yeniden çizildi', !g3);
     chk('5.6 saat ve tartı yokken varsayılan yazıyor', af[2][0] === 'varsayılan 60' && af[3][0] === 'varsayılan 70' && /^Veri yok; hesaplarda 60/.test(af[2][1]), JSON.stringify(af));
     const sub = await p.evaluate(() => [...document.querySelectorAll('#detr .sub')].map(e => e.textContent).join(' | '));
     chk('2.11 ara verme kıyası tipik arayı ve koşu sayısını yazar', /Kıyas tipik aran \(\d+ gün\).*Bütün geçmişinden \d+ koşu/.test(sub), sub);
@@ -96,6 +104,9 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     console.log({ apk: n, dinleyici: L, hatalar: errs });
     chk('1.8 eşzamanlı istekler tek tazelemede birleşiyor', n.api > 5 && n.tok < n.api, JSON.stringify(n));
     chk('1.8 dinleyiciler bir kez (resume: uygulama + update.js)', L.resume === 2 && L.appUrlOpen === 1, JSON.stringify(L));
+    // 5.8 son senkrondan 10 dakika geçmeden uygulamaya dönünce Strava'ya yeniden gidilmez
+    const a0 = n.api; await p.evaluate(() => window.__L.resume.forEach(f => f())); await p.waitForTimeout(1500);
+    chk('5.8 kısa aradan dönüşte yeniden senkron yok', n.api === a0, a0 + ' → ' + n.api);
     // Strava bağlı değilken Yenile boot()'u yeniden çağırır: dinleyici çoğalmamalı
     await p.evaluate(() => { sessionStorage.noAuth = 1; localStorage.removeItem('kl.strava'); }); await p.reload(); await p.waitForTimeout(800);
     await p.evaluate(() => { document.getElementById('refresh').click(); document.getElementById('refresh').click(); }); await p.waitForTimeout(300);

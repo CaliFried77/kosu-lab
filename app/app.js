@@ -686,7 +686,7 @@ function renderShoes() {
 const charts = {};
 // bir kartın hatası diğer kartların çizilmesini engellemesin
 function safe(...fns) { for (const f of fns) try { f(); } catch (e) { console.error(f.name, e); } }
-function chart(id, data, o = {}) { charts[id] = [data, o]; draw(id); }
+function chart(id, data, o = {}) { charts[id] = [data, o]; draw(id); if ($(id)) ro.observe($(id)); }
 function draw(id) {
   const svg = $(id); if (!svg || !charts[id] || !svg.clientWidth) return;
   let [data, o] = charts[id]; const series = o.multi ? data : [data], W = svg.clientWidth, H = svg.clientHeight, L = 38, B = 22, Tp = 10, Rr = 8;
@@ -734,7 +734,11 @@ function draw(id) {
     svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { const cur = svg.querySelector('.cur'); if (cur) cur.setAttribute('visibility', 'hidden'); svg.querySelectorAll('.lg').forEach(t => t.setAttribute('visibility', 'visible')); } });
   }
 }
-const ro = new ResizeObserver(() => { for (const id in charts) draw(id); renderMap(); drawRun(); }); ro.observe(document.querySelector('main'));
+// 5.8 her çizim kendi kutusunun genişliği değişince yeniden çizilir (önce sayfanın yüksekliği her değiştiğinde hepsi çiziliyordu);
+// gizli sekmede ya da kapalı ayrıntıda genişlik 0'dır, açılınca 0'dan W'ye geçer ve o zaman çizilir
+const ro = new ResizeObserver(es => { for (const e of es) { const el = e.target, w = Math.round(e.contentRect.width); if (!w || w === el._w) continue; el._w = w;
+  if (charts[el.id]) draw(el.id); else if (el.id === 'map') renderMap(); else if (el.id === 'rdMap') drawRun(); } });
+for (const id of ['map', 'rdMap']) if ($(id)) ro.observe($(id));
 function efSeries() { return A ? A.withHr.filter(r => r.t > Date.now() - 365 * DAY).map(r => ({x: r.t, y: r.v * 60 / A.perf[r.id].hr})) : []; } // olaylar ayıklanmış hız ve nabız
 
 // Analiz > Model beklentisi: her ay sonunda kurulan nabız modeli, bugünkü Z2/Z3/Z4 tempolarında kaç nabız bekliyordu.
@@ -1369,7 +1373,7 @@ async function nativeBoot() {
     if (!/activity:read_all/.test(q.get('scope') || '')) return setupScreen('Koşuları okuma izni ("activities") işaretli değildi. Tekrar dene ve tüm kutuları işaretle.');
     try { await AUTH.exchange({code: q.get('code'), grant_type: 'authorization_code'}); banner(''); start(); } catch (e) { setupScreen('Bağlantı kurulamadı: Client ID ya da Secret yanlış olabilir.'); }
   });
-  App.addListener('resume', () => { if (src) { sync(); wxFresh(); ensureBase(); } hcSync(); });
+  App.addListener('resume', () => { if (Date.now() - st.lastSync < 10 * 60e3) return; if (src) { sync(); wxFresh(); ensureBase(); } hcSync(); }); // 5.8 10 dakikadan kısa aradan dönünce yeniden çekme
   }
   const start = () => { src = mkSrc(); ensureBase(); wxFresh(); sync(); }; // hava ve harita senkronu beklemez
   if (!AUTH.c.refresh && !(S.src === 'icu' && ICU.key)) { syncUI('err', 'Strava bağlı değil'); return setupScreen(); }
