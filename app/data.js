@@ -165,10 +165,11 @@
   // Aynı koşu iki kaynaktan geldiyse tek kayıt: başlangıç ±5 dk ve mesafe ±%3 (en az 200 m). Strava kaydı kalır (en iyi eforlar, rota,
   // ayakkabı ondan; akış da Strava'dan), Intervals kaydının kimliği alt'a yazılır. Kaynakta karşılığı olmayan koşu iki kaynakta da kalır.
   function matchRuns(runs) {
-    const str = runs.filter(r => r.src !== 'icu'), out = [...str];
+    const str = runs.filter(r => r.src !== 'icu'), out = [...str], best = new Map(), gap = (x, r) => Math.abs(x.t - r.t) / 60e3 + Math.abs(x.dist - r.dist) / 100; // dakika + 100 m
     for (const r of runs) { if (r.src !== 'icu') continue;
       const m = str.find(x => Math.abs(x.t - r.t) <= 5 * 60e3 && Math.abs(x.dist - r.dist) <= Math.max(200, 0.03 * r.dist));
-      if (m) m.alt = r.id; else out.push(r); }
+      if (!m) { out.push(r); continue; }
+      const b = best.get(m); if (!b || gap(m, r) < gap(m, b)) { best.set(m, r); m.alt = r.id; } } // 9.3 iki Intervals kaydı eşleşirse en yakını (sıradan bağımsız)
     return out.sort((a, b) => b.t - a.t);
   }
   // Strava özetini uygulamanın tek biçimine çevir. start_local yerel saattir.
@@ -228,7 +229,7 @@
       const p = await src.runs(0, 30, true), known = new Set(st.runs.map(r => r.alt).filter(Boolean)); let fresh = 0;
       for (const r of p.items) { if (!byId.has(r.id) && !known.has(r.id)) fresh++; if (!known.has(r.id)) keep(r); }
       st.runs = [...byId.values()]; st.total = p.total || st.runs.length;
-      if (fresh === p.items.length && p.next != null) return syncRuns(src, st, onProg, true); // boşluk var: tam senkron
+      if (p.items.length && fresh === p.items.length && p.next != null) return syncRuns(src, st, onProg, true); // boşluk var: tam senkron (9.2 son 30 etkinlikte koşu yoksa boşluk sayılmaz)
     }
     st.runs = matchRuns(st.runs); st.lastSync = Date.now(); save(st); // 8.1 her kipte: aynı koşunun iki kaynaktan kaydı tek kayıt
     return st;
@@ -325,7 +326,8 @@
     let w = well;
     if (b.well && Array.isArray(b.well.days)) { const m = new Map(((well && well.days) || []).map(x => [x.d, x])); for (const x of b.well.days) if (x && x.d && !m.has(x.d)) { m.set(x.d, x); n.well++; }
       w = { ...(b.well), ...(well || {}), days: [...m.values()].sort((x, y) => x.d < y.d ? -1 : 1) }; }
-    try { for (const [k, v] of Object.entries(b.ls || {})) if (/^kl\./.test(k) && !NO_BACKUP.includes(k) && localStorage.getItem(k) == null && typeof v === 'string') { localStorage.setItem(k, v); n.ls++; } } catch (e) {}
+    // 9.4 eski depolama anahtarları (kl.v2 …) yazılmaz: açılışta IndexedDB'deki yeni verinin üstüne taşınırdı
+    try { for (const [k, v] of Object.entries(b.ls || {})) if (/^kl\./.test(k) && !NO_BACKUP.includes(k) && !Object.values(OLD).includes(k) && localStorage.getItem(k) == null && typeof v === 'string') { localStorage.setItem(k, v); n.ls++; } } catch (e) {}
     return { n, well: w };
   }
 

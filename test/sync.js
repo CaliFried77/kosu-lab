@@ -27,6 +27,14 @@ const mk = n => ({ runs: Array.from({ length: n }, (_, i) => ({ id: 'r' + i, tim
     for (const mode of ['icu', '', 'both', 'icu', '']) { const src = DATA.routed(strava, icu, mode); await DATA.syncRuns(src, st, null, false); if (src.more) await src.more(st); await DATA.syncRuns(src, st, null, false); seen.push(mode + ':' + st.runs.length + '/' + km()); }
     chk('8.1 kaynak geçişlerinde sayı ve km sabit', seen.every(x => /:2\/12\.\d+$/.test(x)), seen.join(' '));
     chk('8.1 Intervals kimliği Strava kaydının alt alanında', st.runs.find(r => r.id === '1').alt === 'i1', JSON.stringify(st.runs)); }
+  // 9.2 son 30 etkinlikte koşu yoksa kısmi senkron tam senkrona dönmez (önce her seferinde dönüyordu)
+  { const st = { runs: [{ id: 'eski', t: 1, dist: 5000, time: 1800 }], perf: {}, lastFull: Date.now() }, calls = [];
+    const src = { runs: async (off, n) => (calls.push(n), { items: [], total: 1, next: off ? null : 30 }) };
+    await DATA.syncRuns(src, st, null, false); chk('9.2 koşusuz 30 etkinlikte tam senkron yok', calls.join() === '30' && st.runs.length === 1, calls.join()); }
+  // 9.3 bir Strava koşusuna iki Intervals kaydı eşleşirse en yakını alt olur, sıradan bağımsız; sayı değişmez
+  { const T = Date.UTC(2026, 11, 10, 19), s = { id: '1', t: T, dist: 5000 }, near = { id: 'i9', src: 'icu', t: T + 10e3, dist: 5005 }, far = { id: 'i8', src: 'icu', t: T + 200e3, dist: 5100 };
+    const M1 = DATA.matchRuns([{ ...s }, far, near]), M2 = DATA.matchRuns([{ ...s }, near, far]);
+    chk('9.3 iki eşleşmede en yakın Intervals kaydı', M1.length === 1 && M1[0].alt === 'i9' && M2.length === 1 && M2[0].alt === 'i9', JSON.stringify([M1, M2])); }
   // 4.2 yedek: anahtarlar yedeğe girmez; içe aktarma ekler, var olanı değiştirmez; yabancı dosya reddedilir
   { const mem = { 'kl.set': '{"wkN":3}', 'kl.strava': '{"refresh":"gizli"}', 'kl.icu': '{"key":"gizli"}', 'kl.theme': '"dark"' };
     global.localStorage = { get length() { return Object.keys(mem).length; }, key: i => Object.keys(mem)[i], getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
@@ -40,6 +48,9 @@ const mk = n => ({ runs: Array.from({ length: n }, (_, i) => ({ id: 'r' + i, tim
     chk('4.2 nabız ve rota eklendi, var olan korundu', st2.perf.a.hr === 150 && st2.perf.b.hr === 160 && ps2.p.a === 'xy');
     chk('4.2 sağlık günleri birleşti', R.well.days.map(x => x.d).join() === '2026-12-01,2026-12-02' && R.n.well === 1, JSON.stringify(R.well));
     chk('4.2 ayar yalnız boşsa yazılır', mem['kl.set'] === '{"wkN":3}' && mem['kl.theme'] === '"light"' && R.n.ls === 1, JSON.stringify(mem));
+    // 9.4 eski depolama anahtarı (elle düzenlenmiş/çok eski yedek) yazılmaz
+    { const R2 = DATA.restore({ runs: [], perf: {} }, { p: {} }, null, { kau: 1, st: { runs: [] }, ls: { 'kl.v2': '{"runs":[]}', 'kl.polys': '{}', 'kl.icu.w': '{}', 'kl.yeni': '"x"' } });
+      chk('9.4 eski anahtarlar geri yüklenmez', !('kl.v2' in mem) && !('kl.polys' in mem) && !('kl.icu.w' in mem) && mem['kl.yeni'] === '"x"' && R2.n.ls === 1, JSON.stringify(mem)); }
     let bad = null; try { DATA.restore(st2, ps2, null, { foo: 1 }); } catch (e) { bad = e.message; } chk('4.2 yabancı dosya reddedilir', /yedeği değil/.test(bad || ''), bad); }
   // 4.5 Strava adresi tek sabitte, jeton istek başlığında
   { const seen = []; global.fetch = async (u, o) => { seen.push([u, o && o.headers && o.headers.Authorization]); return { ok: true, json: async () => [] }; };
