@@ -425,7 +425,7 @@ function renderRec() {
   if (S7.size || H7.size) {
     const W = 320, cw = W / 7, Y = v => 56 - Math.min(10, v) / 10 * 50;
     for (let i = 0; i < 7; i++) {
-      const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(new Date(Date.now() - (6 - i) * DAY).setHours(12));
+      const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
       if (v != null) strip += '<rect x="' + (x - 9) + '" y="' + Y(v) + '" width="18" height="' + (58 - Y(v)) + '" rx="2" fill="' + (v < 6 ? 'var(--acc)' : 'var(--blue)') + '"/><text x="' + x + '" y="70" text-anchor="middle" class="sv">' + Math.floor(v) + ':' + String(Math.round(v % 1 * 60) % 60).padStart(2, '0') + '</text>';
       strip += '<text x="' + x + '" y="85" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="108" text-anchor="middle" class="rv' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
     }
@@ -742,8 +742,8 @@ function renderAnaliz() {
   chart('chEff', E ? E.series.filter(x => x.t > Date.now() - 365 * DAY).map(x => ({x: x.t, y: x.v})) : [], {dots: true, smooth: true, yf: v => num(v), vf: v => 'VO2max ' + num(v, 1)});
   chart('chEf', efSeries(), {dots: true, smooth: true, yf: v => num(v, 2), vf: v => num(v, 2) + ' m/atım'});
   safe(renderHrTrend);
-  const wk = [], w0 = new Date(); w0.setHours(0, 0, 0, 0); w0.setDate(w0.getDate() - (w0.getDay() + 6) % 7);
-  for (let i = 15; i >= 0; i--) { const s = w0.getTime() - i * 7 * DAY; wk.push({x: s, y: st.runs.filter(r => r.t >= s && r.t < s + 7 * DAY).reduce((t, r) => t + r.dist / 1000, 0)}); }
+  const wk = [], w0 = new Date(COACH.dayStart(Date.now())); w0.setDate(w0.getDate() - (w0.getDay() + 6) % 7); // antrenman günü 04:00'te değişir
+  for (let i = 15; i >= 0; i--) { const s = w0.getTime() - i * 7 * DAY; wk.push({x: s, y: st.runs.filter(r => { const d = COACH.dayStart(r.t); return d >= s && d < s + 7 * DAY; }).reduce((t, r) => t + r.dist / 1000, 0)}); }
   chart('chWeek', wk, {type: 'bar', y0: 0, xf: t => dshort(t) + '–' + dshort(t + 6 * DAY), vf: v => num(v, 1), unit: 'km'});
   safe(renderWell, renderInv, renderKg);
   // bölgeler

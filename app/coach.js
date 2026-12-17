@@ -7,6 +7,7 @@
   // Antrenman günü yerel saatle 04:00'te değişir: gece yarısından sonra, yatmadan yapılan koşu önceki güne sayılır
   const DAY_CUT = 4 * 36e5;
   const lday = t => Math.floor((t - DAY_CUT - new Date(t - DAY_CUT).getTimezoneOffset() * 6e4) / DAY);
+  const ldayT = k => k * DAY + new Date(k * DAY).getTimezoneOffset() * 6e4 + DAY_CUT; // lday gününün başı (yerel 04:00)
 
   function bestEfforts(runs, perf, from, to, filter) {
     const best = {};
@@ -70,7 +71,7 @@
     const hrOf = r => perf[r.id] && perf[r.id].hr ? perf[r.id].hr : reg ? reg.a + reg.b * r.v : null;
     const byDay = new Map();
     for (const r of runs) { const h = (D.perf[r.id] && D.perf[r.id].hr) || hrOf(r); if (!h) continue; const k = lday(r.t); byDay.set(k, (byDay.get(k) || 0) + RM.trimp(r.time / 60, h, rest, hrmax, male) / lu); }
-    const days = []; if (runs.length) for (let k = lday(runs[0].t); k <= lday(now); k++) days.push({ t: k * DAY + new Date(k * DAY).getTimezoneOffset() * 6e4 + DAY_CUT, load: byDay.get(k) || 0 });
+    const days = []; if (runs.length) for (let k = lday(runs[0].t); k <= lday(now); k++) days.push({ t: ldayT(k), load: byDay.get(k) || 0 });
     const load = RM.loadSeries(days), L = load[load.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
 
     // Yoğunluk dağılımı (son 8 hafta): kolay = ortalama nabız < %89 LTHR (Friel Z1–Z2)
@@ -815,6 +816,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

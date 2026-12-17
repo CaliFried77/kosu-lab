@@ -90,6 +90,18 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.evaluate(() => { document.getElementById('refresh').click(); document.getElementById('refresh').click(); }); await p.waitForTimeout(300);
     const L2 = await p.evaluate(() => window.__L.appUrlOpen.length); chk('1.8 Yenile dinleyiciyi çoğaltmıyor', L2 === 1, L2);
     await br.close(); }
+  // 1.9 Toparlanma kartındaki 7 günlük şerit: gece 00–04 arası gün adları veri günüyle aynı olmalı (Çarşamba 01:00 → antrenman günü Salı)
+  for (const [hh, want] of [[1, 'Pzt'], [12, 'Sal']]) {
+    const now = new Date('2026-12-16T' + String(hh).padStart(2, '0') + ':00:00+03:00').getTime(), d = k => new Date(now - k * 864e5 - 5 * 36e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+    const well = { at: now, days: Array.from({ length: 12 }, (_, k) => ({ d: d(k + 1), rhr: 50 + (k % 3), sl: 7 })) };
+    const br = await chromium.launch(), ctx = await br.newContext({ timezoneId: 'Europe/Istanbul' }), p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+    await p.clock.install({ time: now }); await p.route(/^https?:/, r => r.abort());
+    await p.addInitScript(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', JSON.stringify(w)); }, [store, well]);
+    await p.goto('file://' + bundle(false) + '/index.html#antrenor'); await p.clock.runFor(2000);
+    const dl = await p.evaluate(() => [...document.querySelectorAll('.rec7 .dl')].map(t => t.textContent));
+    console.log({ saat: hh, gunler: dl.join(' ') });
+    chk('1.9 saat ' + hh + ':00 dünün adı ' + want, dl[6] === 'Bugün' && dl[5] === want, dl.join(' ') + (errs.length ? ' | ' + errs[0] : ''));
+    await br.close(); }
   // 0.1 ilk açılış (önbellek boş): çizilecek koşu yok ama paket sağlam, geri alınmamalı
   { const { p } = await open(bundle(false), false), r = await p.evaluate(() => window.__ready);
     console.log({ bos: r }); chk('boş önbellekte de notifyAppReady', r === 1, r); await p.close(); }
