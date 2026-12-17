@@ -732,7 +732,7 @@ function renderDetr() {
   let cal = '';
   for (let i = 0; i < 84; i++) { const t = new Date(w0); t.setDate(t.getDate() + i); const k = t.getTime(), v = km.get(k) || 0, fut = k > +d0;
     cal += '<i class="' + (fut ? 'fut' : v >= 10 ? 'k3' : v >= 6 ? 'k2' : v ? 'k1' : '') + (k === +d0 ? ' now' : '') + '" title="' + esc(dshort(k) + (v ? ', ' + num(v, 1) + ' km' : '')) + '"></i>'; }
-  const bar = (n, v, mx, t) => '<div class="dbar"><span>' + n + '</span><b>' + t + '</b><div class="zb"><i style="left:0;width:0;background:var(--ink)" data-w="' + Math.min(100, Math.abs(v) / mx * 100).toFixed(1) + '"></i></div></div>';
+  const bar = (n, v, mx, t) => '<div class="dbar"><span>' + n + '</span><b>' + t + '</b><div class="zb"><i style="left:0;width:0;background:var(--data)" data-w="' + Math.min(100, Math.abs(v) / mx * 100).toFixed(1) + '"></i></div></div>';
   const pv = L.pv(g), hr = L.hr(g), vo = L.vo2(g), en = L.enz(g);
   // nabız satırı: verin yeterliyse senin etkin (model beklentisinin kullandığı değer), değilse literatür
   const G = COACH.gapEff(A, Date.now()), me = D && g <= D.maxGap ? G.off : null;
@@ -768,7 +768,7 @@ function renderWeek() {
   const d0 = new Date(COACH.dayStart(Date.now())); const ws = COACH.weekStart(Date.now()), left = 7 - (+d0 - ws) / DAY;
   const wr = A.runs.filter(r => COACH.dayStart(r.t) >= ws), km = wr.reduce((s, r) => s + r.dist, 0) / 1000;
   const P = COACH.weekPlan(A), tKm = P.km, tN = P.n; // haftalık plan kartıyla aynı hedef
-  const ring = (v, mx, lab, sub) => { const f = Math.min(1, v / mx), C = 2 * Math.PI * 26; return '<div class="ring"><svg viewBox="-32 -32 64 64"><circle r="26" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle r="26" fill="none" stroke="' + (f >= 1 ? 'var(--good)' : 'var(--ink)') + '" stroke-width="8" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90)"/></svg><div><b>' + lab + '</b><span>' + sub + '</span></div></div>'; };
+  const ring = (v, mx, lab, sub) => { const f = Math.min(1, v / mx), C = 2 * Math.PI * 26; return '<div class="ring"><svg viewBox="-32 -32 64 64"><circle r="26" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle r="26" fill="none" stroke="' + (f >= 1 ? 'var(--good)' : 'var(--data)') + '" stroke-width="8" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90)"/></svg><div><b>' + lab + '</b><span>' + sub + '</span></div></div>'; };
   box.innerHTML = '<div class="rings">' + ring(wr.length, tN, wr.length + '/' + tN, 'koşu') + ring(km, tKm, num(km, 1) + '/' + tKm, 'km') + '</div><p class="sub">Pazar\'a kadar ' + left + ' gün (' + (new Date().getHours() < 4 ? 'bu gece dahil: 04:00\'e kadar koşarsan önceki güne sayılır' : 'bugün dahil') + ')' + (wr.length >= tN ? ' · koşu hedefi tamam!' : tN - wr.length > left ? ' · 1–2 kısa kolay koşu yeter' : '') + '</p>';
 }
 // Monotonluk (Foster 1998): haftalık zorlanma çubukları + bu haftanın monotonluğu
@@ -809,9 +809,9 @@ function draw(id) {
   let g = '';
   for (let i = 0; i <= 3; i++) { const v = y0 + (y1 - y0) * i / 3; g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + esc((o.yf || (v => num(v)))(v)) + '</text>'; }
   for (let i = 0; i < 4; i++) { const v = x0 + (x1 - x0) * i / 3; g += '<text x="' + X(v) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : i === 3 ? 'end' : 'middle') + '">' + esc((o.xa || dshort)(o.type === 'bar' ? data[Math.round((data.length - 1) * i / 3)].x : v)) + '</text>'; }
-  const cols = o.cols || ['var(--ink)', 'var(--good)']; // 10.2 tek seride mürekkep; kırmızı yalnız eşik/dikkat
+  const cols = o.cols || ['var(--data)', 'var(--data-2)']; // veri serisi kendi renginde (mürekkep metne kalır); kırmızı yalnız eşik/dikkat
   if (o.band) g += '<rect x="' + L + '" width="' + (W - L - Rr) + '" y="' + Y(o.band[1]) + '" height="' + Math.max(1, Y(o.band[0]) - Y(o.band[1])) + '" fill="var(--blue)" fill-opacity=".13"/>';
-  if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="0" fill="' + (o.barCol ? o.barCol(p) : 'var(--ink)') + '"/>').join(''); }
+  if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="0" fill="' + (o.barCol ? o.barCol(p) : 'var(--data)') + '"/>').join(''); }
   else series.forEach((pts, k) => {
     if (!pts.length) return; // ör. 1–3 dinlenik nabzında 7 günlük ortalama serisi boş
     const dOnly = o.dotOnly && o.dotOnly[k];
@@ -1310,7 +1310,7 @@ function renderMap() {
 }
 
 /* ---------- KOŞULAR ---------- */
-const KCOL = {rec: 'var(--good)', easy: 'var(--good)', long: 'var(--ink)', ltempo: 'var(--caution)', tempo: 'var(--caution)', thr: 'var(--bad)', race: 'var(--bad)', prog: 'var(--bad)', int: 'var(--bad)'}; // 10.3 yoğunluk: kolay → orta → sert
+const KCOL = {rec: 'var(--good)', easy: 'var(--good)', long: 'var(--data)', ltempo: 'var(--caution)', tempo: 'var(--caution)', thr: 'var(--bad)', race: 'var(--bad)', prog: 'var(--bad)', int: 'var(--bad)'}; // 10.3 yoğunluk: kolay → orta → sert
 const chip = c => '<span class="kind" style="--k:' + KCOL[c.k] + '">' + esc(c.name) + '</span>';
 let listN = 40;
 function renderKosular() {
@@ -1431,10 +1431,10 @@ function trace() {
   for (let k = 0; k <= Math.floor(dx); k += Math.max(1, Math.ceil(dx / 6))) g += '<line x1="' + X(k * 1000) + '" x2="' + X(k * 1000) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--line)"/><text x="' + X(k * 1000) + '" y="' + (H - 5) + '" text-anchor="middle">' + k + ' km</text>';
   const line = (vals, Y, col) => { let p = '', on = false; vals.forEach((y, i) => { if (y == null || !(y > 0)) { on = false; return; } p += (on ? 'L' : 'M') + X(d[i]).toFixed(1) + ',' + Y(y).toFixed(1); on = true; }); return '<path d="' + p + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>'; };
   if (pc.length) g += line(pc, YP, 'var(--blue)') + '<text x="' + (L - 4) + '" y="' + (T + 4) + '" text-anchor="end" style="fill:var(--blue)">' + F(p0) + '</text><text x="' + (L - 4) + '" y="' + (YP(p1) + 4) + '" text-anchor="end" style="fill:var(--blue)">' + F(p1) + '</text>';
-  if (hv.length) g += line(hr.map(x => x > 40 ? x : null), YH, 'var(--ink)') + '<text x="' + (W - R + 4) + '" y="' + (T + 4) + '" style="fill:var(--ink)">' + h1 + '</text><text x="' + (W - R + 4) + '" y="' + (YH(h0) + 4) + '" style="fill:var(--ink)">' + h0 + '</text>';
+  if (hv.length) g += line(hr.map(x => x > 40 ? x : null), YH, 'var(--hr)') + '<text x="' + (W - R + 4) + '" y="' + (T + 4) + '" style="fill:var(--hr)">' + h1 + '</text><text x="' + (W - R + 4) + '" y="' + (YH(h0) + 4) + '" style="fill:var(--hr)">' + h0 + '</text>';
   g += '<g id="trCur" visibility="hidden"><line id="trL" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink)" stroke-dasharray="3 3"/><rect id="trB" y="0" height="17" fill="var(--surface)" stroke="var(--edge)" stroke-width="1.5"/><text id="trT" y="12.5" style="fill:var(--ink);font-weight:600"></text></g>';
   // başlık etiketleri; imleç kutusu görünürken gizlenir (üst üste binmesin)
-  g = '<g id="trLeg"><text x="' + L + '" y="10" style="fill:var(--blue);font-weight:600">tempo</text><text x="' + (L + 48) + '" y="10" style="fill:var(--ink);font-weight:600">nabız</text><text x="' + (L + 92) + '" y="10" style="font-weight:600">yükselti</text></g>' + g;
+  g = '<g id="trLeg"><text x="' + L + '" y="10" style="fill:var(--blue);font-weight:600">tempo</text><text x="' + (L + 48) + '" y="10" style="fill:var(--hr);font-weight:600">nabız</text><text x="' + (L + 92) + '" y="10" style="font-weight:600">yükselti</text></g>' + g;
   svg.innerHTML = g;
   const show = e => {
     const bb = svg.getBoundingClientRect(), x = (e.touches ? e.touches[0].clientX : e.clientX) - bb.left, m = Math.max(0, Math.min(dx * 1000, (x - L) / (W - L - R) * dx * 1000));

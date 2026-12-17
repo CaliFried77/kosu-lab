@@ -13,11 +13,11 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app');
       const cs = getComputedStyle(document.body), v = n => { const e = document.createElement('i'); e.style.color = 'var(--' + n + ')'; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; };
       const rgb = c => String(c || 'rgb(0,0,0)').match(/[\d.]+/g).slice(0, 3).map(Number), lum = c => { const x = rgb(c).map(u => u / 255).map(u => u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4); return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]; };
       const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-      const T = {}; for (const n of ['paper-0', 'paper-1', 'paper-2', 'rule', 'ink', 'ink-2', 'brand', 'brand-fill', 'good', 'caution', 'bad', 'heat', 'z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c', 'ph-base', 'ph-build', 'ph-peak', 'ph-taper', 'bg', 'amber', 'sea', 'mute']) T[n] = cs.getPropertyValue('--' + n).trim() && v(n);
+      const T = {}; for (const n of ['paper-0', 'paper-1', 'paper-2', 'rule', 'ink', 'ink-2', 'brand', 'brand-fill', 'good', 'caution', 'bad', 'heat', 'z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c', 'ph-base', 'ph-build', 'ph-peak', 'ph-taper', 'data', 'data-2', 'hr', 'bg', 'amber', 'sea', 'mute']) T[n] = cs.getPropertyValue('--' + n).trim() && v(n);
       const card = T['paper-1'], dark = 'rgb(12, 11, 10)', light = 'rgb(251, 248, 241)';
       const btn = c => { const b = document.createElement('button'); b.className = c; document.body.appendChild(b); const s = getComputedStyle(b), o = [s.backgroundColor, s.color]; b.remove(); return o; };
       const bib = document.querySelector('.bib'), bs = bib && getComputedStyle(bib);
-      return { T, txt: Object.fromEntries(['ink', 'ink-2', 'brand', 'good', 'caution', 'bad', 'ph-base', 'ph-build', 'ph-peak', 'ph-taper'].map(n => [n, cr(T[n], card)])),
+      return { T, txt: Object.fromEntries(['ink', 'ink-2', 'brand', 'good', 'caution', 'bad', 'data', 'hr', 'ph-base', 'ph-build', 'ph-peak', 'ph-taper'].map(n => [n, cr(T[n], card)])),
         zone: Object.fromEntries(['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c'].map((n, i) => [n, cr(T[n], i >= 5 ? light : dark)])),
         bib: bs ? cr(bs.color, bs.backgroundColor) : null, ghost: btn('ghost'), danger: btn('danger'), prim: btn('') };
     }, th);
@@ -44,6 +44,10 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app');
   // 11.1 sekme adları 360 px ekranda da sığar (taşmaz, gerekirse iki satır)
   { const q = await br.newPage({ viewport: { width: 360, height: 700 } }); await q.route(/^https?:/, r => r.abort()); await q.goto('file://' + SRC + '/index.html'); await q.waitForTimeout(500);
     const ov = await q.evaluate(() => [...document.querySelectorAll('nav.tabs a')].filter(a => a.scrollWidth > a.clientWidth).map(a => a.textContent.trim())); chk('11.1 sekme adları 360 px ekranda taşmıyor', !ov.length, ov.join()); await q.close(); }
+  // grafik serileri mürekkep değil, veri rengi (Kerem: grafiklerde çok siyah); C rozeti dolu siyah değil
+  { const src = require('fs').readFileSync(SRC + '/app.js', 'utf8');
+    chk('grafik varsayılanı veri rengi', /const cols = o\.cols \|\| \['var\(--data\)'/.test(src) && /o\.barCol\(p\) : 'var\(--data\)'/.test(src));
+    chk('koşu grafiğinde nabız çizgisi nabız renginde', /YH, 'var\(--hr\)'/.test(src)); }
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('design tamam');
