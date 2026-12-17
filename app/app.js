@@ -154,8 +154,8 @@ for (const h of document.querySelectorAll('[data-k-info]')) h.insertAdjacentHTML
 /* ---------- senkron ---------- */
 function syncUI(state, txt) { $('syncDot').className = state; $('syncTxt').textContent = txt; $('refresh').classList.toggle('spin', state === 'busy'); }
 const saveErr = () => DATA.DB.err ? 'Veriler telefona kaydedilemedi (' + DATA.DB.err + '). Depolama dolu olabilir; Ayarlar > Depolama.' : '';
-const banner = m => { m = m || saveErr(); $('banner').innerHTML = m ? '<div class="banner">' + esc(m) + '</div>' : ''; };
-DATA.DB.onErr = () => { banner(''); dbState(); };
+const banner = m => { $('banner').innerHTML = [m, saveErr()].filter(Boolean).map(x => '<div class="banner">' + esc(x) + '</div>').join(''); }; // kayıt hatası başka uyarının altında da görünür
+DATA.DB.onErr = () => { const el = $('banner'); if (!/kaydedilemedi/.test(el.textContent)) el.insertAdjacentHTML('beforeend', '<div class="banner">' + esc(saveErr()) + '</div>'); dbState(); };
 function errText(e) {
   const c = DATA.errCode(e);
   if (NATIVE && c === 'needs_reauth') return 'Strava oturumu düştü. Ayarlar\'daki "Strava bağlantısını sıfırla" ile yeniden bağlan.';

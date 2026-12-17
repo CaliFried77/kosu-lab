@@ -135,7 +135,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.goto('file://' + SRC + '/index.html#antrenor'); await wait(p, () => /kaydedilemedi/.test(document.getElementById('banner').textContent));
     const e = await p.evaluate(() => ({ b: document.getElementById('banner').textContent, ls: !!localStorage.getItem('kl.v2') }));
     console.log({ dolu: e });
-    chk('4.1 yazma hatası ekranda', /kaydedilemedi \(QuotaExceededError\)/.test(e.b), e.b);
+    chk('4.1 yazma hatası ekranda (başka uyarı varken de)', /kaydedilemedi \(QuotaExceededError\)/.test(e.b), e.b);
     chk('4.1 yazılamayınca eski kayıt silinmedi', e.ls);
     await p.evaluate(() => localStorage.removeItem('kl.v2')); await p.close(); // sonraki adım IndexedDB'deki 30 koşuyla sürsün
     chk('4.1 sayfa hatası yok', !errs.length, errs.join(' | '));
