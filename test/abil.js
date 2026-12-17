@@ -55,5 +55,12 @@ const get = (A, k) => C.abilities(A).find(a => a.key === k), rep = (n, f) => Arr
   const d = get(mk([R(60, 5000, 1200, 'Fastest5k'), R(30, 10000, 2490, 'Fastest10k')]), 'range'); ok(d.state === 'open' && d.lvl === 1 && Math.abs(d.x - 1.053) < 0.002, 'k 1,053 → açık: ' + JSON.stringify(d));
   const k = get(mk([R(60, 5000, 1402, 'Fastest5k'), R(30, 10000, 3027, 'Fastest10k')]), 'range'); ok(k.state === 'lock' && Math.abs(k.x - 1.111) < 0.002, 'Kerem 23:22 / 50:27 → k 1,11 kilitli: ' + k.state + ' ' + k.x);
   ok(get(mk([R(30, 5000, 1300, 'Fastest5k')]), 'range').state === 'wait', 'tek mesafe: veri birikiyor'); }
+// 8.2 Durak (ışık, mola) bölünme ölçülerini bozmaz: 5:00/km sabit 10 km, 3. km'de 4 dk durak; 1 sn ve seyrek (23 sn) akışta ±%0,5
+{ const DATA = require(SRC + '/data.js').DATA;
+  const run = (stop, dtS) => { const time = [0], distance = [0], v = [3.3333], hr = [150]; let x = 0, t = 0, st = 0;
+    while (x < 10000) { const moving = !(stop && x >= 3000 && st < 240); if (moving) x = Math.min(10000, x + 3.3333 * dtS); else st += dtS; t += dtS; time.push(t); distance.push(x); v.push(moving ? 3.3333 : 0); hr.push(150); }
+    return DATA.decOf(RM, { time, distance, velocity_smooth: v, heart_rate: hr }, { time: 3000 }, 0); };
+  for (const dtS of [1, 23]) { const a = run(false, dtS), b = run(true, dtS);
+    for (const k of ['h', 'l', 'c']) ok(a[k] != null && b[k] != null && Math.abs(a[k] - b[k]) <= 0.005, '8.2 ' + dtS + ' sn akış, ' + k + ': duraksız ' + a[k] + ' duraklı ' + b[k]); } }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('abil tamam');
