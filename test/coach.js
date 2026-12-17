@@ -45,5 +45,18 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   const time = [0, 10, 20, 620, 630, 640], zt = RM.zoneTime(time, [150, 150, 150, 150, 150, 150], 180), tot = zt.reduce((a, b) => a + b, 0);
   chk('1.14 10 dk duraklatma bölge süresine yazılmaz', tot <= 80, tot);
   const s = require('./events.js').run(5, { surge: [1200, 120, 4.2] }), E = RM.events(s.time, s.v, s.hr, { b: 38, dist: s.dist, alt: s.alt }); chk('1.14 hızlanma sonrası 30 sn maskeli kalır, olay bulunur', E && E.ev.some(e => e.k === 'srg')); }
+// 1.11 haftalık plan: seçilen koşu sayısı kadar oturum, km toplamı hedefe eşit; hedef son 4 haftadan ≤ %10 (en az 10 km)
+{ const D = hist([27, 24, 20, 17, 13, 10, 6, 3].map(d => d + 3)); // son 4 haftada 8 koşu × ~7 km
+  for (const n of [1, 2, 3, 5]) { const A = C.analyze(D, { rest: 50, max: 192, lthr: 182, wkN: n }, NOW), P = C.weekPlan(A), sum = P.ses.reduce((a, s) => a + s.km, 0);
+    if (n === 2) console.log('2 koşu planı:', P.km + ' km, son 4 hafta ort. ' + P.k4.toFixed(1), '|', P.ses.map(s => s.name + ' ' + s.km).join(', '));
+    chk('1.11 ' + n + ' koşu ayarında ' + n + ' oturum', P.ses.length === n, P.ses.length);
+    chk('1.11 ' + n + ' koşu: oturum km toplamı = hedef ±1', Math.abs(sum - P.km) <= 1, sum + ' / ' + P.km);
+    chk('1.11 ' + n + ' koşu: hedef ≤ son 4 hafta +%10', P.km <= Math.max(10, Math.round(P.k4 * 1.1)), P.km + ' / ' + P.k4);
+    chk('1.11 ' + n + ' koşu: metinde sayı bozuk değil', P.ses.every(s => !/NaN|undefined|null/.test(s.text)), P.ses.map(s => s.text).join(' ')); }
+  const A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, NOW); chk('1.11 varsayılan 2 koşu', A.wkN === 2, A.wkN);
+  const R = C.racePlan(A, 10000, NOW + 12 * 7 * DAY); console.log('10K planı ilk hafta:', R.weeks[0].km + ' km, ' + R.weeks[0].runs + ' koşu (son 4 hafta ort. ' + C.weekPlan(A).k4.toFixed(1) + ')');
+  chk('1.11 yarış planı 1. hafta ≤ son 4 hafta +%10', R.weeks[0].km <= Math.round(Math.max(8, C.weekPlan(A).k4 * 1.1)), R.weeks[0].km);
+  chk('1.11 yarış planı seçilen koşu sayısıyla', R.weeks.every(w => w.runs === 2));
+  chk('1.11 Sıklık notu seçilen sayıyı aşmıyor', !C.insights(A, null).some(i => i.k === 'Sıklık' && /3 koşu/.test(i.t))); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('coach tamam');

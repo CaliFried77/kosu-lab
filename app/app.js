@@ -517,15 +517,8 @@ function renderAntrenor() {
   $('split').innerHTML = [[ZCOL[1], pc[0], 'Kolay'], [ZCOL[3], pc[1], 'Orta'], [ZCOL[4], pc[2], 'Sert']].map(([c, p, l]) => '<i style="background:' + c + ';width:0" data-w="' + p + '">' + (p >= 12 ? l + ' %' + p : '') + '</i>').join('');
   bars($('split'));
   // haftalık plan
-  const pz = A.V.v ? RM.paceZones(A.V.v) : null, n = Math.max(3, Math.min(5, Math.round(A.perWeek) + 1));
-  const ses = [
-    ['Kolay', '40–50 dk Z2, nabız ' + z[1].lo + '–' + z[1].hi + (COACH.vAtHr(A, z[1].lo) ? ' (≈' + F(1000 / COACH.vAtHr(A, z[1].lo)) + '–' + F(1000 / COACH.vAtHr(A, z[1].hi)) + '/km, kişisel modelinden)' : '') + '.'],
-    ['Eşik', '15 dk ısınma, 3 × 8 dk eşik temposu (' + (A.mlss ? F(1000 / A.mlss) + '/km, ' : '') + 'nabız ' + z[3].lo + '–' + z[4].lo + '), aralarda 2 dk yavaş koşu.'],
-    ['Uzun', Math.round(Math.max(10, A.longest * 1.1)) + ' km, nabız ' + z[1].hi + ' altında. Haftalık artış ≤ %10.'],
-    ['5K temposu', '15 dk ısınma + 5 × 1 km 5K temposunda' + (A.pred(5000) ? ' (' + F(A.pred(5000) / 5) + '/km)' : '') + ', aralarda 2 dk yavaş koşu. Sürat statını yükseltir.'],
-    ['Kolay', '30–40 dk toparlanma, nabız ' + z[0].hi + ' altında.']
-  ].slice(0, n);
-  $('plan').innerHTML = ses.map((s, i) => '<div class="plan"><div class="d">' + (i + 1) + '. koşu<br>' + s[0] + '</div><div>' + esc(s[1]) + '</div></div>').join('') + '<p class="sub">Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Sert günlerin arasına bir kolay gün koy.</p>';
+  const WP = COACH.weekPlan(A);
+  $('plan').innerHTML = WP.ses.map((s, i) => '<div class="plan"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + '</div><div>' + esc(s.text) + '</div></div>').join('') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + WP.km + ' km (son 4 haftanın ortalaması ' + num(WP.k4, 1) + ' km + en çok %10). Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
   safe(renderGoal, renderDetr, renderWeek, renderMono, renderReady, renderShoes);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VO2max'}, told = nt.said.map(k => NK[k] || k);
@@ -553,7 +546,7 @@ function renderGoal() {
   const p = COACH.racePlan(A, d, t);
   if (!p) { box.innerHTML = '<p class="mute">Tarih 1–30 hafta arasında olmalı.</p>'; return; }
   const wk = w => '<div class="gw' + (w.i === 1 ? ' now' : '') + '"><div class="gh"><b>' + w.i + '. hafta</b><span class="kind" style="--k:' + ({Baz: 'var(--blue)', 'Gelişim': '#f08a2c', Zirve: 'var(--acc)', Azaltma: 'var(--up)'})[w.ph] + '">' + w.ph + '</span><span class="mute">' + dshort(w.t) + '</span></div><div class="rm"><b>' + w.km + ' km</b><span>' + w.runs + ' koşu</span>' + (w.long ? '<span>uzun ' + w.long + ' km</span>' : '') + '</div><p>' + esc(w.key) + '</p></div>';
-  box.innerHTML = '<p><b>' + esc(p.nm[0].toLocaleUpperCase('tr') + p.nm.slice(1)) + '</b>, ' + p.W + ' hafta sonra. Şu anki tahminin <b>' + fmtT(p.pred) + '</b> (' + F(p.pred / d * 1000) + '/km). Plan haftalık ~' + p.k0 + ' km\'den başlıyor; haftada 3 koşuya çıkmak için kısa kolay koşular ekleniyor.</p>' + p.weeks.slice(0, 2).map(wk).join('') + (p.W > 2 ? more('Tüm haftalar (' + p.W + ')', p.weeks.slice(2).map(wk).join('')) : '');
+  box.innerHTML = '<p><b>' + esc(p.nm[0].toLocaleUpperCase('tr') + p.nm.slice(1)) + '</b>, ' + p.W + ' hafta sonra. Şu anki tahminin <b>' + fmtT(p.pred) + '</b> (' + F(p.pred / d * 1000) + '/km). Plan haftalık ~' + p.k0 + ' km\'den (son 4 haftanın ortalaması + en çok %10) ve haftada ' + A.wkN + ' koşuyla başlıyor; koşu sayısı Ayarlar\'da.</p>' + p.weeks.slice(0, 2).map(wk).join('') + (p.W > 2 ? more('Tüm haftalar (' + p.W + ')', p.weeks.slice(2).map(wk).join('')) : '');
 }
 
 /* ---------- ara verme (detraining) ---------- */
@@ -604,8 +597,8 @@ function renderDetr() {
 function renderWeek() {
   const box = $('week'); if (!box || !A) return;
   const d0 = new Date(COACH.dayStart(Date.now())); const ws = +d0 - ((d0.getDay() + 6) % 7) * DAY, left = 7 - (+d0 - ws) / DAY;
-  const wr = A.runs.filter(r => r.t >= ws), km = wr.reduce((s, r) => s + r.dist, 0) / 1000;
-  const k4 = A.runs.filter(r => r.t >= ws - 28 * DAY && r.t < ws).reduce((s, r) => s + r.dist, 0) / 4000, tKm = Math.max(10, Math.round(k4 * 1.1)), tN = Math.max(3, Math.min(5, Math.round(A.perWeek) + 1));
+  const wr = A.runs.filter(r => COACH.dayStart(r.t) >= ws), km = wr.reduce((s, r) => s + r.dist, 0) / 1000;
+  const P = COACH.weekPlan(A), tKm = P.km, tN = P.n; // haftalık plan kartıyla aynı hedef
   const ring = (v, mx, lab, sub) => { const f = Math.min(1, v / mx), C = 2 * Math.PI * 26; return '<div class="ring"><svg viewBox="-32 -32 64 64"><circle r="26" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle r="26" fill="none" stroke="' + (f >= 1 ? 'var(--sea)' : 'var(--amber)') + '" stroke-width="8" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90)"/></svg><div><b>' + lab + '</b><span>' + sub + '</span></div></div>'; };
   box.innerHTML = '<div class="rings">' + ring(wr.length, tN, wr.length + '/' + tN, 'koşu') + ring(km, tKm, num(km, 1) + '/' + tKm, 'km') + '</div><p class="sub">' + left + ' gün kaldı' + (wr.length >= tN ? ' · koşu hedefi tamam!' : tN - wr.length > left ? ' · 1–2 kısa kolay koşu yeter' : '') + '</p>';
 }
@@ -1239,7 +1232,7 @@ function trace() {
 }
 
 /* ---------- ayarlar ---------- */
-for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
+for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sWkN', 'wkN']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
 
 /* ---------- bildirimler (yalnız APK): önümüzdeki 7 günün antrenmanı, seçilen saatte ---------- */
 // shortcut: telefon arka planda Strava'yı okumaz; plan, uygulamanın son açıldığı andaki veriyle "o güne kadar koşmazsan" varsayımıyla kurulur. Koştuktan sonra uygulamayı açınca yeniden kurulur.

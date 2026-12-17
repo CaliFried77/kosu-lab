@@ -6,6 +6,7 @@
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   // Antrenman günü yerel saatle 04:00'te değişir: gece yarısından sonra, yatmadan yapılan koşu önceki güne sayılır
   const DAY_CUT = 4 * 36e5;
+  const WK_N = 2; // haftalık koşu sayısı varsayılanı (Karar 2)
   const lday = t => Math.floor((t - DAY_CUT - new Date(t - DAY_CUT).getTimezoneOffset() * 6e4) / DAY);
   const ldayT = k => k * DAY + new Date(k * DAY).getTimezoneOffset() * 6e4 + DAY_CUT; // lday gününün başı (yerel 04:00)
 
@@ -79,7 +80,7 @@
     const rh = recent.map(r => ({ r, h: hrOf(r) })).filter(x => x.h);
     const easyShare = rh.length ? rh.filter(x => x.h < 0.89 * lthr).reduce((s, x) => s + x.r.time, 0) / rh.reduce((s, x) => s + x.r.time, 0) : null;
     const longest = recent.reduce((m, r) => Math.max(m, r.dist), 0) / 1000;
-    const perWeek = recent.length / 8;
+    const perWeek = recent.length / 8, wkN = RM.clamp(Math.round(+S.wkN || WK_N), 1, 5); // haftalık koşu sayısı hedefi (Ayarlar)
 
     // Stats
     const vV = V.v ? RM.vAtVO2(V.v) : null;
@@ -98,7 +99,7 @@
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
-    return { now, perf, runs, dec, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
+    return { now, perf, runs, dec, wkN, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -147,6 +148,24 @@
   }
   const isQ = c => ['tempo', 'thr', 'race', 'prog', 'int', 'ltempo'].includes(c.k) || (c.k === 'long' && c.f >= 0.9);
   const isL = c => c.k === 'long' || c.k === 'ltempo';
+  // Bu haftanın planı (Bu hafta halkaları ve Haftalık plan aynı yerden): km hedefi son 4 haftanın ortalamasından ≤ %10 artış (en az 10 km),
+  // seçilen koşu sayısına bölünür; oturum km'lerinin toplamı hedefe eşit. Uzun koşu payı ortalamadan az, önceki en uzunun %110'undan çok olmaz.
+  function weekPlan(A) {
+    const ds = dayStart(A.now), ws = ds - ((new Date(ds).getDay() + 6) % 7) * DAY, n = A.wkN;
+    const k4 = A.runs.filter(r => dayStart(r.t) >= ws - 28 * DAY && dayStart(r.t) < ws).reduce((s, r) => s + r.dist, 0) / 4000, km = Math.max(10, Math.round(k4 * 1.1));
+    const kinds = [null, ['long'], ['thr', 'long'], ['easy', 'thr', 'long'], ['easy', 'thr', 'long', 'rec'], ['easy', 'thr', 'long', 'spd', 'rec']][n];
+    const lg = n === 1 ? km : Math.min(km * (n === 2 ? 0.55 : 0.4), Math.max(A.longest * 1.1, km / n)), other = Math.round((km - lg) / (n - 1 || 1));
+    const kms = kinds.map(k => k === 'long' ? 0 : other); kms[kinds.indexOf('long')] = km - kms.reduce((a, b) => a + b, 0); // yuvarlama farkı uzun koşuya
+    const z = RM.hrZones(A.lthr), pc = h => vAtHr(A, h) ? fmtPace(1000 / vAtHr(A, h)) : null, tp = A.mlss ? fmtPace(1000 / A.mlss) + '/km, ' : '', p5 = A.pred(5000) ? ' (' + fmtPace(A.pred(5000) / 5) + '/km)' : '';
+    const T = {
+      easy: k => k + ' km kolay, nabız ' + z[1].lo + '–' + z[1].hi + (pc(z[1].lo) ? ' (≈' + pc(z[1].hi) + '–' + pc(z[1].lo) + '/km)' : '') + '.',
+      thr: k => k + ' km: 15 dk ısınma, ' + RM.clamp(Math.round((k - 3.5) / 1.6), 1, 3) + ' × 8 dk eşik temposu (' + tp + 'nabız ' + z[3].lo + '–' + z[4].lo + '), aralarda 2 dk yavaş koşu, kalanı kolay.',
+      long: k => k + ' km uzun koşu, nabız ' + z[1].hi + ' altında.',
+      spd: k => k + ' km: 15 dk ısınma, ' + RM.clamp(Math.round(k - 4), 2, 5) + ' × 1 km 5K temposunda' + p5 + ', aralarda 2 dk yavaş koşu.',
+      rec: k => k + ' km toparlanma, nabız ' + z[0].hi + ' altında.' };
+    const NM = { easy: 'Kolay', thr: 'Eşik', long: 'Uzun', spd: '5K temposu', rec: 'Toparlanma' };
+    return { n, km, k4, ws, ses: kinds.map((k, i) => ({ k, name: NM[k], km: kms[i], text: T[k](kms[i]) })) };
+  }
   // Son 8 günde son sert günün anahtarı (lday): yükü kişisel eşiği (cut) geçen ya da kalite türünde koşu olan gün.
   // Yalnız yüke bakınca kısa ve çok sert bir koşu (ör. 25 dk yarış eforu) uzun kolay koşudan az yük topladığı için görünmüyordu.
   function lastHard(A, cut, now = A.now) { const kN = lday(now); for (let k = kN; k > kN - 8; k--) if ((A.byDay.get(k) || 0) >= cut || A.runs.some(r => lday(r.t) === k && isQ(classify(r, A)))) return k; return null; }
@@ -329,7 +348,7 @@
     const k1 = km(28, 0), k0 = km(56, 28);
     if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (Math.abs(c) >= 0.1) add('Hacim', Math.min(0.9, Math.abs(c)), c > 0 ? ['Son 4 haftada ' + r0(k1) + ' km koştun, önceki 4 haftadan ' + pctS(c) + ' fazla. ' + (c > 0.3 ? 'Artış hızlı; haftalık artışı ~%10 civarında tutmak sakatlık riskini azaltır.' : 'Kontrollü bir artış.'), 'Hacim yükseliyor: 4 haftada ' + r0(k0) + ' km\'den ' + r0(k1) + ' km\'ye. ' + (c > 0.3 ? 'Bu hızda artış bağ dokusunu zorlar; bir hafta sabitle.' : 'Bu hızla artırmak güvenli.')] : ['Son 4 haftada ' + r0(k1) + ' km, önceki 4 haftanın ' + pctS(c) + ' altında. ' + (c < -0.3 ? 'Kondisyonun düşmeye başlar; haftaya bir kolay koşu eklemek yeter.' : 'Küçük bir düşüş, sorun değil.'), 'Hacim azaldı: 4 haftada ' + r0(k0) + ' km\'den ' + r0(k1) + ' km\'ye. ' + (c < -0.3 ? 'Aerobik kazanımlar birkaç haftada geriler; kısa kolay koşular bunu önler.' : '')]); }
     if (A.L.ctl > 5) { const r = A.L.atl / A.L.ctl; if (r > 1.3) add('Yük oranı', 0.85, 'Son 7 günün yükü 6 haftalık ortalamanın ' + num1(r) + ' katı. Yaygın kullanılan ~1,3 eşiğinin üstündesin; birkaç gün kolay git.'); else if (r < 0.7) add('Yük oranı', 0.45, ['Son 7 günün yükü alışık olduğunun altında (' + num1(r) + ' kat). Bu hafta bir koşu eklemek güvenli.', 'Yorgunluk düşük, fitness korunuyor; ekstra bir kolay koşuya alanın var.']); }
-    if (A.perWeek < 2.2) add('Sıklık', 0.55 + (2.2 - A.perWeek) * 0.1, ['Haftada ortalama ' + num1(A.perWeek) + ' koşu yapıyorsun. Aynı toplam km\'yi 3 koşuya bölmek her koşuyu kısaltır, toparlanmayı kolaylaştırır ve aerobik gelişimi hızlandırır.', 'Son 8 haftada ' + A.recent.length + ' koşu, yani haftada ' + num1(A.perWeek) + '. Gelişimin en ucuz yolu sıklık; haftaya 30 dakikalık bir kolay koşu eklemek fark yaratır.']);
+    if (A.perWeek < A.wkN - 0.5) add('Sıklık', 0.55 + (A.wkN - A.perWeek) * 0.1, ['Hedefin haftada ' + A.wkN + ' koşu; son 8 haftada ortalama ' + num1(A.perWeek) + '. Aynı toplam km\'yi ' + A.wkN + ' koşuya bölmek her koşuyu kısaltır ve toparlanmayı kolaylaştırır.', 'Son 8 haftada ' + A.recent.length + ' koşu, yani haftada ' + num1(A.perWeek) + '; hedefin ' + A.wkN + '. Gelişimin en ucuz yolu sıklık; haftaya 30 dakikalık bir kolay koşu eklemek fark yaratır.']); // seçilen sayıdan fazlası önerilmez
     let wk = 0; const w0 = dayStart(now) - ((new Date(now).getDay() + 6) % 7) * DAY;
     while (A.runs.some(r => r.t >= w0 - (wk + 1) * 7 * DAY && r.t < w0 - wk * 7 * DAY)) wk++;
     if (wk >= 4) add('Süreklilik', 0.35, [wk + ' haftadır her hafta en az bir kez koştun. Süreklilik, tek tek antrenmanlardan daha belirleyici.', wk + ' haftadır aralıksız her hafta koşuyorsun. Bu zinciri korumak gelişimin temeli.']);
@@ -645,8 +664,8 @@
     const now = A.now, W = Math.ceil((date - now) / (7 * DAY)); if (!(W >= 1) || W > 30) return null;
     const P = { 5000: [35, 12, 1, '5K', '5 × 1 km'], 10000: [45, 15, 1, '10K', '4 × 2 km'], 21097.5: [55, 19, 2, 'yarı maraton', '3 × 3 km'], 42195: [70, 32, 3, 'maraton', '16 km içinde 10 km'] }[d];
     if (!P) return null;
-    const [peakKm, longT, taper, nm, spec] = P;
-    const k4 = A.runs.filter(r => r.t > now - 28 * DAY).reduce((s, r) => s + r.dist, 0) / 4000, k0 = Math.max(k4 * 1.1, A.longest + 8); // haftada 3 koşuya geçiş: kısa kolay koşular eklenir
+    const [peak0, longT, taper, nm, spec] = P, peakKm = Math.min(peak0, longT + (A.wkN - 1) * 10); // antrenör kuralı: uzun koşu + diğer koşular en çok 10'ar km
+    const k4 = A.runs.filter(r => r.t > now - 28 * DAY).reduce((s, r) => s + r.dist, 0) / 4000, k0 = Math.max(k4 * 1.1, 8); // son 4 haftadan ≤ %10 artış (hiç koşu yoksa 8 km)
     const pace = A.pred(d) ? fmtPace(A.pred(d) / d * 1000) : null, tp = A.mlss ? fmtPace(1000 / A.mlss) : null;
     const build = Math.max(0, W - taper), base = W >= 10 ? Math.round(build / 3) : 0, peak = build >= 6 ? 2 : build >= 3 ? 1 : 0;
     const weeks = []; let km = k0, long = Math.max(8, A.longest);
@@ -655,8 +674,8 @@
       if (ph !== 'Azaltma' && i > 0 && !rec) { km = Math.min(peakKm, km * 1.08); long = Math.min(longT, long + 1.5); }
       let wk = rec ? km * 0.8 : km, lg = rec ? long * 0.8 : long;
       if (ph === 'Azaltma') { wk = km * (left === 1 ? 0.5 : 0.7); lg = left === 1 ? 0 : long * 0.6; }
-      if (left > 1) lg = Math.min(lg, Math.max(wk * 0.5, A.longest));
-      const runs = Math.max(3, Math.min(5, Math.round(wk / 9)));
+      if (left > 1) lg = Math.min(lg, Math.max(wk * 0.5, A.longest), wk);
+      const runs = A.wkN; // seçilen haftalık koşu sayısı
       const key = left === 1 ? 'Yarış! Önceki 2 gün kolay, yarıştan 2 gün önce 3 × 1 km yarış temposu' + (pace ? ' (' + pace + '/km)' : '') + '.'
         : ph === 'Azaltma' ? '15 dk ısınma + 3 × 1 km yarış temposunda' + (pace ? ' (' + pace + '/km)' : '') + '. Hacim düşük, yoğunluk korunur.'
         : rec ? 'Toparlanma haftası: kalite yok, kolay koşu + 6 × 20 sn hızlanma.'
@@ -765,7 +784,7 @@
     const es = A.easyShare;
     if (es != null && es < 0.6) T('Yoğunluk', 0.55 + (0.6 - es) * 0.5, 'warn', 0.85, (es < 0.03 ? 'Son iki ayda kolay sayılacak koşun yok denecek kadar az: hemen hepsinin ortalama nabzı ' + acc(e2) + ' geçiyor.' : 'Koşuların çoğu fazla hızlı: son iki ayda koşu sürenin ancak ' + frac(es) + ' kolay koşulardan geldi (%' + r0(es * 100) + ').'), 'İyi koşucularda kolay koşuların payı dörtte üç civarındadır. Kolay koşu boşa geçen zaman değil; kalbin atım hacmi ve kaslardaki kılcal damarlar en çok orada gelişir.', 'Kolay günlerde saate değil nabza bak; ' + acc(e2) + ' geçince yavaşla.');
     else if (es != null && es >= 0.75) T('Yoğunluk', 0.25, 'good', 0.85, 'Kolay ve sert koşu dengen yerinde; koşu sürenin ' + frac(es) + ' kolay koşulardan.', 'Sert antrenmanlar bu tabanın üstüne oturuyor.', null);
-    if (A.perWeek < 2.2) T('Sıklık', 0.5 + (2.2 - A.perWeek) * 0.1, 'warn', 0.9, 'Haftada ortalama ' + num1(A.perWeek) + ' kez koşuyorsun.', 'Vücut bir uyarıyı 2–3 gün içinde tekrar görmezse uyum yavaşlıyor; seyrek ama uzun koşmak bu yüzden daha az verimli.', 'Haftaya yarım saatlik bir kolay koşu eklemek, var olan koşularını uzatmaktan daha çok kazandırır.');
+    if (A.perWeek < A.wkN - 0.5) T('Sıklık', 0.5 + (A.wkN - A.perWeek) * 0.1, 'warn', 0.9, 'Hedefin haftada ' + A.wkN + ' koşu; son 8 haftada ortalama ' + num1(A.perWeek) + ' kez koştun.', 'Vücut bir uyarıyı 2–3 gün içinde tekrar görmezse uyum yavaşlıyor; seyrek ama uzun koşmak bu yüzden daha az verimli.', 'Haftaya yarım saatlik bir kolay koşu eklemek, var olan koşularını uzatmaktan daha çok kazandırır.');
     if (A.L.ctl > 5 && A.L.atl / A.L.ctl > 1.3) T('Yük', 0.8, 'warn', 0.75, 'Bu hafta yükün alışık olduğunun ' + num1(A.L.atl / A.L.ctl) + ' katına çıktı.', 'Kaslar buna çabuk uyar ama tendon ve bağlar daha yavaş; ani artışlar sakatlıkların en sık sebebi.', 'Önümüzdeki 3–4 gün kolay git, uzun koşuyu biraz ertele.');
     const km = (a, b2) => A.runs.filter(r => r.t > now - a * DAY && r.t <= now - b2 * DAY).reduce((x, r) => x + r.dist, 0) / 1000, k1 = km(28, 0), k0 = km(56, 28);
     if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (c >= 0.3) T('Hacim', 0.55, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinden ' + pctS(c) + ' fazla.', 'Kalp ve kaslar bu artışa hızlı uyar, tendon ve kemik daha yavaş.', 'Gelecek hafta hacmi sabit tut, sonra haftada en fazla %10 artır.'); else if (c >= 0.12) T('Hacim', 0.35, 'good', 0.9, 'Hacmin kontrollü artıyor: dört haftada ' + r0(k0) + ' km\'den ' + r0(k1) + ' km\'ye.', 'Bu hızla hem gelişirsin hem sakatlanmazsın.', null); else if (c <= -0.3) T('Hacim', 0.5, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinin ' + pctS(c) + ' altında.', 'Kondisyon birkaç haftada geriler; kayıp yavaş başlar ama birikir.', 'Haftaya kısa bir kolay koşu eklemek düşüşü durdurur.'); }
@@ -819,6 +838,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
