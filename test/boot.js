@@ -52,6 +52,9 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     const af = await p.evaluate(() => ['sMax', 'sLthr', 'sRest', 'sKg'].map(id => [document.getElementById(id).placeholder, document.getElementById(id + 'Src').textContent]));
     console.log({ ayar: af });
     chk('5.6 maks. ve LTHR otomatik', /^otomatik \d+$/.test(af[0][0]) && /^otomatik \d+$/.test(af[1][0]) && /^Hesaplarda \d+: son 1 yılın/.test(af[0][1]) && /^Hesaplarda \d+: (kişisel modelinde|en sert 25–70 dk koşunun ortalama nabzı|Friel)/.test(af[1][1]), JSON.stringify(af));
+    // gizli (hidden) grafik SVG'si yer kaplamamalı (koşu incelemesinde nabız kayması yokken boş alan kalıyordu)
+    const hs = await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<svg class="ch" id="hsv" hidden></svg>'); const h = document.getElementById('hsv').getBoundingClientRect().height; document.getElementById('hsv').remove(); return h; });
+    chk('gizli grafik SVG yer kaplamıyor', hs === 0, hs);
     // 5.1 Antrenör 7 kart (sırayla); Form ve diğerleri Analiz › Gelişim ve yük'te
     const ac = await p.evaluate(() => [...document.querySelectorAll('#antrenor > .card')].map(c => c.id || c.querySelector('h3').textContent.trim()));
     chk('5.1 Antrenör 7 kart, taslaktaki sırayla', ac.join() === 'note,today,rec,Bu hafta,Hedef yarış,Gözlemler,detr', ac.join());
@@ -135,6 +138,25 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.evaluate(() => { sessionStorage.noAuth = 1; localStorage.removeItem('kl.strava'); }); await p.reload(); await p.waitForTimeout(800);
     await p.evaluate(() => { document.getElementById('refresh').click(); document.getElementById('refresh').click(); }); await p.waitForTimeout(300);
     const L2 = await p.evaluate(() => window.__L.appUrlOpen.length); chk('1.8 Yenile dinleyiciyi çoğaltmıyor', L2 === 1, L2);
+    await br.close(); }
+  // Kalıcı ayna: APK'da her kayıttan sonra uygulama klasörüne (Filesystem DATA) tam yedek; WebView verisi silinince açılışta oradan geri yüklenir
+  { const dir = bundle(false), br = await chromium.launch(), errs = [];
+    const mk = async (seed, file) => { const p = await (await br.newContext()).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route(/^https?:/, r => r.abort());
+      await p.addInitScript(([st, file]) => { window.__FS = file ? { 'kau-ayna.json': file } : {};
+        window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener() {} }, Browser: { open() {}, close: async () => {} },
+          Filesystem: { writeFile: async o => { if (o.directory !== 'DATA' && o.directory !== 'CACHE') throw new Error('dizin ' + o.directory); window.__FS[o.path] = o.data; return { uri: 'file://' + o.path }; },
+            readFile: async o => { if (!(o.path in window.__FS)) throw new Error('File does not exist'); return { data: window.__FS[o.path] }; } } } };
+        if (st) localStorage.setItem('kl.v2', JSON.stringify(st)); }, [seed, file]);
+      await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(1500); return p; };
+    const p1 = await mk(store, null); await p1.waitForTimeout(5000);
+    const f = await p1.evaluate(() => window.__FS['kau-ayna.json'] || null), J = f && JSON.parse(f);
+    chk('ayna: kayıttan sonra uygulama klasörüne tam yedek yazıldı, anahtarlar hariç', J && J.st.runs.length === store.runs.length && !('kl.strava' in J.ls), J ? J.st.runs.length : 'yok');
+    const p2 = await mk(null, f); await p2.waitForTimeout(1500);
+    const r2 = await p2.evaluate(() => [document.getElementById('banner').textContent, document.getElementById('dbState').textContent]);
+    console.log({ ayna: r2, hatalar: errs });
+    chk('ayna: veri silinmiş açılışta yedekten geri yüklendi', r2[0].includes(store.runs.length + ' koşu geri yüklendi') && r2[1].startsWith('Telefonda ' + store.runs.length + ' koşu'), r2.join(' | '));
+    const p3 = await mk(null, null); const r3 = await p3.evaluate(() => document.getElementById('banner').textContent);
+    chk('ayna: ilk kurulumda (dosya yok) sessiz', !r3.includes('geri yüklendi') && !errs.length, r3 + ' ' + errs.join());
     await br.close(); }
   // 1.9 Toparlanma kartındaki 7 günlük şerit: gece 00–04 arası gün adları veri günüyle aynı olmalı (Çarşamba 01:00 → antrenman günü Salı)
   for (const [hh, want] of [[1, 'Pzt'], [12, 'Sal']]) {

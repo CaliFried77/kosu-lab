@@ -184,16 +184,16 @@
   // daha yenidir). IndexedDB yoksa localStorage'a yazılır. Yazma hatası onErr ile ekrana gider.
   const OLD = { st: 'kl.v2', polys: 'kl.polys', well: 'kl.icu.w' };
   const ls = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } };
-  const DB = { ok: typeof indexedDB !== 'undefined', onErr: null, n: 0 };
+  const DB = { ok: typeof indexedDB !== 'undefined', onErr: null, onSave: null, n: 0 }; // onSave: başarılı her kayıttan sonra (APK'da kalıcı ayna)
   const idb = (mode, f) => new Promise((ok, no) => { const q = indexedDB.open('kl', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onerror = () => no(q.error);
     q.onsuccess = () => { const db = q.result; let t, r; try { t = db.transaction('kv', mode); r = f(t.objectStore('kv')); } catch (e) { db.close(); return no(e); } t.oncomplete = () => { db.close(); ok(r && r.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; }; });
   // yazılar sırayla gider (eski yazı yenisini ezmesin); her yazı nesnenin o anki kopyasını alır
   let chain = Promise.resolve();
   function put(k, v) {
     const err = e => { DB.n++; DB.err = (e && (e.name || e.message)) || String(e); if (DB.onErr) DB.onErr(DB.err); };
-    if (!DB.ok) { try { localStorage.setItem(OLD[k], JSON.stringify(v)); } catch (e) { err(e); } return chain; }
+    if (!DB.ok) { try { localStorage.setItem(OLD[k], JSON.stringify(v)); if (DB.onSave) DB.onSave(k); } catch (e) { err(e); } return chain; }
     let c; try { c = structuredClone(v); } catch (e) { err(e); return chain; }
-    return chain = chain.then(() => idb('readwrite', s => s.put(c, k))).then(() => { DB.err = null; }, err);
+    return chain = chain.then(() => idb('readwrite', s => s.put(c, k))).then(() => { DB.err = null; if (DB.onSave) DB.onSave(k); }, err);
   }
   const get = k => DB.ok ? idb('readonly', s => s.get(k)) : Promise.resolve(ls(OLD[k]));
   // Açılış: kayıtları IndexedDB'den nesnelerin içine yükler (st ve ps yerinde güncellenir), sağlığı döndürür

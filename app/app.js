@@ -8,6 +8,7 @@ const LS = {get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } 
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 const fmtT = s => { if (s == null || !isFinite(s)) return '–'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }; // isFinite(null) doğru döner: tahmin yokken "0:00" yazıyordu
 const dshort = t => new Date(t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'short'});
+const dyear = t => dshort(t) + (new Date(t).getFullYear() !== new Date().getFullYear() ? ' ' + new Date(t).getFullYear() : ''); // geçmiş yıllarda yıl da yazılır
 const num = (x, d = 0) => x == null || !isFinite(x) ? '–' : (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toLocaleString('tr-TR', {minimumFractionDigits: d, maximumFractionDigits: d}).replace('-', '−'); // "-0,0" yazmasın; eksi işareti tipografik
 const COMPASS = ['K','KKD','KD','DKD','D','DGD','GD','GGD','G','GGB','GB','BGB','B','BKB','KB','KKB'];
 const EN = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
@@ -163,7 +164,8 @@ for (const h of document.querySelectorAll('[data-k-info]')) h.insertAdjacentHTML
 /* ---------- senkron ---------- */
 function syncUI(state, txt) { $('syncDot').className = state; $('syncTxt').textContent = txt; $('refresh').classList.toggle('spin', state === 'busy'); }
 const saveErr = () => DATA.DB.err ? 'Veriler telefona kaydedilemedi (' + DATA.DB.err + '). Depolama dolu olabilir; Ayarlar > Depolama.' : '';
-const banner = m => { $('banner').innerHTML = [m, saveErr()].filter(Boolean).map(x => '<div class="banner">' + esc(x) + '</div>').join(''); }; // kayıt hatası başka uyarının altında da görünür
+let INFO = ''; // oturum boyunca kalan bilgi (ör. aynadan geri yükleme)
+const banner = m => { $('banner').innerHTML = [m, INFO, saveErr()].filter(Boolean).map(x => '<div class="banner">' + esc(x) + '</div>').join(''); }; // kayıt hatası başka uyarının altında da görünür
 DATA.DB.onErr = () => { const el = $('banner'); if (!/kaydedilemedi/.test(el.textContent)) el.insertAdjacentHTML('beforeend', '<div class="banner">' + esc(saveErr()) + '</div>'); dbState(); };
 function errText(e) {
   const c = DATA.errCode(e);
@@ -347,10 +349,29 @@ async function dbState() {
   const el = $('dbState'); if (!el) return; const nH = Object.values(st.perf).filter(p => p && p.hr).length, nW = HC.d && HC.d.days ? HC.d.days.length : 0;
   let t = 'Telefonda ' + st.runs.length + ' koşu (' + nH + ' tanesi nabızlı), ' + Object.keys(st.dec || {}).length + ' koşu akışı özeti, ' + Object.values(PS.p).filter(Boolean).length + ' rota çizgisi, ' + nW + ' günlük sağlık kaydı.';
   try { const E = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (E && E.usage != null) t += ' Kullanılan yer ' + num(E.usage / 1048576, 1) + ' MB' + (E.quota ? ' (sınır ' + num(E.quota / 1048576) + ' MB)' : '') + '.'; } catch (e) {}
-  try { if (navigator.storage && navigator.storage.persisted) t += await navigator.storage.persisted() ? ' Kalıcı depolama açık: sistem yer açmak için bu veriyi silmez.' : ' Kalıcı depolama izni yok: telefonda yer çok azalırsa sistem bu veriyi silebilir.'; } catch (e) {}
+  const ay = LS.get('kl.ayna', null);
+  if (FS()) t += ay && ay.at ? ' Ayrıca uygulamanın kendi klasöründe tam yedek tutuluyor (en son ' + dshort(ay.at) + ' ' + new Date(ay.at).toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'}) + ', ' + ay.n + ' koşu): telefon bu veriyi silse bile açılışta oradan geri yüklenir. Uygulamayı kaldırırsan o da gider; telefon değiştirirken "Verimi dışa aktar"ı kullan.' + (ay.err ? ' Son yedek yazılamadı: ' + ay.err + '.' : '') : ' Uygulama klasörüne yedek ilk kayıttan sonra yazılacak.';
+  else try { if (navigator.storage && navigator.storage.persisted) t += await navigator.storage.persisted() ? ' Kalıcı depolama açık: sistem yer açmak için bu veriyi silmez.' : ' Kalıcı depolama izni yok: telefonda yer çok azalırsa sistem bu veriyi silebilir.' + (NATIVE ? ' Yeni APK (1.9) ile uygulama klasörüne ayrıca yedek tutulur.' : ''); } catch (e) {}
   if (!DATA.DB.ok) t += ' IndexedDB kullanılamıyor; veri tarayıcı belleğinde (en çok ~5 MB).';
   if (DATA.DB.err) t += ' Son kayıt başarısız: ' + DATA.DB.err + '.';
   el.textContent = t;
+}
+// Kalıcı ayna (yalnız APK 1.9+, Filesystem eklentisi): her kayıttan birkaç sn sonra tam yedek uygulamanın kendi klasörüne (Directory.Data).
+// WebView verisi (IndexedDB, localStorage) silinirse açılışta buradan geri yüklenir. Bu klasör yalnız uygulama kaldırılınca ya da "verileri temizle" ile gider.
+// shortcut: dosya doğrudan üzerine yazılır (geçici dosya + yeniden adlandırma yok); yazarken uygulama kapanırsa ayna bozulabilir ama IndexedDB'deki asıl kayıt yerinde kalır.
+const AYNA = 'kau-ayna.json', FS = () => NATIVE && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Filesystem;
+let aynaT = 0;
+DATA.DB.onSave = () => { if (!FS()) return; clearTimeout(aynaT); aynaT = setTimeout(aynaYaz, 4000); };
+async function aynaYaz() {
+  try { const txt = JSON.stringify(DATA.backup(st, PS, HC.d)); await FS().writeFile({path: AYNA, data: txt, directory: 'DATA', encoding: 'utf8'}); LS.set('kl.ayna', {at: Date.now(), n: st.runs.length, mb: txt.length / 1048576}); }
+  catch (e) { LS.set('kl.ayna', {...LS.get('kl.ayna', {}), err: (e && e.message) || String(e)}); }
+  dbState();
+}
+// açılışta telefonda hiç koşu yoksa (veri silinmiş) aynadan birleştirerek geri yükle; dönen: geri gelen koşu sayısı
+async function aynaOku() {
+  if (!FS() || st.runs.length) return 0;
+  try { const {data} = await FS().readFile({path: AYNA, directory: 'DATA', encoding: 'utf8'}); const R = DATA.restore(st, PS, HC.d, JSON.parse(data)); HC.d = R.well;
+    await DATA.save(st); await DATA.put('polys', PS); if (HC.d) await DATA.put('well', HC.d); return R.n.runs; } catch (e) { return 0; } // dosya yoksa (ilk kurulum) sessizce geç
 }
 // 4.2 Yedek: APK'da Filesystem + Share eklentileriyle (yeni APK), yoksa Web Share ile dosya, tarayıcıda indirme
 $('bkOut').addEventListener('click', async () => {
@@ -1263,7 +1284,7 @@ function runReview(r, s, rep) {
   if (V.reps) h.push('<h4 class="mh">Tekrarlar</h4><div class="scroll"><table class="nums"><tr><th>#</th><th class="r">Süre</th><th class="r">m</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Ara</th></tr>' + V.reps.map(x => '<tr><td>' + x.n + '</td><td class="r">' + fmtT(x.dur) + '</td><td class="r">' + Math.round(x.dist) + '</td><td class="r">' + (x.pace ? F(x.pace) : '–') + '</td><td class="r">' + (x.hr ? Math.round(x.hr) + ' / ' + x.hrMax : '–') + '</td><td class="r">' + (x.rec ? fmtT(x.rec.dur) + ', −' + Math.round(x.rec.drop) : '') + '</td></tr>').join('') + '</table></div><p class="sub">Nabız: ortalama / en yüksek. Ara: toparlanma süresi ve o sürede nabzın ne kadar düştüğü.</p>');
   if (V.plan) h.push('<p><b>Plana uyum:</b> o gün önerim ' + esc(V.plan.said) + ' idi; ' + (V.plan.ok ? 'öyle yaptın.' : 'sen ' + esc(V.plan.did) + ' yaptın.') + '</p>');
   if (V.drift) h.push('<p><b>Nabız kayması:</b> ' + (V.drift.steady ? 'ikinci yarıda hız ÷ nabız oranı ilk yarıya göre %' + num(Math.abs(V.drift.pct), 1) + (V.drift.pct > 0 ? ' düştü' : ' arttı') + (V.drift.pct < 5 ? '; %5\'in altında, aerobik taban bu süreyi rahat taşıyor.' : '; %5\'in üstü, bu süre aerobik tabanının biraz üstünde.') : 'tempo yarılar arasında %5\'ten fazla değiştiği için kayma ölçülemedi (sabit tempolu koşu gerekir).') + ' Grafik: her km\'de hız ÷ nabız (m/atım).</p>');
-  if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). Bu tempoya göre düzeltilmiş nabzın ilkinden bu yana ' + (Math.abs(V.similar.d) < 1 ? 'değişmedi.' : Math.round(Math.abs(V.similar.d)) + ' atım ' + (V.similar.d < 0 ? 'düştü: aynı tempo daha kolay geliyor.' : 'yükseldi.')) + '</p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dshort(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div>');
+  if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). Bu tempoya göre düzeltilmiş nabzın ilkinden bu yana ' + (Math.abs(V.similar.d) < 1 ? 'değişmedi.' : Math.round(Math.abs(V.similar.d)) + ' atım ' + (V.similar.d < 0 ? 'düştü: aynı tempo daha kolay geliyor.' : 'yükseldi.')) + '</p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dyear(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div>');
   if (V.gain) c.push('<h4 class="mh">Bu koşu neyi çalıştırdı?</h4>' + ['Aerobik taban (Z1–Z3)', 'Eşik (Z4–Z5a)', 'Anaerobik kapasite (Z5b–Z5c)'].map((n, i) => '<div class="dbar"><span>' + n + '</span><b>' + Math.round(V.gain.min[i]) + ' dk</b><div class="zb"><i style="left:0;width:0;background:' + ['var(--sea)', 'var(--amber)', 'var(--heat)'][i] + '" data-w="' + Math.min(100, V.gain.min[i] / Math.max(...V.gain.min) * 100).toFixed(1) + '"></i></div></div>').join('') + '<p class="sub">Asıl uyaran: ' + ['aerobik taban (kılcal damar, mitokondri, kalbin atım hacmi)', 'eşik (laktatı temizleme, eşik temposunu uzun taşıma)', 'anaerobik kapasite ve VO2max'][V.gain.main] + '. Nabız bölgesinde geçen süreden; kısa hızlanmalar dahil.</p>');
   if (V.next) c.push('<p><b>Sonraki koşu:</b> ' + esc(V.next.type) + '. ' + esc(V.next.text) + '</p>');
   const box = $('rdRev'); if (!box) return; box.hidden = !(h.length || c.length); $('rdRevB').innerHTML = h.join(''); $('rdRevC').innerHTML = c.join(''); bars(box);
@@ -1278,7 +1299,7 @@ function sameRoute(r) {
   const efs = same.map(ef).filter(Boolean), e0 = ef(r), better = e0 ? efs.filter(x => x > e0).length : null;
   $('rdSameTxt').textContent = 'Bu rotayı ' + same.length + ' kez koştun. Bu koşu süre olarak ' + rank + '. sırada' + (e0 && efs.length >= 3 ? '; verimlilikte (hız ÷ nabız) ' + (better + 1) + '. sırada.' : '.');
   chart('rdSameCh', same.map(x => ({x: x.t, y: x.time / x.dist * 1000})).reverse(), {dots: true, flip: true, yf: v => F(v), vf: v => F(v) + '/km', hl: r.t});
-  $('rdSameT').innerHTML = '<tr><th>Tarih</th><th class="r">Süre</th><th class="r">Tempo</th><th class="r">Nabız</th></tr>' + same.slice(0, 8).map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td><a href="#kosu/' + esc(x.id) + '">' + dshort(x.t) + '</a></td><td class="r">' + fmtT(x.time) + '</td><td class="r">' + F(x.time / x.dist * 1000) + '</td><td class="r">' + (st.perf[x.id] && st.perf[x.id].hr ? Math.round(st.perf[x.id].hr) : '–') + '</td></tr>').join('');
+  $('rdSameT').innerHTML = '<tr><th>Tarih</th><th class="r">Süre</th><th class="r">Tempo</th><th class="r">Nabız</th></tr>' + same.slice(0, 8).map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td><a href="#kosu/' + esc(x.id) + '">' + dyear(x.t) + '</a></td><td class="r">' + fmtT(x.time) + '</td><td class="r">' + F(x.time / x.dist * 1000) + '</td><td class="r">' + (st.perf[x.id] && st.perf[x.id].hr ? Math.round(st.perf[x.id].hr) : '–') + '</td></tr>').join('');
 }
 
 function drawRun() {
@@ -1394,7 +1415,7 @@ const AUTH = {
 function setupScreen(msg) {
   const c = AUTH.c;
   $('banner').innerHTML = '<div class="setup"><h2>Strava\'ya bağlan</h2><p>Bir kez yapılır. <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> sayfasındaki Client ID ve Client Secret\'ı gir. Authorization Callback Domain orada <b>localhost</b> olmalı.</p>' +
-    (msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
+    (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + (INFO ? '<p>' + esc(INFO) + ' Strava anahtarları yedeğe girmediği için bağlantıyı yeniden kur.</p>' : '') +
     '<label>Client ID<input id="cId" inputmode="numeric" autocomplete="off" value="' + esc(c.id || '') + '"></label><label>Client Secret<input id="cSec" type="password" autocomplete="off" value="' + esc(c.secret || '') + '"></label><button type="button" id="cGo">Strava ile bağlan</button></div>';
   scrollTo(0, 0);
   $('banner').querySelector('a').onclick = e => { e.preventDefault(); Capacitor.Plugins.Browser.open({url: e.currentTarget.href}); };
@@ -1427,7 +1448,7 @@ $('stravaReset').addEventListener('click', () => { AUTH.c = {}; src = null; setu
 $('perfRetry').addEventListener('click', () => { for (const id in st.perf) if (st.perf[id].err) delete st.perf[id]; DATA.save(st); sync(true); }); // indirilemeyen nabız kayıtlarını hemen yeniden dene
 
 async function boot() {
-  if (!boot.db) { boot.db = 1; const O = await DATA.open(st, PS); HC.d = O.well || null; } // 4.1 Yenile boot'u yeniden çağırır: yükleme bir kez
+  if (!boot.db) { boot.db = 1; const O = await DATA.open(st, PS); HC.d = O.well || null; const nA = await aynaOku(); if (nA) { INFO = 'Telefondaki veri silinmişti; uygulama klasöründeki yedekten ' + nA + ' koşu geri yüklendi.'; banner(''); } } // 4.1 Yenile boot'u yeniden çağırır: yükleme bir kez
   buildRoutes(); route(); dbState();
   if (st.runs.length) { recompute(); syncUI('', 'Önbellekten, ' + st.runs.length + ' koşu'); }
   if (window.appReady) appReady(); // ilk çizim hatasız bitti: güncelleme paketi sağlam (update.js)
