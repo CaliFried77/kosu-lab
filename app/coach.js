@@ -147,6 +147,9 @@
   }
   const isQ = c => ['tempo', 'thr', 'race', 'prog', 'int', 'ltempo'].includes(c.k) || (c.k === 'long' && c.f >= 0.9);
   const isL = c => c.k === 'long' || c.k === 'ltempo';
+  // Son 8 günde son sert günün anahtarı (lday): yükü kişisel eşiği (cut) geçen ya da kalite türünde koşu olan gün.
+  // Yalnız yüke bakınca kısa ve çok sert bir koşu (ör. 25 dk yarış eforu) uzun kolay koşudan az yük topladığı için görünmüyordu.
+  function lastHard(A, cut, now = A.now) { const kN = lday(now); for (let k = kN; k > kN - 8; k--) if ((A.byDay.get(k) || 0) >= cut || A.runs.some(r => lday(r.t) === k && isQ(classify(r, A)))) return k; return null; }
 
   // Bugünün önerisi. Kurallar sırayla: aşırı yük → bugün koştun mu → dün kalite/uzun → yorgunluk → uzun koşu vakti → kalite vakti → kolay.
   // Kişisel nabız–hız modelinden: bu nabızda koşabileceğin hız (m/s). Kolay tempo, nabız hedefiyle çelişmesin diye Daniels yerine bu kullanılır.
@@ -816,6 +819,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

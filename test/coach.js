@@ -32,5 +32,11 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   const c = uyum(new Date(NOW).setHours(1, 30, 0, 0), at(1, 12)); chk('1.5 gece 01:30 koşusu önceki güne sayılır → "Dün"', /^Dün kolay/.test(c), c);
   const d = uyum(at(1, 21), at(1, 12), 0); chk('1.5 nabızsız koşuda uyum yorumu yok', d === '', d);
   console.log('uyum:', [a, b, c].join(' | ')); }
+// 1.13 aynı gece yapılan kısa sert koşu "son sert koşu" sayılmalı (yük eşiği uzun kolay koşuya göre)
+{ const D = hist(regular.map(d => d - 39)); D.runs.forEach(r => { r.time = 3600; r.dist = r.v * 3600; }); // uzun kolay koşular: yükü büyük
+  const r = { id: 'h', t: new Date(NOW - DAY).setHours(23, 30, 0, 0), dist: 5100, time: 1500, v: 3.4, name: 'Run', sport: 'Run' }; D.runs.push(r); D.perf.h = { hr: 182, mx: 190, be: {} };
+  const now = new Date(NOW).setHours(1, 1, 0, 0), A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, now), cut = Math.max(...[...A.byDay.values()]) * 0.9; // eşik: en büyük günlük yükün %90'ı, kısa koşu altında kalır
+  const kh = C.lastHard(A, cut, now); console.log('01:01 son sert gün farkı:', kh == null ? null : C.lday(now) - kh, '| koşu yükü', Math.round(A.byDay.get(C.lday(r.t))), 'eşik', Math.round(cut));
+  chk('1.13 gece 23:30 yarış eforu 01:01 itibarıyla "bugün" sert', kh === C.lday(now), kh); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('coach tamam');

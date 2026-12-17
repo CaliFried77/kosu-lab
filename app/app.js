@@ -416,7 +416,7 @@ function renderRec() {
   }
   if (R.hrv) rows += row('HRV', Math.round(R.hrv.now) + ' ms', R.hrv.z <= -1 ? 'warn' : '', R.hrv.base ? 'normalde ' + Math.round(R.hrv.base) + ' ms' : 'normal için veri az');
   if (RP && A && A.byDay) {
-    const kN = COACH.lday(Date.now()); let kh = null; for (let k = kN; k > kN - 8; k--) if ((A.byDay.get(k) || 0) >= RP.cut) { kh = k; break; }
+    const kN = COACH.lday(Date.now()), kh = COACH.lastHard(A, RP.cut, Date.now());
     if (kh != null) { const g = kN - kh, ok = g >= RP.rt; rows += row('Son sert koşu', g === 0 ? 'bugün' : g === 1 ? 'dün' : g + ' gün önce', ok ? 'ok' : 'warn', 'Senin verinde sert koşudan sonra sabah nabzı ' + (RP.rt === 1 ? 'ertesi gün bile normal' : RP.rt > 3 ? 'üç günden uzun yüksek' : (RP.rt - 1) + ' gün yüksek') + ' kalıyor (' + RP.hard.n + ' koşu). ' + (g === 0 ? 'Yarın sabah nabzına bak.' : ok ? 'Toparlanma süren doldu.' : 'Toparlanma süren henüz dolmadı.')); }
   }
   // son 7 gün: uyku çubuğu (kesikli çizgi 7 sa), altında sabah nabzı
