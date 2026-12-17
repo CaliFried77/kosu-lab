@@ -24,5 +24,12 @@ for (const wx of [true, false]) {
   chk('2.1 ' + tag + ': haftalık plan aralığı aynı ve küçükten büyüğe', m && m[1] === F(E.vHi) && m[2] === F(E.vLo) && m[1] < m[2], ses && ses.text);
   console.log(tag + ': kolay ' + F(E.v) + ' (' + F(E.vHi) + '–' + F(E.vLo) + '), Tref ' + A.Tref);
 }
+// 2.2 en uzun koşu: stat ve hazırlık kartı penceresini yazar, değerler kendi pencerelerinden
+{ const A = C.analyze(hist(), S, NOW), R = C.readiness(A), W = C.WIN, raw = A.stats.find(s => s.key === 'end').raw;
+  const mx = d => Math.max(...A.runs.filter(r => r.t > NOW - d * DAY).map(r => r.dist)) / 1000;
+  chk('2.2 Dayanıklılık etiketi pencereyi yazar', raw.includes('(' + W.recent / 7 + ' hf)'), raw);
+  chk('2.2 A.longest = son ' + W.recent + ' günün en uzunu', Math.abs(A.longest - mx(W.recent)) < 1e-9);
+  const top3 = A.runs.filter(r => r.t > NOW - W.ready * DAY).map(r => r.dist / 1000).sort((a, b) => b - a).slice(0, 3);
+  chk('2.2 hazırlık uzun koşusu = son ' + W.ready + ' günün en uzun 3 koşusu ort.', Math.abs(R.lg - top3.reduce((a, b) => a + b) / 3) < 1e-9); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');

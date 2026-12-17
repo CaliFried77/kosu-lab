@@ -6,6 +6,8 @@
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   // Antrenman günü yerel saatle 04:00'te değişir: gece yarısından sonra, yatmadan yapılan koşu önceki güne sayılır
   const DAY_CUT = 4 * 36e5;
+  // Analiz pencereleri (gün), tek yerde: kartlar etikette bunları yazar. recent: yoğunluk, en uzun koşu, sıklık; ready: hazırlık uzun koşusu (en uzun 3), readyWk: hazırlık haftalık km
+  const WIN = { recent: 56, ready: 70, readyWk: 42 };
   const WK_N = 2; // haftalık koşu sayısı varsayılanı (Karar 2)
   const lday = t => Math.floor((t - DAY_CUT - new Date(t - DAY_CUT).getTimezoneOffset() * 6e4) / DAY);
   const ldayT = k => k * DAY + new Date(k * DAY).getTimezoneOffset() * 6e4 + DAY_CUT; // lday gününün başı (yerel 04:00)
@@ -78,7 +80,7 @@
     const load = RM.loadSeries(days), L = load[load.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
 
     // Yoğunluk dağılımı (son 8 hafta): kolay = ortalama nabız < %89 LTHR (Friel Z1–Z2)
-    const recent = runs.filter(r => r.t > now - 56 * DAY);
+    const recent = runs.filter(r => r.t > now - WIN.recent * DAY);
     const rh = recent.map(r => ({ r, h: hrOf(r) })).filter(x => x.h);
     const easyShare = rh.length ? rh.filter(x => x.h < 0.89 * lthr).reduce((s, x) => s + x.r.time, 0) / rh.reduce((s, x) => s + x.r.time, 0) : null;
     const longest = recent.reduce((m, r) => Math.max(m, r.dist), 0) / 1000;
@@ -93,7 +95,7 @@
     const stats = [
       { key: 'aero', name: 'Aerobik motor', score: RM.lin(V.v, ...RM.SCALE.aero), raw: V.v ? num1(V.v) + ' VDOT' : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
       { key: 'thr', name: 'Eşik', score: mlss && vV ? RM.lin(mlss / vV, ...RM.SCALE.thr) : null, raw: mlss && vV ? '%' + Math.round(mlss / vV * 100) + ' vVO2max' : '–', how: 'Laktat eşiği hızının VO2max hızına oranı' },
-      { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: num1(longest) + ' km' + (slope != null ? ' · mesafe ×2: −' + num1(-slope * Math.LN2) + ' VDOT' : ''), how: 'Son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT kaybın' },
+      { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: 'en uzun ' + num1(longest) + ' km (' + WIN.recent / 7 + ' hf)' + (slope != null ? ' · mesafe ×2: −' + num1(-slope * Math.LN2) + ' VDOT' : ''), how: 'Son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT kaybın' },
       { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? '5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? '' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'Son ' + effWin + ' günün en hızlı 5K\'sı (ya da 3K eforundan eşdeğeri)' },
       { key: 'eco', name: 'Verimlilik', score: vEasy ? RM.lin(vEasy, ...RM.SCALE.econ) : null, raw: vEasy ? z2.lo + ' nabızda ' + fmtPace(1000 / vEasy) + '/km' : '–', how: 'Kolay nabız aralığının alt ucunda (Z2 alt sınırı, %85 LTHR) koşabildiğin hız, kişisel modelden' },
       { key: 'fit', name: 'Kondisyon', score: RM.lin(L.ctl, ...RM.SCALE.fit), raw: 'CTL ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (TRIMP, eşikte 1 saat = 100)' }
@@ -682,8 +684,8 @@
   // ve son 10 haftanın en uzun 3 koşusunun ortalaması (1/3), yaygın planların zirve hedefleriyle kıyaslanır.
   const READY = [[5000, '5K', 25, 8], [10000, '10K', 35, 12], [21097.5, 'Yarı maraton', 45, 18], [42195, 'Maraton', 65, 30]];
   function readiness(A) {
-    const wk = A.runs.filter(r => r.t > A.now - 42 * DAY).reduce((s, r) => s + r.dist, 0) / 6000;
-    const ls = A.runs.filter(r => r.t > A.now - 70 * DAY).map(r => r.dist / 1000).sort((a, b) => b - a).slice(0, 3), lg = ls.length ? mean(ls) : 0;
+    const wk = A.runs.filter(r => r.t > A.now - WIN.readyWk * DAY).reduce((s, r) => s + r.dist, 0) / (WIN.readyWk / 7 * 1000);
+    const ls = A.runs.filter(r => r.t > A.now - WIN.ready * DAY).map(r => r.dist / 1000).sort((a, b) => b - a).slice(0, 3), lg = ls.length ? mean(ls) : 0;
     return { wk, lg, rows: READY.map(([d, n, W, L]) => { const a = Math.min(1, wk / W), b = Math.min(1, lg / L); return { d, n, W, L, a, b, p: (2 * a + b) / 3 }; }) };
   }
 
@@ -867,6 +869,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

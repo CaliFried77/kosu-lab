@@ -247,7 +247,7 @@ function renderKarakter() {
   const best = k => { const v = [...(st.allBest || []).filter(b => b.best_effort_type === k).map(b => b.value), ...Object.values(st.perf).map(p => p.be && p.be[k]).filter(Boolean)]; return v.length ? fmtT(Math.min(...v)) : null; };
   const longest = st.runs.reduce((m, r) => Math.max(m, r.dist), 0);
   $('badges').innerHTML = [['5K', best('Fastest5k')], ['10K', best('Fastest10k')], ['21K', best('FastestHalfMarathon')], ['42K', best('FastestMarathon')], ['UZUN', longest ? num(longest / 1000, 1) + ' km' : null], ['VDOT', A.race.length ? num(Math.max(...A.race.map(r => r.v)), 1) : null]]
-    .filter(b => b[1]).map(([k, v]) => '<div class="badge"><div class="hex">' + k + '</div><div class="n">' + esc(v) + '</div><span>' + (k === 'UZUN' ? 'En uzun koşu' : k === 'VDOT' ? 'Yarış eforu, 1 yıl' : 'Tüm zamanlar') + '</span></div>').join('');
+    .filter(b => b[1]).map(([k, v]) => '<div class="badge"><div class="hex">' + k + '</div><div class="n">' + esc(v) + '</div><span>' + (k === 'UZUN' ? 'En uzun, tüm zamanlar' : k === 'VDOT' ? 'Yarış eforu, 1 yıl' : 'Tüm zamanlar') + '</span></div>').join('');
 }
 function radar() {
   const svg = $('radar'), R = 100, n = 6, ang = i => (-90 + i * 60) * Math.PI / 180, P = (i, r) => [Math.cos(ang(i)) * r, Math.sin(ang(i)) * r];
@@ -613,7 +613,7 @@ function renderMono() {
 function renderReady() {
   const R = COACH.readiness(A), g = +S.goalD;
   $('ready').innerHTML = R.rows.map(r => '<div class="dbar' + (r.d === g ? ' goal' : '') + '"><span>' + r.n + (r.d === g ? ' · hedefin' : '') + '</span><b>%' + Math.round(r.p * 100) + '</b><div class="zb"><i style="left:0;width:0;background:' + (r.p >= 0.9 ? 'var(--sea)' : r.p >= 0.6 ? 'var(--amber)' : 'var(--heat)') + '" data-w="' + Math.round(r.p * 100) + '"></i></div></div>').join('') +
-    '<p class="sub">Haftalık ' + num(R.wk, 1) + ' km · uzun koşu ' + num(R.lg, 1) + ' km</p>';
+    '<p class="sub">Haftalık ' + num(R.wk, 1) + ' km (son ' + COACH.WIN.readyWk / 7 + ' hafta ort.) · uzun koşu ' + num(R.lg, 1) + ' km (son ' + COACH.WIN.ready / 7 + ' haftanın en uzun 3 koşusu ort.)</p>';
   bars($('ready'));
 }
 // Ayakkabılar: Strava'daki km; 600 km'de uyarı, 800 km'de değiştir (yaygın öneri, kesin bir bilimsel sınır yok)
