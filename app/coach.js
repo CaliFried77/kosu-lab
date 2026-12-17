@@ -37,7 +37,7 @@
     const male = !S.female;
 
     // Maks. nabız: son 365 günde kaydedilen en yüksek değer (göğüs bandı verisi; filtre yok). Ayarlar'dan elle girilebilir.
-    const hrmaxAuto = runs.reduce((m, r) => r.t > now - 365 * DAY && perf[r.id] && perf[r.id].mx > m ? perf[r.id].mx : m, 0) || null;
+    const hrmaxRun = runs.reduce((m, r) => r.t > now - 365 * DAY && perf[r.id] && perf[r.id].mx > (m ? perf[m.id].mx : 0) ? r : m, null), hrmaxAuto = hrmaxRun ? perf[hrmaxRun.id].mx : null;
     const hrmax = +S.max || hrmaxAuto || 190, rest = +S.rest || +S.restAuto || 60; // restAuto: saatten (Intervals.icu) son 14 günün medyanı
 
     // Kişisel nabız ~ hız modeli (son 180 gün, yetersizse 365)
@@ -105,7 +105,7 @@
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
-    return { now, perf, runs, dec, wkN, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
+    return { now, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -448,12 +448,13 @@
     else add('Tür', 1, (KS[c.k] || KIND[c.k] + ' koşusu') + hrTxt + '.'); // akışsız raporda prog/int için KS yok
     // 2) niyet / bölge
     if (zt && ztT > 600) {
-      const easyF = ztET ? (ztE[0] + ztE[1]) / ztET : (zt[0] + zt[1]) / ztT, hardF = zt.slice(3).reduce((a, b) => a + b, 0) / ztT;
+      // niyet kontrolü hızlanmalar hariç (ztE); ekrana yazılan paylar bölge kartıyla aynı: her bölgenin yuvarlanmış yüzdesinin toplamı
+      const easyF = ztET ? (ztE[0] + ztE[1]) / ztET : (zt[0] + zt[1]) / ztT, zp = zt.map(t => Math.round(t / ztT * 100)), easyP = (zp[0] + zp[1]) / 100, hardF = zp.slice(3).reduce((a, b) => a + b, 0) / 100, srgX = ztE !== zt;
       if (['easy', 'rec', 'long'].includes(c.k) && easyF < 0.6) {
         const dv = A.reg && A.reg.b > 0 && c.hr ? (c.hr - z[1].hi) / A.reg.b : null, dp0 = dv > 0 ? 1000 / (rm.v - dv) - 1000 / rm.v : null, dp = dp0 >= 5 ? dp0 : null; // 5 sn/km altı öneri anlamsız
-        add('Bölge', 0.9, 'Kolay olması gereken bir koşuydu ama sürenin yalnız ' + pctS(easyF) + ' kadarı kolay bölgede (Z1–Z2) geçti, gerisi Z3 ve üstünde.' + (dp ? ' Kolay bölgede kalmak için tempoyu kilometrede ~' + r0(dp) + ' saniye yavaşlatman yeterdi.' : ' Nabzını biraz daha aşağıda tutmak bu koşuyu gerçekten kolay yapardı.'), 'warn');
+        add('Bölge', 0.9, 'Kolay olması gereken bir koşuydu ama sürenin yalnız ' + pctS(easyF) + ' kadarı kolay bölgede (Z1–Z2) geçti' + (srgX ? ' (kısa hızlanmalar hariç)' : '') + ', gerisi Z3 ve üstünde.' + (dp ? ' Kolay bölgede kalmak için tempoyu kilometrede ~' + r0(dp) + ' saniye yavaşlatman yeterdi.' : ' Nabzını biraz daha aşağıda tutmak bu koşuyu gerçekten kolay yapardı.'), 'warn');
       } else { const zi = zt.indexOf(Math.max(...zt)), P0 = x => '%' + r0(x * 100); const zn = z[zi].name.replace(/^(Z\S+) (.+)$/, (m, a, b) => a + ' (' + b.toLocaleLowerCase('tr') + ')');
-        add('Bölge', 0.35, zi >= 3 ? 'Sürenin ' + P0(hardF) + ' kadarı Z4 ve üstünde geçti, en çok da ' + zn + ' bölgesinde (' + P0(zt[zi] / ztT) + '); kolay bölgede ' + P0(easyF) + '.' : zi <= 1 ? 'Sürenin ' + P0(easyF) + ' kadarı kolay bölgede (Z1–Z2) geçti' + (hardF >= 0.05 ? '; Z4 ve üstünde ' + P0(hardF) + '.' : '.') : 'Sürenin çoğu ' + zn + ' bölgesinde geçti (' + P0(zt[zi] / ztT) + '); kolay bölgede ' + P0(easyF) + ', Z4 ve üstünde ' + P0(hardF) + '.'); }
+        add('Bölge', 0.35, zi >= 3 ? 'Sürenin ' + P0(hardF) + ' kadarı Z4 ve üstünde geçti, en çok da ' + zn + ' bölgesinde (' + P0(zp[zi] / 100) + '); kolay bölgede ' + P0(easyP) + '.' : zi <= 1 ? 'Sürenin ' + P0(easyP) + ' kadarı kolay bölgede (Z1–Z2) geçti' + (hardF >= 0.05 ? '; Z4 ve üstünde ' + P0(hardF) + '.' : '.') : 'Sürenin çoğu ' + zn + ' bölgesinde geçti (' + P0(zp[zi] / 100) + '); kolay bölgede ' + P0(easyP) + ', Z4 ve üstünde ' + P0(hardF) + '.'); }
     }
     // 3) model beklentisi
     if (c.measured && A.reg) {
@@ -506,9 +507,9 @@
       const m = full.reduce((a, x) => a + x.pace, 0) / full.length, sd = Math.sqrt(full.reduce((a, x) => a + (x.pace - m) ** 2, 0) / full.length);
       if (d <= -0.02 * p1) add('Tempo', 0.55, 'İkinci yarıyı kilometrede ' + r0(-d) + ' saniye daha hızlı koştun; enerjini iyi dağıttın.', 'good');
       else if (d >= 0.03 * p1) add('Tempo', 0.6, 'İkinci yarıda kilometrede ' + r0(d) + ' saniye yavaşladın (' + fp(p1) + ' iken ' + fp(p2) + '). Başlangıcı biraz daha sakin almak koşunun tamamını hızlandırır.', 'warn');
-      else add('Tempo', 0.3, 'Tempoyu dengeli tuttun; kilometrelerin ortalamadan en fazla ' + r0(Math.max(...full.map(x => Math.abs(x.pace - m)))) + ' saniye saptı.');
+      else { const pf = full.map(x => x.pace); add('Tempo', 0.3, 'Tempoyu dengeli tuttun: tam kilometrelerin ' + fp(Math.min(...pf)) + '–' + fp(Math.max(...pf)) + ' arasında kaldı (koşunun ortalaması ' + fp(r.time / r.dist * 1000) + ').'); }
     }
-    if (full.length >= 3) { const f = full.reduce((a, x) => x.pace < a.pace ? x : a), sl = full.reduce((a, x) => x.pace > a.pace ? x : a); add('Km', 0.3, 'En hızlı kilometren ' + f.km + '. km (' + fp(f.pace) + '), en yavaşı ' + sl.km + '. km (' + fp(sl.pace) + ').'); }
+    if (full.length >= 3) { const f = full.reduce((a, x) => x.pace < a.pace ? x : a), sl = full.reduce((a, x) => x.pace > a.pace ? x : a); const pt = sp.find(x => x.len < 900 && x.len >= 100 && x.pace < f.pace); add('Km', 0.3, 'En hızlı kilometren ' + f.km + '. km (' + fp(f.pace) + '), en yavaşı ' + sl.km + '. km (' + fp(sl.pace) + ').' + (pt ? ' Sondaki ' + r0(pt.len) + ' m\'lik parça ' + fp(pt.pace) + ' ile daha hızlıydı ama tam kilometre olmadığı için sayılmadı.' : '')); }
     // 6) adım
     const cs = sp.filter(x => x.cad);
     if (cs.length >= 4) { const n = Math.max(1, Math.floor(cs.length / 3)), c1 = cs.slice(0, n).reduce((a, x) => a + x.cad, 0) / n, c2 = cs.slice(-n).reduce((a, x) => a + x.cad, 0) / n;

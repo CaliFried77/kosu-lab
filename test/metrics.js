@@ -66,5 +66,17 @@ for (const wx of [true, false]) {
 { const D = hist(false), r = D.runs.find(x => x.t > NOW - 33 * DAY); D.perf[r.id].be = { Fastest5k: 1400 }; D.runs.filter(x => x.t < NOW - 200 * DAY).slice(0, 3).forEach(x => { D.perf[x.id].be = { Fastest5k: 1450 }; });
   const I = JSON.stringify(C.insights(C.analyze(D, S, NOW), null)), m = I.match(/5K rekorun son 60 gün[^"]*/);
   chk('2.10 60 günlük rekor gözlemi ölçüsünü söyler', m && /yarış eforların/.test(m[0]) && !/Formun/.test(m[0]), m ? m[0] : I.slice(0, 160)); }
+// 2.12 koşu raporu: bölge payı bölge kartıyla aynı yuvarlama, tempo ortalaması koşunun ortalaması, kısa son parça açıklanır, maks. nabız kaynağı
+{ const D = hist(false), s = run(42, { min: 47 }), x = { id: 'x', t: NOW - 36e5, dist: s.dist[s.dist.length - 1], time: s.time[s.time.length - 1], name: 'Run', sport: 'Run' }; x.v = x.dist / x.time;
+  const n = s.v.length; for (let i = Math.floor(n * 0.97); i < n; i++) s.v[i] *= 1.4; let d = 0; s.dist = s.v.map((v, i) => (d += v * (i ? s.time[i] - s.time[i - 1] : 0))); x.dist = d; x.v = d / x.time;
+  D.runs.push(x); D.perf.x = { hr: s.hr.reduce((a, b) => a + b) / n, mx: Math.max(...s.hr), be: {} };
+  const A = C.analyze(D, S, NOW), rep = C.runReport(x, { time: s.time, velocity_smooth: s.v, heart_rate: s.hr, distance: s.dist, altitude: s.alt }, A), T = rep.items.map(i => i.text || i.t || JSON.stringify(i)).join(' | ');
+  const zp = rep.zt.map(t => Math.round(t / rep.zt.reduce((a, b) => a + b) * 100)), bz = T.match(/Sürenin %(\d+) kadarı kolay bölgede|kolay bölgede %(\d+)/);
+  chk('2.12 bölge payı = bölge kartı (Z1+Z2 yuvarlanmış)', bz && +(bz[1] || bz[2]) === zp[0] + zp[1], (bz && bz[0]) + ' kart ' + zp);
+  const tp = T.match(/tam kilometrelerin (\d+:\d\d)–(\d+:\d\d) arasında kaldı \(koşunun ortalaması (\d+:\d\d)\)/);
+  chk('2.12 tempo cümlesi aralık + koşu ortalaması', tp && tp[3] === C.fmtPace(x.time / x.dist * 1000) && tp[1] <= tp[2], tp ? tp[0] : T.slice(0, 300));
+  const km = T.match(/Sondaki \d+ m'lik parça [^|]*sayılmadı/); chk('2.12 hızlı son parça açıklanır', !!km, T.match(/En hızlı[^|]*/));
+  console.log([bz && bz[0], tp && tp[0], km && km[0]].join(' / '));
+  chk('2.12 maks. nabız tarihi', A.hrmaxAt != null && D.perf[A.runs.find(r => r.t === A.hrmaxAt).id].mx === A.hrmaxAuto); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');

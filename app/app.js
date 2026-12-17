@@ -203,6 +203,9 @@ function recompute() {
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
   A = COACH.analyze(D, S); REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); BT = COACH.backtest(D, S, A);
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
+  // maks. nabzın kaynağı Ayarlar'da: hesaplarda hangi değer, nereden
+  $('sMax').placeholder = A.hrmaxAuto ? 'otomatik ' + A.hrmaxAuto : '';
+  $('sMaxSrc').textContent = +S.max ? 'Hesaplarda senin yazdığın ' + S.max + ' kullanılıyor' + (A.hrmaxAuto ? '; otomatik değer ' + A.hrmaxAuto + '.' : '.') : A.hrmaxAuto ? 'Hesaplarda ' + A.hrmaxAuto + ': son 1 yılın en yüksek kaydı (' + new Date(A.hrmaxAt).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ' koşusu, Strava).' : 'Nabız kaydı yok; hesaplarda 190 kullanılıyor.';
   medalSync();
   for (const k in shown) shown[k] = false;
   render();
@@ -1024,8 +1027,11 @@ function habitHours() {
   return set;
 }
 // Her dilim için iki yön de hesaplanır, iyisi seçilir
-function slotEval(pts, base) {
-  const fw = RM.segments(pts), bw = RM.segments(pts.slice().reverse());
+// dist: koşunun kayıtlı mesafesi. Sadeleştirilmiş GPS çizgisi gerçek yoldan kısa (köşeler kesilir); parçalar bu mesafeye ölçeklenir ki
+// tahmini süre, rota seçicideki ve koşu kaydındaki km ile aynı mesafeden hesaplansın.
+function slotEval(pts, base, dist) {
+  const fit = sg => { const L = sg.reduce((a, x) => a + x.len, 0), k = dist > 0 && L > 0 ? dist / L : 1; return sg.map(x => ({...x, len: x.len * k})); };
+  const fw = fit(RM.segments(pts)), bw = fit(RM.segments(pts.slice().reverse()));
   return WX.slots.map(s => { const p = {...base, windFrom: s.dir, u10: s.kmh / 3.6, T: s.temp}, a = RM.windRoute(fw, p), b = RM.windRoute(bw, p); return {a, b, best: b.delta < a.delta - 3 ? 'rev' : 'fwd', d: Math.min(a.delta, b.delta)}; });
 }
 function chooseSlot(ev) {
@@ -1039,7 +1045,7 @@ function bestSlot() {
   // antrenör kartı için: varsayılan rotada en uygun dilim
   if (!A || !WX.slots.length) return null; setType();
   const rt = ROUTES.find(r => r.key === pickRoute()); if (!rt) return null;
-  const pts = decoded(rt.id), ev = slotEval(pts, {pace: typePace(wType), mass: kgOf(), z0: 0.1}), c = chooseSlot(ev);
+  const pts = decoded(rt.id), ev = slotEval(pts, {pace: typePace(wType), mass: kgOf(), z0: 0.1}, rt.dist), c = chooseSlot(ev);
   return c.pick < 0 || !c.hab ? null : {s: WX.slots[c.pick], d: ev[c.pick].d, rev: ev[c.pick].best === 'rev'}; // alışık saatlerinde uygun dilim yoksa öneri yok
 }
 // kilo: elle girilen, yoksa tartının (Huawei → Intervals.icu) son ölçümü, yoksa Strava profili
@@ -1060,7 +1066,7 @@ function renderRoute() {
   const pace = typePace(wType), base = {pace, mass: kgOf(), z0: 0.1}, pts0 = decoded(rt.id);
   $('wPace').textContent = (W_TYPES.find(t => t[0] === wType) || [, ''])[1] + ' koşu temposu ' + F(pace) + '/km (kişisel modelinden)';
   if (!WX.slots.length) { $('wBest').innerHTML = '<div class="k">En iyi zaman</div><p>' + esc($('fMsg').textContent || 'Hava tahmini bekleniyor…') + '</p>'; RW = {pts: pts0, res: null}; renderMap(); $('rOut').innerHTML = ''; $('rKm').innerHTML = ''; $('fSlots').innerHTML = ''; return; }
-  const ev = slotEval(pts0, base), ch = chooseSlot(ev), i = WX.sel ?? ch.pick, s = WX.slots[i], e = ev[i];
+  const ev = slotEval(pts0, base, rt.dist), ch = chooseSlot(ev), i = WX.sel ?? ch.pick, s = WX.slots[i], e = ev[i];
   const dir = wDir || e.best, res = dir === 'rev' ? e.b : e.a, pts = dir === 'rev' ? pts0.slice().reverse() : pts0;
   for (const b of $('wDir').querySelectorAll('button')) { b.setAttribute('aria-pressed', b.dataset.k === dir); b.querySelector('small').textContent = sgn((b.dataset.k === 'rev' ? e.b : e.a).delta); }
   RW = {pts, res, par: {...base, windFrom: s.dir, u10: s.kmh / 3.6, T: s.temp}};
