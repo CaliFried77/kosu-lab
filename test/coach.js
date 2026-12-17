@@ -73,5 +73,23 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   for (let s = 0; s < 14 && !hit; s++) for (let gap = 2; gap < 7 && !hit; gap++) { const days = regular.map(d => d - 40 + s).filter(d => d >= gap); const A = C.analyze(hist(days), { rest: 50, max: 192, lthr: 182 }, NOW), c = C.coach(A); if (c.kind === 'long') hit = { c, P: C.weekPlan(A) }; }
   chk('1.12 uzun koşu senaryosu bulundu', !!hit);
   if (hit) { const L = hit.P.ses.find(x => x.k === 'long'); chk('1.12 bugün uzun km = haftalık plan uzun km', L && new RegExp('^' + L.km + ' km uzun').test(hit.c.text), hit.c.text + ' | plan ' + (L && L.km)); } }
+// 5.3 14 günlük simülasyon: not her gün uygulamadaki gibi kurulur (konuşulan konular hafızaya), koşular 2–3 günde bir; ikinci gün 5K rekoru
+{ const mem = {}, days = [], D = hist(regular.map(d => d - 39)); let id = 900;
+  for (let day = 0; day < 14; day++) {
+    const at = NOW + day * DAY;
+    if (day % 3 === 1 || day % 5 === 0) { const t = new Date(at).setHours(7, 0, 0, 0), v = day === 1 ? 3.6 : 2.6, r = { id: 'n' + (++id), t, dist: day === 1 ? 5200 : 7000, time: day === 1 ? 5200 / 3.6 : 7000 / 2.6, v, name: 'Run', sport: 'Run' };
+      D.runs.push(r); D.perf[r.id] = { hr: day === 1 ? 182 : 150, mx: 190, be: day === 1 ? { Fastest5k: 5000 / 3.6 } : {} }; }
+    const A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, at), n = C.note(A, A, { mem });
+    const d0 = C.dayStart(at); if (mem.day !== d0) { mem.said = [...(mem.said || []).filter(x => at - x.t < 7 * DAY), ...n.said.map(k => ({ k, t: at }))]; mem.day = d0; }
+    days.push({ main: n.main && n.main.k, txt: n.paras.join(' ') }); }
+  const mains = days.map(d => d.main), distinct = new Set(days.map(d => d.txt)).size, rek = mains.filter(k => k === 'Rekor').length;
+  console.log('14 gün ana konu:', mains.join(', '), '| farklı not:', distinct);
+  chk('5.3 art arda iki gün aynı not yok', days.every((d, i) => !i || d.txt !== days[i - 1].txt), mains.join());
+  chk('5.3 en az 4 farklı ana konu', new Set(mains).size >= 4, mains.join());
+  const run = Math.max(...mains.map((k, i) => { let n = 0; while (mains[i + n] === 'Rekor') n++; return n; }));
+  chk('5.3 rekor art arda en çok 3 gün, toplam en çok 5 gün başta', run <= 3 && rek <= 5, run + '/' + rek); }
+{
+  const src = require('fs').readFileSync(require('path').join(SRC, 'coach.js'), 'utf8');
+  chk('5.3 Yoğunluk (iyi) filtreyi geçer (0,3 ≥ 0,28)', /T\('Yoğunluk', 0\.3, 'good'/.test(src) && /filter\(t => t\.s >= 0\.28\)/.test(src)); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('coach tamam');

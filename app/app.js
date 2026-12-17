@@ -196,7 +196,7 @@ async function sync(force) {
   busy = false;
 }
 setInterval(() => { if (!document.hidden) { sync(); wxFresh(); } }, 15 * 60e3);
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (NOTE && NOTE.slot !== noteSlot() && A) { NOTE = null; shown.antrenor = false; render(); } if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
 $('refresh').addEventListener('click', () => { if (!src) return boot(); sync(true); loadWx(); ensureBase(); });
 
 // 5.6 Ayarlar'daki otomatik değerler tek biçimde: kutu boşsa içinde soluk 'otomatik X', altında hesaplarda hangisinin, nereden kullanıldığı
@@ -288,14 +288,16 @@ function radar() {
 
 /* ---------- karakter figürü ---------- */
 // Antrenör notu günde bir kez kurulur; verilen tavsiye ve konuşulan konular hafızaya yazılır (ertesi gün uyum ve tekrar kontrolü)
+// 5.3 not günün üç diliminde (04–12, 12–18, 18–04) ve yeni veri gelince (recompute) yeniden kurulur
+const noteSlot = () => { const h4 = (new Date().getHours() + 20) % 24; return h4 < 8 ? 0 : h4 < 14 ? 1 : 2; }; // 04:00'ten beri geçen saat
 function coachNote() {
-  if (NOTE) return NOTE;
+  if (NOTE && NOTE.slot === noteSlot()) return NOTE;
   const mem = LS.get('kl.cm', {}), d0 = COACH.dayStart(Date.now()), w = COACH.coach(A), z = RM.hrZones(A.lthr);
-  const n = COACH.note(A, A30, {mem, prof: PROF, prev: PROF30, goal: S.goalD && S.goalT ? {d: +S.goalD, t: new Date(S.goalT + 'T09:00').getTime()} : null});
+  const n = COACH.note(A, A30, {mem, slot: noteSlot(), prof: PROF, prev: PROF30, goal: S.goalD && S.goalT ? {d: +S.goalD, t: new Date(S.goalT + 'T09:00').getTime()} : null});
   mem.adv = (mem.adv || []).filter(a => d0 - a.d < 14 * DAY && a.d !== d0); if (w.kind !== 'done') mem.adv.push({d: d0, kind: w.kind, type: w.type, e2: z[1].hi});
   if (mem.day !== d0) { mem.said = [...(mem.said || []).filter(x => Date.now() - x.t < 7 * DAY), ...n.said.map(k => ({k, t: Date.now()}))]; mem.day = d0; }
   if (n.judged && !(mem.judged || []).some(j => j.id === n.judged)) mem.judged = [...(mem.judged || []).slice(-20), {id: n.judged, d: d0}];
-  LS.set('kl.cm', mem); return (NOTE = n);
+  LS.set('kl.cm', mem); n.slot = noteSlot(); return (NOTE = n);
 }
 const sgnN = x => { const q = Math.round(x); return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q)); }; // yuvarlanınca 0 olan değer işaretsiz
 function renderChar() {
