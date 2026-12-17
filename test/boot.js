@@ -45,6 +45,10 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
   { const { p, errs } = await open(bundle(false), true), r = await p.evaluate(() => window.__ready);
     console.log({ saglam: r, hatalar: errs });
     chk('sağlam pakette notifyAppReady bir kez', r === 1, r); chk('sağlam pakette sayfa hatası yok', !errs.length, errs.join(' | '));
+    // 2.7 ara verme takvimi: en uzun ara, kartın "N gün ara"sıyla aynı tanım (iki koşu günü arasındaki fark); koşular 3 günde bir
+    await p.evaluate(() => { location.hash = '#antrenor'; }); await p.waitForTimeout(800);
+    const cal = await p.evaluate(() => (document.querySelector('#detr .calk') || {}).textContent || '');
+    chk('2.7 takvimde en uzun ara gün farkı olarak (3 günde bir koşu → 3)', /12 haftada en uzun ara 3 gün/.test(cal), cal);
     // 0.3 analiz girişi: app.js'in kurduğu D, coach.analyze'ın okuduğu tüm alanları taşımalı
     const D = await p.evaluate(() => window.__D.map(d => Object.keys(d)));
     chk('analyze çağrıldı', D.length > 0);

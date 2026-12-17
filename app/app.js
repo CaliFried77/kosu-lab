@@ -560,15 +560,17 @@ function renderDetr() {
   // son 12 hafta takvimi (pazartesi başlar), km'ye göre koyulaşır
   const w0 = new Date(d0); w0.setDate(w0.getDate() - (w0.getDay() + 6) % 7 - 11 * 7);
   const km = new Map(); for (const r of A.runs) { const k = COACH.dayStart(r.t); km.set(k, (km.get(k) || 0) + r.dist / 1000); }
-  let cal = '', gMax = 0, run = 0;
+  // en uzun ara: iki koşu günü arasındaki gün farkı (ara verme kartının "N gün ara"sıyla aynı tanım), son 12 haftada; süren ara da sayılır
+  const rd = [...km.keys()].sort((a, b) => a - b); let gMax = g;
+  for (let i = 1; i < rd.length; i++) if (rd[i] >= +w0) gMax = Math.max(gMax, Math.round((rd[i] - rd[i - 1]) / DAY));
+  let cal = '';
   for (let i = 0; i < 84; i++) { const t = new Date(w0); t.setDate(t.getDate() + i); const k = t.getTime(), v = km.get(k) || 0, fut = k > +d0;
-    if (!fut) { run = v ? 0 : run + 1; gMax = Math.max(gMax, run); }
     cal += '<i class="' + (fut ? 'fut' : v >= 10 ? 'k3' : v >= 6 ? 'k2' : v ? 'k1' : '') + (k === +d0 ? ' now' : '') + '" title="' + esc(dshort(k) + (v ? ', ' + num(v, 1) + ' km' : '')) + '"></i>'; }
   const bar = (n, v, mx, t) => '<div class="dbar"><span>' + n + '</span><b>' + t + '</b><div class="zb"><i style="left:0;width:0;background:var(--heat)" data-w="' + Math.min(100, Math.abs(v) / mx * 100).toFixed(1) + '"></i></div></div>';
   const pv = L.pv(g), hr = L.hr(g), vo = L.vo2(g), en = L.enz(g);
   // nabız satırı: verin yeterliyse senin etkin (model beklentisinin kullandığı değer), değilse literatür
   const G = COACH.gapEff(A, Date.now()), me = D && g <= D.maxGap ? G.off : null;
-  let h = '<div class="cal">' + cal + '</div><div class="calk"><span>12 hafta önce</span><span>en uzun ara ' + gMax + ' gün</span><span>bugün</span></div>' +
+  let h = '<div class="cal">' + cal + '</div><div class="calk"><span>12 hafta önce</span><span>12 haftada en uzun ara ' + gMax + ' gün</span><span>bugün</span></div>' +
     '<div class="dnow"><div><div class="n">' + g + '</div><span>gün ara</span></div><div><b>' + esc(stg[1]) + '</b><p>' + esc(stg[2]) + '</p></div></div>' +
     bar('Plazma hacmi', pv, 0.12, '−%' + num(-pv * 100, 1)) + (me != null ? bar('Aynı tempoda nabız, sende', me / hrE, 0.11, Math.abs(me) < 0.5 ? 'değişmiyor' : (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım') : bar('Aynı tempoda nabız', hr, 0.11, '+' + Math.round(hr * hrE) + ' atım')) + bar('VO2max', vo, 0.16, '−%' + num(-vo * 100, 1)) + bar('Kas enzimleri', en, 1, '−%' + Math.round(-en * 100));
   // kişisel karşılaştırma: ara gruplarına göre aradan sonraki koşuda nabız farkı, sen ve literatür yan yana
@@ -582,7 +584,7 @@ function renderDetr() {
     h += '<div class="cmpk"><span><i class="me"></i>Sen</span><span><i class="lit"></i>Literatür</span></div>' + rows.map(r => '<div class="cmp' + (r.now ? ' now' : '') + '"><div class="cl"><b>' + r.lab + '</b><span>' + (r.now ? 'şu an' : r.n + ' koşu') + '</span></div><div class="cb"><em style="left:' + z0 + '%"></em>' + hb(r.me, 'me') + hb(r.lit, 'lit') + '</div><div class="cv"><b>' + sg(r.me) + '</b><span>' + sg(r.lit) + '</span></div></div>').join('');
     const g14 = Math.max(14, D.gMed + 7), p14 = D.pers(g14), l14 = D.lit(g14), ratio = l14 > 0 ? p14 / l14 : null;
     h += '<p class="verdict">' + (!D.sig ? 'Senin verinde ara etkisi henüz belirgin değil. Kişisel model, koşu raporundaki beklenen nabza bu yüzden literatürün öngördüğünü değil, verinin desteklediği kadarını ekliyor' + (me == null || Math.abs(me) < 0.5 ? '; şu an bu neredeyse sıfır.' : ': şu an ' + (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım.') : (ratio != null && ratio < 0.6 ? 'Aradan literatürün beklediğinden az etkileniyorsun (' + (ratio < 0.4 ? 'üçte biri kadar' : 'yarısı kadar') + ').' : ratio != null && ratio > 1.4 ? 'Aradan beklenenden fazla etkileniyorsun: kısa ama sık koşular sende çok değerli.' : 'Senin verin literatürle uyumlu.') + ' Koşu raporundaki beklenen nabız bu kişisel etkiyi kullanıyor.') + '</p>' +
-      more('Nasıl hesaplandı?', '<p>' + D.pts.length + ' koşunun her birinde nabzı, aynı hız' + (D.fitT ? ' ve sıcaklıkta' : 'ta') + ' beklenen değerle ve aradan önceki son koşularınla kıyasladım. Genelde ' + D.gMed + ' günde bir koşuyorsun; ara ikiye katlandıkça nabzın <b>' + sg(D.perDbl) + ' atım</b> değişiyor (belirsizlik ±' + num(D.se * Math.LN2, 1) + '). ' + g14 + ' günlük arada senin eğrin ' + sg(p14) + ', literatür ' + sg(l14) + ' atım öngörüyor. Eğri ne kadar belirsizse beklenen nabza o kadar az yansır: şu an etkinin %' + Math.round(G.k * 100) + ' kadarı kullanılıyor.</p><p class="mute">Literatür değerleri senin tipik aranla (' + D.gMed + ' gün) kıyaslanarak verildi; düşük hacimli koşucularda plazma kazanımı da kaybı da küçüktür. En uzun ölçülmüş aran ' + D.maxGap + ' gün, ötesi tahmin.</p>');
+      more('Nasıl hesaplandı?', '<p>' + D.pts.length + ' koşunun her birinde nabzı, aynı hız' + (D.fitT ? ' ve sıcaklıkta' : 'ta') + ' beklenen değerle ve aradan önceki son koşularınla kıyasladım. Bütün geçmişinde iki koşun arası genelde ' + D.gMed + ' gün (ortanca); ara ikiye katlandıkça nabzın <b>' + sg(D.perDbl) + ' atım</b> değişiyor (belirsizlik ±' + num(D.se * Math.LN2, 1) + '). ' + g14 + ' günlük arada senin eğrin ' + sg(p14) + ', literatür ' + sg(l14) + ' atım öngörüyor. Eğri ne kadar belirsizse beklenen nabza o kadar az yansır: şu an etkinin %' + Math.round(G.k * 100) + ' kadarı kullanılıyor.</p><p class="mute">Literatür değerleri senin tipik aranla (' + D.gMed + ' gün) kıyaslanarak verildi; düşük hacimli koşucularda plazma kazanımı da kaybı da küçüktür. En uzun ölçülmüş aran ' + D.maxGap + ' gün, ötesi tahmin.</p>');
   }
   // antrenör notu: kısa hâli görünür, ayrıntısı açılır bölümde
   h += '<div class="note"><b>Antrenör:</b> Koşmadığın her gün etki büyür. ' + (g >= 7 ? g + ' gündür ara veriyorsun: ilk koşuyu kolay tut, tempoya değil nabza göre koş.' : g >= 3 ? 'Bugün ya da yarın koşarsan kayıp önemsiz kalır.' : 'Şu an uyumların tam.') + '</div>' +
