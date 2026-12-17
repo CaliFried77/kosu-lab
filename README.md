@@ -14,20 +14,20 @@ K.A.U bütün koşularını okur ve sana özel bir model kurar. Genel formüller
 - **Hava durumu:** Rüzgârın rotana etkisi ve koşu için en uygun saat.
 - **Analiz:** Modelin ne kadar doğru olduğu kendi verinle sınanır: nabız tahmini hatası, eşik nabzının üç yöntemle karşılaştırması, yarış tahminlerinin geri testi.
 - **Bildirim:** Seçtiğin saatte günün antrenmanı.
-- **Ana ekran madalyası:** Uygulama simgesiyle aynı finiş madalyası, ortasında güncel genel puanın; puan değişince kendiliğinden güncellenir (Analiz > Ayarlar > "Ana ekrana ekle").
+- **Ana ekran madalyası:** Uygulama simgesiyle aynı finiş madalyası, ortasında güncel genel puanın; puan değişince kendiliğinden güncellenir (Ayarlar (sağ üstteki dişli) > "Ana ekrana ekle").
 - **Toparlanma (isteğe bağlı):** Saatinin gece ölçtüğü uyku, dinlenik nabız ve (varsa) HRV Intervals.icu'dan okunur; koşular yine Strava'dan gelir. Sabah nabzının 7 günlük eğilimi, uyku borcu, kendi verinden toparlanma süren (sert koşudan sonra sabah nabzın kaç gün yüksek kalıyor) ve uykunun/sabah nabzının koşu nabzına etkisi güven aralığıyla hesaplanır. Toparlanma eksikse günün sert antrenmanı kolaya çevrilir.
 
 Her sayının yanındaki (?) işareti, o sayının nasıl hesaplandığını ve kaynağını açar.
 
 ## Kurulum
 
-1. [**kosu-lab.apk** dosyasını indir](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk) (sürüm 1.8) ve telefonda aç. Android "bilinmeyen kaynaklardan yükleme" izni isteyebilir.
+1. [**kosu-lab.apk** dosyasını indir](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk) (sürüm 1.10) ve telefonda aç. Android "bilinmeyen kaynaklardan yükleme" izni isteyebilir.
 2. Strava'ya bağlanmak için kendi (ücretsiz) Strava API uygulamanı oluştur. Bir kez yapılır:
    - [strava.com/settings/api](https://www.strava.com/settings/api) sayfasında bir uygulama oluştur. Ad ve web sitesi alanlarına istediğini yazabilirsin.
    - **Authorization Callback Domain** alanına `localhost` yaz.
    - Sayfadaki **Client ID** ve **Client Secret** değerlerini uygulamanın ilk açılış ekranına gir.
 
-3. (İsteğe bağlı) Uyku ve dinlenik nabız için ücretsiz bir [Intervals.icu](https://intervals.icu) hesabı aç ve Huawei Health'e bağla ([rehber](https://www.intervals.icu/integrations/huawei/)). Sonra intervals.icu → Settings → Developer Settings'teki sporcu kimliğini ve API key'i uygulamada Analiz > Ayarlar > "Huawei verisi" bölümüne gir. Garmin, Polar, Oura gibi Intervals.icu'ya bağlanan başka saatler de aynı yoldan çalışır.
+3. (İsteğe bağlı) Uyku ve dinlenik nabız için ücretsiz bir [Intervals.icu](https://intervals.icu) hesabı aç ve Huawei Health'e bağla ([rehber](https://www.intervals.icu/integrations/huawei/)). Sonra intervals.icu → Settings → Developer Settings'teki sporcu kimliğini ve API key'i uygulamada Ayarlar (sağ üstteki dişli) > "Huawei verisi" bölümüne gir. Garmin, Polar, Oura gibi Intervals.icu'ya bağlanan başka saatler de aynı yoldan çalışır.
 
 Her kullanıcı kendi Strava uygulamasını kullandığı için verin yalnız senin telefonunla Strava arasında kalır. Uygulamanın sunucusu yoktur.
 
