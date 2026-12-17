@@ -19,8 +19,8 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app');
       const bib = document.querySelector('.bib'), bs = bib && getComputedStyle(bib);
       return { T, txt: Object.fromEntries(['ink', 'ink-2', 'brand', 'good', 'caution', 'bad', 'data', 'hr'].map(n => [n, cr(T[n], card)])),
         // renk sözlüğü: anlam renkleri birbirinden ayrı (ΔE76 Lab uzaklığı); eskiden deniz/veri ve marka/kötü neredeyse aynıydı
-        lab: Object.fromEntries(['ink', 'ink-2', 'data', 'hr', 'good', 'caution', 'bad'].map(n => { const [r, g, b] = rgb(T[n]).map(u => u / 255).map(u => u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4); const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; const X = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883); return [n, [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]]; })),
-        zone: Object.fromEntries(['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c'].map((n, i) => [n, cr(T[n], i >= 3 ? light : dark)])),
+        lab: Object.fromEntries(['brand', 'ink-2', 'data', 'hr', 'good', 'caution'].map(n => { const [r, g, b] = rgb(T[n]).map(u => u / 255).map(u => u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4); const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; const X = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883); return [n, [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]]; })),
+        zone: Object.fromEntries(['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c'].map((n, i) => [n, cr(T[n], i >= 5 ? light : dark)])),
         bib: bs ? cr(bs.color, bs.backgroundColor) : null, ghost: btn('ghost'), danger: btn('danger'), prim: btn('') };
     }, th);
     const miss = Object.entries(R.T).filter(([, c]) => !c).map(([n]) => n);
@@ -51,15 +51,15 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app');
   { const src = require('fs').readFileSync(SRC + '/app.js', 'utf8');
     chk('grafik varsayılanı veri rengi', /const cols = o\.cols \|\| \['var\(--data\)'/.test(src) && /o\.barCol\(p\) : 'var\(--data\)'/.test(src));
     chk('koşu grafiğinde nabız çizgisi nabız renginde', /YH, 'var\(--hr\)'/.test(src)); }
-  // renk sözlüğü: kodda yalnız anlamlı adlar (eski takma adlar ve marka kırmızısı bilgi taşımaz), lejanta dokununca sözlük açılır
+  // renk sözlüğü: kodda yalnız anlamlı adlar (eski takma adlar yok), Ayarlar düğmesi sözlüğü açar
   { const fs = require('fs'), js = fs.readFileSync(SRC + '/app.js', 'utf8'), css = fs.readFileSync(SRC + '/index.html', 'utf8').replace(/--[\w-]+:var\(--[\w-]+\)/g, '');
-    const old = [...(js + css).matchAll(/var\(--(amber|sea|heat|acc|acc2|blue|up|down|brand|brand-fill|data-2)\)/g)].map(m => m[1]);
+    const old = [...(js + css).matchAll(/var\(--(amber|sea|heat|acc|acc2|blue|up|down|data-2)\)/g)].map(m => m[1]);
     chk('renk sözlüğü: eski renk adları kullanılmıyor', !old.length, [...new Set(old)].join());
     const hex = (css.match(/<style>[\s\S]*?<\/style>/) || [''])[0].replace(/(body|:root)[^{]*\{[^}]*\}/g, '').replace(/@media \(prefers-color-scheme:dark\)\{body:not\(\.t-light\)\{[^}]*\}\}/, '').match(/#[0-9A-Fa-f]{6}\b/g) || [];
     chk('renk sözlüğü: CSS kurallarında sabit renk yok (hepsi token)', !hex.length, hex.join());
     const q = await br.newPage(); await q.route(/^https?:/, r => r.abort()); await q.goto('file://' + SRC + '/index.html'); await q.waitForTimeout(500);
-    const t = await q.evaluate(() => { const l = document.querySelector('.legend'); if (!l) return 'lejant yok'; l.click(); const s = document.querySelector('.sheet'); return s ? s.querySelector('h3').textContent + '|' + s.querySelectorAll('.rkr').length : 'açılmadı'; });
-    chk('lejanta dokununca Renk sözlüğü açılır', /^Renk sözlüğü\|\d+/.test(t) && +t.split('|')[1] >= 8, t); await q.close(); }
+    const t = await q.evaluate(() => { const l = document.querySelector('[data-renk]'); if (!l) return 'düğme yok'; l.click(); const s = document.querySelector('.sheet'); return s ? s.querySelector('h3').textContent + '|' + s.querySelectorAll('.rkr').length : 'açılmadı'; });
+    chk('Ayarlar düğmesi Renk sözlüğünü açar', /^Renk sözlüğü\|\d+/.test(t) && +t.split('|')[1] >= 8, t); await q.close(); }
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('design tamam');

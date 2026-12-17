@@ -3,8 +3,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAY = 864e5, F = COACH.fmtPace;
 // nabız bölgesi rampası: deniz (kolay) → kehribar (tempo) → kor (sert); iki temada da okunur
-const ZCOL = ['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c'].map(z => 'var(--' + z + ')'); // 10.1 bölge renkleri CSS tokenlarında: tek renk (mor) açıktan koyuya
-const ZLT = 3; // Z4 ve üstü koyu zemin: yazı açık (--on-deep)
+const ZCOL = ['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c'].map(z => 'var(--' + z + ')'); // 10.1 bölge renkleri CSS tokenlarında: soğuktan sıcağa (Kerem: mor tonları okunmuyordu)
+const ZLT = 5; // Z5b ve üstü koyu zemin: yazı açık (--on-deep)
 const LS = {get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }};
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 const fmtT = s => { if (s == null || !isFinite(s)) return '–'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }; // isFinite(null) doğru döner: tahmin yokken "0:00" yazıyordu
@@ -170,21 +170,20 @@ function glVal(k) {
 }
 // Renk sözlüğü (Kerem 18 Ara: her rengin tek anlamı olsun, kullanıcı anlamına ulaşabilsin). Yeni renk eklemeden önce buraya bak: anlamı olmayan renk yok.
 const RENK = [
-  ['ink', 'Mürekkep', 'Yazı ve çerçeve. Seçili olan, bugün ve şimdi de mürekkeple, kalın kenarla gösterilir.'],
-  ['ink-2', 'Gri', 'İkincil bilgi: açıklama, eksen, karşılaştırma. Kesik gri çizgi hedef ya da beklentidir (model, literatür).'],
-  ['data', 'Deniz mavisi', 'Senin ölçümün: tempo, mesafe, yük, VO2max gibi grafik serileri ve radar.'],
-  ['hr', 'Mor', 'Nabız. Bölgeler ve koşu türleri morun tonlarıdır: koyulaştıkça yoğunluk artar.', ['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c']],
+  ['brand', 'Kırmızı', 'Buraya bak: bugün, şu an, seçili olan, bağlantı ve antrenörün sözü. Yazı ya da ok kırmızıysa: dikkat, düşüş, risk.'],
+  ['data', 'Deniz mavisi', 'Senin ölçümün: tempo, mesafe, yük, VO2max serileri ve radar.'],
+  ['hr', 'Turuncu', 'Nabız çizgisi. Nabız bölgeleri soğuktan sıcağa: mavi kolay, sarı orta, turuncu ve kırmızı sert.', ['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c']],
   ['good', 'Yeşil', 'İyi: hedefte, yükselen değer, sana yardım eden (arka rüzgâr).'],
   ['caution', 'Hardal', 'Sınırda: izlemek gerekiyor, biraz fazla ya da biraz az.'],
-  ['bad', 'Kırmızı', 'Dikkat: düşen değer, risk, hata, sana karşı olan (karşı rüzgâr).'],
+  ['ink-2', 'Gri', 'İkincil bilgi: açıklama, eksen, karşılaştırma. Kesik gri çizgi hedef ya da beklentidir (model, literatür).'],
   ['paper-2', 'Koyu kâğıt', 'Zemin. Koyu kâğıt boş ya da kayıt yok demektir.']];
 function renkSheet() {
-  openSheet('Renk sözlüğü', '<p class="sub">Her rengin tek anlamı var. Bir renk burada yoksa süstür, bilgi taşımaz.</p><div class="rk">' + RENK.map(([t, n, m, z]) => '<div class="rkr"><i style="background:var(--' + t + ')"></i><div><b>' + n + '</b><p>' + m + '</p>' +
+  openSheet('Renk sözlüğü', '<p class="sub">Bir renk her yerde aynı şeyi anlatır. Burada olmayan renk süstür, bilgi taşımaz.</p><div class="rk">' + RENK.map(([t, n, m, z]) => '<div class="rkr"><i style="background:var(--' + t + ')"></i><div><b>' + n + '</b><p>' + m + '</p>' +
     (z ? '<div class="rkz">' + z.map((q, i) => '<span' + (i >= ZLT ? ' class="lt"' : '') + ' style="background:var(--' + q + ')">' + q.toUpperCase() + '</span>').join('') + '</div>' : '') + '</div></div>').join('') +
-    '<div class="rkr"><span class="rkh">' + ['S', 'A', 'B', 'C', 'D'].map(g => hexB(g, RAR(g), 22, g)).join('') + '</span><div><b>Derece rozetleri</b><p>Renk değil doluluk: S tam dolu, D kesik çerçeve. Yalnız koşu derecesi ve statlarda.</p></div></div>' +
-    '<p class="sub">Haritanın su, park ve yol renkleri yalnız haritadadır. K.A.U kırmızısı yalnız simgede ve karakter çiziminde.</p></div>');
+    '<div class="rkr"><span class="rkh">' + ['S', 'A', 'B', 'C', 'D', 'E', 'F'].map(g => hexB(g, RAR(g), 22, g)).join('') + '</span><div><b>Derece rozetleri</b><p>Her derecenin kendi rozeti: S altın, A kırmızı, B mavi, C yeşil, D gri, E çerçeve, F kesik çerçeve.</p></div></div>' +
+    '<p class="sub">Haritanın su, park ve yol renkleri yalnız haritadadır.</p></div>');
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-renk]') || (e.target.closest('.legend') && !e.target.closest('a,button'))) renkSheet(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-renk]')) renkSheet(); });
 function sheet(k) { if (k === 'renk') return renkSheet(); const g = GLOSS[k]; if (!g) return; const v = glVal(k), src = glSrc(g[1] + ' ' + (g[2] || ''));
   openSheet(g[0], '<h4 class="glh">Ne ölçer</h4><p>' + esc(g[1]) + '</p>' + (v ? '<h4 class="glh">Sende şu an</h4><p class="glv">' + esc(v) + '</p>' : '') + (g[2] ? '<h4 class="glh">Hesap</h4><div class="f">' + esc(g[2]) + '</div>' : '') + (src.length ? '<h4 class="glh">Kaynak</h4><p class="sub">' + esc(src.join(' · ')) + '</p>' : '')); }
 function openSheet(title, html) {
@@ -325,8 +324,8 @@ function statMark(k) {
   const i = A.stats.findIndex(s => s.key === k), a = A.stats[i].score, b = A90.stats[i].score; if (a == null || b == null) return null;
   const d = a - b; return {d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
 }
-// 12 Oyun katmanı: altıgen nadirlik rozeti. S altın, A marka dolgusu, B iyi, renk değil doluluk: S dolu mürekkep … D kesikli (renk sözlüğü)
-const RAR = g => ({S: 's', A: 'a', B: 'b', C: 'c'})[String(g).replace(/[≈+]/g, '')[0]] || 'd';
+// 12 Oyun katmanı: altıgen nadirlik rozeti. S altın, A marka dolgusu, B iyi, S altın, A kırmızı, B mavi, C yeşil, D gri, E çerçeve, F kesikli (renk sözlüğü)
+const RAR = g => ({S: 's', A: 'a', B: 'b', C: 'c', D: 'd', E: 'e'})[String(g).replace(/[≈+]/g, '')[0]] || 'f';
 const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:34px"' : '') + '>' + esc(t) + '</text></svg>';
 const rarB = (g, px) => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + hexB(String(g).replace('≈', ''), RAR(g), px, 'Derece ' + g);
 // 7.5–7.6 Yetenekler: kartta en fazla 3 açık yetenek (en yüksek seviyeli), tamamı "Yetenek kitabı"nda durumuna göre
@@ -341,7 +340,7 @@ function abState(a) {
 }
 // 12 yetenek satırı: 32 px amblem (açık: seviye rengi I iyi / II marka / III altın; uykuda mürekkep; kilitli ?, veri bekliyor …, ölçülemiyor –, kesikli; harf derece sanılmasın) + ad + seviye + tek satır durum + ilerleme
 const abProg = a => a.state === 'open' || a.state === 'sleep' ? (a.lvl || 1) / 3 : a.state === 'wait' && a.need ? Math.min(1, a.n / a.need) : a.state === 'lock' && a.type === 'run' && a.wake && !a.oppBy ? Math.min(1, a.np / a.wake) : null;
-const abRow = (a, more) => { const on = a.state === 'open' || a.state === 'sleep', k = a.state === 'open' ? ['b', 'b', 'a', 's'][a.lvl || 1] : a.state === 'sleep' ? 'c' : 'd', pr = abProg(a);
+const abRow = (a, more) => { const on = a.state === 'open' || a.state === 'sleep', k = a.state === 'open' ? ['b', 'b', 'a', 's'][a.lvl || 1] : a.state === 'sleep' ? 'e' : 'f', pr = abProg(a);
   return '<div class="ab ' + a.state + '">' + hexB(on ? ROM[a.lvl || 1] : {lock: '?', wait: '…'}[a.state] || '–', k, 32) + '<div><div class="nm">' + esc(a.name) + (a.lvl && on ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
     (pr != null ? '<div class="abar" role="img" aria-label="İlerleme %' + Math.round(pr * 100) + '"><i style="width:' + Math.round(pr * 100) + '%"></i></div>' : '') +
     (more ? '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (a.xs && a.type === 'run' ? ' · senin ortancan ' + esc(a.xs) + ' (' + a.n + ' koşu)' : '') + '. Uygun: ' + esc(a.elig) + '</p>' : '') + '</div></div>'; };
@@ -833,7 +832,7 @@ function draw(id) {
   else series.forEach((pts, k) => {
     if (!pts.length) return; // ör. 1–3 dinlenik nabzında 7 günlük ortalama serisi boş
     const dOnly = o.dotOnly && o.dotOnly[k];
-    if (o.dots || dOnly) g += pts.map(p => '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (p.x === o.hl ? 6 : 3) + '" fill="' + (p.x === o.hl ? 'var(--ink)' : 'var(--mute)') + '" fill-opacity="' + (p.x === o.hl ? 1 : .5) + '"/>').join('');
+    if (o.dots || dOnly) g += pts.map(p => '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (p.x === o.hl ? 6 : 3) + '" fill="' + (p.x === o.hl ? 'var(--brand)' : 'var(--mute)') + '" fill-opacity="' + (p.x === o.hl ? 1 : .5) + '"/>').join('');
     if (dOnly) return;
     const line = o.smooth ? pts.map((p, i) => ({x: p.x, y: pts.slice(Math.max(0, i - 4), i + 1).reduce((s, q) => s + q.y, 0) / Math.min(i + 1, 5)})) : pts;
     g += '<polyline fill="none" stroke="' + cols[k] + '" stroke-width="2.5" stroke-linejoin="round" points="' + line.map(p => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
@@ -1131,7 +1130,7 @@ function kmMarks(f, pts) {
   for (const s of RM.segments(pts)) { acc += s.len; if (acc >= nxt) { const x = f.X(s.b), y = f.Y(s.b); g += '<circle cx="' + x + '" cy="' + y + '" r="8" fill="var(--card)" stroke="var(--ink)" stroke-width="1"/><text x="' + x + '" y="' + (y + 3.5) + '" text-anchor="middle" style="font-size:9px;fill:var(--ink);font-weight:700">' + nxt / 1000 + '</text>'; nxt += 1000; } }
   return g;
 }
-const startMark = (f, p) => '<circle cx="' + f.X(p) + '" cy="' + f.Y(p) + '" r="7" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/>';
+const startMark = (f, p) => '<circle cx="' + f.X(p) + '" cy="' + f.Y(p) + '" r="7" fill="var(--good)" stroke="var(--card)" stroke-width="2"/>';
 const endMark = (f, p) => '<rect x="' + (f.X(p) - 6) + '" y="' + (f.Y(p) - 6) + '" width="12" height="12" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/>';
 
 /* ---------- RÜZGÂR (otomatik) ---------- */
@@ -1285,7 +1284,7 @@ function renderRoute() {
     '<div class="chips"><span>Rüzgâr ' + esc(COMPASS[Math.round(s.dir / 22.5) % 16]) + ' ' + Math.round(s.kmh) + ' km/sa</span><span>' + Math.round(s.temp) + '° (hissedilen ' + Math.round(s.feel) + '°)</span><span>Yağış %' + Math.round(s.rain) + '</span><span>Rüzgâr etkisi ' + sgn(e.d) + '</span></div>' +
     (WX.sel == null && habTxt ? '<p class="why">' + habTxt + (ch.hab ? '; bu saatler içindeki en az rüzgârlı ve kuru dilim seçildi.' : '; o saatler tahmin aralığında değil, tüm dilimlerin en iyisi seçildi.') + '</p>' : '');
   // saat dilimleri
-  $('fSlots').innerHTML = WX.slots.map((x, k) => '<button type="button" class="slot" data-i="' + k + '" aria-pressed="' + (k === i) + '"><span class="mute">' + esc(slotDay(x)) + '</span><b>' + esc(x.lab) + '</b><svg viewBox="-13 -13 26 26"><g transform="rotate(' + (x.dir + 180) + ')"><path d="M0,9 L0,-8 M-5,-3 L0,-9 L5,-3" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"/></g></svg><span>' + Math.round(x.kmh) + ' km/sa, ' + Math.round(x.temp) + '°</span><span style="color:' + (ev[k].d > 0 ? 'var(--bad)' : 'var(--good)') + ';font-weight:600">' + sgn(ev[k].d) + '</span><span class="mute">yağış %' + Math.round(x.rain) + '</span>' + (k === ch.pick ? '<span class="best">Önerilen</span>' : ch.hh.has(new Date(x.t).getHours()) && !x.coarse ? '<span class="mute">alışık saat</span>' : '') + '</button>').join('');
+  $('fSlots').innerHTML = WX.slots.map((x, k) => '<button type="button" class="slot" data-i="' + k + '" aria-pressed="' + (k === i) + '"><span class="mute">' + esc(slotDay(x)) + '</span><b>' + esc(x.lab) + '</b><svg viewBox="-13 -13 26 26"><g transform="rotate(' + (x.dir + 180) + ')"><path d="M0,9 L0,-8 M-5,-3 L0,-9 L5,-3" fill="none" stroke="var(--data)" stroke-width="2.6" stroke-linecap="round"/></g></svg><span>' + Math.round(x.kmh) + ' km/sa, ' + Math.round(x.temp) + '°</span><span style="color:' + (ev[k].d > 0 ? 'var(--bad)' : 'var(--good)') + ';font-weight:600">' + sgn(ev[k].d) + '</span><span class="mute">yağış %' + Math.round(x.rain) + '</span>' + (k === ch.pick ? '<span class="best">Önerilen</span>' : ch.hh.has(new Date(x.t).getHours()) && !x.coarse ? '<span class="mute">alışık saat</span>' : '') + '</button>').join('');
   // sonuç
   let h1 = 0, h2 = 0, acc = 0; for (const g of res.segs) { acc < res.dist / 2 ? h1 += g.head * g.len : h2 += g.head * g.len; acc += g.len; }
   const v = 1000 / pace, effV = res.segs.reduce((t, g) => t + RM.effortEquivalent(v, g.head, base.mass, s.temp) * g.len, 0) / res.dist;
@@ -1323,7 +1322,7 @@ function renderMap() {
   } else g += routeInk(f, RM.segments(pts).map(s => ({a: s.a, b: s.b, c: 'var(--paper-1)'})), w);
   g += startMark(f, pts[0]) + '</g>'; let ov = mapOver(f);
   // rüzgâr rozeti: okun yönü rüzgârın estiği yer
-  if (par) { const bw = 104; ov += '<g transform="translate(' + (f.W - bw - 10) + ',10)"><rect x="3" y="3" width="' + bw + '" height="46" fill="var(--edge)"/><rect width="' + bw + '" height="46" fill="var(--surface)" stroke="var(--edge)" stroke-width="2"/><g transform="translate(23,23) rotate(' + (par.windFrom + 180) + ')"><path d="M0,12 L0,-10 M-6,-4 L0,-11 L6,-4" fill="none" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="44" y="20" style="fill:var(--ink);font:600 13px var(--mono)">' + esc(COMPASS[Math.round(par.windFrom / 22.5) % 16]) + '</text><text x="44" y="37" style="fill:var(--mute);font:500 11px var(--mono)">' + Math.round(par.u10 * 3.6) + ' km/sa</text></g>'; }
+  if (par) { const bw = 104; ov += '<g transform="translate(' + (f.W - bw - 10) + ',10)"><rect x="3" y="3" width="' + bw + '" height="46" fill="var(--edge)"/><rect width="' + bw + '" height="46" fill="var(--surface)" stroke="var(--edge)" stroke-width="2"/><g transform="translate(23,23) rotate(' + (par.windFrom + 180) + ')"><path d="M0,12 L0,-10 M-6,-4 L0,-11 L6,-4" fill="none" stroke="var(--data)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="44" y="20" style="fill:var(--ink);font:600 13px var(--mono)">' + esc(COMPASS[Math.round(par.windFrom / 22.5) % 16]) + '</text><text x="44" y="37" style="fill:var(--mute);font:500 11px var(--mono)">' + Math.round(par.u10 * 3.6) + ' km/sa</text></g>'; }
   svg.innerHTML = g; overlay(svg, ov);
 }
 
@@ -1385,7 +1384,7 @@ function runReview(r, s, rep) {
   if (V.plan) h.push('<p><b>Plana uyum:</b> o gün önerim ' + esc(V.plan.said) + ' idi; ' + (V.plan.ok ? 'öyle yaptın.' : 'sen ' + esc(V.plan.did) + ' yaptın.') + '</p>');
   if (V.drift) h.push('<p><b>Nabız kayması:</b> ' + (V.drift.steady ? 'ikinci yarıda hız ÷ nabız oranı ilk yarıya göre %' + num(Math.abs(V.drift.pct), 1) + (V.drift.pct > 0 ? ' düştü' : ' arttı') + (V.drift.pct < 5 ? '; %5\'in altında, aerobik taban bu süreyi rahat taşıyor.' : '; %5\'in üstü, bu süre aerobik tabanının biraz üstünde.') : 'tempo yarılar arasında %5\'ten fazla değiştiği için kayma ölçülemedi (sabit tempolu koşu gerekir).') + '</p>');
   if (V.km.length >= 2) h.push('<p class="sub">Grafik: her km\'de hız ÷ nabız (m/atım); yükseliyorsa o km\'de aynı nabızla daha hızlıydın.</p>');
-  if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). Bu tempoya göre düzeltilmiş nabzın ilkinden bu yana ' + (Math.abs(V.similar.d) < 1 ? 'değişmedi.' : Math.round(Math.abs(V.similar.d)) + ' atım ' + (V.similar.d < 0 ? 'düştü: aynı tempo daha kolay geliyor.' : 'yükseldi.')) + '</p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dyear(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div><svg class="ch" id="rdSim"></svg><p class="sub">Grafik: her benzer koşunda bu koşunun temposuna düzeltilmiş nabız; büyük nokta bu koşu. Düşüyorsa aynı tempo daha az nabızla koşuluyor.</p>');
+  if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). Bu tempoya göre düzeltilmiş nabzın ilkinden bu yana ' + (Math.abs(V.similar.d) < 1 ? 'değişmedi.' : Math.round(Math.abs(V.similar.d)) + ' atım ' + (V.similar.d < 0 ? 'düştü: aynı tempo daha kolay geliyor.' : 'yükseldi.')) + '</p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dyear(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div><svg class="ch" id="rdSim"></svg><p class="sub">Grafik: her benzer koşunda bu koşunun temposuna düzeltilmiş nabız; büyük kırmızı nokta bu koşu. Düşüyorsa aynı tempo daha az nabızla koşuluyor.</p>');
   if (V.gain) c.push('<h4 class="mh">Bu koşu neyi çalıştırdı?</h4>' + ['Aerobik taban (Z1–Z3)', 'Eşik (Z4–Z5a)', 'Anaerobik kapasite (Z5b–Z5c)'].map((n, i) => '<div class="dbar"><span>' + n + '</span><b>' + Math.round(V.gain.min[i]) + ' dk</b><div class="zb"><i style="left:0;width:0;background:' + [ZCOL[1], ZCOL[3], ZCOL[5]][i] + '" data-w="' + Math.min(100, V.gain.min[i] / Math.max(...V.gain.min) * 100).toFixed(1) + '"></i></div></div>').join('') + '<p class="sub">Asıl uyaran: ' + ['aerobik taban (kılcal damar, mitokondri, kalbin atım hacmi)', 'eşik (laktatı temizleme, eşik temposunu uzun taşıma)', 'anaerobik kapasite ve VO2max'][V.gain.main] + '. Nabız bölgesinde geçen süreden; kısa hızlanmalar dahil.</p>');
   if (V.next) c.push('<p><b>Sonraki koşu:</b> ' + esc(V.next.type) + '. ' + esc(V.next.text) + '</p>');
   const box = $('rdRev'); if (!box) return; box.hidden = !(h.length || c.length); $('rdRevB').innerHTML = h.join(''); $('rdRevC').innerHTML = c.join(''); bars(box);
@@ -1442,7 +1441,7 @@ function trace() {
   const hr = s.heart_rate || [], hv = hr.filter(x => x > 40), h0 = Math.min(...hv), h1 = Math.max(...hv), YH = h => T + (1 - (h - h0) / ((h1 - h0) || 1)) * (H - T - B) * 0.62;
   const al = s.altitude || [], a0 = Math.min(...al), a1 = Math.max(...al), YA = a => H - B - (a - a0) / ((a1 - a0) || 1) * (H - T - B) * 0.28;
   let g = '';
-  // koşu içi olaylar: nabız sapması (mor), hızlanma (mavi) ve duruş (gri) bantları
+  // koşu içi olaylar: nabız sapması (turuncu), hızlanma (mavi) ve duruş (gri) bantları
   const tm = s.time || [], ix = t => { const i = tm.findIndex(x => x >= t); return i < 0 ? n - 1 : i; };
   for (const e of (RD.rep && RD.rep.ev) || []) { const a = X(d[ix(e.t0)]), b = Math.max(a + 3, X(d[ix(e.t1)])), c = e.k === 'hr' ? 'var(--hr)' : e.k === 'stop' ? 'var(--mute)' : 'var(--data)'; g += '<rect x="' + a.toFixed(1) + '" width="' + (b - a).toFixed(1) + '" y="' + T + '" height="' + (H - T - B) + '" fill="' + c + '" fill-opacity=".14"/><text x="' + (b > W - R - 40 ? b : (a + b) / 2).toFixed(1) + '" y="' + (H - B - 4) + '" text-anchor="' + (b > W - R - 40 ? 'end' : 'middle') + '" style="fill:' + c + ';font-weight:600">' + (e.k === 'hr' ? 'nabız' : e.k === 'stop' ? 'duruş' : 'hızlanma') + '</text>'; }
   if (al.length) g += '<path d="M' + X(d[0]) + ',' + (H - B) + al.map((a, i) => 'L' + X(d[i]).toFixed(1) + ',' + YA(a).toFixed(1)).join('') + 'L' + X(d[n - 1]) + ',' + (H - B) + 'Z" fill="var(--mute)" fill-opacity=".18"/><text x="' + (W - R + 4) + '" y="' + (H - B - 2) + '">' + Math.round(a1 - a0) + ' m</text>';
