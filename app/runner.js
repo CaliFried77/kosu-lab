@@ -183,7 +183,9 @@
     // gövde, boyun, baş
     const tr = seg('tr', hip, S, H, m, true, .1); tr.reg = [[-1, .2, C.ink], [.2, 2, C.sea]]; tr.shade = t => t > .2 ? -.04 : 0;
     const headTilt = (8 + 14 * P.fat) * D2R, nb = add(S, rot(tr.d, 0), H * .07), hc = add(add(nb, rot([0, -1], headTilt), H * .075), [1, 0], H * .018);
-    const nk = seg('nk', add(S, tr.d, H * .03), add(nb, rot([0, -1], headTilt), H * .03), H, m, true);
+    // 5.5 boyun başın alt kenarında biter (önce başın içine 0,03 H uzanıyor, gölge noktaları çenenin üstüne çıkıyordu)
+    const hv = [nb[0] - hc[0], nb[1] - hc[1]], hl = Math.hypot(...hv) || 1, nkEnd = add(hc, [hv[0] / hl, hv[1] / hl], H * .052);
+    const nk = seg('nk', add(S, tr.d, H * .03), nkEnd, H, m, true);
     const head = new Path2D(); head.ellipse(hc[0], hc[1], H * .057, H * .066, headTilt * .6, 0, TAU);
     const nose = new Path2D(); nose.ellipse(...add(hc, rot([1, .15], headTilt), H * .056), H * .012, H * .01, 0, 0, TAU);
     const hp = new Path2D(); hp.addPath(head); hp.addPath(nose);
