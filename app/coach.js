@@ -46,6 +46,36 @@
     return { ...now, by, female: f, ver: RM.WMA.ver, prev: classAt(A.runs, A.perf, by, f, A.now - 365 * DAY) };
   }
 
+  // 7.5 Yetenekler: veriden ortaya çıkar, verilmez. Her yeteneğin kendi uygun koşu filtresi ve makaleden gelen eşiği var.
+  // Uyanış: son 10 uygun koşunun en az 7'sinde eşik geçildi. Kazanım: art arda N uygun koşuda geçildi. Bir kez açılan silinmez;
+  // 8 haftadır geçilmediyse uykuda (Barbieri 2024: 8 haftada VO2max ~%13 düşer). Seviye basamakları (mesafe) oyun tasarımı, makaleden değil.
+  const ABIL = [
+    { key: 'iron', name: 'Demir Kalp', lim: 0.05, N: 3, win: 28, tiers: [15000, 21097.5], src: 'Smyth 2022', what: 'Uzun koşuda nabız kayması %5\'in altında', elig: '40 dakika ve üstü, temposu sabit, interval ya da progresif olmayan nabızlı koşular', tierTxt: ['açıldı', '15 km+ iki koşuda', 'yarı maratonda iki kez'],
+      ok: (r, q) => r.time >= 2400 && q.p != null && q.s && q.k !== 'int' && q.k !== 'prog', val: q => q.p },
+    { key: 'clock', name: 'Saat Gibi', lim: 0.03, N: 5, tiers: [10000, 21097.5], src: 'Smyth 2021, Wu ve Abbiss 2014', what: 'Tempo ve yarış koşularında km temposu değişkenliği %3\'ün altında', elig: 'Tempo, eşik ve yarış eforu koşuları (interval ve progresif hariç), en az 3 tam km', tierTxt: ['açıldı', '10 km+ iki koşuda', 'yarı maratonda iki kez'],
+      ok: (r, q, c) => ['race', 'tempo', 'thr', 'ltempo'].includes(c.k) && q.c != null && q.k !== 'int' && q.k !== 'prog', val: q => q.c }
+  ];
+  function abilities(A) {
+    const dec = A.dec || {}, cls = {}, kindOf = r => cls[r.id] || (cls[r.id] = classify(r, A));
+    return ABIL.map(a => {
+      const el = A.runs.filter(r => dec[r.id] && r.t <= A.now && a.ok(r, dec[r.id], kindOf(r))).map(r => ({ r, x: a.val(dec[r.id]), pass: a.val(dec[r.id]) < a.lim }));
+      // at: ilk açıldığı koşu; how: 7/10 koşulu geçmişte bir kez bile tuttuysa Uyanış (doğuştan), yoksa Kazanım
+      let at = null, wake = false;
+      for (let i = 0; i < el.length; i++) {
+        const np = el.slice(Math.max(0, i - 9), i + 1).filter(e => e.pass).length;
+        let st = 0; for (let j = i; j >= 0 && el[j].pass; j--) st++;
+        const gain = st >= a.N && (!a.win || el[i].r.t - el[i - a.N + 1].r.t <= a.win * DAY);
+        if (np >= 7) wake = true; if (!at && (np >= 7 || gain)) at = el[i].r.t;
+      }
+      const how = at ? (wake ? 'wake' : 'gain') : null;
+      const last10 = el.slice(-10), np = last10.filter(e => e.pass).length; let streak = 0; for (let j = el.length - 1; j >= 0 && el[j].pass; j--) streak++;
+      const lastPass = [...el].reverse().find(e => e.pass), passes = el.filter(e => e.pass);
+      const lvl = at ? 1 + a.tiers.filter(d => passes.filter(e => e.r.dist >= d).length >= 2).length : 0;
+      return { key: a.key, name: a.name, what: a.what, elig: a.elig, tierTxt: a.tierTxt, src: a.src, lim: a.lim, N: a.N, tiers: a.tiers, n: el.length, np, n10: last10.length, streak, at, how, lvl,
+        sleep: !!at && (!lastPass || A.now - lastPass.r.t > 56 * DAY), lastPass: lastPass ? lastPass.r.t : null, med: el.length ? el.map(e => e.x).sort((p, q) => p - q)[Math.floor(el.length / 2)] : null };
+    });
+  }
+
   // Tek bir tarih itibarıyla tüm metrikler (stat değişimi ve geri test için tekrar çağrılır)
   function analyze(D, S, asOf) {
     const now = asOf || Date.now();
@@ -937,6 +967,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { classes, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

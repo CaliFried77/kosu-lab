@@ -268,13 +268,15 @@
     const E = RM.events(s.time, s.velocity_smooth, s.heart_rate, { b, dist: s.distance, alt: s.altitude });
     const v = E ? s.velocity_smooth.map((x, i) => E.mask[i] ? 0 : x) : s.velocity_smooth, d = r.time >= 2400 ? RM.decoupling(s.time, v, E ? E.hrC : s.heart_rate) : null;
     const rd = (x, k = 0) => x == null ? null : +x.toFixed(k);
-    const sk = RM.streamKind(s);
-    return { k: sk ? sk.k : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
+    const sk = RM.streamKind(s), sp = RM.kmSplits(s).filter(x => x.len >= 990).map(x => x.pace), mp = sp.length >= 3 ? sp.reduce((a, b) => a + b, 0) / sp.length : null;
+    // c: tam km bölümlerinin tempo değişkenlik katsayısı (7.5 Saat Gibi), en az 3 tam km
+    return { k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' ? { k: 'stop', t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
+  const decFull = q => !!(q && q.e && 'k' in q && 'c' in q); // eksik alanlı eski kayıt yeniden işlenir
   async function syncDec(src, st, b) {
     const RM = root.RM; st.dec = st.dec || {};
-    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && st.perf[r.id].hr && !(st.dec[r.id] === 0 || (st.dec[r.id] && st.dec[r.id].e && 'k' in st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);
+    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && st.perf[r.id].hr && !(st.dec[r.id] === 0 || decFull(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);
     let n = 0;
     for (const r of c) {
       try { st.dec[r.id] = decOf(RM, await src.streams(r.id), r, b); n++; }
@@ -317,5 +319,5 @@
     return { n, well: w };
   }
 
-  root.DATA = { STRAVA, intervalsSource, matchRuns, routed, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
+  root.DATA = { STRAVA, intervalsSource, matchRuns, routed, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, errCode, polyStore, syncPolys };
 })(this);

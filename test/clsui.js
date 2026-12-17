@@ -9,21 +9,24 @@ const race = (id, ago, d, T, be) => { acts.push({ id, name: 'Yarış', sport_typ
 race(8001, 40, 5000, 1402, { FastestMile: 433, Fastest5k: 1402 }); race(8002, 60, 10000, 3027, { Fastest5k: 1500, Fastest10k: 3027 }); race(8003, 200, 21098, 7311, { Fastest10k: 3400, FastestHalfMarathon: 7311 });
 race(8004, 420, 5000, 1525, { Fastest5k: 1525 }); race(8005, 430, 10000, 3155, { Fastest10k: 3155 }); race(8006, 470, 21098, 9178, { FastestHalfMarathon: 9178 });
 acts.sort((a, b) => b.start_local.localeCompare(a.start_local));
+// 7.5 sabit tempolu akış (her koşuya aynı): nabız kayması ≈ 0 → Demir Kalp uyanmalı
+const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t = 0; t <= 2700; t += 5) { time.push(t); distance.push(t * 2.65); v.push(2.65); hr.push(150); } return { time, distance, velocity_smooth: v, heart_rate: hr }; })();
 (async () => {
   const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 400, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route(/^https?:/, r => r.abort());
-  await p.addInitScript(([acts, perf]) => {
+  await p.addInitScript(([acts, perf, STR]) => {
     window.claude = { use: async n => n !== 'mcp' ? null : { callTool: async (s, t, i) => {
       if (t === 'search_activities') { const o = i.offset || 0, sl = acts.slice(o, o + i.first); return { payload: { activities: sl, has_next_page: o + i.first < acts.length, next_offset: o + i.first, total_count: acts.length } }; }
       if (t === 'get_activity_performance') { const h = perf[i.activity_id]; return { payload: { has_heartrate: true, average_heartrate: h.hr, max_heartrate: h.hr + 12, best_efforts: h.be } }; }
+      if (t === 'get_activity_streams') { return { payload: STR }; }
       if (t === 'get_athlete_profile') return { payload: { first_name: 'K', weight: 70 } };
       if (t === 'get_athlete_best_efforts') return { payload: { efforts: [] } };
       throw Object.assign(new Error('no'), { code: 'tool_error' }); } } };
-  }, [acts, perf]);
+  }, [acts, perf, STR]);
   await p.goto('file://' + dir + '/index.html#karakter'); await p.waitForTimeout(5000);
   const look = () => p.evaluate(() => ({ arch: document.getElementById('arch').textContent, cls: document.getElementById('cls').innerText,
     harf: [...document.querySelectorAll('#radar tspan.g')].map(t => t.textContent), ok: document.querySelectorAll('#radar tspan.up,#radar tspan.down,#radar tspan:not(.g)').length,
-    statHarf: [...document.querySelectorAll('#stats .cl')].map(t => t.textContent) }));
+    statHarf: [...document.querySelectorAll('#stats .cl')].map(t => t.textContent), abil: document.getElementById('abil').innerText }));
   const a = await look();
   chk('7.1 doğum yılı yokken "doğum yılını gir"', /doğum yılını gir/.test(a.arch) && /doğum yılını gir/.test(a.cls), a.arch);
   chk('7.3 "En güçlü" yorumu yok', !/En güçlü/.test(a.arch), a.arch);
@@ -31,13 +34,15 @@ acts.sort((a, b) => b.start_local.localeCompare(a.start_local));
   await p.evaluate(() => { const i = document.getElementById('sBy'); i.value = '2003'; i.dispatchEvent(new Event('change')); }); await p.waitForTimeout(2500);
   await p.evaluate(() => { location.hash = 'karakter'; }); await p.waitForTimeout(1500);
   const b = await look(); console.log(b, errs);
-  if (process.env.SHOT) { await p.screenshot({ path: process.env.SHOT + '-hero.png', fullPage: false }); await p.evaluate(() => document.getElementById('cls').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-cls.png' }); }
+  if (process.env.SHOT) { await p.screenshot({ path: process.env.SHOT + '-hero.png', fullPage: false }); await p.evaluate(() => document.getElementById('cls').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-cls.png' }); await p.evaluate(() => document.getElementById('abil').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-abil.png' }); }
   chk('7.2 genel sınıf C kahraman satırında', /Koşu sınıfı C/.test(b.arch), b.arch);
   chk('7.2 yöntem ve WMA sürümü ekranda', /en iyi ikisinin ortalaması/.test(b.cls) && /2025-07-27/.test(b.cls) && /C–F K\.A\.U'nun uzatması/.test(b.cls), b.cls);
   chk('7.3 altıgende Sürat C, Dayanıklılık D, Aerobik ≈C', b.harf.slice().sort().join() === ['C', 'D', '≈C'].sort().join(), b.harf.join());
   chk('7.3 Verimlilik ve Kondisyon okla, Eşik işaretsiz', b.ok === 2, b.ok);
   chk('7.4 geçen yıl karşılaştırması (Dayanıklılık E → D)', /E → D\s+\+9,6 puan/.test(b.cls), b.cls);
   chk('Aerobik motor "yaklaşık"', /yaklaşık/.test(b.cls));
+  chk('7.5 Demir Kalp uyandı (sabit akışlı koşular)', /DEMİR KALP\s+I\s+Uyanış: son 10 uygun koşunun 10'unda/i.test(b.abil), b.abil);
+  chk('7.5 Saat Gibi kartta', /SAAT GİBİ\s+(I+\s+)?(Uyanış|Kazanım|Kilitli|Henüz)/i.test(b.abil), b.abil);
   chk('sayfa hatası yok', !errs.length, errs.join(' | '));
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }

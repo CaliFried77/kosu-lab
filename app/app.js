@@ -106,6 +106,7 @@ const GLOSS = {
   cad: ['Kadans', 'Dakikadaki adım sayısı, son 20 koşunun medyanı. Figürün koşu animasyonu bu hızda döner. Adım uzunluğu = hız ÷ kadans.', 'Strava koşu kadansı tek bacak sayar; uygulama ikiyle çarpar'],
   gap: ['Ara', 'Son koşundan bu yana geçen gün. 4 günden sonra figürün baskısı soluklaşmaya başlar: kan plazması ilk günlerde, VO2max iki haftadan sonra düşer.', 'soluklaşma = (gün − 3) / 25, en çok %70'],
   note: ['Antrenörün notu', 'Yapay zekâ kullanılmaz. Uygulama verinden 20 kadar konu çıkarır (son koşu, ara, yoğunluk, sıklık, yük, gelişim, nabız kayması, karakter değişimi, rekor, hedef, tavsiyeye uyum, uyku, dinlenik nabız, toparlanma süresi). Her konunun önemi ve ne kadar emin olunduğu puanlanır; en önemli iki konu seçilip bir antrenörün konuşma sırasıyla (gözlem, neden, ne yapmalı) cümleye dökülür. Son günlerde söylenen konular geri plana düşer; verilen tavsiyeye uyup uymadığın ertesi gün konuşulur. Notun bugün anlattığı konular aşağıdaki gözlemlerde tekrar edilmez.', 'emin olunmayan konularda "bence", "galiba" gibi ifadeler kullanılır'],
+  abil: ['Yetenekler', 'Yetenek verilmez, verinden ortaya çıkar. Demir Kalp: uzun koşunun ikinci yarısında nabzın hıza göre ne kadar kaydığı (Friel aerobik ayrışma). Smyth 2022 (Strava maraton verisi) bu kopması küçük kalanların belirgin şekilde daha hızlı bitirdiğini buldu; kısa uzun koşularda %5 altı iyi sayılır. Saat Gibi: tempo ve yarış koşularında tam kilometrelerin temposunun değişkenlik katsayısı. Wu ve Abbiss 2014 eşit tempoyu büyük olasılıkla en verimli strateji sayar; Smyth 2021 maratoncuların üçte birinin sonda duvara çarptığını gösterdi. Kolay koşular sayılmaz: orada doğal yavaşlama yanlış sonuç verir.', 'Saat Gibi = std(km temposu) ÷ ortalama km temposu'],
   cls: ['Koşu sınıfı', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, yaşın ve cinsiyetin için o mesafedeki dünya standardıyla karşılaştırılır (WMA yaş derecesi, Alan Jones 2025 yol tabloları). %60, %70, %80 ve %90 WMA\'nın resmi basamakları (yerel, bölgesel, ulusal, dünya klasmanı); C, D, E ve F aynı 10 puanlık adımın aşağı uzatılmasıdır. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'de. Sürat 1 mil ya da 5K, Dayanıklılık yarı maraton (yoksa 15K–20K, yoksa 10K) yaş derecesinden. Aerobik motor VDOT\'unu FRIEND laboratuvar yüzdelikleriyle karşılaştırır (Kaminsky 2015): ölçüm değil tahmin olduğu için yaklaşık.', 'yaş derecesi = standart(yaş, cinsiyet, mesafe) ÷ süre × 100'],
   ovr: ['Genel puan', 'Altı statın ortalaması. Her stat kendi bilimsel ölçüsünden 0–99 ölçeğine çevrilir; ham değer statın altında yazar.', 'genel = ortalama(aerobik, eşik, dayanıklılık, sürat, verimlilik, kondisyon)'],
   lvl: ['Seviye ve XP', 'XP, tüm koşularının toplam antrenman yüküdür (TRIMP). Uzun ve sert koşu daha çok, kısa kolay koşu daha az XP verir. Seviyeler gittikçe uzar.', 'seviye = ⌊√(XP / 300)⌋ + 1'],
@@ -261,7 +262,7 @@ function renderKarakter() {
   if (sc.length) $('title').textContent = PROF ? PROF.cls.name : TITLES[sc[0].key];
   // 7.3: "En güçlü: Eşik" yorumu kalktı (eşiğin %VO2max'ı seviyeyi ayırmaz, Støa 2020); yerine koşu sınıfı
   $('arch').innerHTML = !S.by ? '<a href="#ayarlar">Koşu sınıfı için doğum yılını gir</a>' : CL && CL.g ? 'Koşu sınıfı ' + CL.g + ' · yaş derecesi %' + num(CL.p, 1) : 'Koşu sınıfı: son 12 ayda 5K, 10K ya da yarı maraton yok';
-  safe(renderCls);
+  safe(renderCls); safe(renderAbil);
   safe(renderChar);
   // Deneyim = toplam antrenman yükü (TRIMP): sert ve uzun koşu daha çok, kısa kolay koşu daha az puan verir
   const tr = r => { const h = A.hrOf(r); return h ? RM.trimp(r.time / 60, h, A.rest, A.hrmax, !S.female) : 0; };
@@ -290,6 +291,19 @@ function statMark(k) {
   if (k !== 'eco' && k !== 'fit' || !A90) return null;
   const i = A.stats.findIndex(s => s.key === k), a = A.stats[i].score, b = A90.stats[i].score; if (a == null || b == null) return null;
   const d = a - b; return {d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
+}
+// 7.5 Yetenekler kartı: açık (seviyeli), uykuda (sönük) ya da kilitli (ilerlemesiyle)
+function renderAbil() {
+  const box = $('abil'); if (!box || !A) return;
+  const pc = x => x == null ? '–' : '%' + num(x * 100, 1), R = ['', 'I', 'II', 'III'], loc = n => { const v = COACH.sfx(n); return n + '\'' + v + (/[ıu]$/.test(v) ? 'nda' : 'nde'); };
+  box.innerHTML = COACH.abilities(A).map(a => {
+    const st = a.at ? (a.sleep ? 'Uykuda: 8 haftadır eşiği geçmedin. Yetenek silinmez, bir kez geçince uyanır.' : (a.how === 'wake' ? 'Uyanış' : 'Kazanım (art arda ' + a.N + ' koşu)') + ': son ' + a.n10 + ' uygun koşunun ' + loc(a.np) + ' eşiği geçtin')
+      : !a.n ? 'Henüz uygun koşu yok' : 'Kilitli: son ' + a.n10 + ' uygun koşunun ' + loc(a.np) + ' geçtin (7 gerekiyor) · art arda ' + Math.min(a.streak, a.N) + '/' + a.N;
+    return '<div class="ab' + (a.at ? a.sleep ? ' sleep' : '' : ' lock') + '"><div class="nm">' + esc(a.name) + (a.lvl ? ' <span class="lv">' + R[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(st) + '</div>' +
+      '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (a.med != null ? ' · senin ortancan ' + pc(a.med) + ' (' + a.n + ' koşu)' : '') + '</p></div>';
+  }).join('') + more('Kurallar', '<dl class="basis"><dt>Uyanış</dt><dd>Son 10 uygun koşunun en az 7\'sinde eşiği geçtiysen yetenek zaten sende demektir</dd><dt>Kazanım</dt><dd>Art arda geçince kazanılır: Demir Kalp 4 hafta içinde 3 koşu, Saat Gibi 5 koşu</dd><dt>Seviye</dt><dd>' +
+      COACH.ABIL.map(a => esc(a.name) + ': ' + a.tierTxt.map((t, i) => R[i + 1] + ' ' + t).join(', ')).join('. ') + '</dd><dt>Uykuda</dt><dd>8 hafta eşiği geçmezsen sönük görünür, silinmez</dd>' +
+      COACH.ABIL.map(a => '<dt>' + esc(a.name) + '</dt><dd>Uygun koşu: ' + esc(a.elig) + '. Eşik: ' + esc(a.src) + '</dd>').join('') + '</dl><p class="sub">Eşikler makalelerden; uyanış, kazanım, seviye ve uyku kuralları oyun tasarımı.</p>');
 }
 // 7.2–7.4 Koşu sınıfı kartı
 function renderCls() {
@@ -1297,7 +1311,7 @@ async function renderRun(id) {
   scrollTo(0, 0);
   let s = SCACHE.get(id);
   if (!s && src) { try { s = await src.streams(id); SCACHE.set(id, s); } catch (e) { s = null; } }
-  if (s && A && st.perf[id] && st.perf[id].hr && !(st.dec[id] && st.dec[id].e && 'k' in st.dec[id])) { st.dec[id] = DATA.decOf(RM, s, r, A.reg && A.reg.b); DATA.save(st); } // olay özeti: bir sonraki hesapta modele girer
+  if (s && A && st.perf[id] && st.perf[id].hr && !DATA.decFull(st.dec[id])) { st.dec[id] = DATA.decOf(RM, s, r, A.reg && A.reg.b); DATA.save(st); } // olay özeti: bir sonraki hesapta modele girer
   if (location.hash !== '#kosu/' + id) return;
   const pts = s && s.location && s.location.length > 2 ? s.location : decoded(id);
   let wind = null;
