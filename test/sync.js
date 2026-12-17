@@ -19,6 +19,14 @@ const mk = n => ({ runs: Array.from({ length: n }, (_, i) => ({ id: 'r' + i, tim
   { const st = { runs: [{ id: 'eski', t: 1, dist: 5000, time: 1800 }], perf: {}, lastFull: 0 }, src = { runs: async () => ({ items: [{ id: 'yeni', t: 2, dist: 6000, time: 2000 }], total: 1, next: null }) };
     await DATA.syncRuns(src, st, null, true); chk('4.1 tam senkron eski koşuyu silmez', st.runs.map(r => r.id).join() === 'yeni,eski', st.runs.map(r => r.id).join());
     await DATA.syncRuns(src, st, null, false); chk('4.1 kısmi senkron da silmez, çift yazmaz', st.runs.length === 2, st.runs.length); }
+  // 8.1 kaynak değişimi: Intervals → Strava → ikisi → Intervals geçişlerinde koşu sayısı ve toplam km sabit (denetim: 12,5 km → 24,99 km)
+  { const T = Date.UTC(2026, 11, 10, 19), mkR = (id, src, dt, d) => ({ id, src, t: T + dt, dist: d, time: d / 2.8 });
+    const icu = { runs: async () => ({ items: [mkR('i1', 'icu', 60e3, 5010), mkR('i2', 'icu', 864e5 + 30e3, 7480)], total: 2, next: null }) };
+    const strava = { runs: async () => ({ items: [mkR('1', undefined, 0, 5000), mkR('2', undefined, 864e5, 7490)], total: 2, next: null }) };
+    const st = { runs: [], perf: {}, lastFull: 0 }, km = () => Math.round(st.runs.reduce((a, r) => a + r.dist, 0)) / 1000, seen = [];
+    for (const mode of ['icu', '', 'both', 'icu', '']) { const src = DATA.routed(strava, icu, mode); await DATA.syncRuns(src, st, null, false); if (src.more) await src.more(st); await DATA.syncRuns(src, st, null, false); seen.push(mode + ':' + st.runs.length + '/' + km()); }
+    chk('8.1 kaynak geçişlerinde sayı ve km sabit', seen.every(x => /:2\/12\.\d+$/.test(x)), seen.join(' '));
+    chk('8.1 Intervals kimliği Strava kaydının alt alanında', st.runs.find(r => r.id === '1').alt === 'i1', JSON.stringify(st.runs)); }
   // 4.2 yedek: anahtarlar yedeğe girmez; içe aktarma ekler, var olanı değiştirmez; yabancı dosya reddedilir
   { const mem = { 'kl.set': '{"wkN":3}', 'kl.strava': '{"refresh":"gizli"}', 'kl.icu': '{"key":"gizli"}', 'kl.theme': '"dark"' };
     global.localStorage = { get length() { return Object.keys(mem).length; }, key: i => Object.keys(mem)[i], getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };

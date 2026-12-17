@@ -217,19 +217,20 @@
   // Tüm geçmişi (haftada bir) ya da sadece yeni koşuları çeker
   async function syncRuns(src, st, onProg, force) {
     const full = force || !st.runs.length || Date.now() - st.lastFull > 7 * DAY;
-    const byId = new Map(st.runs.map(r => [r.id, r]));
+    const byId = new Map(st.runs.map(r => [r.id, r])), keep = r => { const o = byId.get(r.id); byId.set(r.id, o && o.alt ? { ...r, alt: o.alt } : r); }; // eşleşmiş Intervals kimliği (alt) kaynaktan yenilenen kayıtta kalır
     if (full) {
       const all = []; let off = 0, total = 0;
       while (off != null) { const p = await src.runs(off, 100, force); all.push(...p.items); total = p.total || all.length; off = p.next; onProg && onProg('Koşu geçmişi: ' + all.length + '/' + total); }
-      for (const r of all) byId.set(r.id, r); // 4.1 senkron ekler, silmez: kaynakta görünmeyen koşu telefonda kalır
+      const known = new Set(st.runs.map(r => r.alt).filter(Boolean));
+      for (const r of all) if (!known.has(r.id)) keep(r); // 4.1 senkron ekler, silmez: kaynakta görünmeyen koşu telefonda kalır
       st.runs = [...byId.values()]; st.lastFull = Date.now(); st.total = total;
     } else {
-      const p = await src.runs(0, 30, true); let fresh = 0;
-      for (const r of p.items) { if (!byId.has(r.id)) fresh++; byId.set(r.id, r); }
+      const p = await src.runs(0, 30, true), known = new Set(st.runs.map(r => r.alt).filter(Boolean)); let fresh = 0;
+      for (const r of p.items) { if (!byId.has(r.id) && !known.has(r.id)) fresh++; if (!known.has(r.id)) keep(r); }
       st.runs = [...byId.values()]; st.total = p.total || st.runs.length;
       if (fresh === p.items.length && p.next != null) return syncRuns(src, st, onProg, true); // boşluk var: tam senkron
     }
-    st.runs.sort((a, b) => b.t - a.t); st.lastSync = Date.now(); save(st);
+    st.runs = matchRuns(st.runs); st.lastSync = Date.now(); save(st); // 8.1 her kipte: aynı koşunun iki kaynaktan kaydı tek kayıt
     return st;
   }
   // Nabız/en iyi efor verisi eksik koşuları sırayla tamamlar (Strava istek sınırına saygılı: tur başına ≤ max)
@@ -268,16 +269,21 @@
     const E = RM.events(s.time, s.velocity_smooth, s.heart_rate, { b, dist: s.distance, alt: s.altitude });
     const v = E ? s.velocity_smooth.map((x, i) => E.mask[i] ? 0 : x) : s.velocity_smooth, d = r.time >= 2400 ? RM.decoupling(s.time, v, E ? E.hrC : s.heart_rate) : null;
     const rd = (x, k = 0) => x == null ? null : +x.toFixed(k);
-    const sk = RM.streamKind(s), sp = RM.kmSplits(s).filter(x => x.len >= 990).map(x => x.pace), mp = sp.length >= 3 ? sp.reduce((a, b) => a + b, 0) / sp.length : null;
+    // 8.2 bölünme ölçüleri hareket süresiyle: durakta (ışık, mola) geçen süre sayılmaz. Bir aralıkta tipik hızın yarısından azı kadar yol
+    // alındıysa o aralığa yalnız o yolu tipik hızla koşma süresi yazılır (seyrek akışta durağa denk gelen aralık da kısmen düzelir).
+    const dd = s.distance, D = dd ? dd[dd.length - 1] : 0, tm = [0];
+    if (dd) { const vs = []; for (let i = 1; i < dd.length; i++) { const dt = s.time[i] - s.time[i - 1]; if (dt > 0) vs.push((dd[i] - dd[i - 1]) / dt); }
+      const vm = vs.sort((a, b) => a - b)[vs.length >> 1] || 1;
+      for (let i = 1; i < dd.length; i++) { const dt = s.time[i] - s.time[i - 1], dx = Math.max(0, dd[i] - dd[i - 1]); tm.push(tm[i - 1] + (dx >= 0.5 * vm * dt ? dt : dx / vm)); } }
+    const T = tm[tm.length - 1], sk = RM.streamKind(s), sp = dd ? RM.kmSplits({ ...s, time: tm }).filter(x => x.len >= 990).map(x => x.pace) : [], mp = sp.length >= 3 ? sp.reduce((a, b) => a + b, 0) / sp.length : null;
     // c: tam km bölümlerinin tempo değişkenlik katsayısı (7.5 Saat Gibi), en az 3 tam km
-    // h: ikinci yarı süresi ÷ ilk yarı − 1 (7.6 Geç Açılan); l: son 1000 m temposu ÷ ortalama tempo − 1 (7.6 Son Sprint; son km'de durma varsa yok)
-    const dd = s.distance, D = dd ? dd[dd.length - 1] : 0, T = s.time[s.time.length - 1] - s.time[0];
-    const tAt = x => { const i = dd.findIndex(y => y >= x); return i <= 0 ? s.time[Math.max(i, 0)] - s.time[0] : s.time[i - 1] - s.time[0] + (s.time[i] - s.time[i - 1]) * (x - dd[i - 1]) / ((dd[i] - dd[i - 1]) || 1); };
-    const h1 = D >= 2000 ? tAt(D / 2) : 0, stopEnd = E && E.ev.some(x => x.k === 'stop' && x.at != null && x.at >= D - 1000);
-    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, l: D >= 2000 && !stopEnd ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
+    // h: ikinci yarı süresi ÷ ilk yarı − 1 (7.6 Geç Açılan); l: son 1000 m temposu ÷ ortalama tempo − 1 (7.6 Son Sprint); m: hareket süresi sürümü
+    const tAt = x => { const i = dd.findIndex(y => y >= x); return i <= 0 ? tm[Math.max(i, 0)] : tm[i - 1] + (tm[i] - tm[i - 1]) * (x - dd[i - 1]) / ((dd[i] - dd[i - 1]) || 1); };
+    const h1 = D >= 2000 ? tAt(D / 2) : 0;
+    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' ? { k: 'stop', t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
-  const decFull = q => !!(q && q.e && 'k' in q && 'c' in q && 'l' in q); // eksik alanlı eski kayıt yeniden işlenir
+  const decFull = q => !!(q && q.e && 'k' in q && 'c' in q && q.m === 1); // eksik alanlı eski kayıt yeniden işlenir
   async function syncDec(src, st, b) {
     const RM = root.RM; st.dec = st.dec || {};
     const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && st.perf[r.id].hr && !(st.dec[r.id] === 0 || decFull(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);
