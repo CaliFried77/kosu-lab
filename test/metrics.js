@@ -40,5 +40,12 @@ for (const wx of [true, false]) {
   chk('2.3 koşu raporu: tek koşu karşılığı ve bugünkü tahmin ayrı', /tek başına VDOT/.test(it) && it.includes('bugünkü 5K tahminin ' + C.fmtT(A.pred(5000))), it || txt.slice(0, 200));
   chk('2.3 Sürat statı "en iyi 5K"', A.stats.find(q => q.key === 'spd').raw.startsWith('en iyi 5K'), A.stats.find(q => q.key === 'spd').raw);
   console.log(it); }
+// 2.4 yoğunluk: Antrenör ve Karakter aynı tanımdan (COACH.mixOf), sınıf metni gerçek payı söyler
+{ const A = C.analyze(hist(), S, NOW), P = C.profile(A, {}), W = C.WIN;
+  const m8 = C.mixOf(A.runs.filter(r => r.t > NOW - W.recent * DAY), A.hrOf, A.lthr), m12 = C.mixOf(A.runs.filter(r => r.t > NOW - W.prof * DAY), A.hrOf, A.lthr);
+  chk('2.4 easyShare = mixOf(son ' + W.recent + ' gün) kolay payı', Math.abs(A.easyShare - m8[0]) < 1e-12);
+  chk('2.4 profil karışımı = mixOf(son ' + W.prof + ' gün)', P.mix.every((x, i) => Math.abs(x - m12[i]) < 1e-12));
+  const pE = Math.round(m12[0] * 100); chk('2.4 sınıf metni kolay payını yazar', P.cls.why.includes('%' + pE) && P.cls.why.includes('%' + (100 - pE)), P.cls.why);
+  console.log(P.cls.name + ': ' + P.cls.why); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');

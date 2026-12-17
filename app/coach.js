@@ -7,7 +7,9 @@
   // Antrenman günü yerel saatle 04:00'te değişir: gece yarısından sonra, yatmadan yapılan koşu önceki güne sayılır
   const DAY_CUT = 4 * 36e5;
   // Analiz pencereleri (gün), tek yerde: kartlar etikette bunları yazar. recent: yoğunluk, en uzun koşu, sıklık; ready: hazırlık uzun koşusu (en uzun 3), readyWk: hazırlık haftalık km
-  const WIN = { recent: 56, ready: 70, readyWk: 42 };
+  const WIN = { recent: 56, ready: 70, readyWk: 42, prof: 84 };
+  // Yoğunluk dağılımı (tek tanım): koşu süresinin payı; kolay = ortalama nabız < %89 LTHR (Friel Z1–Z2), orta %89–95, sert ≥ %95. Nabızsız koşu sayılmaz.
+  function mixOf(runs, hrOf, lthr) { const b = [0, 0, 0]; for (const r of runs) { const h = hrOf(r); if (h) b[h < 0.89 * lthr ? 0 : h < 0.95 * lthr ? 1 : 2] += r.time; } const T = b[0] + b[1] + b[2]; return T ? b.map(x => x / T) : null; }
   const WK_N = 2; // haftalık koşu sayısı varsayılanı (Karar 2)
   const lday = t => Math.floor((t - DAY_CUT - new Date(t - DAY_CUT).getTimezoneOffset() * 6e4) / DAY);
   const ldayT = k => k * DAY + new Date(k * DAY).getTimezoneOffset() * 6e4 + DAY_CUT; // lday gününün başı (yerel 04:00)
@@ -82,7 +84,7 @@
     // Yoğunluk dağılımı (son 8 hafta): kolay = ortalama nabız < %89 LTHR (Friel Z1–Z2)
     const recent = runs.filter(r => r.t > now - WIN.recent * DAY);
     const rh = recent.map(r => ({ r, h: hrOf(r) })).filter(x => x.h);
-    const easyShare = rh.length ? rh.filter(x => x.h < 0.89 * lthr).reduce((s, x) => s + x.r.time, 0) / rh.reduce((s, x) => s + x.r.time, 0) : null;
+    const easyShare = rh.length ? mixOf(recent, hrOf, lthr)[0] : null;
     const longest = recent.reduce((m, r) => Math.max(m, r.dist), 0) / 1000;
     const perWeek = recent.length / 8, wkN = RM.clamp(Math.round(+S.wkN || WK_N), 1, 5); // haftalık koşu sayısı hedefi (Ayarlar)
 
@@ -724,9 +726,7 @@
   // Dayanıklılık antrenmanı kas liflerini oksidatif yöne, yoğun antrenman glikolitik/güç yönüne iter (Wilson ve ark. 2012).
   const median = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : null; };
   function profile(A, dec = {}) {
-    const now = A.now, r84 = A.runs.filter(r => r.t > now - 84 * DAY), b = [0, 0, 0];
-    for (const r of r84) { const h = A.hrOf(r); if (h) b[h < 0.89 * A.lthr ? 0 : h < 0.95 * A.lthr ? 1 : 2] += r.time; }
-    const T = b[0] + b[1] + b[2], mix = T ? (0.5 * b[1] + b[2]) / T : null;
+    const now = A.now, r84 = A.runs.filter(r => r.t > now - WIN.prof * DAY), M = mixOf(r84, A.hrOf, A.lthr), mix = M ? 0.5 * M[1] + M[2] : null;
     const train = mix == null ? null : RM.clamp((mix - 0.1) / 0.5, 0, 1);
     const loss = A.slope != null ? -A.slope * Math.LN2 : null, spd = loss == null ? null : RM.clamp(loss / 3, 0, 1);
     const ft = train == null ? spd : spd == null ? train : 0.8 * train + 0.2 * spd;
@@ -738,12 +738,14 @@
     const last = A.runs[A.runs.length - 1], gap = last ? calDays(now, last.t) : 99, tsb = A.L.tsb;
     const st = Object.fromEntries(A.stats.map(s => [s.key, s.score]));
     let cls;
+    // sınıf metni yoğunluk dağılımının gerçek payını söyler (Antrenör'deki yoğunluk kartıyla aynı tanım, pencere: son 12 hafta)
+    const wk = WIN.prof / 7, pE = M ? Math.round(M[0] * 100) : null, pMH = M ? 100 - pE : null, mixTxt = M ? 'Son ' + wk + ' haftada koşu süresinin %' + pMH + '\'' + sfx(pMH) + ' orta ve sert, %' + pE + '\'' + sfx(pE) + ' kolay' : 'Son ' + wk + ' haftada nabızlı koşu yok';
     if (gap >= 14) cls = { k: 'donus', name: 'Geri Dönen', why: gap + ' gündür koşu yok; vücut önce eski uyumlarını geri istiyor.' };
-    else if (ft != null && ft >= 0.6) cls = (st.spd || 0) > (st.thr || 0) ? { k: 'hiz', name: '5K Avcısı', why: 'Antrenmanının çoğu tempo ve üstünde, en güçlü yanın kısa mesafe hızı.' } : { k: 'esik', name: 'Eşik Avcısı', why: 'Antrenmanının çoğu eşik civarında; tempoyu uzun süre taşıyabiliyorsun.' };
-    else if (ft != null && ft <= 0.35) cls = { k: 'dizel', name: 'Dizel', why: 'Çoğunlukla kolay ve uzun koşuyorsun; motor yavaş ısınır ama uzun gider.' };
-    else cls = { k: 'denge', name: 'Dengeli', why: 'Kolay ve sert antrenman arasında bir yerdesin; iki yöne de açık.' };
+    else if (ft != null && ft >= 0.6) cls = (st.spd || 0) > (st.thr || 0) ? { k: 'hiz', name: '5K Avcısı', why: mixTxt + '. En güçlü yanın kısa mesafe hızı.' } : { k: 'esik', name: 'Eşik Avcısı', why: mixTxt + '. Tempoyu uzun süre taşıyabiliyorsun.' };
+    else if (ft != null && ft <= 0.35) cls = { k: 'dizel', name: 'Dizel', why: mixTxt + '. Motor yavaş ısınır ama uzun gider.' };
+    else cls = { k: 'denge', name: 'Dengeli', why: mixTxt + '. Kolayla sert arasında bir yerdesin; iki yöne de açık.' };
     return {
-      ft, train, spd, loss, mix: T ? b.map(x => x / T) : null, n84: r84.length, drift, decN, cad, stride, gap, tsb, cls,
+      ft, train, spd, loss, mix: M, n84: r84.length, drift, decN, cad, stride, gap, tsb, cls,
       look: { mus: ft ?? 0.5, sp: stride ? RM.clamp((stride - 0.8) / 0.6, 0, 1) : 0.5, cad: cad || 165, stride: stride || 1, fat: RM.clamp(-(tsb + 10) / 25, 0, 1), fade: gap >= 4 ? RM.clamp((gap - 3) / 25, 0, 0.7) : 0, drift: drift ? drift.med : 0, bpm: Math.round(0.85 * A.lthr) }
     };
   }
@@ -869,6 +871,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

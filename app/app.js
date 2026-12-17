@@ -286,7 +286,7 @@ function renderChar() {
   RUNNER.mount($('runner'), P.look, [{a: 'head', k: 'FORM', v: sgnN(P.tsb)}, {a: 'heart', k: 'NABIZ KAYMASI', v: P.drift ? dTxt(P.drift.med) : P.decN ? 'sabit koşu yok' : 'ölçülüyor'}, {a: 'thigh', k: 'LİF EĞİLİMİ', v: fib}, {a: 'shoe', k: 'KADANS', v: P.cad ? Math.round(P.cad) + ' /dk' : '–'}]);
   $('clsWhy').textContent = P.cls.why;
   const mx = P.mix ? P.mix.map(x => Math.round(x * 100)) : null;
-  $('fiber').innerHTML = '<div class="fr"><span>Dayanıklılık · tip I</span>' + inf('fiber') + '<span>Güç · tip II</span></div><div class="ftr"><i style="left:50%" data-l="' + ((P.ft ?? 0.5) * 100).toFixed(1) + '"></i></div><p class="sub">' + (mx ? 'Son 12 hafta: %' + mx[0] + ' kolay, %' + mx[1] + ' orta, %' + mx[2] + ' sert' : 'Nabızlı koşu yok') + (P.loss != null ? ' · mesafe ×2 olunca −' + num(P.loss, 1) + ' VDOT' : '') + '</p>';
+  $('fiber').innerHTML = '<div class="fr"><span>Dayanıklılık · tip I</span>' + inf('fiber') + '<span>Güç · tip II</span></div><div class="ftr"><i style="left:50%" data-l="' + ((P.ft ?? 0.5) * 100).toFixed(1) + '"></i></div><p class="sub">' + (mx ? 'Son ' + COACH.WIN.prof / 7 + ' hafta: %' + mx[0] + ' kolay, %' + mx[1] + ' orta, %' + mx[2] + ' sert' : 'Nabızlı koşu yok') + (P.loss != null ? ' · mesafe ×2 olunca −' + num(P.loss, 1) + ' VDOT' : '') + '</p>';
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('fiber').querySelector('i'); if (i) i.style.left = i.dataset.l + '%'; }));
   $('traits').innerHTML = [[P.drift ? dTxt(P.drift.med) : '–', 'Nabız kayması', P.drift ? P.drift.n + ' uzun koşu' : P.decN ? 'sabit tempolu koşu yok' : 'akış bekleniyor', 'drift'], [P.cad ? Math.round(P.cad) : '–', 'Kadans', P.stride ? 'adım ' + num(P.stride, 2) + ' m' : '', 'cad'], [P.gap < 99 ? P.gap : '–', 'Ara (gün)', P.gap >= 4 ? 'baskı soluyor' : 'taze', 'gap']]
     .map(([v, l, s, k]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + '</div><span>' + l + '</span><small>' + esc(s) + '</small></div>').join('');
@@ -308,8 +308,8 @@ function nextCls(P) {
   const e = P.mix[0], mix = 0.5 * P.mix[1] + P.mix[2]; if (!(mix > 0.01)) return '';
   const sp = P.spd != null ? 0.2 * P.spd : 0, wT = P.spd != null ? 0.8 : 1, easyFor = ft => Math.min(0.95, Math.max(0, 1 - (1 - e) * (0.1 + 0.5 * (ft - sp) / wT) / mix));
   const pc = x => '%' + Math.round(x * 100);
-  if (P.ft >= 0.6) return 'Dengeli sınıfına geçmek için kolay koşu payın ' + pc(e) + ' → ~' + pc(easyFor(0.59)) + ' olmalı.';
-  if (P.ft > 0.35) return 'Dizel sınıfına geçmek için kolay koşu payın ' + pc(e) + ' → ~' + pc(easyFor(0.34)) + ' olmalı.';
+  if (P.ft >= 0.6) return 'Dengeli sınıfına geçmek için son ' + COACH.WIN.prof / 7 + ' haftadaki kolay koşu payın ' + pc(e) + ' → ~' + pc(easyFor(0.59)) + ' olmalı.';
+  if (P.ft > 0.35) return 'Dizel sınıfına geçmek için son ' + COACH.WIN.prof / 7 + ' haftadaki kolay koşu payın ' + pc(e) + ' → ~' + pc(easyFor(0.34)) + ' olmalı.';
   return 'Dizel, 80/20 kuralına en yakın sınıf: burada kalmak gelişimin en sağlam yolu.';
 }
 
@@ -511,9 +511,8 @@ function renderAntrenor() {
   const wk = []; const ld = A.load.slice(-126); for (let i = ld.length % 7; i + 7 <= ld.length; i += 7) { const w = ld.slice(i, i + 7), m = k => w.reduce((s, d) => s + d[k], 0) / 7; wk.push({t: w[6].t, ctl: m('ctl'), tsb: m('tsb')}); }
   chart('chLoad', [wk.map(d => ({x: d.t, y: d.ctl})), wk.map(d => ({x: d.t, y: d.tsb}))], {multi: true, names: ['Kondisyon', 'Form'], dotsAll: true});
   // yoğunluk: kolay < %89, orta %89–95, sert ≥ %95 LTHR (zaman ağırlıklı)
-  const b = [0, 0, 0]; for (const r of A.recent) { const h = A.hrOf(r); if (!h) continue; b[h < 0.89 * A.lthr ? 0 : h < 0.95 * A.lthr ? 1 : 2] += r.time; }
-  const T = b[0] + b[1] + b[2] || 1, pc = b.map(x => Math.round(x / T * 100));
-  $('splitTxt').textContent = 'Son 8 hafta, ' + A.recent.length + ' koşu: %' + pc[0] + ' kolay, %' + pc[1] + ' orta, %' + pc[2] + ' sert';
+  const pc = (COACH.mixOf(A.recent, A.hrOf, A.lthr) || [0, 0, 0]).map(x => Math.round(x * 100));
+  $('splitTxt').textContent = 'Son ' + COACH.WIN.recent / 7 + ' hafta, ' + A.recent.length + ' koşu: %' + pc[0] + ' kolay, %' + pc[1] + ' orta, %' + pc[2] + ' sert';
   $('split').innerHTML = [[ZCOL[1], pc[0], 'Kolay'], [ZCOL[3], pc[1], 'Orta'], [ZCOL[4], pc[2], 'Sert']].map(([c, p, l]) => '<i style="background:' + c + ';width:0" data-w="' + p + '">' + (p >= 12 ? l + ' %' + p : '') + '</i>').join('');
   bars($('split'));
   // haftalık plan
