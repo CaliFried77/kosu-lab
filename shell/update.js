@@ -4,7 +4,8 @@
   const VER = '__VER__', BASE = 'https://raw.githubusercontent.com/CaliFried77/kosu-lab/main/';
   const U = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.CapacitorUpdater;
   if (!U) return;
-  U.notifyAppReady(); // 10 sn içinde çağrılmazsa paket bozuk sayılıp geri alınır
+  // app.js ilk çizim hatasız bitince çağırır; 10 sn içinde çağrılmazsa paket bozuk sayılıp önceki sürüme dönülür
+  window.appReady = () => { if (!window.appReady.done) { window.appReady.done = 1; U.notifyAppReady(); } };
   let pending = null;
   const note = () => {
     if (document.getElementById('updNote')) return;

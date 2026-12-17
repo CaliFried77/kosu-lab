@@ -1314,6 +1314,7 @@ $('stravaReset').addEventListener('click', () => { AUTH.c = {}; src = null; setu
 async function boot() {
   buildRoutes(); route();
   if (st.runs.length) { recompute(); syncUI('', 'Önbellekten, ' + st.runs.length + ' koşu'); }
+  if (window.appReady) appReady(); // ilk çizim hatasız bitti: güncelleme paketi sağlam (update.js)
   if (NATIVE) return nativeBoot();
   const mcp = window.claude ? await window.claude.use('mcp') : null;
   if (!mcp) { syncUI('err', 'Bağlantı yok'); banner('Bu uygulama Strava verini claude.ai üzerinden okur. Claude uygulamasında ya da claude.ai\'da, Strava bağlıyken aç.'); return; }
