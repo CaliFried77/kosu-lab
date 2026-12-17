@@ -1,0 +1,39 @@
+// Koşu detayı (5.4 Koşu incelemesi): km verimi grafiği her nabızlı koşuda görünür (kısa yarış eforu dahil), veri yokken yer kaplamaz;
+// benzer koşular grafiği çizilir. Sahte claude.ai MCP ile, sentetik koşular ve akışlar. Çalıştır: node test/rundet.js
+const fs = require('fs'), path = require('path'), os = require('os'), { chromium } = require('playwright'), { run } = require('./events.js');
+const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')); for (const f of fs.readdirSync(SRC)) fs.copyFileSync(path.join(SRC, f), path.join(dir, f));
+const NOW = Date.now(), iso = t => new Date(t).toISOString().slice(0, 19), acts = [], perf = {};
+// 40 benzer kolay koşu (45 dk) + son iki koşu: uzun sabit (a1) ve 25 dk yarış eforu (a2, nabız kayması hesaplanamaz)
+for (let k = 0; k < 40; k++) { const v = 2.6 + (k % 4) * 0.03, t = NOW - (k + 3) * 4 * 864e5; acts.push({ id: 9000 + k, name: 'Run', sport_type: 'Run', start_local: iso(t), summary: { distance: v * 2700, moving_time: 2700, elapsed_time: 2700, avg_speed: v } }); perf[9000 + k] = 60 + 38 * v + (k % 3); }
+const S1 = run(11, { min: 45, v0: 2.65 }), S2 = run(12, { min: 25, v0: 3.3 });
+const strOf = s => ({ time: s.time, distance: s.dist, heart_rate: s.hr, velocity_smooth: s.v, altitude: s.alt });
+const add = (id, s, ago) => { const d = s.dist[s.dist.length - 1], T = s.time[s.time.length - 1]; acts.unshift({ id, name: 'Run', sport_type: 'Run', start_local: iso(NOW - ago), summary: { distance: d, moving_time: T, elapsed_time: T, avg_speed: d / T } }); perf[id] = s.hr.reduce((a, b) => a + b, 0) / s.hr.length; };
+add(8001, S1, 5 * 864e5); add(8002, S2, 864e5);
+const STR = { 8001: strOf(S1), 8002: strOf(S2) };
+(async () => {
+  const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 400, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.route(/^https?:/, r => r.abort());
+  await p.addInitScript(([acts, perf, STR]) => {
+    window.claude = { use: async n => n !== 'mcp' ? null : { callTool: async (s, t, i) => {
+      if (t === 'search_activities') { const o = i.offset || 0, sl = acts.slice(o, o + i.first); return { payload: { activities: sl, has_next_page: o + i.first < acts.length, next_offset: o + i.first, total_count: acts.length } }; }
+      if (t === 'get_activity_performance') { const h = perf[i.activity_id]; return { payload: h ? { has_heartrate: true, average_heartrate: h, max_heartrate: h + 15, best_efforts: [] } : { has_heartrate: false, best_efforts: [] } }; }
+      if (t === 'get_activity_streams') { const s = STR[i.activity_id]; if (!s) throw Object.assign(new Error('yok'), { code: 'tool_error' }); return { payload: s }; }
+      if (t === 'get_athlete_profile') return { payload: { first_name: 'K', weight: 70 } };
+      if (t === 'get_athlete_best_efforts') return { payload: { efforts: [] } };
+      throw Object.assign(new Error('no'), { code: 'tool_error' }); } } };
+  }, [acts, perf, STR]);
+  await p.goto('file://' + dir + '/index.html#kosular'); await p.waitForTimeout(4000);
+  const look = async id => { await p.evaluate(x => { location.hash = 'kosu/' + x; }, id); await p.waitForTimeout(2500);
+    return p.evaluate(() => { const d = document.getElementById('rdDrift'), s = document.getElementById('rdSim');
+      return { kart: !document.getElementById('rdRev').hidden, km: d ? [d.getBoundingClientRect().height, d.querySelectorAll('circle,path,polyline').length] : null, benzer: s ? [s.getBoundingClientRect().height, s.querySelectorAll('circle').length] : null }; }); };
+  const a1 = await look(8001), a2 = await look(8002);
+  console.log({ uzun: a1, yaris: a2, hatalar: errs });
+  chk('uzun sabit koşu: km verimi grafiği görünür ve çizili', a1.kart && a1.km && a1.km[0] > 50 && a1.km[1] > 3, JSON.stringify(a1));
+  chk('25 dk yarış eforu (kayma yok): km verimi grafiği yine görünür', a2.kart && a2.km && a2.km[0] > 50 && a2.km[1] > 2, JSON.stringify(a2));
+  chk('benzer koşular grafiği çizili', a1.benzer && a1.benzer[0] > 50 && a1.benzer[1] >= 3, JSON.stringify(a1.benzer));
+  chk('sayfa hatası yok', !errs.length, errs.join(' | '));
+  await br.close();
+  if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
+  console.log('rundet tamam');
+})();

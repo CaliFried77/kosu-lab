@@ -15,7 +15,7 @@ console.log({ tur: rep.kind.k, tekrar: V.reps && V.reps.map(x => Math.round(x.du
 chk('5.4a 6 tekrar bulundu, her biri ~90 sn', V.reps && V.reps.length === 6 && V.reps.every(x => Math.abs(x.dur - 90) <= 12), V.reps && V.reps.map(x => x.dur).join());
 chk('5.4a tekrar temposu koşunun ortalamasından hızlı, aralarda nabız düşüyor', V.reps && V.reps.every(x => x.pace < r.time / r.dist * 1000) && V.reps.slice(0, -1).every(x => x.rec && x.rec.drop > 0));
 chk('5.4b kolay önerilen günde interval → uymadı', V.plan && V.plan.ok === false && /kolay/.test(V.plan.said) && /interval/i.test(V.plan.did), JSON.stringify(V.plan));
-chk('5.4c nabız kayması ve km verimi', V.drift && V.drift.km.length >= 5 && isFinite(V.drift.pct), JSON.stringify(V.drift && V.drift.pct));
+chk('5.4c nabız kayması ve km verimi', V.drift && V.km.length >= 5 && isFinite(V.drift.pct), JSON.stringify(V.drift && V.drift.pct));
 chk('5.4e bölge grubu süreleri toplamı ≈ koşu süresi', V.gain && Math.abs(V.gain.min.reduce((a, b) => a + b, 0) * 60 - r.time) < 120, V.gain && V.gain.min.join());
 chk('5.4f sonraki koşu geçiyor', V.next && V.next.type === 'Kolay koşu');
 // benzer koşular: yalnız ölçülmüş nabız, tempo düzeltmesi modelin eğimiyle

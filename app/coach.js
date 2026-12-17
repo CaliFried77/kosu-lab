@@ -899,7 +899,9 @@
     if (adv) { const k = rep.kind.k, easyK = ['easy', 'rec'].includes(adv.kind), ok = adv.kind === 'rest' ? false : easyK ? !isQ({ k }) && k !== 'long' : adv.kind === 'long' ? k === 'long' : isQ({ k });
       out.plan = { said: adv.kind === 'rest' ? 'dinlenme günü' : lc1(KRUN[adv.kind] || adv.type), did: lc1(KRUN[k] || rep.kind.name), ok }; }
     // (c) nabız kayması: yarılar arası hız ÷ nabız farkı (Friel Pa:HR) ve km bazında verim (m/atım)
-    if (rep.dec) out.drift = { pct: rep.dec.pahr * 100, steady: rep.dec.steady, km: (rep.splits || []).filter(x => x.len >= 500 && x.hr).map(x => ({ km: x.km, ef: 1000 / x.pace * 60 / x.hr })) };
+    // km verimi (grafik) kaymadan bağımsız: kısa ya da değişken tempolu koşuda da çizilir
+    out.km = (rep.splits || []).filter(x => x.len >= 500 && x.hr).map(x => ({ km: x.km, ef: 1000 / x.pace * 60 / x.hr }));
+    if (rep.dec) out.drift = { pct: rep.dec.pahr * 100, steady: rep.dec.steady };
     // (d) benzer koşular: mesafe ±%20, tempo ±%6, nabızlı; nabız bu koşunun temposuna kişisel modelin eğimiyle düzeltilir
     const mhr = x => A.perf[x.id] && A.perf[x.id].hr || null, h0 = mhr(r), b = A.reg && A.reg.b > 0 ? A.reg.b : null; // yalnız ölçülmüş nabız
     if (h0 && b) { const sim = A.runs.filter(x => x.id !== r.id && x.t < r.t && Math.abs(x.dist / r.dist - 1) <= 0.2 && Math.abs(x.v / r.v - 1) <= 0.06 && mhr(x)).slice(-6);
