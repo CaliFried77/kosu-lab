@@ -99,7 +99,7 @@ section.in-r{animation:inR .24s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .traits .n{font-size:26px}.traits span{display:block;font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.03em;color:var(--mute)}.traits small{display:block;font:500 10px var(--mono);color:var(--mute)}
 .traits .info{position:absolute;top:4px;right:4px;width:18px;height:18px;font-size:10px}
 .cnote{margin-top:12px;padding:10px 12px;background:var(--sunk);border-left:4px solid var(--amber)}.cnote .k{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}.cnote p{margin:4px 0 6px;font-size:16px}.cnote a{font:600 12px var(--mono);text-transform:uppercase}
-.coach .lead,#rdRep .lead{font-size:17px;line-height:1.45;margin:4px 0 8px}.coach .mc p{margin:0 0 10px}.coach .k{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-bottom:2px}.coach h3{margin-top:0}
+.coach .lead,#rdRep .lead{font-size:17px;line-height:1.45;margin:4px 0 8px}#rdRep ul.lead{padding-left:1.1em}#rdRep ul.lead li{margin:0 0 6px}.coach .mc p{margin:0 0 10px}.coach .k{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-bottom:2px}.coach h3{margin-top:0}
 .clog{margin-top:12px}.clog .k{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-bottom:6px}.chg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;font:500 13px var(--mono);align-items:baseline}.chg span{color:var(--mute);text-transform:uppercase;font-size:11px;letter-spacing:.03em}.chg i{font-style:normal;font-weight:600}.chg i.up{color:var(--sea)}.chg i.down{color:var(--heat)}.chg i.eq{color:var(--mute)}.clog .nx{margin:10px 0 0;padding:8px 10px;background:var(--sunk);font-size:15px}
 
 /* antrenör: görev kartı */
@@ -298,10 +298,10 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
     <div class="card" id="kgCard" hidden><h3>Kilo</h3><p class="sub">Tartının ölçümleri (<span lang="en">Huawei Health</span>), son 1 yıl, kg; çizgi son 5 ölçümün ortalaması</p><svg class="ch" id="chKg"></svg><div id="kgTxt"></div></div>
     <div id="wellSec" hidden>
     <h2>Toparlanma</h2>
-    <div class="card"><h3 data-k-info="w_rhr">Sabah nabzı</h3><p class="sub">Son 90 gün; noktalar her sabah, çizgi 7 günlük ortalama, bant normal aralığın</p><svg class="ch" id="chRhr"></svg><div id="wRhr"></div></div>
-    <div class="card"><h3 data-k-info="w_resp">Koşudan sonra</h3><p class="sub">Sabah nabzının normalinden farkı, atım</p><div id="wResp"></div></div>
+    <div class="card"><h3 data-k-info="w_rhr">Dinlenik nabız</h3><p class="sub">Son 90 gün; noktalar her sabah, çizgi 7 günlük ortalama, bant normal aralığın</p><svg class="ch" id="chRhr"></svg><div id="wRhr"></div></div>
+    <div class="card"><h3 data-k-info="w_resp">Koşudan sonra</h3><p class="sub">Dinlenik nabzının normalinden farkı, atım</p><div id="wResp"></div></div>
     <div class="card"><h3 data-k-info="w_sleep">Uyku</h3><p class="sub">Son 60 gece, saat; kesikli çizgi 7 saat</p><svg class="ch" id="chSleep"></svg><div id="wSleep"></div></div>
-    <div class="card"><h3 data-k-info="w_perf">Uyku ve sabah nabzı koşuna yansıyor mu?</h3><div id="wPerf"></div></div>
+    <div class="card"><h3 data-k-info="w_perf">Uyku ve dinlenik nabız koşuna yansıyor mu?</h3><div id="wPerf"></div></div>
     </div>
     <h2>Bölgeler ve tahminler</h2>
     <div class="card"><h3 data-k-info="zhr"><span>Nabız bölgeleri (<span lang="en">Friel</span>, LTHR)</span></h3><div id="zHr"></div></div>

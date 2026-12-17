@@ -216,7 +216,7 @@
   // Uyku: yetişkin için en az 7 saat (Watson 2015, AASM/SRS uzlaşısı). Son gece < 6 sa ya da son 7 gece ortalaması < 6 sa uyarı:
   // iki hafta 6 saat uyku, iki gece hiç uyumamaya eşdeğer bilişsel düşüş yaptı (Van Dongen 2003).
   // Kişisel analizler (A verilirse): koşudan sonraki sabahlarda dinlenik nabız sapması (sert/hafif koşu, %95 güven aralığı) ve
-  // uyku/sabah nabzının o günkü koşunun nabzına etkisi (kişisel nabız–hız modelinden sapma, form eğilimi çıkarılmış).
+  // uyku/dinlenik nabzının o günkü koşunun nabzına etkisi (kişisel nabız–hız modelinden sapma, form eğilimi çıkarılmış).
   const tq = df => df > 10 ? 1.96 + 2.6 / df : [99, 12.71, 4.3, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23][df] || 99; // t, %95 çift yönlü
   const msd = a => { const n = a.length, m = n ? mean(a) : null, s = n > 1 ? Math.sqrt(a.reduce((x, v) => x + (v - m) ** 2, 0) / (n - 1)) : 0; return { n, m, s, ci: n > 1 ? tq(n - 1) * s / Math.sqrt(n) : null }; };
   function corr(x, y) { // Pearson r; %95 güven aralığı Fisher z ile; b = eğim (y birimi / x birimi)
@@ -248,8 +248,8 @@
       if (b) {
         o.d = cur.rhr - b.m; o.thr1 = Math.max(5, 1.5 * o.sd); o.thr7 = Math.max(2, 0.75 * o.sd);
         if (r7.length >= 4) { o.r7 = mean(r7); o.d7 = o.r7 - b.m; }
-        if (o.fresh && o.d >= o.thr1) out.flags.push('sabah nabzın normalinden ' + r0(o.d) + ' atım yüksek');
-        else if (o.d7 != null && o.d7 >= o.thr7) { out.flags.push('sabah nabzın bir haftadır normalinin ' + num1(o.d7) + ' atım üstünde'); o.trend = 1; }
+        if (o.fresh && o.d >= o.thr1) out.flags.push('dinlenik nabzın normalinden ' + r0(o.d) + ' atım yüksek');
+        else if (o.d7 != null && o.d7 >= o.thr7) { out.flags.push('dinlenik nabzın bir haftadır normalinin ' + num1(o.d7) + ' atım üstünde'); o.trend = 1; }
         else if (o.fresh && o.d <= -2) out.good.push('dinlenik nabız düşük');
         if (o.d7 != null && o.d7 <= -o.thr7) o.trend = -1;
       }
@@ -296,7 +296,7 @@
         let rt = 1; while (rt <= 3 && hard.j[rt].n >= 3 && hard.j[rt].m - hard.j[rt].ci > 0) rt++; // ilk "normalden ayırt edilemeyen" sabah
         out.resp = { n: ev.length, cut, hard, easy, rt, fit: corr(ev.map(e => e.L), ev.map(e => e.dv[1])) };
       }
-      // 2) uyku / sabah nabzı → o günün koşusunun nabzı (modelden sapma). Sıcaklık modeldeyse çıkarılır; form eğilimi ±45 günlük ortalamayla çıkarılır.
+      // 2) uyku / dinlenik nabız → o günün koşusunun nabzı (modelden sapma). Sıcaklık modeldeyse çıkarılır; form eğilimi ±45 günlük ortalamayla çıkarılır.
       if (A.reg) {
         const exp = r => { const T0 = r.wx && isFinite(r.wx.temperature) ? r.wx.temperature : null; return A.regT && T0 != null ? A.regT.a + A.regT.b * r.v + A.regT.c * T0 : A.reg.a + A.reg.b * r.v; };
         const rs = A.withHr.filter(r => r.t > now - 400 * DAY).map(r => ({ r, k: lday(r.t), e: A.perf[r.id].hr - exp(r) }));
@@ -340,11 +340,11 @@
     const R = A.rec;
     if (R && R.level >= 2 && ['thr', 'int', 'spd', 'long'].includes(w.kind)) w = { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında. ' + w.type + ' yarına kalsın.', why: 'Toparlanma göstergelerin düşük: ' + R.flags.slice(0, -1).join(', ') + (R.flags.length > 1 ? ' ve ' : '') + R.flags[R.flags.length - 1] + '. ' + (R.hrv && R.hrv.z <= -1 ? 'HRV düşükken kolay, normalken planlı antrenman yapan koşucular aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007).' : 'Vücut toparlanmamışken sert antrenman hem daha ağır gelir hem de karşılığını tam vermez; bugün kolay koşmak bir şey kaybettirmez.'), rec: true };
     else if (R && R.level === 1 && w.kind !== 'rest') w = { ...w, why: w.why + ' Yalnız ' + R.flags[0] + '; ısınmada kendini dinle, ağır gelirse kolaya çevir.' };
-    // kişisel toparlanma süresi: sert koşudan sonra sabah nabzın kaç gün yüksek kaldığı (kendi verinden). Bugün ölçülen nabız normale döndüyse uygulanmaz.
+    // kişisel toparlanma süresi: sert koşudan sonra dinlenik nabzın kaç gün yüksek kaldığı (kendi verinden). Bugün ölçülen nabız normale döndüyse uygulanmaz.
     const RP = R && R.resp;
     if (RP && RP.rt >= 2 && RP.hard.n >= 5 && last && ['thr', 'int', 'spd', 'long'].includes(w.kind) && !w.rec) {
       const lk = lday(last.r.t), cdk = lday(now) - lk;
-      if ((A.byDay.get(lk) || 0) >= RP.cut && cdk < RP.rt && !(R.rhr && R.rhr.fresh && R.rhr.d != null && R.rhr.d < 2)) w = { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında. ' + w.type + ' ' + (RP.rt - cdk === 1 ? 'yarına' : RP.rt - cdk + ' gün sonraya') + ' kalsın.', why: 'Senin verinde sert koşulardan sonra sabah nabzın ' + (RP.rt - 1) + ' gün yüksek kalıyor (' + RP.hard.n + ' koşu); son sert koşun ' + (cdk === 1 ? 'dündü' : cdk + ' gün önceydi') + '. ' + w.type + ' toparlanmış bacakla daha verimli olur.', rec: true };
+      if ((A.byDay.get(lk) || 0) >= RP.cut && cdk < RP.rt && !(R.rhr && R.rhr.fresh && R.rhr.d != null && R.rhr.d < 2)) w = { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında. ' + w.type + ' ' + (RP.rt - cdk === 1 ? 'yarına' : RP.rt - cdk + ' gün sonraya') + ' kalsın.', why: 'Senin verinde sert koşulardan sonra dinlenik nabzın ' + (RP.rt - 1) + ' gün yüksek kalıyor (' + RP.hard.n + ' koşu); son sert koşun ' + (cdk === 1 ? 'dündü' : cdk + ' gün önceydi') + '. ' + w.type + ' toparlanmış bacakla daha verimli olur.', rec: true };
     }
     // bugünün kısıtları (limits): not, Bugün kartı, haftalık plan ve yarış planı aynı yerden okur; kısıt varken kalite/uzun önerilmez
     const lim = x => !LM.hard && HARD.includes(x.kind) ? { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında.', why: cap1(LM.why.join('; ')) + '. Kalite ve uzun koşu kısıt kalkınca.' } : x;
@@ -501,7 +501,7 @@
       const bad = [W0.sl != null && W0.sl < SLEEP_LOW ? 'önceki gece ' + hm(W0.sl) + ' uyumuşsun' : null, W0.rdev != null && W0.rdev >= 4 ? 'o sabah dinlenik nabzın normalinden ' + r0(W0.rdev) + ' atım yüksekti' : null].filter(Boolean);
       const md = out.find(i => i.k === 'Model');
       if (bad.length) { const t = bad.join(', '); add('Öncesi', md && md.tone === 'warn' ? 0.7 : 0.45, t[0].toLocaleUpperCase('tr') + t.slice(1) + '. ' + (md && md.tone === 'warn' ? 'Nabzın beklenenden yüksek çıkmasında bunun payı olabilir.' : md ? 'Buna rağmen nabzın beklenen düzeydeydi.' : 'Böyle günlerde aynı tempo daha ağır gelebilir.'), 'warn'); }
-      else add('Öncesi', 0.2, 'Koşuya dinlenmiş girdin' + (W0.sl != null ? ': önceki gece ' + hm(W0.sl) + ' uyumuşsun' : '') + (W0.rdev != null ? (W0.sl != null ? ', sabah nabzın da normaldi' : ': sabah nabzın normaldi') : '') + '.');
+      else add('Öncesi', 0.2, 'Koşuya dinlenmiş girdin' + (W0.sl != null ? ': önceki gece ' + hm(W0.sl) + ' uyumuşsun' : '') + (W0.rdev != null ? (W0.sl != null ? ', dinlenik nabzın da normaldi' : ': dinlenik nabzın normaldi') : '') + '.');
     }
     // 4) ayrışma
     if (dec && dec.steady) add('Ayrışma', 0.6, dec.pahr < 0.05 ? (Math.round(dec.pahr * 100) < 0 ? 'İkinci yarıda nabzın aynı tempoya göre ' + pctS(dec.pahr) + ' daha düşüktü; kayma yok (sınır %5).' : 'İkinci yarıda nabzın tempoya sadık kaldı (kayma ' + pctS(dec.pahr) + ', sınır %5).') + ' Bu süre aerobik temelinin rahatça içinde.' : 'İkinci yarıda aynı tempo için nabzın ' + pctS(dec.pahr) + ' kaydı (ilk yarı ' + r0(dec.hr1) + ', ikinci yarı ' + r0(dec.hr2) + '; sınır %5). Bu süre şu an aerobik temelinin biraz üstünde; uzun kolay koşular bunu düzeltir.', dec.pahr < 0.05 ? 'good' : 'warn');
@@ -776,18 +776,18 @@
     const R = A.rec, out = [], T = (k, s, tone, conf, obs, why, act) => out.push({ k, s, tone, conf, obs, why, act });
     if (!R) return out;
     const h = R.rhr, sl = R.sleep, RP = R.resp, PF = R.perf, N = R.night;
-    if (h && h.trend === 1) T('Sabah nabzı', 0.72, 'warn', 0.8, 'Sabah nabzın bir haftadır normalinin ' + num1(h.d7) + ' atım üstünde (bu hafta ' + r0(h.r7) + ', normalde ' + r0(h.base) + ').', 'Tek gecelik yükselme önemsiz; birkaç gün sürünce genelde biriken yorgunluk, az uyku, sıcak, alkol ya da başlayan bir hastalık vardır (Buchheit 2014).', 'Bu hafta sert antrenmanı bir iki gün ertele, uykuya öncelik ver.');
-    else if (h && h.trend === -1) T('Sabah nabzı', 0.4, 'good', 0.75, 'Sabah nabzın bu hafta normalinin ' + num1(-h.d7) + ' atım altında.', 'İyi toparlanıyorsun; aerobik gelişim de dinlenik nabzı zamanla düşürür.', null);
+    if (h && h.trend === 1) T('Dinlenik nabız', 0.72, 'warn', 0.8, 'Dinlenik nabzın bir haftadır normalinin ' + num1(h.d7) + ' atım üstünde (bu hafta ' + r0(h.r7) + ', normalde ' + r0(h.base) + ').', 'Tek gecelik yükselme önemsiz; birkaç gün sürünce genelde biriken yorgunluk, az uyku, sıcak, alkol ya da başlayan bir hastalık vardır (Buchheit 2014).', 'Bu hafta sert antrenmanı bir iki gün ertele, uykuya öncelik ver.');
+    else if (h && h.trend === -1) T('Dinlenik nabız', 0.4, 'good', 0.75, 'Dinlenik nabzın bu hafta normalinin ' + num1(-h.d7) + ' atım altında.', 'İyi toparlanıyorsun; aerobik gelişim de dinlenik nabzı zamanla düşürür.', null);
     if (sl && sl.avg7 != null && sl.avg7 < SLEEP_LOW) T('Uyku', 0.5 + Math.min(0.3, (SLEEP_LOW - sl.avg7) * 0.3), 'warn', 0.7, 'Son ' + sl.n7 + ' gecede ortalama ' + hm(sl.avg7) + ' uyumuşsun.', 'Uyku eksiği fark edilmeden birikir: bir deneyde iki hafta boyunca gecede 6 saat uyuyanların dikkati, iki gece hiç uyumayanlar kadar bozuldu; üstelik kendileri yorgun hissetmiyordu (Van Dongen 2003).', 'Bu hafta yatışı yarım saat öne çek; sert antrenmanı iyi uyuduğun gecenin ertesine koy.');
     else if (sl && sl.avg7 >= 7.5) T('Uyku', 0.3, 'good', 0.7, 'Bu hafta uykun iyi: gecede ortalama ' + hm(sl.avg7) + '.', 'Toparlanmanın en ucuz yolu bu.', null);
     if (RP && RP.hard.n >= 5 && RP.hard.j[1].n >= 5) {
       const m1 = RP.hard.j[1], up = m1.m - m1.ci > 0, days = RP.rt - 1;
-      T('Toparlanma süresi', 0.36, 'info', 0.75, up ? 'Senin verinde sert koşulardan sonra sabah nabzın ' + (RP.rt > 3 ? 'üç sabahtan uzun' : days === 1 ? 'yalnız ertesi sabah' : days + ' sabah') + ' yüksek kalıyor (ertesi sabah +' + num1(m1.m) + ' atım, ' + RP.hard.n + ' koşu).' : 'Sert koşulardan sonraki sabah bile nabzın normal çıkıyor (' + RP.hard.n + ' koşu).',
+      T('Toparlanma süresi', 0.36, 'info', 0.75, up ? 'Senin verinde sert koşulardan sonra dinlenik nabzın ' + (RP.rt > 3 ? 'üç sabahtan uzun' : days === 1 ? 'yalnız ertesi sabah' : days + ' sabah') + ' yüksek kalıyor (ertesi sabah +' + num1(m1.m) + ' atım, ' + RP.hard.n + ' koşu).' : 'Sert koşulardan sonraki sabah bile nabzın normal çıkıyor (' + RP.hard.n + ' koşu).',
         up ? (days <= 2 ? 'Sert antrenmandan sonra kalbi yavaşlatan sinir sisteminin toparlanması 24–48 saat sürer (Stanley 2013); seninki bu aralıkta.' : 'Bu, literatürdeki 24–48 saatten uzun (Stanley 2013); sert günleri seyrek tutman doğru.') : 'Toparlanman hızlı; koşuların seni tek gecede toparlanamayacak kadar yormuyor.',
         up ? 'Kalite günlerini en az ' + RP.rt + ' gün arayla koy.' : null);
     }
     if (PF && PF.sleep && PF.sleep.sig && PF.sleep.b < 0) T('Uyku etkisi', 0.5, 'info', 0.75, 'Verine göre bir saat az uyuduğun gecenin ertesinde aynı tempoda nabzın ~' + num1(-PF.sleep.b) + ' atım yüksek çıkıyor (' + PF.sleep.n + ' koşu).', 'Uykusuzluktan sonra aynı tempo daha ağır gelir (Fullagar 2015); bunu artık kendi verinde de görüyoruz.', 'Kısa uykudan sonra tempo hedefi yerine nabız hedefiyle koş.');
-    if (PF && PF.rhr && PF.rhr.sig && PF.rhr.b > 0) T('Sabah nabzı etkisi', 0.45, 'info', 0.75, 'Sabah nabzın normalinden yüksek olduğu günlerde koşu nabzın da yüksek: sabahki her 1 atım, koşuda ~' + num1(PF.rhr.b) + ' atım (' + PF.rhr.n + ' koşu).', 'Yani sabah nabzın o günün formunu önceden haber veriyor.', null);
+    if (PF && PF.rhr && PF.rhr.sig && PF.rhr.b > 0) T('Dinlenik nabız etkisi', 0.45, 'info', 0.75, 'Dinlenik nabzın normalinden yüksek olduğu günlerde koşu nabzın da yüksek: sabahki her 1 atım, koşuda ~' + num1(PF.rhr.b) + ' atım (' + PF.rhr.n + ' koşu).', 'Yani dinlenik nabzın o günün formunu önceden haber veriyor.', null);
     if (N && Math.abs(N.d) > N.ci && N.d < -0.25) T('Koşu gecesi', 0.42, 'warn', 0.7, 'Koştuğun gecelerde ortalama ' + r0(-N.d * 60) + ' dakika daha az uyuyorsun (' + N.nRun + ' koşu gecesi, ' + N.nRest + ' koşusuz gece).', 'Akşam egzersizi uykuyu genelde bozmaz; ama yatmaya bir saatten az kala biten sert antrenman uykuya dalmayı geciktirebilir (Stutz 2019).', 'Sert koşuları yatmadan en az bir saat önce bitir.');
     return out;
   }

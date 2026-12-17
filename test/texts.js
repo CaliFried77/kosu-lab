@@ -55,6 +55,8 @@ for (const l of out) {
   for (const [re, why] of BAD) if (re.test(l)) fails.push(why + ': ' + l);
   for (const m of l.matchAll(/(\d+):(\d\d)–(\d+):(\d\d)/g)) if (+m[1] * 60 + +m[2] > +m[3] * 60 + +m[4]) fails.push('aralık büyükten küçüğe: ' + l);
 }
+// 3: eski ad 'Sabah nabzı' kaynakta kalmasın; rota seçeneği kısa ('kez koştun' seçicide kesiliyordu)
+for (const f of ['app.js', 'coach.js', 'index.html']) { const src = require('fs').readFileSync(require('path').join(__dirname, '../app', f), 'utf8'); if (/[Ss]abah nabz/.test(src)) fails.push(f + ': "Sabah nabzı" kaldı (Dinlenik nabız)'); if (f === 'app.js' && / kez koştun, en son/.test(src)) fails.push('rota seçeneği uzun'); }
 // aynı ekranda (aynı senaryo + bölüm) tekrar eden cümle
 const seen = new Map(); for (const l of out) { const [tag, txt] = l.split(' | '); for (const s of txt.split(/(?<=\.) /)) { if (s.length < 25) continue; const k = tag + '|' + s; if (seen.has(k) && seen.get(k) !== txt) fails.push('tekrar: ' + tag + ' | ' + s); seen.set(k, txt); } }
 console.log(out.length + ' metin parçası denetlendi');
