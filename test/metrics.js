@@ -62,5 +62,9 @@ for (const wx of [true, false]) {
   chk('2.9 senaryo: oran > 1,3', r > 1.3, r);
   chk('2.9 gözlem "akut/kronik yük oranın"', /Akut\/kronik yük oranın \d/.test(I), I.slice(0, 200));
   chk('2.9 kısıt gerekçesi "akut/kronik yük oranın"', /akut\/kronik yük oranın \d/.test(L), L); }
+// 2.10 rekor gözlemi "form" demez (Form = yük dengesi); hangi ölçüye dayandığını söyler
+{ const D = hist(false), r = D.runs.find(x => x.t > NOW - 33 * DAY); D.perf[r.id].be = { Fastest5k: 1400 }; D.runs.filter(x => x.t < NOW - 200 * DAY).slice(0, 3).forEach(x => { D.perf[x.id].be = { Fastest5k: 1450 }; });
+  const I = JSON.stringify(C.insights(C.analyze(D, S, NOW), null)), m = I.match(/5K rekorun son 60 gün[^"]*/);
+  chk('2.10 60 günlük rekor gözlemi ölçüsünü söyler', m && /yarış eforların/.test(m[0]) && !/Formun/.test(m[0]), m ? m[0] : I.slice(0, 160)); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');

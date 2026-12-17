@@ -397,7 +397,7 @@
       const all = bestEfforts(A.runs, A.perf, 0, now).find(e => e.k === k), rec = bestEfforts(A.runs, A.perf, now - 60 * DAY, now).find(e => e.k === k);
       if (!all || !rec) continue; const x = rec.s / all.s - 1;
       if (x === 0 && rec.t > now - 21 * DAY) { add('Rekor', 0.95, ['Yeni ' + n + ' rekorun: ' + fmtT(rec.s) + ' (' + new Date(rec.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ').', n + ' rekoru tazelendi: ' + fmtT(rec.s) + '. Tebrikler!']); break; }
-      if (x === 0) { add('Rekor', 0.6, n + ' rekorun son 60 gün içinde geldi: ' + fmtT(rec.s) + ' (' + new Date(rec.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + '). Formun zirveye yakın.'); break; }
+      if (x === 0) { add('Rekor', 0.6, n + ' rekorun son 60 gün içinde geldi: ' + fmtT(rec.s) + ' (' + new Date(rec.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + '). Kısa mesafe hızın (yarış eforların) en iyi döneminde.'); break; }
       if (x <= 0.03) { add('Rekor', 0.7, 'Son 60 günde ' + n + ' en iyin ' + fmtT(rec.s) + ', rekorun ' + fmtT(all.s) + ': sadece ' + pctS(x) + ' uzakta. Bir test koşusu rekoru getirebilir.'); break; }
     }
     const CD = cadence(A);
