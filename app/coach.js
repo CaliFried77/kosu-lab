@@ -732,10 +732,11 @@
     const now = A.now, out = [], T = (k, s, tone, conf, obs, why, act, id) => out.push({ k, s, tone, conf, obs, why, act, id });
     const last = A.runs[A.runs.length - 1], cd = last ? calDays(now, last.t) : 99, z = RM.hrZones(A.lthr), e2 = z[1].hi;
     // uyum: dünkü/bugünkü tavsiyeye uyuldu mu?
-    const adv = (ctx.mem && ctx.mem.adv || []).filter(a => last && a.d <= dayStart(last.t) && calDays(last.t, a.d) <= 1).sort((a, b) => b.d - a.d)[0];
+    const sinceD = (t, d) => Math.round((dayStart(t) - d) / DAY); // a.d zaten gün başı: calDays'e verilirse dayStart iki kez uygulanıp bir gün kayıyordu
+    const adv = (ctx.mem && ctx.mem.adv || []).filter(a => last && a.d <= dayStart(last.t) && sinceD(last.t, a.d) <= 1).sort((a, b) => b.d - a.d)[0];
     if (adv && last && cd <= 2 && !(ctx.mem.judged || []).some(j => j.id === last.id && j.d < dayStart(now))) {
-      const c = classify(last, A), easyK = ['easy', 'rec'].includes(adv.kind), ok = easyK ? c.f != null && c.f < 0.89 : adv.kind === 'long' ? isL(c) : ['thr', 'int', 'spd'].includes(adv.kind) ? isQ(c) : null;
-      const ref = ['Bugün', 'Dün'][calDays(now, adv.d)] || 'Geçen sefer', typ = adv.type.toLocaleLowerCase('tr');
+      const c = classify(last, A), easyK = ['easy', 'rec'].includes(adv.kind), ok = easyK ? (c.measured ? c.f < 0.89 : null) : adv.kind === 'long' ? isL(c) : ['thr', 'int', 'spd'].includes(adv.kind) ? isQ(c) : null;
+      const ref = ['Bugün', 'Dün'][sinceD(now, adv.d)] || 'Geçen sefer', typ = adv.type.toLocaleLowerCase('tr');
       if (ok === true) T('Uyum', 0.7, 'good', 0.9, easyK ? ref + ' kolay koşu demiştim; nabzı ' + r0(c.hr) + ' civarında tutmuşsun.' : ref + ' ' + typ + ' demiştim, yapmışsın.', easyK ? 'Tam istediğim buydu.' : 'Plana sadık kalmak gelişimin yarısı.', null, last.id);
       else if (ok === false) T('Uyum', 0.62, 'warn', 0.85, easyK ? ref + ' kolay koşu demiştim ama nabız ' + dat(r0(c.hr)) + ' çıkmış; bu eşiğine çok yakın.' : ref + ' ' + typ + ' demiştim, sen ' + c.name.toLocaleLowerCase('tr') + ' koştun.', easyK ? 'Kolay gün kolay geçmeyince toparlanma yarım kalıyor, sert günler de tam verim vermiyor.' : 'Sorun değil; haftanın dengesi bozulmasın yeter.', easyK ? 'Bir dahaki kolay koşuda saate değil nabza bak; ' + acc(e2) + ' geçince yavaşla, gerekirse yürü.' : null, last.id);
     }

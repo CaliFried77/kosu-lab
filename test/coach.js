@@ -22,5 +22,15 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   const e = w([...r10, 3, 2]); chk('1.4 10 gün ara + 2 koşu → kolay', !HARD.includes(e.kind) && /3\. koşun/.test(e.why), e.type + ' ' + e.why);
   const f = w([...r10, 5, 4, 3]); chk('1.4 10 gün ara + 3 koşu → kural kalkar', !/aradan sonra/.test(f.why), f.why);
   const g = w(regular.map(d => d - 39)); chk('1.4 düzenli koşucuda kural yok', !/aradan sonra/.test(g.why), g.why); }
+// 1.5 tavsiyeye uyum: tavsiye günü ile koşu günü (04:00 sınırı) doğru eşleşsin; nabızsız koşuda uyum yorumu yok
+{ const at = (dAgo, h) => new Date(NOW - dAgo * DAY).setHours(h, 0, 0, 0);
+  const uyum = (runT, advDay, hr = 150, now = NOW) => { const D = hist(regular.map(d => d - 39)); const r = { id: 'x', t: runT, dist: 7000, time: 2700, v: 7000 / 2700, name: 'Run', sport: 'Run' }; D.runs.push(r); if (hr) D.perf.x = { hr, mx: 170, be: {} };
+    const A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, now), n = C.note(A, A, { mem: { adv: [{ d: C.dayStart(advDay), kind: 'easy', type: 'Kolay koşu', e2: 160 }] } });
+    const u = n.topics.find(t => t.k === 'Uyum'); return u ? u.obs : ''; };
+  const a = uyum(at(1, 21), at(1, 12)); chk('1.5 dün tavsiye, dün koşu → "Dün"', /^Dün kolay/.test(a), a);
+  const b = uyum(at(0, 18), at(0, 9)); chk('1.5 bugün tavsiye, bugün koşu → "Bugün"', /^Bugün kolay/.test(b), b);
+  const c = uyum(new Date(NOW).setHours(1, 30, 0, 0), at(1, 12)); chk('1.5 gece 01:30 koşusu önceki güne sayılır → "Dün"', /^Dün kolay/.test(c), c);
+  const d = uyum(at(1, 21), at(1, 12), 0); chk('1.5 nabızsız koşuda uyum yorumu yok', d === '', d);
+  console.log('uyum:', [a, b, c].join(' | ')); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('coach tamam');
