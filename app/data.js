@@ -178,7 +178,7 @@
     const rd = (x, k = 0) => x == null ? null : +x.toFixed(k);
     const sk = RM.streamKind(s);
     return { k: sk ? sk.k : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
-      e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
+      e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' ? { k: 'stop', t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
   async function syncDec(src, st, b) {
     const RM = root.RM; st.dec = st.dec || {};

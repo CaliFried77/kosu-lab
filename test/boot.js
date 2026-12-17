@@ -8,7 +8,7 @@ let chromium; try { ({ chromium } = require('playwright')); } catch { console.lo
 const { run } = require('./events.js');
 
 // Bilinen hatalar: düzeltilene kadar testi kırmaz; düzelince buradan çıkarılmalı (yoksa test kırmızı olur).
-const KNOWN = { 'decOf duruşu "stop" olarak saklıyor (1.14)': 1 };
+const KNOWN = {};
 
 // APK paketini taklit et: app/ + update.js (build-www.mjs ile aynı ekleme); bozuk: ilk hesap çöker
 function bundle(broken) {
@@ -43,7 +43,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
   }
   // 0.1 sağlam paket: hazır sinyali tam bir kez
   { const { p, errs } = await open(bundle(false), true), r = await p.evaluate(() => window.__ready);
-    console.log({ saglam: r, hatalar: errs.length });
+    console.log({ saglam: r, hatalar: errs });
     chk('sağlam pakette notifyAppReady bir kez', r === 1, r); chk('sağlam pakette sayfa hatası yok', !errs.length, errs.join(' | '));
     // 0.3 analiz girişi: app.js'in kurduğu D, coach.analyze'ın okuduğu tüm alanları taşımalı
     const D = await p.evaluate(() => window.__D.map(d => Object.keys(d)));

@@ -32,7 +32,7 @@
   // Birini-dışarıda-bırak çapraz doğrulama: ortalama mutlak hata
   function looMAE(xs, ys) {
     if (xs.length < 6) return null; let e = 0;
-    for (let i = 0; i < xs.length; i++) { const r = linreg(xs.filter((_, j) => j !== i), ys.filter((_, j) => j !== i)); e += Math.abs(r.a + r.b * xs[i] - ys[i]); }
+    for (let i = 0; i < xs.length; i++) { const r = linreg(xs.filter((_, j) => j !== i), ys.filter((_, j) => j !== i)); if (!r) return null; e += Math.abs(r.a + r.b * xs[i] - ys[i]); }
     return e / xs.length;
   }
 
@@ -126,7 +126,8 @@
   const COMPASS_EN = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
   const compassDeg = c => { const i = COMPASS_EN.indexOf(String(c || '').toUpperCase()); return i < 0 ? null : i * 22.5; };
   // Her örneğin ağırlığı: bir sonraki örneğe kadar geçen süre (çözünürlük düşürülmüş akışta örnekler eşit aralıklı değil)
-  const weights = time => time.map((t, i) => i + 1 < time.length ? Math.max(0, time[i + 1] - t) : 0);
+  // her noktanın süresi; saat duraklatınca akışta kalan boşluk (dakikalar) önceki noktaya yazılmasın diye ≤ 30 sn
+  const weights = time => time.map((t, i) => i + 1 < time.length ? clamp(time[i + 1] - t, 0, 30) : 0);
   function zoneTime(time, hr, lthr) {
     const z = hrZones(lthr), w = weights(time), out = z.map(() => 0);
     hr.forEach((h, i) => { if (!(h > 40)) return; let k = z.findIndex(q => h <= q.hi + 0.5); if (k < 0) k = z.length - 1; out[k] += w[i]; });
@@ -188,7 +189,7 @@
     const srgT = srg.reduce((a, [i, j]) => a + time[j] - time[i], 0);
     if (srg.length > 2 || srgT > 0.25 * (time[n - 1] - time[0])) srg = [];
     // beklenen nabız uyumu (ısınma ilk 6 dk ve hızlanmalar dışında)
-    const b = o.b > 0 ? o.b : 25, T = time.map(t => t / 3600), use = time.map((t, i) => t >= 360 && hr[i] > 40 && v[i] > 1 && !srg.some(([a, c]) => i >= a && i <= c + 30));
+    const b = o.b > 0 ? o.b : 25, T = time.map(t => t / 3600), use = time.map((t, i) => t >= 360 && hr[i] > 40 && v[i] > 1 && !srg.some(([a, c]) => i >= a && t <= time[c] + 30)); // hızlanmadan sonra 30 sn (indeks değil; akış aralığı 1–6 sn)
     let a0 = 0, c0 = 0, sig = 3;
     for (let it = 0; it < 4; it++) {
       const ix = []; for (let i = 0; i < n; i++) if (use[i] && (it === 0 || Math.abs(hr[i] - (a0 + b * vL[i] + c0 * T[i])) <= Math.max(6, 2.5 * sig))) ix.push(i);

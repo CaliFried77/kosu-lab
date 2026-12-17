@@ -621,7 +621,7 @@
   // Monotonluk ve zorlanma (Foster 1998): haftalık günlük yükün ortalaması ÷ standart sapması; zorlanma = haftalık yük × monotonluk.
   // shortcut: TRIMP erkek katsayısıyla; kadın sporcu ayarı Ayarlar'a eklenirse buraya geçirilmeli.
   function monotony(A) {
-    const byDay = new Map(); for (const r of A.runs) { const h = A.hrOf(r); if (!h) continue; const k = dayStart(r.t); byDay.set(k, (byDay.get(k) || 0) + RM.trimp(r.time / 60, h, A.rest, A.hrmax, true)); }
+    const byDay = new Map(); for (const r of A.runs) { const h = A.hrOf(r); if (!h) continue; const k = dayStart(r.t); byDay.set(k, (byDay.get(k) || 0) + RM.trimp(r.time / 60, h, A.rest, A.hrmax, true) / A.lu); } // yük birimi analyze ile aynı (eşikte 1 saat = 100)
     const d0 = dayStart(A.now), out = [];
     for (let w = 7; w >= 0; w--) {
       const L = []; for (let i = 6; i >= 0; i--) L.push(byDay.get(dayStart(d0 - (w * 7 + i) * DAY + 12 * 36e5)) || 0);

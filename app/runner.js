@@ -202,7 +202,7 @@
     arm(P.aR, false);
     // kalp (röntgen gibi en üstte): göğüste, nabız hızıyla atar; nabız kayması büyükse atım düzensizleşir
     const hb = add(add(hip, tr.d, LEN.tr * H * .74), tr.n, .042 * H), bpm = look.bpm || 150, beatPh = (tSec * bpm / 60) % 1, jit = (look.drift || 0) > .05 ? .18 * Math.sin(tSec * 7.3) : 0;
-    const pulse = 1 + .28 * Math.exp(-((beatPh + jit) % 1) * 9), hs = H * .02 * pulse;
+    const pulse = 1 + .28 * Math.exp(-(((beatPh + jit) % 1 + 1) % 1) * 9), hs = H * .02 * pulse; // jit eksiyken mod eksi çıkıp kalp şişiyordu
     ctx.fillStyle = C.red; ctx.beginPath(); ctx.moveTo(hb[0], hb[1] + hs * .9);
     ctx.bezierCurveTo(hb[0] - hs * 1.6, hb[1] - hs * .2, hb[0] - hs * .7, hb[1] - hs * 1.3, hb[0], hb[1] - hs * .5);
     ctx.bezierCurveTo(hb[0] + hs * .7, hb[1] - hs * 1.3, hb[0] + hs * 1.6, hb[1] - hs * .2, hb[0], hb[1] + hs * .9); ctx.fill();

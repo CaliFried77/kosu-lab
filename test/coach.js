@@ -38,5 +38,12 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   const now = new Date(NOW).setHours(1, 1, 0, 0), A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, now), cut = Math.max(...[...A.byDay.values()]) * 0.9; // eşik: en büyük günlük yükün %90'ı, kısa koşu altında kalır
   const kh = C.lastHard(A, cut, now); console.log('01:01 son sert gün farkı:', kh == null ? null : C.lday(now) - kh, '| koşu yükü', Math.round(A.byDay.get(C.lday(r.t))), 'eşik', Math.round(cut));
   chk('1.13 gece 23:30 yarış eforu 01:01 itibarıyla "bugün" sert', kh === C.lday(now), kh); }
+// 1.14 küçük hesaplar
+{ const RM = global.RM;
+  chk('1.14 uyku 6,999 sa → "7 sa" (6 sa 60 dk değil)', C.hm(6.999) === '7 sa', C.hm(6.999));
+  chk('1.14 looMAE aynı hızlarda çökmez', RM.looMAE([3, 3, 3, 3, 3, 3, 3.1], [150, 151, 149, 150, 152, 150, 155]) === null);
+  const time = [0, 10, 20, 620, 630, 640], zt = RM.zoneTime(time, [150, 150, 150, 150, 150, 150], 180), tot = zt.reduce((a, b) => a + b, 0);
+  chk('1.14 10 dk duraklatma bölge süresine yazılmaz', tot <= 80, tot);
+  const s = require('./events.js').run(5, { surge: [1200, 120, 4.2] }), E = RM.events(s.time, s.v, s.hr, { b: 38, dist: s.dist, alt: s.alt }); chk('1.14 hızlanma sonrası 30 sn maskeli kalır, olay bulunur', E && E.ev.some(e => e.k === 'srg')); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('coach tamam');
