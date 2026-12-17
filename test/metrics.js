@@ -56,5 +56,11 @@ for (const wx of [true, false]) {
   const I = JSON.stringify(C.insights(A, null)), m = I.match(/Adım frekansın (\d+) → (\d+) adım\/dk/);
   chk('2.8 Karakter kadansı = cadence().now', P.cad === CD.now, P.cad + ' ' + CD.now);
   chk('2.8 gözlemdeki değer aynı', m && +m[2] === Math.round(CD.now) && +m[1] === Math.round(CD.prev), m && m[0]); }
+// 2.9 yük oranı cümlede adıyla: akut/kronik yük oranı (ATL/CTL)
+{ const D = hist(false); for (let d = 1; d <= 6; d++) { const id = 'h' + d, v = 3; D.runs.push({ id, t: new Date(NOW - d * DAY).setHours(20, 0, 0, 0), dist: v * 5400, time: 5400, v, name: 'Run', sport: 'Run' }); D.perf[id] = { hr: 170, mx: 185, be: {} }; }
+  const A = C.analyze(D, S, NOW), r = A.L.atl / A.L.ctl, I = JSON.stringify(C.insights(A, null)), L = C.limits(A).why.join(' ');
+  chk('2.9 senaryo: oran > 1,3', r > 1.3, r);
+  chk('2.9 gözlem "akut/kronik yük oranın"', /Akut\/kronik yük oranın \d/.test(I), I.slice(0, 200));
+  chk('2.9 kısıt gerekçesi "akut/kronik yük oranın"', /akut\/kronik yük oranın \d/.test(L), L); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');

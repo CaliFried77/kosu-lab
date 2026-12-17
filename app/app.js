@@ -609,7 +609,7 @@ function renderMono() {
   chart('chMono', M.map(x => ({x: x.t, y: Math.round(x.strain)})), {type: 'bar', y0: 0, yf: v => num(v), xf: t => dshort(t - 6 * DAY) + '–' + dshort(t), unit: 'zorlanma'});
   const hi = w.mono != null && w.mono > 2, sp = avg > 0 && w.strain > 1.5 * avg;
   $('monoTxt').innerHTML = '<div class="chips"><span>Monotonluk ' + (w.mono != null ? num(w.mono, 2) : '–') + '</span><span>Zorlanma ' + Math.round(w.strain) + '</span><span>Önceki 7 hafta ort. ' + Math.round(avg) + '</span></div><p class="verdict">' +
-    (!w.days ? 'Bu hafta henüz koşu yok.' : hi ? 'Günler birbirine çok benziyor: kolay ve sert günleri ayır, bir dinlenme günü ekle.' : sp ? 'Zorlanma alışkın olduğunun 1,5 katı; önümüzdeki günleri hafif tut.' : 'Yük çeşitliliğin iyi.') + '</p>';
+    (!w.days ? 'Bu hafta henüz koşu yok.' : hi ? 'Günler birbirine çok benziyor: kolay ve sert günleri ayır, bir dinlenme günü ekle.' : sp ? 'Bu haftanın zorlanması önceki 7 haftanın ortalamasının ' + num(w.strain / avg, 1) + ' katı; önümüzdeki günleri hafif tut.' : 'Yük çeşitliliğin iyi.') + '</p>';
 }
 function renderReady() {
   const R = COACH.readiness(A), g = +S.goalD;
