@@ -282,7 +282,7 @@ function coachNote() {
   if (n.judged && !(mem.judged || []).some(j => j.id === n.judged)) mem.judged = [...(mem.judged || []).slice(-20), {id: n.judged, d: d0}];
   LS.set('kl.cm', mem); return (NOTE = n);
 }
-const sgnN = x => (x > 0 ? '+' : '') + num(x);
+const sgnN = x => { const q = Math.round(x); return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q)); }; // yuvarlanınca 0 olan değer işaretsiz
 function renderChar() {
   const P = PROF; if (!P || !window.RUNNER) return;
   const fib = P.ft == null ? '–' : P.ft < 0.35 ? 'Dayanıklılık' : P.ft > 0.6 ? 'Güç' : 'Dengeli';
@@ -584,7 +584,7 @@ function renderDetr() {
     const rows = D.B.map(q => ({lab: q.b > 900 ? q.a + '+ gün' : q.a + '–' + q.b + ' gün', me: q.n >= 2 ? q.d : null, n: q.n, lit: D.lit(Math.sqrt(q.a * Math.min(q.b, 42))), now: g >= q.a && g <= q.b}));
     const mx = Math.max(8, ...rows.map(r => Math.max(Math.abs(r.me || 0), Math.abs(r.lit)))), z0 = 30, P = v => z0 + v / mx * (v >= 0 ? 100 - z0 : z0); // sıfır %30'da
     const hb = (v, c) => v == null ? '' : '<i class="' + c + '" style="left:' + Math.min(P(0), P(v)).toFixed(1) + '%;width:0" data-w="' + Math.abs(P(v) - P(0)).toFixed(1) + '"></i>';
-    const sg = v => v == null ? '–' : (v >= 0 ? '+' : '−') + num(Math.abs(v), 1);
+    const sg = v => { if (v == null) return '–'; const q = Math.round(v * 10) / 10; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), 1); };
     h += '<div class="cmpk"><span><i class="me"></i>Sen</span><span><i class="lit"></i>Literatür</span></div>' + rows.map(r => '<div class="cmp' + (r.now ? ' now' : '') + '"><div class="cl"><b>' + r.lab + '</b><span>' + (r.now ? 'şu an' : r.n + ' koşu') + '</span></div><div class="cb"><em style="left:' + z0 + '%"></em>' + hb(r.me, 'me') + hb(r.lit, 'lit') + '</div><div class="cv"><b>' + sg(r.me) + '</b><span>' + sg(r.lit) + '</span></div></div>').join('');
     const g14 = Math.max(14, D.gMed + 7), p14 = D.pers(g14), l14 = D.lit(g14), ratio = l14 > 0 ? p14 / l14 : null;
     h += '<p class="verdict">' + (!D.sig ? 'Senin verinde ara etkisi henüz belirgin değil. Kişisel model, koşu raporundaki beklenen nabza bu yüzden literatürün öngördüğünü değil, verinin desteklediği kadarını ekliyor' + (me == null || Math.abs(me) < 0.5 ? '; şu an bu neredeyse sıfır.' : ': şu an ' + (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım.') : (ratio != null && ratio < 0.6 ? 'Aradan literatürün beklediğinden az etkileniyorsun (' + (ratio < 0.4 ? 'üçte biri kadar' : 'yarısı kadar') + ').' : ratio != null && ratio > 1.4 ? 'Aradan beklenenden fazla etkileniyorsun: kısa ama sık koşular sende çok değerli.' : 'Senin verin literatürle uyumlu.') + ' Koşu raporundaki beklenen nabız bu kişisel etkiyi kullanıyor.') + '</p>' +
@@ -1051,7 +1051,7 @@ function bestSlot() {
 // kilo: elle girilen, yoksa tartının (Huawei → Intervals.icu) son ölçümü, yoksa Strava profili
 const icuKg = () => { const d = HC.d && HC.d.days; if (d) for (let i = d.length - 1; i >= 0; i--) if (d[i].kg > 30 && d[i].kg < 200) return d[i].kg; return null; };
 const kgOf = () => +S.kg || icuKg() || (st.profile && st.profile.weight) || 70;
-const sgn = x => (x >= 0 ? '+' : '−') + fmtT(Math.abs(x));
+const sgn = x => { const q = Math.round(x); return (q > 0 ? '+' : q < 0 ? '−' : '') + fmtT(Math.abs(q)); };
 // 00–04 arası dilim önceki günün gecesidir (antrenman günü 04:00'te değişir): "Per 00:00" yerine "Çar gece 00:00"
 const slotDay = s => new Date(s.t).getHours() < 4 ? new Date(s.t - 4 * 36e5).toLocaleDateString('tr-TR', {weekday: 'short'}) + ' gece' : s.day;
 const hourLab = s => slotDay(s) + ' ' + s.lab;
@@ -1164,7 +1164,7 @@ async function renderRun(id) {
     wind = {delta: w.delta, kmh: r.wx.wind_speed * 3.6, dirTr: COMPASS[EN.indexOf(r.wx.wind_direction)]};
   }
   const rep = COACH.runReport(r, s || {}, A, {wind});
-  $('rdTitle').textContent = rep.kind.name + ' koşu';
+  $('rdTitle').textContent = COACH.KRUN[rep.kind.k] || rep.kind.name + ' koşu';
   $('rdRep').innerHTML = (s ? '' : '<p class="mute">Akış verisi alınamadı; yorum özet veriden.</p>') + '<p class="lead">' + esc(COACH.runNote(rep, r)) + '</p>' + (rest => rest.length ? more('Diğer bulgular (' + rest.length + ')', rest.map(insRow).join('')) : '')(rep.items.filter(i => !rep.lead.includes(i)).slice(0, 8));
   RD = {s, pts, rep, r}; drawRun(); sameRoute(r);
 }
