@@ -301,7 +301,7 @@ function abState(a) {
   if (a.state === 'sleep') return 'Uykuda: 8 haftadır gösterilmedi. Silinmez, bir kez geçince uyanır.';
   if (a.state === 'lock') return a.oppBy ? 'Kapalı: ' + a.oppBy + ' ağır basıyor (ikisi birden açılmaz)' : a.type === 'agg' ? 'Kilitli' + (now ? ': ' + now : '') : 'Kilitli: son ' + a.n10 + ' uygun koşunun ' + loc(a.np) + ' geçtin (' + a.wake + ' gerekiyor) · art arda ' + Math.min(a.streak, a.N) + '/' + a.N;
   if (a.state === 'wait') return 'Veri birikiyor (' + a.n + '/' + a.need + (a.unit === 'uygun koşu' ? '' : ' ' + a.unit) + ')';
-  return 'Ölçülemiyor: uygun ' + a.unit + ' yok';
+  return 'Ölçülemiyor: ' + (a.na || 'uygun ' + a.unit + ' yok');
 }
 const abRow = (a, more) => '<div class="ab ' + a.state + '"><div class="nm">' + esc(a.name) + (a.lvl && (a.state === 'open' || a.state === 'sleep') ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
   '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (more && a.xs && a.type === 'run' ? ' · senin ortancan ' + esc(a.xs) + ' (' + a.n + ' koşu)' : '') + '</p>' + (more ? '<p class="sub" style="margin:2px 0 0">Uygun: ' + esc(a.elig) + '</p>' : '') + '</div>';

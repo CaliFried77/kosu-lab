@@ -95,7 +95,12 @@
       st: (A, at) => {
         const ez = A.withHr.filter(r => r.t <= at && r.t > at - 112 * DAY && A.perf[r.id].hr < RM.EASY_MAX * A.lthr), w1 = ez.filter(r => r.t <= at - 56 * DAY), w2 = ez.filter(r => r.t > at - 56 * DAY);
         if (w1.length < 5 || w2.length < 5) return { n: ez.length, ok: false, x: null };
-        const vr = ez.map(r => r.v).sort((a, b) => a - b)[ez.length >> 1], fit = w => { const f = RM.linreg(w.map(r => r.v), w.map(r => A.perf[r.id].hr)); return f && f.b > 0 ? f.a + f.b * vr : mean(w.map(r => A.perf[r.id].hr)); };
+        // 8.7 sıcaklık: kişisel nabız ~ hız + sıcaklık modeli (A.regT) varsa her koşunun nabzı ortanca sıcaklığa (Tref) taşınır;
+        // yoksa ve iki dönemin ortalama sıcaklığı 5 °C'den fazla farklıysa ölçülemez (sıcaklık farkı kondisyon değişimi sanılır)
+        const T = r => r.wx && isFinite(r.wx.temperature) ? r.wx.temperature : null, cT = A.regT && A.regT.b > 5 && isFinite(A.regT.c) && A.Tref != null ? A.regT.c : null;
+        const hr = r => A.perf[r.id].hr - (cT != null && T(r) != null ? cT * (T(r) - A.Tref) : 0), mT = w => { const t = w.map(T).filter(x => x != null); return t.length ? mean(t) : null; };
+        if (cT == null && mT(w1) != null && mT(w2) != null && Math.abs(mT(w1) - mT(w2)) > 5) return { n: ez.length, ok: false, x: null, na: 'iki dönemin sıcaklığı ' + Math.round(Math.abs(mT(w1) - mT(w2))) + ' °C farklı ve kişisel sıcaklık modeli yok' };
+        const vr = ez.map(r => r.v).sort((a, b) => a - b)[ez.length >> 1], fit = w => { const f = RM.linreg(w.map(r => r.v), w.map(hr)); return f && f.b > 0 ? f.a + f.b * vr : mean(w.map(hr)); };
         const x = fit(w2) / fit(w1) - 1;
         return { n: ez.length, ok: x <= -0.03, x, lvl: [-0.03, -0.05, -0.08].filter(y => x <= y).length };
       }, fmt: sgnP, lvTxt: ['%3', '%5', '%8 düşüş'] },
@@ -117,7 +122,7 @@
         // son 52 hafta haftalık: ilk açıldığı ve son tuttuğu an; seviye geçmişteki en yüksek
         let at = null, last = null, lvl = 0, cur = null;
         for (let i = 52; i >= 0; i--) { const t = A.now - i * 7 * DAY, q = a.st(A, t, M); if (!i) cur = q; if (q.ok) { at = at || t; last = t; lvl = Math.max(lvl, q.lvl || 0); } }
-        return { ...base, n: cur.n, x: cur.x, xs: cur.x != null ? a.fmt(cur.x) + (cur.txt ? ' (' + cur.txt + ')' : '') : null, at, how: at ? 'wake' : null, lvl, sleep: !!at && A.now - last > 56 * DAY, ok: cur.ok };
+        return { ...base, n: cur.na ? 0 : cur.n, na: cur.na, x: cur.x, xs: cur.x != null ? a.fmt(cur.x) + (cur.txt ? ' (' + cur.txt + ')' : '') : null, at, how: at ? 'wake' : null, lvl, sleep: !!at && A.now - last > 56 * DAY, ok: cur.ok };
       }
       const el = A.runs.filter(r => r.t <= A.now && (a.any || dec[r.id] && a.ok(r, dec[r.id], kindOf(r)))).map(r => { const x = a.val(dec[r.id] || {}, r); return { r, x, pass: a.pass(x, r) }; });
       const need = base.need, W = base.wake;

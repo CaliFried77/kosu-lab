@@ -62,5 +62,11 @@ const get = (A, k) => C.abilities(A).find(a => a.key === k), rep = (n, f) => Arr
     return DATA.decOf(RM, { time, distance, velocity_smooth: v, heart_rate: hr }, { time: 3000 }, 0); };
   for (const dtS of [1, 23]) { const a = run(false, dtS), b = run(true, dtS);
     for (const k of ['h', 'l', 'c']) ok(a[k] != null && b[k] != null && Math.abs(a[k] - b[k]) <= 0.005, '8.2 ' + dtS + ' sn akış, ' + k + ': duraksız ' + a[k] + ' duraklı ' + b[k]); } }
+// 8.7 Sakin Kalp sıcaklığı: kondisyon aynı, hava 24 °C → 10 °C (nabız sıcaklıkla 0,4/°C). Önce −%3,8 ile açılıyordu
+{ const L = rep(16, i => { const old = i < 8, v = 2.6 + (i % 4) * 0.05, T = old ? 24 : 10; return [old ? 110 - i * 6 : 52 - (i - 8) * 6, v * 2700, 2700, 140 + 20 * (v - 2.7) + 0.4 * (T - 17), null, 20, null, T]; });
+  const A = mk(L); A.runs.forEach((r, k) => { r.wx = { temperature: L.find(x => Math.abs(NOW - x[0] * DAY - r.t) < DAY)[7] }; });
+  const n0 = get(A, 'calm'); ok(n0.state === 'none' && /sıcaklığı 14 °C farklı/.test(n0.na), 'sıcaklık modeli yokken 14 °C fark: ölçülemiyor: ' + n0.state + ' ' + n0.na);
+  A.regT = { a: 90, b: 20, c: 0.4 }; A.Tref = 17; const n1 = get(A, 'calm');
+  ok(n1.state === 'lock' && Math.abs(n1.x) < 0.005, 'kişisel sıcaklık katsayısıyla düzeltilince değişim yok: ' + n1.state + ' ' + n1.x); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('abil tamam');
