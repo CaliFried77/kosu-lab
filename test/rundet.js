@@ -10,6 +10,8 @@ const S1 = run(11, { min: 45, v0: 2.65 }), S2 = run(12, { min: 25, v0: 3.3 });
 const strOf = s => ({ time: s.time, distance: s.dist, heart_rate: s.hr, velocity_smooth: s.v, altitude: s.alt });
 const add = (id, s, ago) => { const d = s.dist[s.dist.length - 1], T = s.time[s.time.length - 1]; acts.unshift({ id, name: 'Run', sport_type: 'Run', start_local: iso(NOW - ago), summary: { distance: d, moving_time: T, elapsed_time: T, avg_speed: d / T } }); perf[id] = s.hr.reduce((a, b) => a + b, 0) / s.hr.length; };
 add(8001, S1, 5 * 864e5); add(8002, S2, 864e5);
+// 9.1 yalnız Intervals'tan gelen koşu kimliği "i…" biçiminde: bağlantıyla açılmalı
+acts.splice(2, 0, { id: 'i555', name: 'Run', sport_type: 'Run', start_local: iso(NOW - 3 * 864e5), summary: { distance: 7000, moving_time: 2400, elapsed_time: 2400, avg_speed: 7000 / 2400 } });
 const STR = { 8001: strOf(S1), 8002: strOf(S2) };
 (async () => {
   const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 400, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -28,6 +30,10 @@ const STR = { 8001: strOf(S1), 8002: strOf(S2) };
     return p.evaluate(() => { const d = document.getElementById('rdDrift'), s = document.getElementById('rdSim');
       return { kart: !document.getElementById('rdRev').hidden, km: d ? [d.getBoundingClientRect().height, d.querySelectorAll('circle,path,polyline').length] : null, benzer: s ? [s.getBoundingClientRect().height, s.querySelectorAll('circle').length] : null }; }); };
   const a1 = await look(8001), a2 = await look(8002);
+  const iRun = async () => p.evaluate(() => ({ sec: !document.getElementById('kosular').hidden && getComputedStyle(document.getElementById('kosular')).display !== 'none', title: !!document.getElementById('rdTitle'), yok: /bulunamadı/.test(document.getElementById('runDet').textContent) }));
+  await look('i555'); const i1 = await iRun(); await p.reload(); await p.waitForTimeout(4000); const i2 = await iRun();
+  chk('9.1 "i…" kimlikli koşu bağlantıyla açılır', i1.title && !i1.yok, JSON.stringify(i1));
+  chk('9.1 "i…" kimlikli koşu yeniden açılışta da açık kalır', i2.title && !i2.yok, JSON.stringify(i2));
   console.log({ uzun: a1, yaris: a2, hatalar: errs });
   chk('uzun sabit koşu: km verimi grafiği görünür ve çizili', a1.kart && a1.km && a1.km[0] > 50 && a1.km[1] > 3, JSON.stringify(a1));
   chk('25 dk yarış eforu (kayma yok): km verimi grafiği yine görünür', a2.kart && a2.km && a2.km[0] > 50 && a2.km[1] > 2, JSON.stringify(a2));

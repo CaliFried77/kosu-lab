@@ -31,7 +31,7 @@ const TABS = ['karakter', 'antrenor', 'kosular', 'ruzgar', 'analiz'];
 // Her sekme (ve koşu listesi) kendi kaydırma yerini hatırlar; geçişte bölüm, sekmenin yönünden kayarak gelir
 const SCR = {}; let curKey = null;
 function route() {
-  const h = location.hash.slice(1), run = /^kosu\/(\d+)$/.exec(h), id = run ? 'kosular' : TABS.includes(h) || h === 'ayarlar' ? h : 'karakter', key = run ? h : id;
+  const h = location.hash.slice(1), run = /^kosu\/(\w+)$/.exec(h), id = run ? 'kosular' : TABS.includes(h) || h === 'ayarlar' ? h : 'karakter', key = run ? h : id;
   if (curKey) SCR[curKey] = scrollY;
   const prev = curKey ? TABS.indexOf(curKey.startsWith('kosu/') ? 'kosular' : curKey) : -1, nxt = TABS.indexOf(id);
   for (const s of document.querySelectorAll('main section')) { s.hidden = s.id !== id; s.classList.remove('in-l', 'in-r'); }
@@ -241,7 +241,7 @@ function recompute() {
   ensureBase(); // yeni bir bölgede koştuysan altlığa o bölge eklenir
   setTimeout(notify, 50); // bildirimler çizimi bekletmesin
   // koşu detayı veri gelmeden açıldıysa (ör. bağlantıdan), veri gelince çiz
-  const m = /^#kosu\/(\d+)$/.exec(location.hash); if (m && !(RD && RD.r.id === m[1]) && !$('runDet').querySelector('#rdRep')) renderRun(m[1]);
+  const m = /^#kosu\/(\w+)$/.exec(location.hash); if (m && !(RD && RD.r.id === m[1]) && !$('runDet').querySelector('#rdRep')) renderRun(m[1]);
 }
 
 /* ---------- animasyon yardımcıları ---------- */
