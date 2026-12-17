@@ -191,6 +191,7 @@ svg.ch.tall{height:240px;touch-action:pan-y;cursor:crosshair}
 /* rüzgâr */
 .seg{display:flex;border:2px solid var(--edge)}
 .seg button{flex:1;min-height:42px;background:transparent;color:var(--ink);border:0;padding:0 8px;display:grid;line-height:1.1;place-items:center;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em}.seg button+button{border-left:2px solid var(--edge)}
+.sub3{position:sticky;top:calc(60px + max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px)));z-index:5;background:var(--bg);margin:14px 4px 6px 0}#gear[aria-current=page]{background:var(--ink);color:var(--bg)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg small{font-size:11px;opacity:.8;font-weight:400;text-transform:none}
 .wbest{border-left-width:10px;border-left-color:var(--sea)}.wbest .n{font-size:44px;margin:6px 0;color:var(--sea);text-transform:uppercase}.wbest .why{color:var(--mute);font-size:14px}
 .mgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:2px solid var(--edge);background:var(--surface);margin:12px 0 4px}.mgrid>div{text-align:center;padding:8px 2px 6px;border-left:2px solid var(--edge);border-top:2px solid var(--edge)}.mgrid>div:nth-child(6n+1){border-left:0}.mgrid>div:nth-child(-n+6){border-top:0}
@@ -210,6 +211,7 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
   <div class="ava" id="ava">–</div>
   <div class="who"><b id="who">Koşucu</b><span class="sync"><i id="syncDot"></i><span id="syncTxt">Bağlanıyor…</span></span></div>
   <button class="icon" id="theme" type="button" aria-label="Tema: otomatik"><svg viewBox="0 0 24 24" id="themeIco"></svg></button>
+  <a class="icon" id="gear" href="#ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
   <button class="icon" id="refresh" type="button" aria-label="Yenile"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
 </div></header>
 
@@ -244,18 +246,13 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
     <div class="card coach" id="note"><h3>Antrenörün notu</h3><p class="mute">Hazırlanıyor…</p></div>
     <div class="card today" id="today"><div class="k">BUGÜN</div><div class="n">Hesaplanıyor</div></div>
     <div id="lastRun"></div>
-    <div class="card" id="detr"><h3>Ara verme etkisi</h3><p class="mute">Hesaplanıyor…</p></div>
-    <div class="card"><h3 data-k-info="form">Form</h3><p class="sub">Kondisyon − yorgunluk. Grafik haftalık ortalama.</p><svg class="gauge" id="gauge" viewBox="-110 -100 220 160"></svg><div class="legend" id="gaugeLeg"></div><svg class="ch" id="chLoad"></svg></div>
     <div class="card" id="rec" hidden></div>
-    <div class="card"><h3 data-k-info="mono">Yük çeşitliliği</h3><p class="sub">Haftalık zorlanma, son 8 hafta; boş hafta: o hafta nabızlı koşu yok</p><svg class="ch" id="chMono"></svg><div id="monoTxt"></div></div>
-    <div class="card"><h3 data-k-info="split">Yoğunluk dağılımı</h3><p class="mute" id="splitTxt"></p><div class="split" id="split"></div><p class="sub">Hedef: ~%80 kolay, ~%20 tempo ve üstü</p></div>
     <div class="card"><h3>Bu hafta</h3><div id="week"></div><div id="plan"></div></div>
     <div class="card"><h3>Hedef yarış</h3>
       <div class="form"><label>Mesafe<select id="gD"><option value="">Seçilmedi</option><option value="5000">5K</option><option value="10000">10K</option><option value="21097.5">Yarı maraton</option><option value="42195">Maraton</option></select></label><label>Tarih<input id="gT" type="date"></label></div>
       <div id="goal"></div></div>
-    <div class="card"><h3 data-k-info="ready">Yarış hazırlığı</h3><div id="ready"></div></div>
     <div class="card"><h3>Gözlemler</h3><div id="ins"></div></div>
-    <div class="card"><h3 data-k-info="shoes">Ayakkabılar</h3><div id="shoes"></div></div>
+    <div class="card" id="detr"><h3>Ara verme etkisi</h3><p class="mute">Hesaplanıyor…</p></div>
   </section>
 
   <section id="kosular" hidden>
@@ -287,27 +284,40 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
   </section>
 
   <section id="analiz" hidden>
-    <h2>Model doğruluğu</h2>
+    <div class="seg sub3" id="anSeg" role="group" aria-label="Analiz bölümleri" data-noswipe><button type="button" data-p="anModel">Model</button><button type="button" data-p="anGel">Gelişim ve yük</button><button type="button" data-p="anTop">Toparlanma</button></div>
+    <div id="anModel" class="anp">
     <div class="card" id="valid"><p class="mute">Hesaplanıyor…</p></div>
-    <h2>Gelişim</h2>
+    <div class="card"><h3 data-k-info="zhr"><span>Nabız bölgeleri (<span lang="en">Friel</span>, LTHR)</span></h3><div id="zHr"></div></div>
+    <div class="card"><h3 data-k-info="zpace"><span>Tempo bölgeleri (<span lang="en">Daniels</span>)</span></h3><div id="zPace"></div></div>
+    <div class="card"><h3 data-k-info="pred">Yarış tahminleri</h3><table id="tPred" class="nums"></table></div>
+    <details class="card"><summary>Yöntemler ve kaynaklar</summary><div class="mc" id="methods"></div></details>
+    </div>
+    <div id="anGel" class="anp" hidden>
+    <div class="card"><h3 data-k-info="form">Form</h3><p class="sub">Kondisyon − yorgunluk. Grafik haftalık ortalama.</p><svg class="gauge" id="gauge" viewBox="-110 -100 220 160"></svg><div class="legend" id="gaugeLeg"></div><svg class="ch" id="chLoad"></svg></div>
+    <div class="card"><h3 data-k-info="mono">Yük çeşitliliği</h3><p class="sub">Haftalık zorlanma, son 8 hafta; boş hafta: o hafta nabızlı koşu yok</p><svg class="ch" id="chMono"></svg><div id="monoTxt"></div></div>
+    <div class="card"><h3 data-k-info="split">Yoğunluk dağılımı</h3><p class="mute" id="splitTxt"></p><div class="split" id="split"></div><p class="sub">Hedef: ~%80 kolay, ~%20 tempo ve üstü</p></div>
+    <div class="card"><h3 data-k-info="ready">Yarış hazırlığı</h3><div id="ready"></div></div>
     <div class="card"><h3 data-k-info="vdot">VO2max (VDOT)</h3><p class="sub">Her ay sonunda, önceki 90 günün en iyi eforlarından</p><svg class="ch" id="chVdot"></svg></div>
     <div class="card"><h3 data-k-info="effv">Her koşudan VO2max</h3><div id="effTxt"></div><svg class="ch" id="chEff"></svg></div>
     <div class="card"><h3 data-k-info="ef">Aerobik verimlilik</h3><p class="sub">Hız ÷ nabız; yükseliyorsa aynı nabızla daha hızlısın</p><svg class="ch" id="chEf"></svg></div>
     <div class="card"><h3 data-k-info="hrtr">Model beklentisi</h3><p class="sub">Aynı tempoda modelin beklediği nabız, her ay sonunda</p><div class="seg" id="hrZ" style="margin:10px 0 8px" role="group" aria-label="Nabız bölgesi"></div><svg class="ch" id="chHrTr"></svg><div id="hrTr"></div></div>
     <div class="card"><h3>Haftalık mesafe</h3><p class="sub">Son 16 hafta, km</p><svg class="ch" id="chWeek"></svg></div>
     <div class="card" id="kgCard" hidden><h3>Kilo</h3><p class="sub">Tartının ölçümleri (<span lang="en">Huawei Health</span>), son 1 yıl, kg; çizgi son 5 ölçümün ortalaması</p><svg class="ch" id="chKg"></svg><div id="kgTxt"></div></div>
+    <div class="card"><h3 data-k-info="shoes">Ayakkabılar</h3><div id="shoes"></div></div>
+    </div>
+    <div id="anTop" class="anp" hidden>
+    <p class="card mute" id="wellNone">Uyku ve dinlenik nabız saatinden Intervals.icu üzerinden gelir. Bağlamak için: Ayarlar (sağ üstteki dişli) › Huawei verisi.</p>
     <div id="wellSec" hidden>
-    <h2>Toparlanma</h2>
     <div class="card"><h3 data-k-info="w_rhr">Dinlenik nabız</h3><p class="sub">Son 90 gün; noktalar her sabah, çizgi 7 günlük ortalama, bant normal aralığın</p><svg class="ch" id="chRhr"></svg><div id="wRhr"></div></div>
     <div class="card"><h3 data-k-info="w_resp">Koşudan sonra</h3><p class="sub">Dinlenik nabzının normalinden farkı, atım</p><div id="wResp"></div></div>
     <div class="card"><h3 data-k-info="w_sleep">Uyku</h3><p class="sub">Son 60 gece, saat; kesikli çizgi 7 saat</p><svg class="ch" id="chSleep"></svg><div id="wSleep"></div></div>
     <div class="card"><h3 data-k-info="w_perf">Uyku ve dinlenik nabız koşuna yansıyor mu?</h3><div id="wPerf"></div></div>
     </div>
-    <h2>Bölgeler ve tahminler</h2>
-    <div class="card"><h3 data-k-info="zhr"><span>Nabız bölgeleri (<span lang="en">Friel</span>, LTHR)</span></h3><div id="zHr"></div></div>
-    <div class="card"><h3 data-k-info="zpace"><span>Tempo bölgeleri (<span lang="en">Daniels</span>)</span></h3><div id="zPace"></div></div>
-    <div class="card"><h3 data-k-info="pred">Yarış tahminleri</h3><table id="tPred" class="nums"></table></div>
-    <details class="card" id="setCard"><summary>Ayarlar</summary><div class="mc">
+    </div>
+  </section>
+
+  <section id="ayarlar" hidden>
+    <div class="card" id="setCard"><h3>Ayarlar</h3><div class="mc">
       <div class="form">
         <label>Dinlenik nabız<input id="sRest" type="number" inputmode="numeric"><small class="mute" id="sRestSrc"></small></label>
         <label>Maks. nabız<input id="sMax" type="number" inputmode="numeric"><small class="mute" id="sMaxSrc"></small></label>
@@ -324,8 +334,7 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
       <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" id="bkOut" class="ghost">Verimi dışa aktar</button><button type="button" id="bkIn" class="ghost">İçe aktar</button><input type="file" id="bkFile" accept="application/json,.json" hidden></div><p class="mute" id="bkState" style="font-size:13px;margin:6px 0 8px">Yedek tek bir JSON dosyasıdır: koşular, nabız ve akış özetleri, rotalar, sağlık verisi ve ayarlar. Strava ve Intervals.icu anahtarları yedeğe girmez. İçe aktarma birleştirir, telefondaki hiçbir kaydı silmez.</p>
       <button type="button" id="perfRetry" class="ghost">Nabız verisini yeniden indir</button>
       <button type="button" id="stravaReset" class="ghost" hidden>Strava bağlantısını sıfırla</button><p id="mapState" class="mute" style="font-size:12px;margin-top:8px"></p>
-    </div></details>
-    <details class="card"><summary>Yöntemler ve kaynaklar</summary><div class="mc" id="methods"></div></details>
+    </div></div>
   </section>
 </main>
 

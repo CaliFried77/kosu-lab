@@ -30,19 +30,28 @@ const TABS = ['karakter', 'antrenor', 'kosular', 'ruzgar', 'analiz'];
 // Her sekme (ve koşu listesi) kendi kaydırma yerini hatırlar; geçişte bölüm, sekmenin yönünden kayarak gelir
 const SCR = {}; let curKey = null;
 function route() {
-  const h = location.hash.slice(1), run = /^kosu\/(\d+)$/.exec(h), id = run ? 'kosular' : TABS.includes(h) ? h : 'karakter', key = run ? h : id;
+  const h = location.hash.slice(1), run = /^kosu\/(\d+)$/.exec(h), id = run ? 'kosular' : TABS.includes(h) || h === 'ayarlar' ? h : 'karakter', key = run ? h : id;
   if (curKey) SCR[curKey] = scrollY;
   const prev = curKey ? TABS.indexOf(curKey.startsWith('kosu/') ? 'kosular' : curKey) : -1, nxt = TABS.indexOf(id);
   for (const s of document.querySelectorAll('main section')) { s.hidden = s.id !== id; s.classList.remove('in-l', 'in-r'); }
   if (curKey && key !== curKey && !reduce) { const sec = $(id); void sec.offsetWidth; sec.classList.add(run || nxt > prev ? 'in-r' : 'in-l'); }
   curKey = key;
-  for (const a of document.querySelectorAll('nav.tabs a')) a.getAttribute('href') === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  for (const a of document.querySelectorAll('nav.tabs a, #gear')) a.getAttribute('href') === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   $('runList').hidden = !!run; $('runDet').hidden = !run;
   if (run) { RD = null; renderRun(run[1]); scrollTo(0, 0); return; }
   render(); const to = GOTO && $(GOTO); GOTO = null;
   if (to && !to.hidden) to.scrollIntoView({block: 'start'}); else scrollTo(0, SCR[key] || 0);
 }
 addEventListener('hashchange', route);
+// 5.1 Analiz üç alt sayfa; seçilen hatırlanır. Gizli alt sayfadaki grafikler açılınca ResizeObserver'la çizilir.
+function anShow(id) {
+  if (!$(id)) id = 'anModel';
+  for (const d of document.querySelectorAll('.anp')) d.hidden = d.id !== id;
+  for (const b of document.querySelectorAll('#anSeg button')) b.setAttribute('aria-pressed', b.dataset.p === id);
+  LS.set('kl.an', id);
+}
+$('anSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { anShow(b.dataset.p); scrollTo(0, 0); } });
+anShow(LS.get('kl.an', 'anModel'));
 let GOTO = null; // <a data-to="id">: sekme açılınca o karta kaydır
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[data-to]'); if (a) GOTO = a.dataset.to; }, true);
 
@@ -56,7 +65,7 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
   addEventListener('touchstart', e => {
     on = false; lock = null; dx = 0;
     if (e.touches.length !== 1 || e.target.closest(NO) || hScroll(e.target)) return;
-    sec = document.querySelector('main section:not([hidden])'); if (!sec) return;
+    sec = document.querySelector('main section:not([hidden])'); if (!sec || sec.id === 'ayarlar') return;
     idx = location.hash.startsWith('#kosu/') ? -1 : TABS.indexOf(sec.id);
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = performance.now(); on = true;
   }, {passive: true});
@@ -86,7 +95,7 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 
 /* ---------- açıklamalar: her değerin yanındaki (?) düğmesi alttan bir sayfa açar ---------- */
 const GLOSS = {
-  rec: ['Toparlanma', 'Huawei saatinin ölçtüğü değerler (Huawei Health → Intervals.icu, Huawei\'nin resmi bağlantısı). Dinlenik nabız, saatin o gün için bulduğu en düşük dinlenme nabzıdır: saat gün boyu hareketsiz anlarda ölçer, değer gece yarısı sıfırlanır ve gün içinde değişir. Bu yüzden hesaplarda gün bitmiş en son değer kullanılır; bugünün o ana kadarki değeri yalnız bilgi olarak gösterilir. Dinlenik nabız normalinden (son 60 gün, son hafta hariç) tek günde 5 atım ya da günlük oynamanın 1,5 katı kadar yüksekse, ya da 7 günlük ortalaması normal bandın üstündeyse; uyku son gece ya da son 7 gece ortalamasında 6 saatin altındaysa; HRV gelirse kendi normalinin 1 standart sapma altındaysa gösterge zayıf sayılır. İki gösterge birden zayıfsa günün kalite ya da uzun koşusu kolaya çevrilir. Ayrıca kendi verinden çıkan toparlanma süren (Analiz > Koşudan sonra) dolmadan sert antrenman önerilmez. Dinlenik nabız TRIMP hesabında da kullanılır.', 'zayıf gösterge sayısı ≥ 2 → kolay gün'],
+  rec: ['Toparlanma', 'Huawei saatinin ölçtüğü değerler (Huawei Health → Intervals.icu, Huawei\'nin resmi bağlantısı). Dinlenik nabız, saatin o gün için bulduğu en düşük dinlenme nabzıdır: saat gün boyu hareketsiz anlarda ölçer, değer gece yarısı sıfırlanır ve gün içinde değişir. Bu yüzden hesaplarda gün bitmiş en son değer kullanılır; bugünün o ana kadarki değeri yalnız bilgi olarak gösterilir. Dinlenik nabız normalinden (son 60 gün, son hafta hariç) tek günde 5 atım ya da günlük oynamanın 1,5 katı kadar yüksekse, ya da 7 günlük ortalaması normal bandın üstündeyse; uyku son gece ya da son 7 gece ortalamasında 6 saatin altındaysa; HRV gelirse kendi normalinin 1 standart sapma altındaysa gösterge zayıf sayılır. İki gösterge birden zayıfsa günün kalite ya da uzun koşusu kolaya çevrilir. Ayrıca kendi verinden çıkan toparlanma süren (Analiz › Toparlanma › Koşudan sonra) dolmadan sert antrenman önerilmez. Dinlenik nabız TRIMP hesabında da kullanılır.', 'zayıf gösterge sayısı ≥ 2 → kolay gün'],
   w_rhr: ['Dinlenik nabız', 'Saatin gece ölçtüğü en düşük dinlenme nabzı. Normal = son 60 günün ortalaması (son hafta hariç, Plews 2012\'nin HRV için önerdiği gibi). Günden güne 3–5 atım oynaması normaldir (Buchheit 2014), bu yüzden tek sabah yerine 7 günlük ortalamaya bakılır. Bant: normal ± 0,75 standart sapma (en az 2 atım); 7 günlük ortalamanın standart hatasının yaklaşık iki katı.', 'eğilim uyarısı: 7 gün ort. − normal ≥ max(2; 0,75·SD)'],
   w_resp: ['Koşudan sonra', 'Kendi verinden kişisel toparlanma süren. Her koşudan sonraki sabahlarda dinlenik nabzın, o koşudan önceki 4 haftanın medyanından ne kadar saptığı ortalandı. Koşular antrenman yüküne göre ikiye bölündü. Renkli hücreler, %95 güven aralığı sıfırın üstünde kalan, yani nabzın o sabah gerçekten yüksek olduğu günlerdir. Sert antrenmandan sonra kalbi yavaşlatan sinir sistemi 24–48 saatte toparlanır (Stanley 2013).', 'sapma = dinlenik nabız − önceki 28 günün medyanı'],
   w_sleep: ['Uyku', 'Huawei\'nin ölçtüğü uyku süresi (Intervals.icu üzerinden). Yetişkinler için önerilen en az 7 saat (Watson 2015, AASM/SRS uzlaşısı). Bir deneyde iki hafta boyunca gecede 6 saat uyuyanların dikkati, iki gece hiç uyumayanlar kadar bozuldu (Van Dongen 2003); 8 saatten az uyuyan genç sporcularda sakatlık 1,7 kat sık görüldü (Milewski 2014). Bilek saatleri uyku süresini laboratuvar ölçümüne göre birkaç on dakika farklı ölçebilir; bu yüzden tek gecenin değerinden çok gidişata güvenilir.', '7 saatin altında kalan = Σ max(0; 7 − uyku), son 7 gece'],
@@ -107,7 +116,7 @@ const GLOSS = {
   vdot: ['VO2max (VDOT)', 'Jack Daniels\'ın formülüyle, bir eforun mesafe ve süresinden hesaplanan VO2max karşılığı (ml/kg/dk).', 'VO2 = −4,60 + 0,182258·v + 0,000104·v²   (v: m/dk)\n%VO2max = 0,8 + 0,1894·e^(−0,0128·t) + 0,2990·e^(−0,1933·t)   (t: dk)\nVDOT = VO2 / %VO2max'],
   tpace: ['Eşik temposu', 'Laktatın birikmeden dengede kaldığı en yüksek hız (MLSS). Kritik hızın %95\'i alınır. Kritik hız, 2–30 dk arası en iyi eforlarına çizilen doğrudan gelir.', 'mesafe = CS × süre + D′   →   MLSS = 0,95 × CS'],
   lthr: ['Eşik nabzı (LTHR)', 'Laktat eşiğindeki nabzın. İki yöntemin ortalaması: kişisel modelinde eşik hızındaki nabız ve Friel penceresi (30 dk+ sert koşunun 10.–30. dakikası). Friel verisi yoksa en sert 25–70 dk koşunun ortalaması kullanılır.', 'LTHR = ortalama(model nabzı @ MLSS, Friel penceresi)'],
-  hrmax: ['Maks. nabız', 'Son 365 günde göğüs bandının kaydettiği en yüksek nabız. Analiz › Ayarlar\'dan elle değiştirebilirsin.', ''],
+  hrmax: ['Maks. nabız', 'Son 365 günde göğüs bandının kaydettiği en yüksek nabız. Ayarlar\'dan (sağ üstteki dişli) elle değiştirebilirsin.', ''],
   form: ['Form', 'Kondisyon (CTL) uzun vadeli yükün, yorgunluk (ATL) son haftanın ortalamasıdır. Aradaki fark form: eksideyse yorgunsun, artıdaysa dinçsin.', 'TSB = CTL (42 gün) − ATL (7 gün)'],
   trimp: ['TRIMP', 'Banister\'ın antrenman yükü: süre, nabzın dinlenik ile maks. arasındaki yeri ve bu yere göre üstel bir ağırlık.', 'TRIMP = dk × ΔHR × 0,64 × e^(1,92 × ΔHR)\nΔHR = (ort. nabız − dinlenik) / (maks − dinlenik)'],
   split: ['Yoğunluk dağılımı', 'Koşu süresinin kolay, orta ve sert koşulara dağılımı. Her koşu ortalama nabzına göre tek bir sınıfa girer. Seiler\'in araştırmasına göre dayanıklılık sporcuları antrenman süresinin ~%80\'ini kolay geçirir.', 'ortalama nabız: kolay < %89 LTHR ≤ orta < %95 LTHR ≤ sert'],
@@ -513,7 +522,7 @@ function renderKg() {
 }
 // Analiz > Toparlanma: dinlenik nabız eğilimi, koşudan sonraki sabahlar, uyku, uyku/dinlenik nabız → koşu nabzı
 function renderWell() {
-  const sec = $('wellSec'), R = REC; if (!sec) return; sec.hidden = !R; if (!R) return;
+  const sec = $('wellSec'), R = REC; if (!sec) return; sec.hidden = !R; $('wellNone').hidden = !!R; if (!R) return;
   const sg = (x, d = 1) => { const q = Math.round(x * 10 ** d) / 10 ** d; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), d); }, h = R.rhr, sl = R.sleep, RP = R.resp, PF = R.perf, N = R.night;
   // dinlenik nabız
   if (h && h.series && h.series.length) {
@@ -566,19 +575,10 @@ function renderAntrenor() {
   $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--heat)"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : 'iyi') + '</span>' : '') + '<span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3><p class="lead">' + esc(pp[0]) + '</p>' + (pp.length > 2 ? '<p class="lead">' + esc(pp[2]) + '</p>' + more('Başka neler var?', '<p>' + esc(pp[1]) + '</p>') : pp[1] ? '<p class="lead">' + esc(pp[1]) + '</p>' : '');
   if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
-  gauge(A.L.tsb);
-  // Haftada 1–2 koşuda günlük ATL testere dişi çizer; grafik haftalık ortalamaları gösterir (gösterge bugünün gerçek değeri)
-  const wk = []; const ld = A.load.slice(-126); for (let i = ld.length % 7; i + 7 <= ld.length; i += 7) { const w = ld.slice(i, i + 7), m = k => w.reduce((s, d) => s + d[k], 0) / 7; wk.push({t: w[6].t, ctl: m('ctl'), tsb: m('tsb')}); }
-  chart('chLoad', [wk.map(d => ({x: d.t, y: d.ctl})), wk.map(d => ({x: d.t, y: d.tsb}))], {multi: true, names: ['Kondisyon', 'Form'], dotsAll: true});
-  // yoğunluk: kolay < %89, orta %89–95, sert ≥ %95 LTHR (zaman ağırlıklı)
-  const pc = (COACH.mixOf(A.recent, A.hrOf, A.lthr) || [0, 0, 0]).map(x => Math.round(x * 100));
-  $('splitTxt').textContent = 'Son ' + COACH.WIN.recent / 7 + ' hafta, ' + A.recent.length + ' koşu: %' + pc[0] + ' kolay, %' + pc[1] + ' orta, %' + pc[2] + ' sert';
-  $('split').innerHTML = [[ZCOL[1], pc[0], 'Kolay'], [ZCOL[3], pc[1], 'Orta'], [ZCOL[4], pc[2], 'Sert']].map(([c, p, l]) => '<i style="background:' + c + ';width:0" data-w="' + p + '">' + (p >= 12 ? l + ' %' + p : '') + '</i>').join('');
-  bars($('split'));
   // haftalık plan
   const WP = COACH.weekPlan(A);
   $('plan').innerHTML = WP.ses.map((s, i) => '<div class="plan"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + '</div><div>' + esc(s.text) + '</div></div>').join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + WP.km + ' km (son 4 haftanın ortalaması ' + num(WP.k4, 1) + ' km + en çok %10). Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
-  safe(renderGoal, renderDetr, renderWeek, renderMono, renderReady, renderShoes);
+  safe(renderGoal, renderDetr, renderWeek);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VO2max'}, told = nt.said.map(k => NK[k] || k);
   const ins = COACH.insights(A, A30).filter(i => !told.includes(i.k)), row = i => '<div class="ins"><b>' + esc(i.k) + '</b><p>' + esc(i.t) + '</p></div>';
@@ -774,6 +774,19 @@ function renderHrTrend() {
 function zoneRows(rows) {
   return rows.map((z, i) => '<div class="zone"><span>' + esc(z.name) + '</span><b>' + esc(z.t) + '</b><div class="zb"><i style="left:' + z.a.toFixed(1) + '%;width:0;background:' + ZCOL[Math.min(i, 6)] + '" data-w="' + Math.max(2, z.b - z.a).toFixed(1) + '"></i></div></div>').join('');
 }
+// 5.1 Analiz › Gelişim ve yük: form, yük çeşitliliği, yoğunluk dağılımı, yarış hazırlığı, ayakkabılar (Antrenör'den taşındı)
+function renderLoad() {
+  gauge(A.L.tsb);
+  // Haftada 1–2 koşuda günlük ATL testere dişi çizer; grafik haftalık ortalamaları gösterir (gösterge bugünün gerçek değeri)
+  const wk = []; const ld = A.load.slice(-126); for (let i = ld.length % 7; i + 7 <= ld.length; i += 7) { const w = ld.slice(i, i + 7), m = k => w.reduce((s, d) => s + d[k], 0) / 7; wk.push({t: w[6].t, ctl: m('ctl'), tsb: m('tsb')}); }
+  chart('chLoad', [wk.map(d => ({x: d.t, y: d.ctl})), wk.map(d => ({x: d.t, y: d.tsb}))], {multi: true, names: ['Kondisyon', 'Form'], dotsAll: true});
+  // yoğunluk: kolay < %89, orta %89–95, sert ≥ %95 LTHR (zaman ağırlıklı)
+  const pc = (COACH.mixOf(A.recent, A.hrOf, A.lthr) || [0, 0, 0]).map(x => Math.round(x * 100));
+  $('splitTxt').textContent = 'Son ' + COACH.WIN.recent / 7 + ' hafta, ' + A.recent.length + ' koşu: %' + pc[0] + ' kolay, %' + pc[1] + ' orta, %' + pc[2] + ' sert';
+  $('split').innerHTML = [[ZCOL[1], pc[0], 'Kolay'], [ZCOL[3], pc[1], 'Orta'], [ZCOL[4], pc[2], 'Sert']].map(([c, p, l]) => '<i style="background:' + c + ';width:0" data-w="' + p + '">' + (p >= 12 ? l + ' %' + p : '') + '</i>').join('');
+  bars($('split'));
+  safe(renderMono, renderReady, renderShoes);
+}
 function renderAnaliz() {
   if (!A) return;
   // 10 dk'dan kısa koşular nabız işlemine girmez; saat nabız kaydetmediyse koşu işlenmiş ama nabızsız sayılır
@@ -817,7 +830,7 @@ function renderAnaliz() {
   const wk = [], w0 = new Date(COACH.dayStart(Date.now())); w0.setDate(w0.getDate() - (w0.getDay() + 6) % 7); // antrenman günü 04:00'te değişir
   for (let i = 15; i >= 0; i--) { const s = w0.getTime() - i * 7 * DAY; wk.push({x: s, y: st.runs.filter(r => { const d = COACH.dayStart(r.t); return d >= s && d < s + 7 * DAY; }).reduce((t, r) => t + r.dist / 1000, 0)}); }
   chart('chWeek', wk, {type: 'bar', y0: 0, xf: t => dshort(t) + '–' + dshort(t + 6 * DAY), vf: v => num(v, 1), unit: 'km'});
-  safe(renderWell, renderInv, renderKg);
+  safe(renderWell, renderKg, renderLoad);
   // bölgeler
   const hz = RM.hrZones(A.lthr), h0 = Math.round(0.75 * A.lthr), h1 = Math.max(A.hrmax, hz[6].lo + 8), hp = x => (Math.min(h1, Math.max(h0, x)) - h0) / (h1 - h0) * 100;
   $('zHr').innerHTML = zoneRows(hz.map((z, i, a) => ({name: z.name, t: i === 0 ? '< ' + a[1].lo : i === a.length - 1 ? z.lo + '+' : z.lo + '–' + z.hi, a: hp(i ? z.lo : h0), b: hp(i === a.length - 1 ? h1 : z.hi + 1)}))) + '<p class="mute">atım/dk, eşik nabzı ' + Math.round(A.lthr) + ', maks. ' + Math.round(A.hrmax) + '</p>';
@@ -1361,9 +1374,9 @@ function renderHeader() {
 // Her sekme veri değişince bir kez çizilir (animasyonlar tekrar oynar)
 function render() {
   renderHeader();
-  const id = TABS.find(t => !$(t).hidden) || 'karakter';
+  const id = [...TABS, 'ayarlar'].find(t => !$(t).hidden) || 'karakter';
   if (shown[id]) return; shown[id] = true;
-  if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute();
+  if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute();
 }
 
 /* ---------- APK: Strava OAuth (kişisel API uygulaması), uygulamaya dönünce senkron ---------- */

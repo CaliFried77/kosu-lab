@@ -52,6 +52,18 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     const af = await p.evaluate(() => ['sMax', 'sLthr', 'sRest', 'sKg'].map(id => [document.getElementById(id).placeholder, document.getElementById(id + 'Src').textContent]));
     console.log({ ayar: af });
     chk('5.6 maks. ve LTHR otomatik', /^otomatik \d+$/.test(af[0][0]) && /^otomatik \d+$/.test(af[1][0]) && /^Hesaplarda \d+: son 1 yılın/.test(af[0][1]) && /^Hesaplarda \d+: (kişisel modelinde|en sert 25–70 dk koşunun ortalama nabzı|Friel)/.test(af[1][1]), JSON.stringify(af));
+    // 5.1 Antrenör 7 kart (sırayla); Form ve diğerleri Analiz › Gelişim ve yük'te
+    const ac = await p.evaluate(() => [...document.querySelectorAll('#antrenor > .card')].map(c => c.id || c.querySelector('h3').textContent.trim()));
+    chk('5.1 Antrenör 7 kart, taslaktaki sırayla', ac.join() === 'note,today,rec,Bu hafta,Hedef yarış,Gözlemler,detr', ac.join());
+    await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(600);
+    await p.evaluate(() => document.querySelector('#anSeg [data-p=anGel]').click()); await p.waitForTimeout(600);
+    const an = await p.evaluate(() => ['anModel', 'anGel', 'anTop'].map(id => document.getElementById(id).hidden).concat(document.getElementById('gauge').closest('.anp').id, document.getElementById('chLoad').getBoundingClientRect().width > 0, localStorage.getItem('kl.an')));
+    chk('5.1 alt sayfa Gelişim ve yük açıldı, form orada ve çizildi, seçim hatırlandı', an.join() === 'true,false,true,anGel,true,"anGel"', an.join());
+    // 5.1 Ayarlar dişliden açılan ayrı sayfa; sekme çubuğunda yok
+    await p.evaluate(() => document.getElementById('gear').click()); await p.waitForTimeout(600);
+    const ay = await p.evaluate(() => [location.hash, !document.getElementById('ayarlar').hidden, document.getElementById('setCard').closest('section').id, document.getElementById('gear').getAttribute('aria-current'), document.querySelectorAll('nav.tabs a[aria-current]').length, !!document.getElementById('sWkN').offsetHeight]);
+    chk('5.1 dişli Ayarlar sayfasını açar', ay.join() === '#ayarlar,true,ayarlar,page,0,true', ay.join());
+    await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(600);
     // 5.7 form göstergesi ve ara verme takviminin renk anlamı; dokunmada ipucu kendiliğinden kapanır
     const lg = await p.evaluate(() => [document.querySelectorAll('#gaugeLeg span').length, (document.querySelector('#detr .legend') || {}).textContent || '']);
     chk('5.7 form göstergesi lejantı 5 dilim', lg[0] === 5, lg[0]); chk('5.7 takvim lejantı', /koşu yok.*6 km altı.*6–10 km.*10 km ve üstü/.test(lg[1]), lg[1]);
@@ -60,10 +72,11 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
       await new Promise(f => setTimeout(f, 2700)); return [v1, s.querySelector('.cur').getAttribute('visibility')]; });
     chk('5.7 dokunma ipucu açılır ve 2,5 sn sonra kapanır', tip[0] === 'visible' && tip[1] === 'hidden', tip.join(' → '));
     // 5.8 gizli sekmedeki grafik sekme açılınca çizilir; sayfa uzayınca yeniden çizilmez, genişlik değişince çizilir
-    await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(800);
+    await p.evaluate(() => { location.hash = '#analiz'; document.querySelector('#anSeg [data-p=anModel]').click(); }); await p.waitForTimeout(800);
     // 5.2 eşik nabzı yöntemleri tabloda ve VDOT şeması kartta görünür (ayrıntı kapalıyken)
     const v52 = await p.evaluate(() => { const v = document.getElementById('valid'); return [v.querySelectorAll('table.lt3 tr').length, (v.querySelector('.flow') || {}).textContent || '', v.querySelector('.flow') ? v.querySelector('.flow').offsetHeight : 0]; });
     chk('5.2 üç yöntem tablosu ve görünür VDOT şeması', v52[0] === 4 && /Daniels formülü.*VDOT/.test(v52[1]) && v52[2] > 0, JSON.stringify(v52));
+    await p.evaluate(() => document.querySelector('#anSeg [data-p=anGel]').click()); await p.waitForTimeout(400);
     const g1 = await p.evaluate(() => { const s = document.getElementById('chWeek'); const n = s.querySelectorAll('path,rect,circle').length; if (s.firstElementChild) s.firstElementChild.setAttribute('data-m', '1'); document.querySelector('main').insertAdjacentHTML('beforeend', '<div id="tall" style="height:900px"></div>'); return n; });
     await p.waitForTimeout(400); const g2 = await p.evaluate(() => !!document.querySelector('#chWeek [data-m]'));
     await p.setViewportSize({ width: 400, height: 800 }); await p.waitForTimeout(400); const g3 = await p.evaluate(() => !!document.querySelector('#chWeek [data-m]'));
@@ -96,6 +109,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.route(/^https?:/, r => r.abort());
     await p.addInitScript(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', JSON.stringify(w)); }, [store, well]);
     await p.goto('file://' + dir + '/index.html#analiz'); await p.waitForTimeout(1500);
+    await p.evaluate(() => document.querySelector('#anSeg [data-p=anTop]').click()); await p.waitForTimeout(500);
     const r = await p.evaluate(() => ({ rhr: !!document.querySelector('#chRhr polyline, #chRhr circle'), kg: document.getElementById('wellSec') && !document.getElementById('wellSec').hidden }));
     console.log({ azSabah: r, hatalar: errs });
     chk('1.7 az sabah nabzında sayfa hatası yok', !errs.length, errs.join(' | ')); chk('1.7 sabah nabzı grafiği çizildi', r.rhr && r.kg, JSON.stringify(r));
