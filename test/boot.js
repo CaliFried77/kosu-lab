@@ -61,6 +61,9 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('5.7 dokunma ipucu açılır ve 2,5 sn sonra kapanır', tip[0] === 'visible' && tip[1] === 'hidden', tip.join(' → '));
     // 5.8 gizli sekmedeki grafik sekme açılınca çizilir; sayfa uzayınca yeniden çizilmez, genişlik değişince çizilir
     await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(800);
+    // 5.2 eşik nabzı yöntemleri tabloda ve VDOT şeması kartta görünür (ayrıntı kapalıyken)
+    const v52 = await p.evaluate(() => { const v = document.getElementById('valid'); return [v.querySelectorAll('table.lt3 tr').length, (v.querySelector('.flow') || {}).textContent || '', v.querySelector('.flow') ? v.querySelector('.flow').offsetHeight : 0]; });
+    chk('5.2 üç yöntem tablosu ve görünür VDOT şeması', v52[0] === 4 && /Daniels formülü.*VDOT/.test(v52[1]) && v52[2] > 0, JSON.stringify(v52));
     const g1 = await p.evaluate(() => { const s = document.getElementById('chWeek'); const n = s.querySelectorAll('path,rect,circle').length; if (s.firstElementChild) s.firstElementChild.setAttribute('data-m', '1'); document.querySelector('main').insertAdjacentHTML('beforeend', '<div id="tall" style="height:900px"></div>'); return n; });
     await p.waitForTimeout(400); const g2 = await p.evaluate(() => !!document.querySelector('#chWeek [data-m]'));
     await p.setViewportSize({ width: 400, height: 800 }); await p.waitForTimeout(400); const g3 = await p.evaluate(() => !!document.querySelector('#chWeek [data-m]'));
