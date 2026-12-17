@@ -1321,7 +1321,7 @@ const REDIRECT = 'kosulab://localhost';
 const AUTH = {
   get c() { return LS.get('kl.strava', {}); }, set c(v) { LS.set('kl.strava', v); },
   async exchange(body) {
-    const c = this.c, r = await fetch('https://www.strava.com/oauth/token', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({client_id: c.id, client_secret: c.secret, ...body})});
+    const c = this.c, r = await fetch(DATA.STRAVA.oauth + '/token', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({client_id: c.id, client_secret: c.secret, ...body})});
     if (!r.ok) throw Object.assign(new Error('token ' + r.status), {code: 'needs_reauth'});
     const j = await r.json(); this.c = {...c, access: j.access_token, refresh: j.refresh_token, exp: j.expires_at};
   },
@@ -1337,7 +1337,7 @@ function setupScreen(msg) {
   $('cGo').onclick = () => {
     const id = $('cId').value.trim(), secret = $('cSec').value.trim(); if (!/^\d+$/.test(id) || secret.length < 20) return setupScreen('Client ID sayı, Client Secret uzun bir metin olmalı.');
     AUTH.c = {id, secret};
-    Capacitor.Plugins.Browser.open({url: 'https://www.strava.com/oauth/mobile/authorize?client_id=' + id + '&redirect_uri=' + encodeURIComponent(REDIRECT) + '&response_type=code&approval_prompt=auto&scope=read,activity:read_all,profile:read_all'});
+    Capacitor.Plugins.Browser.open({url: DATA.STRAVA.oauth + '/mobile/authorize?client_id=' + id + '&redirect_uri=' + encodeURIComponent(REDIRECT) + '&response_type=code&approval_prompt=auto&scope=read,activity:read_all,profile:read_all'});
   };
 }
 async function nativeBoot() {

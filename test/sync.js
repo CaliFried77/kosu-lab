@@ -33,6 +33,12 @@ const mk = n => ({ runs: Array.from({ length: n }, (_, i) => ({ id: 'r' + i, tim
     chk('4.2 sağlık günleri birleşti', R.well.days.map(x => x.d).join() === '2026-12-01,2026-12-02' && R.n.well === 1, JSON.stringify(R.well));
     chk('4.2 ayar yalnız boşsa yazılır', mem['kl.set'] === '{"wkN":3}' && mem['kl.theme'] === '"light"' && R.n.ls === 1, JSON.stringify(mem));
     let bad = null; try { DATA.restore(st2, ps2, null, { foo: 1 }); } catch (e) { bad = e.message; } chk('4.2 yabancı dosya reddedilir', /yedeği değil/.test(bad || ''), bad); }
+  // 4.5 Strava adresi tek sabitte, jeton istek başlığında
+  { const seen = []; global.fetch = async (u, o) => { seen.push([u, o && o.headers && o.headers.Authorization]); return { ok: true, json: async () => [] }; };
+    await DATA.restSource({ token: async () => 'T' }).runs(0, 30);
+    chk('4.5 Strava isteği STRAVA.api ile, jeton başlıkta', seen.length === 1 && seen[0][0].startsWith(DATA.STRAVA.api + '/') && seen[0][1] === 'Bearer T' && !/access_token=/.test(seen[0][0]), JSON.stringify(seen));
+    const fs = require('fs'), src = ['app.js', 'data.js'].map(f => fs.readFileSync(SRC + '/' + f, 'utf8')).join('\n');
+    chk('4.5 kodda başka Strava API/OAuth adresi yok', (src.match(/https:\/\/www\.strava\.com\/(api|oauth)/g) || []).length === 2); }
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('sync tamam');
 })();

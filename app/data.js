@@ -3,6 +3,10 @@
 (function (root) {
   const DAY = 864e5;
   const errCode = e => (e && e.code) || 'upstream_error';
+  // 4.5 Strava adresleri tek yerde. 1 Haziran 2027'de API yeni ana adrese geçiyor (Strava değişiklik günlüğü: api-v3.strava.com,
+  // 4 Ocak 2027'den itibaren açık; yol ve OAuth adreslerinin değişip değişmediği henüz açıklanmadı). Jeton zaten başlıkta (Authorization: Bearer)
+  // gidiyor; oauth/deauthorize kullanılmıyor. Geçişte yalnız bu iki satır değişir.
+  const STRAVA = { api: 'https://www.strava.com/api/v3', oauth: 'https://www.strava.com/oauth' };
 
   // ---- claude.ai bağlayıcıları (Strava MCP + AccuWeather) ----
   function mcpSource(mcp) {
@@ -53,7 +57,7 @@
   // ---- APK: Strava REST API + Open-Meteo (aynı arayüz) ----
   // auth: {token(): Promise<string>} — OAuth jetonunu tazeleyerek verir (app.js)
   function restSource(auth) {
-    const API = 'https://www.strava.com/api/v3';
+    const API = STRAVA.api;
     async function get(url) {
       const r = await fetch(url, { headers: url.startsWith(API) ? { Authorization: 'Bearer ' + await auth.token() } : {} });
       if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { code: r.status === 401 ? 'needs_reauth' : r.status === 429 ? 'rate_limited' : r.status >= 500 ? 'server_unavailable' : 'tool_error' });
@@ -255,5 +259,5 @@
     return { n, well: w };
   }
 
-  root.DATA = { backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
+  root.DATA = { STRAVA, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
 })(this);
