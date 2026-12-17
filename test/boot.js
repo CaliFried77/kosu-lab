@@ -8,7 +8,7 @@ let chromium; try { ({ chromium } = require('playwright')); } catch { console.lo
 const { run } = require('./events.js');
 
 // Bilinen hatalar: düzeltilene kadar testi kırmaz; düzelince buradan çıkarılmalı (yoksa test kırmızı olur).
-const KNOWN = { 'D nesnesi st.dec içeriyor (1.1)': 1, 'decOf duruşu "stop" olarak saklıyor (1.14)': 1 };
+const KNOWN = { 'decOf duruşu "stop" olarak saklıyor (1.14)': 1 };
 
 // APK paketini taklit et: app/ + update.js (build-www.mjs ile aynı ekleme); bozuk: ilk hesap çöker
 function bundle(broken) {
@@ -34,7 +34,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.addInitScript(([st, withRuns]) => {
       window.__ready = 0; window.__D = [];
       window.Capacitor = { Plugins: { CapacitorUpdater: { notifyAppReady: async () => { window.__ready++; } }, App: { addListener() {} } } };
-      let C; Object.defineProperty(window, 'COACH', { configurable: true, get: () => C, set: v => { const a = v.analyze; v.analyze = (D, ...x) => { window.__D.push(D); return a(D, ...x); }; C = v; } });
+      let C; Object.defineProperty(window, 'COACH', { configurable: true, get: () => C, set: v => { const a = v.analyze; v.analyze = (D, ...x) => { window.__D.push(D); return window.__A = a(D, ...x); }; C = v; } });
       if (withRuns && !localStorage.getItem('kl.v2')) localStorage.setItem('kl.v2', JSON.stringify(st));
     }, [store, withRuns]);
     await p.goto('file://' + dir + '/index.html');
@@ -50,6 +50,8 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('analyze çağrıldı', D.length > 0);
     chk('D nesnesi runs/perf/lt içeriyor', D.length && D.every(k => ['runs', 'perf', 'lt'].every(x => k.includes(x))), JSON.stringify(D[0]));
     chk('D nesnesi st.dec içeriyor (1.1)', D.length && D.every(k => k.includes('dec')));
+    const hr0 = await p.evaluate(() => { const P = window.__A.perf.r0; return P && [P.hr0, P.hr]; });
+    chk('olay ayıklaması analize giriyor (1.1)', hr0 && Math.abs(hr0[1] - hr0[0] + 1.2) < 1e-9, JSON.stringify(hr0));
     // 0.3 DATA.decOf: duruş + hızlanma içeren akış
     const s = run(600, { stop: [1200, 40], surge: [2400, 200, 4.0] });
     const q = await p.evaluate(s => DATA.decOf(RM, { time: s.time, velocity_smooth: s.v, heart_rate: s.hr, distance: s.dist, altitude: s.alt }, { time: 3600 }, 38), s);

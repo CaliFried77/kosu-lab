@@ -194,10 +194,11 @@ setInterval(() => { if (!document.hidden) { sync(); wxFresh(); } }, 15 * 60e3);
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
 $('refresh').addEventListener('click', () => { if (!src) return boot(); sync(true); loadWx(); ensureBase(); });
 
+function dataD() { return {runs: st.runs, perf: st.perf, lt: st.lt, dec: st.dec || {}}; } // analizin tek girişi: olay ayıklaması (dec) dahil
 function recompute() {
   if (!st.runs.length) return;
   if (st.wxh) for (const r of st.runs) if ((!r.wx || r.wx.src) && st.wxh[r.id]) { const [ws, wd, T, pr, p12] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, precip: pr, rain12: p12, src: 'Open-Meteo'}; } // pr: koşu saatlerinde yağış, p12: önceki 12 saat (mm)
-  const D = {runs: st.runs, perf: st.perf, lt: st.lt};
+  const D = dataD();
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
   A = COACH.analyze(D, S); REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); BT = COACH.backtest(D, S, A);
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
@@ -1242,7 +1243,7 @@ async function notify() {
   try {
     await LN.cancel({notifications: NOTIF_IDS.map(id => ({id}))});
     const hm = S.notif ?? '20:00'; if (!hm) return;
-    const [h, m] = hm.split(':').map(Number), D = {runs: st.runs, perf: st.perf, lt: st.lt}, last = st.runs[0], out = [];
+    const [h, m] = hm.split(':').map(Number), D = dataD(), last = st.runs[0], out = [];
     for (let k = 0; k < 7; k++) {
       const at = new Date(); at.setDate(at.getDate() + k); at.setHours(h, m, 0, 0);
       if (at <= Date.now()) continue;

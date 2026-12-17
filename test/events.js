@@ -53,6 +53,8 @@ const E = (s, b = 30) => RM.events(s.time, s.v, s.hr, { b, dist: s.dist, alt: s.
   chk('yük gerçek nabızla', Math.abs(A1.L.atl - A0.L.atl) < 1e-9, A1.L.atl + ' / ' + A0.L.atl);
   const rep = C.runReport(last, { time: s.time, velocity_smooth: s.v, heart_rate: s.hr, distance: s.dist, altitude: s.alt }, A1), ks = rep.items.map(x => x.k);
   console.log(rep.items.filter(x => ['Olay', 'Hızlanma', 'Temiz'].includes(x.k)).map(x => x.k + ': ' + x.t).join('\n'));
+  const tz = A => (C.runReport(last, { time: s.time, velocity_smooth: s.v, heart_rate: s.hr, distance: s.dist, altitude: s.alt }, A).items.find(x => x.k === 'Temiz') || {}).t || '';
+  chk('"modeline girmedi" yalnız gerçekten ayıklanınca (1.1)', /girmedi/.test(tz(A1)) && !/girmedi/.test(tz(A0)), tz(A0));
   chk('raporda olay ve hızlanma', ks.includes('Olay') && ks.includes('Hızlanma') && rep.ev.length === 2, ks.join(','));
 }
 chk('kısa akış null', RM.events([0, 1], [2, 2], [150, 150]) === null);

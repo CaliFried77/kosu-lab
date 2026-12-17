@@ -425,7 +425,9 @@
         add('Duruş', 0.4, (SP.length === 1 ? mm(lg.t0) + '. dakikada' + kmT(lg.at) + ' ' + dur(lg.t1 - lg.t0) + ' durdun' : SP.length + ' kez durdun, toplam ' + dur(tot) + '; en uzunu ' + mm(lg.t0) + '. dakikada' + kmT(lg.at) + ' ' + dur(lg.t1 - lg.t0)) + '. Trafik ışığı ya da kısa bir bekleme gibi görünüyor.'); }
       // nasıl ayıklandığı tek yerde: olay cümleleri yalnız ne olduğunu ve olası sebebi söyler (runNote bunu olayların ardına ekler)
       const h0 = A.perf[r.id] && A.perf[r.id].hr0, chg = h0 && Math.abs(h0 - c.hr) >= 0.5, hasS = E.ev.some(e => e.k === 'srg');
-      if (chg || hasS) add('Temiz', 0.5, (chg ? 'Bu anlar ayıklanınca hesaplarda ortalama nabzın ' + r0(h0) + ' yerine ' + r0(c.hr) + ' alındı' + (hasS ? '; hızlanma antrenman yüküne sayıldı ama kişisel modeline girmedi.' : '.') : 'Hızlanma antrenman yüküne sayıldı ama kişisel modeline girmedi.') + ' Böyle anlar modelini bozmaz: koşu sırasında rahatça hızlanabilir, gerektiğinde durabilirsin.');
+      const vOut = A.runs.some(x => x.id === r.id && x.v0 != null); // hızlanma modelden gerçekten ayıklandı mı (D.dec)
+      const sS = 'hızlanma antrenman yüküne sayıldı' + (vOut ? ' ama kişisel modeline girmedi.' : '.');
+      if (chg || hasS) add('Temiz', 0.5, (chg ? 'Bu anlar ayıklanınca hesaplarda ortalama nabzın ' + r0(h0) + ' yerine ' + r0(c.hr) + ' alındı' + (hasS ? '; ' + sS : '.') : cap(sS)) + (chg || vOut ? ' Böyle anlar modelini bozmaz: koşu sırasında rahatça hızlanabilir, gerektiğinde durabilirsin.' : ''));
     }
     // 3b) koşudan önceki gece ve o sabah (Intervals.icu)
     const W0 = A.rec && A.rec.at ? A.rec.at(lday(r.t)) : null;
