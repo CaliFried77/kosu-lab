@@ -97,7 +97,7 @@
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
-    return { now, perf, runs, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
+    return { now, perf, runs, dec, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -129,7 +129,7 @@
   const calDays = (a, b) => Math.round((dayStart(a) - dayStart(b)) / DAY);
   const dayName = t => new Date(t).toLocaleDateString('tr-TR', { weekday: 'long' });
 
-  // Koşu türü (özet veriden). Akış verisiyle runReport içinde Progresif / İnterval olarak incelir.
+  // Koşu türü (özet veriden). Akıştan bulunan tür (D.dec[id].k ya da runReport'ta RM.streamKind) Progresif / İnterval olarak inceltir.
   const KIND = { rec: 'Toparlanma', easy: 'Kolay', long: 'Uzun', ltempo: 'Uzun tempo', tempo: 'Tempo', thr: 'Eşik', race: 'Yarış eforu', prog: 'Progresif', int: 'İnterval' };
   function classify(r, A) {
     const h = A.hrOf(r), f = h ? h / A.lthr : null;
@@ -141,6 +141,7 @@
     else if (f >= 0.97 && r.time >= 900 && r.time <= 5400) k = 'race';
     else if (long) k = f >= 0.92 ? 'ltempo' : 'long';
     else k = f >= 0.95 ? 'thr' : f >= 0.90 ? 'tempo' : f >= 0.85 ? 'easy' : 'rec';
+    const sk = A.dec && A.dec[r.id] && A.dec[r.id].k; if (sk) k = sk; // akıştan bulunan tür (progresif/interval) ortalama nabızdan önce gelir
     return { k, name: KIND[k], f, hr: h, measured: !!(A.perf[r.id] && A.perf[r.id].hr) };
   }
   const isQ = c => ['tempo', 'thr', 'race', 'prog', 'int', 'ltempo'].includes(c.k) || (c.k === 'long' && c.f >= 0.9);
@@ -375,18 +376,16 @@
     const dec = hr && v ? RM.decoupling(time, E ? v.map((x, i) => E.mask[i] ? 0 : x) : v, hC) : null, rp = v ? RM.reps(time, v) : [];
     const rm = A.runs.find(x => x.id === r.id) || r; // olaylar ayıklanmış hız (modelde kullanılan)
     // akışa göre tür inceltme
-    const full = sp.filter(x => x.len >= 900);
-    if (full.length >= 5) { const n = Math.max(2, Math.floor(full.length / 3)), p1 = full.slice(0, n).reduce((a, x) => a + x.pace, 0) / n, p2 = full.slice(-n).reduce((a, x) => a + x.pace, 0) / n; if (p2 <= 0.93 * p1) { c.k = 'prog'; c.prog = [p1, p2]; } }
-    if (c.k !== 'prog' && rp.length >= 3) c.k = 'int';
+    const full = sp.filter(x => x.len >= 900), sk = RM.streamKind(s); if (sk) { c.k = sk.k; c.prog = sk.prog; }
     c.name = KIND[c.k];
     // 1) tür
     const fp = x => fmtPace(x);
     // tür cümlesi: yorumun ilk cümlesi olur, doğal bir giriş
     const hrTxt = c.f ? (c.measured ? '; ortalama nabzın eşiğinin ' + pcP(c.f) + ' kadardı' : '; nabız kaydı yok, yoğunluk modelden tahmin') : '';
     const KS = { rec: 'Sakin bir toparlanma koşusu', easy: 'Kolay bir koşu', long: num1(r.dist / 1000) + ' kilometrelik uzun koşu', ltempo: num1(r.dist / 1000) + ' kilometrelik tempolu uzun koşu', tempo: 'Tempo koşusu', thr: 'Eşik temposunda bir koşu', race: 'Yarış temposunda bir koşu' };
-    if (c.k === 'prog') add('Tür', 1, 'Hızlanarak bitirdiğin bir koşu: ilk kilometreler ' + fp(c.prog[0]) + '/km, son kilometreler ' + fp(c.prog[1]) + '/km temposunda. Yorgun bacakla hızlanmak eşik gücünü ve yarış sonu dayanıklılığını geliştirir.');
-    else if (c.k === 'int') { const d = rp.reduce((a, x) => a + x[1] - x[0], 0) / rp.length; add('Tür', 1, 'Interval antrenmanı: ' + rp.length + ' hızlı tekrar, her biri ortalama ' + r0(d) + ' saniye.'); }
-    else add('Tür', 1, KS[c.k] + hrTxt + '.');
+    if (c.k === 'prog' && c.prog) add('Tür', 1, 'Hızlanarak bitirdiğin bir koşu: ilk kilometreler ' + fp(c.prog[0]) + '/km, son kilometreler ' + fp(c.prog[1]) + '/km temposunda. Yorgun bacakla hızlanmak eşik gücünü ve yarış sonu dayanıklılığını geliştirir.');
+    else if (c.k === 'int' && rp.length) { const d = rp.reduce((a, x) => a + x[1] - x[0], 0) / rp.length; add('Tür', 1, 'Interval antrenmanı: ' + rp.length + ' hızlı tekrar, her biri ortalama ' + r0(d) + ' saniye.'); }
+    else add('Tür', 1, (KS[c.k] || KIND[c.k] + ' koşusu') + hrTxt + '.'); // akışsız raporda prog/int için KS yok
     // 2) niyet / bölge
     if (zt && ztT > 600) {
       const easyF = ztET ? (ztE[0] + ztE[1]) / ztET : (zt[0] + zt[1]) / ztT, hardF = zt.slice(3).reduce((a, b) => a + b, 0) / ztT;

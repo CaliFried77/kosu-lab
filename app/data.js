@@ -168,18 +168,19 @@
 
   // Koşu akışı özeti (kalıcı, koşu başına bir kez): koşu içi olaylar (RM.events: hızlanma, tempo sabitken nabız sapması),
   // temiz ortalama farkları (dh, dv) ve nabız kayması (Friel Pa:HR; olaylar ayıklanmış, yalnız ≥ 40 dk koşularda). Son 400 gün, tur başına ≤ 15.
-  // st.dec[id] = { p, s, e: [olay], dh, dv } | 0 (akış yok); e alanı olmayan eski kayıtlar yeniden işlenir
+  // st.dec[id] = { k, p, s, e: [olay], dh, dv } | 0 (akış yok); k: akıştan tür (prog/int/null). e ya da k alanı olmayan eski kayıtlar yeniden işlenir
   function decOf(RM, s, r, b) {
     if (!s || !s.heart_rate || !s.velocity_smooth || !s.time) return 0;
     const E = RM.events(s.time, s.velocity_smooth, s.heart_rate, { b, dist: s.distance, alt: s.altitude });
     const v = E ? s.velocity_smooth.map((x, i) => E.mask[i] ? 0 : x) : s.velocity_smooth, d = r.time >= 2400 ? RM.decoupling(s.time, v, E ? E.hrC : s.heart_rate) : null;
     const rd = (x, k = 0) => x == null ? null : +x.toFixed(k);
-    return { p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
+    const sk = RM.streamKind(s);
+    return { k: sk ? sk.k : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
   async function syncDec(src, st, b) {
     const RM = root.RM; st.dec = st.dec || {};
-    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && st.perf[r.id].hr && !(st.dec[r.id] === 0 || (st.dec[r.id] && st.dec[r.id].e))).sort((a, b) => b.t - a.t).slice(0, 15);
+    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && st.perf[r.id].hr && !(st.dec[r.id] === 0 || (st.dec[r.id] && st.dec[r.id].e && 'k' in st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);
     let n = 0;
     for (const r of c) {
       try { st.dec[r.id] = decOf(RM, await src.streams(r.id), r, b); n++; }

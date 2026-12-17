@@ -11,7 +11,8 @@ function run(s, o = {}) {
   for (let i = 0; i < N; i++) {
     const t = i * dt; slow += gauss(0.004) - slow * 0.02;
     let vt = v0 * (1 + slow); if (o.stop && t >= o.stop[0] && t < o.stop[0] + o.stop[1]) vt = 0; if (o.surge && t >= o.surge[0] && t < o.surge[0] + o.surge[1]) vt = o.surge[2];
-    if (o.reps && t > 600 && t < 600 + o.reps * 240 && (t - 600) % 240 < 90) vt = v0 * 1.35;
+    const [on, per] = o.rp || [90, 240]; // tekrar süresi ve periyodu (sn)
+    if (o.reps && t > 600 && t < 600 + o.reps * per && (t - 600) % per < on) vt = v0 * (o.rf || 1.35);
     const g = o.hill && t >= o.hill[0] && t < o.hill[0] + o.hill[1] ? o.hill[2] : 0; d += vt * dt; h += vt * dt * g / 100;
     vl += (1 - Math.exp(-dt / 35)) * (vt * (1 + 0.033 * g) - vl);
     let x = 60 + B * vl + 6 * t / 3600 - 25 * Math.exp(-t / 90);

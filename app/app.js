@@ -1146,7 +1146,7 @@ async function renderRun(id) {
   scrollTo(0, 0);
   let s = SCACHE.get(id);
   if (!s && src) { try { s = await src.streams(id); SCACHE.set(id, s); } catch (e) { s = null; } }
-  if (s && A && st.perf[id] && st.perf[id].hr && !(st.dec[id] && st.dec[id].e)) { st.dec[id] = DATA.decOf(RM, s, r, A.reg && A.reg.b); DATA.save(st); } // olay özeti: bir sonraki hesapta modele girer
+  if (s && A && st.perf[id] && st.perf[id].hr && !(st.dec[id] && st.dec[id].e && 'k' in st.dec[id])) { st.dec[id] = DATA.decOf(RM, s, r, A.reg && A.reg.b); DATA.save(st); } // olay özeti: bir sonraki hesapta modele girer
   if (location.hash !== '#kosu/' + id) return;
   const pts = s && s.location && s.location.length > 2 ? s.location : decoded(id);
   let wind = null;

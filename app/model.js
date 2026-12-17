@@ -161,6 +161,14 @@
     return out.length >= 3 ? out : [];
   }
 
+  // Akıştan tür: hızlanarak biten (progresif) ya da tekrarlı (interval) koşu, değilse null. Koşu raporu ve kalıcı özet (DATA.decOf) aynı kuralı kullanır.
+  function streamKind(s) {
+    if (!s || !s.time || !s.velocity_smooth) return null;
+    const full = kmSplits(s).filter(x => x.len >= 900);
+    if (full.length >= 5) { const n = Math.max(2, Math.floor(full.length / 3)), p1 = full.slice(0, n).reduce((a, x) => a + x.pace, 0) / n, p2 = full.slice(-n).reduce((a, x) => a + x.pace, 0) / n; if (p2 <= 0.93 * p1) return { k: 'prog', prog: [p1, p2] }; }
+    return reps(s.time, s.velocity_smooth).length ? { k: 'int' } : null;
+  }
+
   // Koşu içi olaylar (akış verisinden, saf):
   //  - 'srg' hızlanma: 20 sn ortalama hız medyanın %15 üstünde ≥ 30 sn (koşuda en çok 2 kez; daha çoksa interval/fartlek sayılır, reps'e bırakılır)
   //  - 'hr' nabız sapması: tempo (yokuş düzeltmeli) değişmeden nabız kişisel beklentinin belirgin üstüne çıkıp sonra geri iniyor (dikkat dağılması, ani soğuk, stres...)
@@ -224,6 +232,6 @@
     return { ev, dh: h0 && hC ? hC - h0 : 0, dv: v0 && vC ? vC - v0 : 0, hrC, mask, exp, sig };
   }
 
-  const api = { DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps, events };
+  const api = { DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps, streamKind, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);
