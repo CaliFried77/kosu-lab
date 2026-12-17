@@ -43,6 +43,9 @@ const E = (s, b = 30) => RM.events(s.time, s.v, s.hr, { b, dist: s.dist, alt: s.
 // 5b) duruş: 20. dk'da 40 sn (trafik ışığı); hız sıfır ya da saat duraklatmış (akışta boşluk) → tek duruş, nabız olayı yok
 { let ok = 0; for (let k = 0; k < 20; k++) { const r = E(run(700 + k, { stop: [1200, 40], pause: k % 2 === 1 })), st = r.ev.filter(x => x.k === 'stop'); if (st.length === 1 && Math.abs(st[0].t0 - 1200) <= 14 && !r.ev.some(x => x.k !== 'stop')) ok++; }
   console.log({ durusBulundu: ok + '/20' }); chk('duruş 20/20 bulunuyor, başka olay yok', ok === 20, ok); }
+// 5c) uzun duruş (2 dk): nabız yeniden yükselene kadar maske duruş süresi kadar uzar (2.13; eskiden her duruşta 45 sn)
+{ const s = run(750, { stop: [1200, 120] }), r = E(s), st = r.ev.find(x => x.k === 'stop'), i = st ? s.time.findIndex(t => t >= st.t1 + 100) : -1;
+  chk('2.13 uzun duruştan 100 sn sonra hâlâ maskeli', st && i > 0 && r.mask[i], st && JSON.stringify(st)); }
 // 6) hesaplara giriş: temizlenmiş nabız modele ve yoruma, gerçek nabız yüke
 { global.RM = RM; const C = require(SRC + '/coach.js'), NOW = Date.UTC(2026, 11, 10), runs = [], perf = {};
   for (let k = 0; k < 30; k++) { const v = 2.4 + (k % 6) * 0.15, r = { id: 'r' + k, t: NOW - (30 - k) * 3 * 864e5, dist: v * 3600, time: 3600, v, name: 'Run', sport: 'Run' }; runs.push(r); perf[r.id] = { hr: 60 + 38 * v + 4, mx: 185, be: {}, v: 2 }; }
@@ -56,6 +59,9 @@ const E = (s, b = 30) => RM.events(s.time, s.v, s.hr, { b, dist: s.dist, alt: s.
   console.log(rep.items.filter(x => ['Olay', 'Hızlanma', 'Temiz'].includes(x.k)).map(x => x.k + ': ' + x.t).join('\n'));
   const tz = A => (C.runReport(last, { time: s.time, velocity_smooth: s.v, heart_rate: s.hr, distance: s.dist, altitude: s.alt }, A).items.find(x => x.k === 'Temiz') || {}).t || '';
   chk('"modeline girmedi" yalnız gerçekten ayıklanınca (1.1)', /girmedi/.test(tz(A1)) && !/girmedi/.test(tz(A0)), tz(A0));
+  // 2.13 8 dk süren +10 atım: irkilme diye anlatılmaz (eski kural başlangıç ani diye irkilme diyordu)
+  { const s8 = run(601, { ev: [1500, 480, 10] }), it = C.runReport(last, { time: s8.time, velocity_smooth: s8.v, heart_rate: s8.hr, distance: s8.dist, altitude: s8.alt }, A1).items.find(x => x.k === 'Olay');
+    chk('2.13 uzun sapma irkilme diye anlatılmaz', it && /irkilme için fazla uzun/.test(it.t) && !/stres anına benziyor/.test(it.t), it && it.t); console.log('8 dk sapma: ' + (it && it.t)); }
   chk('raporda olay ve hızlanma', ks.includes('Olay') && ks.includes('Hızlanma') && rep.ev.length === 2, ks.join(','));
 }
 chk('kısa akış null', RM.events([0, 1], [2, 2], [150, 150]) === null);

@@ -207,10 +207,10 @@
       ev.push({ k: 'srg', t0: time[i], t1: time[j], d: Math.round(d), v: d / Math.max(1, time[j] - time[i]), hm, at: o.dist ? o.dist[i] : null });
     }
     // duruşlar (trafik ışığı, bağcık...): hız < 1 m/s ya da saat duraklatmışsa akışta zaman boşluğu; ≥ 8 sn, ilk 1 dk ve son 30 sn hariç.
-    // Duruş ve ardından 45 sn (nabız yeniden yükselirken) ortalama nabızdan çıkar; Strava'nın ortalama hızı zaten hareket süresinden.
+    // Duruş ve ardından 45 sn (uzun duruşta duruş süresi kadar, en çok 2 dk: nabız yeniden yükselirken) ortalama nabızdan çıkar; Strava'nın ortalama hızı zaten hareket süresinden.
     { let a = null; const stopAt = i => v[i] < 1 || (o.dist && time[i + 1] - time[i] > 15 && (o.dist[i + 1] - o.dist[i]) / (time[i + 1] - time[i]) < 0.7);
       for (let i = 0; i < n - 1; i++) { const on = stopAt(i); if (on && a == null) a = i; if ((!on || i === n - 2) && a != null) { const e = on ? i + 1 : i, t0 = time[a], t1 = time[e];
-        if (t1 - t0 >= 8 && t0 >= 60 && t1 <= time[n - 1] - 30) { ev.push({ k: 'stop', t0, t1, at: o.dist ? o.dist[a] : null }); for (let q = a; q < n && time[q] <= t1 + 45; q++) mask[q] = true; } a = null; } } }
+        if (t1 - t0 >= 8 && t0 >= 60 && t1 <= time[n - 1] - 30) { ev.push({ k: 'stop', t0, t1, at: o.dist ? o.dist[a] : null }); for (let q = a; q < n && time[q] <= t1 + clamp(t1 - t0, 45, 120); q++) mask[q] = true; } a = null; } } }
     // nabız sapmaları: eşik üstü (≥ max(6, 2,5σ)) çekirdek, 1σ'ya kadar genişlet; ≥ 45 sn, ≤ 20 dk, koşu bitmeden geri inmiş, tempo ±%6
     const hi = Math.max(6, 2.5 * sig), lo = sig, hrC = hr.slice();
     for (let i = 0; i < n; i++) {

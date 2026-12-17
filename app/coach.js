@@ -470,8 +470,10 @@
       const mm = t => Math.floor(t / 60), kmT = x => x != null ? ' (' + num1(x / 1000) + ' km)' : '', dur = t => t >= 90 ? Math.round(t / 60) + ' dakika' : Math.round(t) + ' saniye', cap = x => x[0].toLocaleUpperCase('tr') + x.slice(1);
       const Tw = r.wx && isFinite(r.wx.temperature) ? r.wx.temperature : null, wet = !!(r.wx && ((r.wx.precip || 0) >= 0.2 || (r.wx.rain12 || 0) >= 1));
       // sebep: kesin bilinemez; tempo düşüşü, başlangıcın aniliği, hava ve yağıştan en olası bir ya da iki tanesi
-      const why = e => { const w = [];
-        if (e.on != null && e.on <= 30) w.push(wet ? 'nabız birden yükselmiş ve o gün yağış vardı; ayağın suya girmesi ya da ıslanmak en olası sebep' : 'nabız birden yükselmiş; bir irkilme ya da kısa bir stres anına benziyor (araç, köpek, ani bir ses)');
+      // 3 dakikadan uzun sapma irkilme sayılmaz (ani stres tepkisi 1–3 dk'da söner): o bölümde güneş, karşı rüzgâr ya da biriken yorgunluk daha olası
+      const why = e => { const w = [], lng = e.t1 - e.t0 > 180;
+        if (lng) w.push('birkaç dakika süren bu sapma ani bir irkilme için fazla uzun; o bölümde güneş, karşı rüzgâr ya da biriken yorgunluk daha olası');
+        else if (e.on != null && e.on <= 30) w.push(wet ? 'nabız birden yükselmiş ve o gün yağış vardı; ayağın suya girmesi ya da ıslanmak en olası sebep' : 'nabız birden yükselmiş; bir irkilme ya da kısa bir stres anına benziyor (araç, köpek, ani bir ses)');
         if (e.dvp != null && e.dvp <= -0.02) w.push('o sırada tempon da biraz düşmüş, yani dikkatin başka yere kaymış olabilir (telefon, yol, biriyle konuşmak)');
         if (Tw != null && Tw <= 5 && wet && !w.length) w.push('soğuk ve ıslak havada üşümek nabzı kısa süre yükseltir');
         if (Tw != null && Tw >= 25) w.push('sıcakta güneşe çıkmak ya da susamak nabzı kısa süre yükseltir, gölgeye girince iner');
