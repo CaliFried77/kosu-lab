@@ -8,8 +8,8 @@
   const DAY_CUT = 4 * 36e5;
   // Analiz pencereleri (gün), tek yerde: kartlar etikette bunları yazar. recent: yoğunluk, en uzun koşu, sıklık; ready: hazırlık uzun koşusu (en uzun 3), readyWk: hazırlık haftalık km
   const WIN = { recent: 56, ready: 70, readyWk: 42, prof: 84, model: 180 };
-  // Yoğunluk dağılımı (tek tanım): koşu süresinin payı; kolay = ortalama nabız < %89 LTHR (Friel Z1–Z2), orta %89–95, sert ≥ %95. Nabızsız koşu sayılmaz.
-  function mixOf(runs, hrOf, lthr) { const b = [0, 0, 0]; for (const r of runs) { const h = hrOf(r); if (h) b[h < 0.89 * lthr ? 0 : h < 0.95 * lthr ? 1 : 2] += r.time; } const T = b[0] + b[1] + b[2]; return T ? b.map(x => x / T) : null; }
+  // Yoğunluk dağılımı (tek tanım): koşu süresinin payı; kolay = ortalama nabız < %90 LTHR (RM.EASY_MAX, Friel Z1–Z2), orta %90–95, sert ≥ %95. Nabızsız koşu sayılmaz.
+  function mixOf(runs, hrOf, lthr) { const b = [0, 0, 0]; for (const r of runs) { const h = hrOf(r); if (h) b[h < RM.EASY_MAX * lthr ? 0 : h < 0.95 * lthr ? 1 : 2] += r.time; } const T = b[0] + b[1] + b[2]; return T ? b.map(x => x / T) : null; }
   const WK_N = 2; // haftalık koşu sayısı varsayılanı (Karar 2)
   const lday = t => Math.floor((t - DAY_CUT - new Date(t - DAY_CUT).getTimezoneOffset() * 6e4) / DAY);
   const ldayT = k => k * DAY + new Date(k * DAY).getTimezoneOffset() * 6e4 + DAY_CUT; // lday gününün başı (yerel 04:00)
@@ -90,10 +90,10 @@
         return { n: pr.length ? 2 : Math.min(1, ks.length), ok: !!best && best.k < 1.06, x: best ? best.k : null, txt: best ? KNAME[best.a.k] + '–' + KNAME[best.b.k] : '',
           lvl: [['Fastest5k', 'Fastest10k'], ['Fastest5k', 'FastestHalfMarathon'], ['Fastest10k', 'FastestMarathon']].filter(([x, y]) => has(x, y)).length };
       }, fmt: x => 'k ' + x.toFixed(2).replace('.', ','), lvTxt: ['5K–10K', '5K–yarı maraton', '10K–maraton arasında'] },
-    { key: 'calm', name: 'Sakin Kalp', grp: 'Gelişim ve geri dönüş', type: 'agg', need: 10, unit: 'kolay koşu', what: 'Aynı kolay tempoda nabzın son 8 haftada önceki 8 haftaya göre en az %3 düşük olması', elig: 'Kolay ve uzun kolay koşular (ortalama nabız %89 LTHR altı), iki dönemde en az 5\'er',
+    { key: 'calm', name: 'Sakin Kalp', grp: 'Gelişim ve geri dönüş', type: 'agg', need: 10, unit: 'kolay koşu', what: 'Aynı kolay tempoda nabzın son 8 haftada önceki 8 haftaya göre en az %3 düşük olması', elig: 'Kolay ve uzun kolay koşular (ortalama nabız %90 LTHR altı), iki dönemde en az 5\'er',
       tag: '[Bilim] Buchheit 2014: egzersiz nabzı aerobik gelişimi en iyi yakalayan ölçü; ölçüm hatası ~%3, %3 bu yüzden gürültünün üstü',
       st: (A, at) => {
-        const ez = A.withHr.filter(r => r.t <= at && r.t > at - 112 * DAY && A.perf[r.id].hr < 0.89 * A.lthr), w1 = ez.filter(r => r.t <= at - 56 * DAY), w2 = ez.filter(r => r.t > at - 56 * DAY);
+        const ez = A.withHr.filter(r => r.t <= at && r.t > at - 112 * DAY && A.perf[r.id].hr < RM.EASY_MAX * A.lthr), w1 = ez.filter(r => r.t <= at - 56 * DAY), w2 = ez.filter(r => r.t > at - 56 * DAY);
         if (w1.length < 5 || w2.length < 5) return { n: ez.length, ok: false, x: null };
         const vr = ez.map(r => r.v).sort((a, b) => a - b)[ez.length >> 1], fit = w => { const f = RM.linreg(w.map(r => r.v), w.map(r => A.perf[r.id].hr)); return f && f.b > 0 ? f.a + f.b * vr : mean(w.map(r => A.perf[r.id].hr)); };
         const x = fit(w2) / fit(w1) - 1;
@@ -197,7 +197,7 @@
     const days = []; if (runs.length) for (let k = lday(runs[0].t); k <= lday(now); k++) days.push({ t: ldayT(k), load: byDay.get(k) || 0 });
     const load = RM.loadSeries(days), L = load[load.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
 
-    // Yoğunluk dağılımı (son 8 hafta): kolay = ortalama nabız < %89 LTHR (Friel Z1–Z2)
+    // Yoğunluk dağılımı (son 8 hafta): kolay = ortalama nabız < %90 LTHR (Friel Z1–Z2)
     const recent = runs.filter(r => r.t > now - WIN.recent * DAY);
     const rh = recent.map(r => ({ r, h: hrOf(r) })).filter(x => x.h);
     const easyShare = rh.length ? mixOf(recent, hrOf, lthr)[0] : null;
@@ -268,7 +268,7 @@
     if (f == null) k = long ? 'long' : 'easy';
     else if (f >= 0.97 && r.time >= 900 && r.time <= 5400) k = 'race';
     else if (long) k = f >= 0.92 ? 'ltempo' : 'long';
-    else k = f >= 0.95 ? 'thr' : f >= 0.90 ? 'tempo' : f >= 0.85 ? 'easy' : 'rec';
+    else k = f >= 0.95 ? 'thr' : f >= RM.EASY_MAX ? 'tempo' : f >= 0.85 ? 'easy' : 'rec';
     const sk = A.dec && A.dec[r.id] && A.dec[r.id].k; if (sk) k = sk; // akıştan bulunan tür (progresif/interval) ortalama nabızdan önce gelir
     return { k, name: KIND[k], f, hr: h, measured: !!(A.perf[r.id] && A.perf[r.id].hr) };
   }
@@ -339,7 +339,7 @@
   // Sıcaklık verisi yeterliyse nabız ~ hız + sıcaklık modeli ortanca sıcaklıkta (Tref) okunur, yoksa yalnız hız.
   const vAtHr = (A, hr) => { const m = A.regT && A.Tref != null && A.regT.b > 5 ? { a: A.regT.a + A.regT.c * A.Tref, b: A.regT.b, r2: A.regT.r2 } : A.reg;
     return m && m.b > 5 && m.r2 > 0.3 ? Math.max(1.2, (hr - m.a) / m.b) : null; };
-  // Kolay tempo, tek tanım: Z2 (Friel, %85–89 LTHR) nabız aralığının kişisel modeldeki karşılığı. v = orta nabız, vLo/vHi = yavaş/hızlı uç.
+  // Kolay tempo, tek tanım: Z2 (Friel, %85–90 LTHR) nabız aralığının kişisel modeldeki karşılığı. v = orta nabız, vLo/vHi = yavaş/hızlı uç.
   // Model yoksa Daniels kolay (E) aralığı. Haftalık plan, antrenör, Hava sayfası, Verimlilik ve Model beklentisi hep bunu okur.
   function easyZone(A) {
     const z = RM.hrZones(A.lthr)[1], mid = (z.lo + z.hi) / 2, v = vAtHr(A, mid);
@@ -949,7 +949,7 @@
     const sinceD = (t, d) => Math.round((dayStart(t) - d) / DAY); // a.d zaten gün başı: calDays'e verilirse dayStart iki kez uygulanıp bir gün kayıyordu
     const adv = (ctx.mem && ctx.mem.adv || []).filter(a => last && a.d <= dayStart(last.t) && sinceD(last.t, a.d) <= 1).sort((a, b) => b.d - a.d)[0];
     if (adv && last && cd <= 2 && !(ctx.mem.judged || []).some(j => j.id === last.id && j.d < dayStart(now))) {
-      const c = classify(last, A), easyK = ['easy', 'rec'].includes(adv.kind), ok = easyK ? (c.measured ? c.f < 0.89 : null) : adv.kind === 'long' ? isL(c) : ['thr', 'int', 'spd'].includes(adv.kind) ? isQ(c) : null;
+      const c = classify(last, A), easyK = ['easy', 'rec'].includes(adv.kind), ok = easyK ? (c.measured ? c.f < RM.EASY_MAX : null) : adv.kind === 'long' ? isL(c) : ['thr', 'int', 'spd'].includes(adv.kind) ? isQ(c) : null;
       const ref = ['Bugün', 'Dün'][sinceD(now, adv.d)] || 'Geçen sefer', typ = lc1(adv.type);
       if (ok === true) T('Uyum', 0.7, 'good', 0.9, easyK ? ref + ' kolay koşu demiştim; nabzı ' + r0(c.hr) + ' civarında tutmuşsun.' : ref + ' ' + typ + ' demiştim, yapmışsın.', easyK ? 'Tam istediğim buydu.' : 'Plana sadık kalmak gelişimin yarısı.', null, last.id);
       else if (ok === false) T('Uyum', 0.62, 'warn', 0.85, easyK ? ref + ' kolay koşu demiştim ama nabız ' + dat(r0(c.hr)) + ' çıkmış; bu eşiğine çok yakın.' : ref + ' ' + typ + ' demiştim, sen ' + lc1(KRUN[c.k]) + ' yaptın.', easyK ? 'Kolay gün kolay geçmeyince toparlanma yarım kalıyor, sert günler de tam verim vermiyor.' : 'Sorun değil; haftanın dengesi bozulmasın yeter.', easyK ? 'Bir dahaki kolay koşuda saate değil nabza bak; ' + acc(e2) + ' geçince yavaşla, gerekirse yürü.' : null, last.id);

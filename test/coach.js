@@ -118,5 +118,10 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
     const next = P.ses.find(x => !x.done && !x.opt); chk('8.4 kart ve plan aynı oturum', next && (next.k === c.kind || (c.kind === 'long' && P.ses.some(x => x.k === 'long' && !x.done))), (next && next.k) + ' / ' + c.kind);
     if (c.kind === 'long') run(day(d, 21), (P.ses.find(x => x.k === 'long') || { km: 10 }).km, 0.8, 75); else if (['thr', 'int', 'spd'].includes(c.kind)) lastQ = run(day(d, 21), 9, 0.93, 50).t; else run(day(d, 21), 6, 0.8, 40); }
   console.log('8.4 simülasyon:', log.map(x => x.join(' ')).join(' | ')); }
+// 8.6 "Kolay" tek tanım: LTHR 175'te nabız 157 tür, yoğunluk ve Z2'de aynı (önce Kolay / orta / Z2 içinde); 186'da 167 de
+for (const [lt, h] of [[175, 157], [186, 167], [180, 162]]) {
+  const r = { id: 'e', t: NOW - DAY, dist: 8000, time: 2900, v: 2.76 }, A = { lthr: lt, hrOf: () => h, runs: [r], perf: { e: { hr: h } }, dec: {} };
+  const easyK = ['easy', 'rec'].includes(C.classify(r, A).k), easyMix = C.mixOf([r], () => h, lt)[0] === 1, z2 = RM.hrZones(lt)[1], inZ2 = h >= z2.lo && h <= z2.hi;
+  chk('8.6 LTHR ' + lt + ' nabız ' + h + ': tür, yoğunluk ve Z2 aynı', easyK === easyMix && easyMix === inZ2, [easyK, easyMix, inZ2, z2.hi].join()); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('coach tamam');

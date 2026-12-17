@@ -54,8 +54,11 @@
   }
 
   // ---- bölgeler ----
-  const FRIEL = [['Z1 Toparlanma', 0, 0.85], ['Z2 Aerobik', 0.85, 0.90], ['Z3 Tempo', 0.90, 0.95], ['Z4 Eşik altı', 0.95, 1.0], ['Z5a Eşik üstü', 1.0, 1.03], ['Z5b Aerobik kapasite', 1.03, 1.07], ['Z5c Anaerobik', 1.07, 1.25]];
-  const hrZones = lthr => FRIEL.map(([n, lo, hi]) => ({ name: n, lo: Math.round(lthr * lo), hi: Math.round(lthr * hi) - 1 }));
+  // 8.6 Kolay sınırı tek sabit: ortalama nabız < EASY_MAX · LTHR (Friel Z2 üst sınırı). Tür, yoğunluk dağılımı, plan ve Sakin Kalp bunu okur.
+  const EASY_MAX = 0.90;
+  const FRIEL = [['Z1 Toparlanma', 0, 0.85], ['Z2 Aerobik', 0.85, EASY_MAX], ['Z3 Tempo', EASY_MAX, 0.95], ['Z4 Eşik altı', 0.95, 1.0], ['Z5a Eşik üstü', 1.0, 1.03], ['Z5b Aerobik kapasite', 1.03, 1.07], ['Z5c Anaerobik', 1.07, 1.25]];
+  // tam sayı nabız bölgeye ancak sınırın altındaysa girer: lo = sınırdan büyük ya da eşit ilk tam sayı, hi = üst sınırın altındaki son tam sayı
+  const hrZones = lthr => FRIEL.map(([n, lo, hi]) => ({ name: n, lo: Math.ceil(lthr * lo - 1e-9), hi: Math.ceil(lthr * hi - 1e-9) - 1 }));
   const DANIELS = [['Kolay (E)', 0.59, 0.74], ['Maraton (M)', 0.75, 0.84], ['Eşik (T)', 0.83, 0.88], ['İnterval (I)', 0.95, 1.0], ['Tekrar (R)', 1.05, 1.10]];
   const paceZones = V => DANIELS.map(([n, lo, hi]) => ({ name: n, slow: vAtVO2(V * lo), fast: vAtVO2(V * hi) }));
 
@@ -254,6 +257,6 @@
   }
   const friendGrade = q => !q ? null : q.p >= 90 ? 'S' : q.p >= 75 ? 'A' : q.p >= 50 ? 'B' : q.p >= 25 ? 'C' : q.p >= 10 ? 'D' : 'E';
 
-  const api = { WMA, ageGrade, BANDS, gradeOf, FRIEND, friendPct, friendGrade, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps, streamKind, events };
+  const api = { EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, friendPct, friendGrade, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps, streamKind, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);
