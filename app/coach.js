@@ -274,7 +274,10 @@
     };
     // Kalite türü: en zayıf iki kalite statı haftadan haftaya dönüşümlü hedeflenir
     const ws = A.stats.filter(s => ['thr', 'aero', 'spd'].includes(s.key) && s.score != null).sort((a, b) => a.score - b.score), weak = ws[Math.floor(now / (7 * DAY)) % Math.min(2, ws.length || 1)];
-    const st = { cd: last ? calDays(now, last.r.t) : 99, last, sinceQ: lastQ ? calDays(now, lastQ.r.t) : 99, sinceL: lastL ? calDays(now, lastL.r.t) : 99, lastL, tsb: A.L.tsb, weak };
+    // Uzun aradan dönüş (Ara verme kartındaki dönüş rehberi): 7–13 gün ara → ilk 3 koşu kolay; 14–27 → ilk hafta, 28+ → ilk 2 hafta yalnız kolay
+    const ret = (() => { const rs = A.runs; for (let i = rs.length - 1; i > 0; i--) { const d = calDays(now, rs[i].t), g = calDays(rs[i].t, rs[i - 1].t); if (d > 28) return null;
+      if (g >= 7) { const n = rs.length - i, ok = g < 14 ? n >= 3 : d >= (g < 28 ? 7 : 14); return ok ? null : { g, n, d }; } } return null; })();
+    const st = { cd: last ? calDays(now, last.r.t) : 99, last, sinceQ: lastQ ? calDays(now, lastQ.r.t) : 99, sinceL: lastL ? calDays(now, lastL.r.t) : 99, lastL, tsb: A.L.tsb, weak, ret };
     let w = decide(st, A, P, seed);
     // ara uzadıkça: plazma hacmi kaybı (Coyle 1986) ve nabız uyarısı öneriye eklenir
     if (st.cd >= 4 && st.cd < 99) w = { ...w, why: w.why + ' ' + st.cd + ' günlük arada plazma hacmin tahminen ~%' + r0(-LIT.pv(st.cd) * 100) + ' azaldı; ilk km\'lerde nabız aynı tempoda ~' + r0(LIT.hr(st.cd) * 0.875 * A.lthr) + ' atım yüksek çıkabilir.' + (st.cd >= 14 ? ' İki haftayı geçen arada VO2max da düşmeye başlar; bu hafta yalnız kolay koşu.' : ' Ara uzadıkça bu etki büyür.') };
@@ -296,13 +299,14 @@
   }
   const num1 = x => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 }).replace('-', '−');
   function decide(st, A, P, seed) {
-    const { cd, last, sinceQ, sinceL, tsb, weak } = st, es = A.easyShare;
+    const { cd, last, sinceQ, sinceL, tsb, weak, ret } = st, es = A.easyShare;
     const lastTxt = last ? (cd === 1 ? 'Dün' : cd + ' gün önce') + ' ' + num1(last.r.dist / 1000) + ' km ' + last.name.toLocaleLowerCase('tr') + ' koştun' + (last.hr ? ' (nabız ' + r0(last.hr) + ', eşiğin ' + pcP(last.f) + ')' : '') + '.' : '';
     const T = (type, kind, texts, why) => ({ type, kind, text: pick(texts, seed + type), why });
     if (tsb < -25) return T('Dinlen', 'rest', ['Tam dinlenme. İstersen 20–30 dk yürüyüş ya da hafif mobilite.', 'Bugün koşu yok. Uyku ve beslenmeye öncelik ver; yarın formuna tekrar bakarız.'], 'Form (TSB) ' + r0(tsb) + ': yorgunluğun kondisyonunun çok üstünde, sakatlık riski artar.');
     const easy = ['40–50 dk kolay koşu, nabız ' + P.e1 + '–' + P.e2 + '. Konuşabildiğin tempoda kal.', '45 dk Z2 koşu' + (P.ep ? ' (≈' + P.ep + '/km)' : '') + '. Nabız ' + acc(P.e2) + ' geçerse yavaşla; tempoyu saat değil nabız belirlesin.', '35–45 dk rahat koşu, nabız ' + P.e2 + ' altında; son 5 dk serbest.'];
     if (cd === 1 && last && (isQ(last) || isL(last))) return T('Toparlanma', 'rec', ['25–35 dk çok hafif koşu, nabız ' + P.rz + ' altında.', '30 dk toparlanma koşusu ya da 40 dk tempolu yürüyüş. Nabız ' + acc(P.rz) + ' geçmesin.', 'Dinlenme ya da 25 dk çok yavaş koşu; bacaklar ağırsa yürüyüş yeterli.'], lastTxt + ' Sert bir günün ertesi kaslar ve sinir sistemi toparlanmalı.');
     if (tsb < -10) return T('Kolay koşu', 'easy', easy, 'Form ' + r0(tsb) + ': hafif yorgunsun, kalite antrenmanı için erken. ' + lastTxt);
+    if (ret && cd >= 1 && cd < 7) return T('Kolay koşu', 'easy', easy, ret.g + ' günlük aradan sonra ' + (ret.g < 14 ? 'ilk 3 koşuyu kolay tut; bu ' + (ret.n + 1) + '. koşun olacak.' : 'ilk ' + (ret.g < 28 ? 'hafta' : '2 hafta') + ' yalnız kolay koşu; kalite ve uzun koşu ' + ((ret.g < 28 ? 7 : 14) - ret.d) + ' gün sonra.') + ' ' + lastTxt);
     if ((sinceL >= 10 || (sinceL >= 7 && sinceQ < 4)) && cd >= 2 && cd < 7) return T('Uzun koşu', 'long', [P.km + ' km uzun koşu, nabız ' + P.e2 + ' altında, sabit tempo.', P.km + ' km uzun koşu' + (P.mp ? '; son 2 km\'yi maraton temposunda (' + P.mp + '/km) bitirebilirsin.' : '.'), Math.round(P.km * 6.8) + ' dk civarı uzun koşu (≈' + P.km + ' km), nabız ' + P.e2 + ' altında; 40. dakikadan sonra su iç.'], (st.lastL ? 'Son uzun koşun ' + sinceL + ' gün önceydi (' + num1(st.lastL.r.dist / 1000) + ' km).' : 'Son 15 koşunda uzun koşu yok.') + ' Form ' + r0(tsb) + ': hazırsın. Dayanıklılık statın en çok bundan beslenir.');
     if (sinceQ >= 4 && cd >= 1 && cd < 7 && !(es != null && es < 0.3 && last && isQ(last))) {
       const k = weak ? weak.key : 'thr', why = 'Son kalite antrenmanın ' + (sinceQ > 30 ? 'bir aydan daha önceydi' : sinceQ + ' gün önceydi') + '. ' + (weak ? 'Kalite statların içinde en düşüğü ' + weak.name + ' (' + weak.score + '); bu antrenman onu hedefliyor.' : '');
