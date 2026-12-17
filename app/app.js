@@ -656,7 +656,7 @@ function renderAntrenor() {
   if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
   // haftalık plan
   const WP = COACH.weekPlan(A);
-  $('plan').innerHTML = WP.ses.map((s, i) => '<div class="plan"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + '</div><div>' + esc(s.text) + '</div></div>').join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + WP.km + ' km (son 4 haftanın ortalaması ' + num(WP.k4, 1) + ' km + en çok %10). Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
+  $('plan').innerHTML = WP.ses.map((s, i) => '<div class="plan' + (s.done || s.opt ? ' done' : '') + '"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + '</div><div>' + (s.done ? '✓ Yapıldı, ' + esc(new Date(COACH.dayStart(s.done.t)).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr')) + ': ' + num(s.done.dist / 1000, 1) + ' km' : esc(s.text)) + '</div></div>').join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + WP.km + ' km (son 4 haftanın ortalaması ' + num(WP.k4, 1) + ' km + %10)' + (WP.doneKm ? '; bu hafta ' + num(WP.doneKm, 1) + ' km koştun, kalanlar buna göre' : '') + '. Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
   safe(renderGoal, renderDetr, renderWeek);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VO2max'}, told = nt.said.map(k => NK[k] || k);
@@ -700,7 +700,7 @@ function renderDetr() {
   const g = Math.max(0, Math.round((d0 - COACH.dayStart(last.t)) / DAY)), D = COACH.detraining(A), hrE = 0.875 * A.lthr;
   const stg = DSTAGE.find(s => g <= s[0]);
   // son 12 hafta takvimi (pazartesi başlar), km'ye göre koyulaşır
-  const w0 = new Date(d0); w0.setDate(w0.getDate() - (w0.getDay() + 6) % 7 - 11 * 7);
+  const w0 = new Date(COACH.weekStart(+d0)); w0.setDate(w0.getDate() - 11 * 7);
   const km = new Map(); for (const r of A.runs) { const k = COACH.dayStart(r.t); km.set(k, (km.get(k) || 0) + r.dist / 1000); }
   // en uzun ara: iki koşu günü arasındaki gün farkı (ara verme kartının "N gün ara"sıyla aynı tanım), son 12 haftada; süren ara da sayılır
   const rd = [...km.keys()].sort((a, b) => a - b); let gMax = g;
@@ -741,7 +741,7 @@ function renderDetr() {
 // Bu hafta: koşu sayısı ve km, son 4 haftaya göre makul hedefle (haftalık artış ≤ %10)
 function renderWeek() {
   const box = $('week'); if (!box || !A) return;
-  const d0 = new Date(COACH.dayStart(Date.now())); const ws = +d0 - ((d0.getDay() + 6) % 7) * DAY, left = 7 - (+d0 - ws) / DAY;
+  const d0 = new Date(COACH.dayStart(Date.now())); const ws = COACH.weekStart(Date.now()), left = 7 - (+d0 - ws) / DAY;
   const wr = A.runs.filter(r => COACH.dayStart(r.t) >= ws), km = wr.reduce((s, r) => s + r.dist, 0) / 1000;
   const P = COACH.weekPlan(A), tKm = P.km, tN = P.n; // haftalık plan kartıyla aynı hedef
   const ring = (v, mx, lab, sub) => { const f = Math.min(1, v / mx), C = 2 * Math.PI * 26; return '<div class="ring"><svg viewBox="-32 -32 64 64"><circle r="26" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle r="26" fill="none" stroke="' + (f >= 1 ? 'var(--sea)' : 'var(--amber)') + '" stroke-width="8" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90)"/></svg><div><b>' + lab + '</b><span>' + sub + '</span></div></div>'; };
@@ -906,7 +906,7 @@ function renderAnaliz() {
   chart('chEff', E ? E.series.filter(x => x.t > Date.now() - 365 * DAY).map(x => ({x: x.t, y: x.v})) : [], {dots: true, smooth: true, yf: v => num(v), vf: v => 'VO2max ' + num(v, 1)});
   chart('chEf', efSeries(), {dots: true, smooth: true, yf: v => num(v, 2), vf: v => num(v, 2) + ' m/atım'});
   safe(renderHrTrend);
-  const wk = [], w0 = new Date(COACH.dayStart(Date.now())); w0.setDate(w0.getDate() - (w0.getDay() + 6) % 7); // antrenman günü 04:00'te değişir
+  const wk = [], w0 = new Date(COACH.weekStart(Date.now())); // antrenman günü 04:00'te değişir
   for (let i = 15; i >= 0; i--) { const s = w0.getTime() - i * 7 * DAY; wk.push({x: s, y: st.runs.filter(r => { const d = COACH.dayStart(r.t); return d >= s && d < s + 7 * DAY; }).reduce((t, r) => t + r.dist / 1000, 0)}); }
   chart('chWeek', wk, {type: 'bar', y0: 0, xf: t => dshort(t) + '–' + dshort(t + 6 * DAY), vf: v => num(v, 1), unit: 'km'});
   safe(renderWell, renderKg, renderLoad);
