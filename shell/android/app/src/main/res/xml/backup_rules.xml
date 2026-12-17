@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ve öncesi: Google yedeğine yalnız uygulama klasöründeki koşu yedeği (kau-ayna.json) girer.
+     WebView verisi (localStorage: Strava Client Secret ve jetonu, Intervals.icu API anahtarı) girmez. -->
+<full-backup-content>
+    <include domain="file" path="kau-ayna.json" />
+</full-backup-content>

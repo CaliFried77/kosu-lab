@@ -2,6 +2,15 @@
 // Yeni paket uygulama arka plana geçince ya da "Yenile"ye basınca devreye girer; açılmazsa eklenti eski sürüme döner.
 (() => {
   const VER = '__VER__', BASE = 'https://raw.githubusercontent.com/CaliFried77/kosu-lab/main/';
+  // 6 İmzalı OTA: version.json'daki sürüm, dosya ve SHA-256 bu açık anahtarın özel eşiyle (ECDSA P-256) imzalı olmalı. Özel anahtar yalnız
+  // proje dosyalarında (kosu-app-apk/ota-key.pem), depoda yok: GitHub hesabı ele geçse bile imzasız paket telefona kurulmaz.
+  const PUB = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErxdbqsS2adhJhaNuEtzwQpgimID15JGgNLDPnVDr6X1VKYPo/uJI3slPoLVkeATyu4p9KS9C0/m3HouQW+UFxw==';
+  const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const signed = async (version, file, sha256, sig) => {
+    if (!sig || !crypto.subtle) return false;
+    try { const k = await crypto.subtle.importKey('spki', b64(PUB), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
+      return await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, k, b64(sig), new TextEncoder().encode(version + '\n' + file + '\n' + sha256)); } catch (e) { return false; }
+  };
   const U = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.CapacitorUpdater;
   if (!U) return;
   // app.js ilk çizim hatasız bitince çağırır; 10 sn içinde çağrılmazsa paket bozuk sayılıp önceki sürüme dönülür
@@ -20,8 +29,9 @@
     try {
       const r = await fetch(BASE + 'version.json?t=' + Date.now(), {cache: 'no-store'});
       if (!r.ok) return say('denetlenemedi (' + r.status + ')');
-      const {version, file, sha256} = await r.json();
+      const {version, file, sha256, sig} = await r.json();
       if (!version || version === VER) return say('güncel');
+      if (!await signed(version, file, sha256, sig)) return say('yeni sürüm ' + version + ' imzasız ya da imzası geçersiz, kurulmadı');
       say('yeni sürüm ' + version + ' indiriliyor');
       pending = await U.download({url: BASE + file, version, checksum: sha256}); // eklenti 9 sağlama toplamı olmadan indirmez
       say('yeni sürüm ' + version + ' hazır, yeniden açınca geçer');

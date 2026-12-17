@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: bulut yedeğine ve telefondan telefona aktarıma yalnız koşu yedeği (kau-ayna.json) girer; anahtarlar ve WebView verisi girmez. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="kau-ayna.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="kau-ayna.json" />
+    </device-transfer>
+</data-extraction-rules>
