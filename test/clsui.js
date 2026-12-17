@@ -41,8 +41,15 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   chk('7.3 Verimlilik ve Kondisyon okla, Eşik işaretsiz', b.ok === 2, b.ok);
   chk('7.4 geçen yıl karşılaştırması (Dayanıklılık E → D)', /E → D\s+\+9,6 puan/.test(b.cls), b.cls);
   chk('Aerobik motor "yaklaşık"', /yaklaşık/.test(b.cls));
-  chk('7.5 Demir Kalp uyandı (sabit akışlı koşular)', /DEMİR KALP\s+I\s+Uyanış: son 10 uygun koşunun 10'unda/i.test(b.abil), b.abil);
-  chk('7.5 Saat Gibi kartta', /SAAT GİBİ\s+(I+\s+)?(Uyanış|Kazanım|Kilitli|Henüz)/i.test(b.abil), b.abil);
+  const ar = await p.evaluate(() => [...document.querySelectorAll('#stats .cl.ar')].map(e => { const c = getComputedStyle(e); return [e.getBoundingClientRect().height, c.maskImage || c.webkitMaskImage, c.backgroundColor]; }));
+  chk('7.6.1 "3 ayda" yazısı çubuk deseni altında değil (tam yükseklik, maske ve zemin yok)', ar.length === 2 && ar.every(([h, m, bg]) => h >= 12 && (!m || m === 'none') && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)), JSON.stringify(ar));
+  chk('7.5 Demir Kalp uyandı (sabit akışlı koşular)', /DEMİR KALP\s+(I+\s+)?Uyanış: son 10 uygun koşunun 10'unda/i.test(b.abil), b.abil);
+  chk('7.6.2 kartta en fazla 3 yetenek ve kitap düğmesi', (b.abil.match(/Uyanış|Kazanım|Açık:/g) || []).length <= 3 && /Yetenek kitabı \(\d+\/9 açık\)/.test(b.abil), b.abil);
+  await p.click('#abBook'); await p.waitForTimeout(400);
+  const book = await p.evaluate(() => document.querySelector('.sheet').innerText);
+  chk('7.6.2 Yetenek kitabında 9 yetenek ve durum grupları', ['Demir Kalp', 'Saat Gibi', 'Geç Açılan', 'Son Sprint', 'Gece Kuşu', 'Şafak Koşucusu', 'Uzak Menzil', 'Sakin Kalp', 'Zincir'].every(n => book.includes(n.toLocaleUpperCase('tr'))) && /UYANMIŞ \(\d\)/.test(book), book);
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-book.png' });
+  await p.click('.sheet .x'); await p.waitForTimeout(400);
   chk('sayfa hatası yok', !errs.length, errs.join(' | '));
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }

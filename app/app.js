@@ -106,7 +106,7 @@ const GLOSS = {
   cad: ['Kadans', 'Dakikadaki adım sayısı, son 20 koşunun medyanı. Figürün koşu animasyonu bu hızda döner. Adım uzunluğu = hız ÷ kadans.', 'Strava koşu kadansı tek bacak sayar; uygulama ikiyle çarpar'],
   gap: ['Ara', 'Son koşundan bu yana geçen gün. 4 günden sonra figürün baskısı soluklaşmaya başlar: kan plazması ilk günlerde, VO2max iki haftadan sonra düşer.', 'soluklaşma = (gün − 3) / 25, en çok %70'],
   note: ['Antrenörün notu', 'Yapay zekâ kullanılmaz. Uygulama verinden 20 kadar konu çıkarır (son koşu, ara, yoğunluk, sıklık, yük, gelişim, nabız kayması, karakter değişimi, rekor, hedef, tavsiyeye uyum, uyku, dinlenik nabız, toparlanma süresi). Her konunun önemi ve ne kadar emin olunduğu puanlanır; en önemli iki konu seçilip bir antrenörün konuşma sırasıyla (gözlem, neden, ne yapmalı) cümleye dökülür. Son günlerde söylenen konular geri plana düşer; verilen tavsiyeye uyup uymadığın ertesi gün konuşulur. Notun bugün anlattığı konular aşağıdaki gözlemlerde tekrar edilmez.', 'emin olunmayan konularda "bence", "galiba" gibi ifadeler kullanılır'],
-  abil: ['Yetenekler', 'Yetenek verilmez, verinden ortaya çıkar. Demir Kalp: uzun koşunun ikinci yarısında nabzın hıza göre ne kadar kaydığı (Friel aerobik ayrışma). Smyth 2022 (Strava maraton verisi) bu kopması küçük kalanların belirgin şekilde daha hızlı bitirdiğini buldu; kısa uzun koşularda %5 altı iyi sayılır. Saat Gibi: tempo ve yarış koşularında tam kilometrelerin temposunun değişkenlik katsayısı. Wu ve Abbiss 2014 eşit tempoyu büyük olasılıkla en verimli strateji sayar; Smyth 2021 maratoncuların üçte birinin sonda duvara çarptığını gösterdi. Kolay koşular sayılmaz: orada doğal yavaşlama yanlış sonuç verir.', 'Saat Gibi = std(km temposu) ÷ ortalama km temposu'],
+  abil: ['Yetenekler', 'Yetenek verilmez, verinden ortaya çıkar. Her yeteneğin kendi uygun koşu filtresi, ölçüsü ve eşiği var; en az 10 uygun koşu birikmeden değerlendirilmez. Kartta en yüksek seviyeli 3 açık yetenek görünür, tamamı Yetenek kitabında: uyanmış, uykuda, kilitli, veri birikiyor, ölçülemiyor. Her eşiğin dayanağı kitaptaki Kurallar bölümünde etiketli: [Bilim] makaleden, [Kural] antrenörlükte yaygın kural, [Kişisel] kendi geçmişinle karşılaştırma, [Oyun] oyun tasarımı.', 'açık = son 10 uygun koşunun ≥ 7\'sinde eşik ya da art arda N koşu'],
   cls: ['Koşu sınıfı', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, yaşın ve cinsiyetin için o mesafedeki dünya standardıyla karşılaştırılır (WMA yaş derecesi, Alan Jones 2025 yol tabloları). %60, %70, %80 ve %90 WMA\'nın resmi basamakları (yerel, bölgesel, ulusal, dünya klasmanı); C, D, E ve F aynı 10 puanlık adımın aşağı uzatılmasıdır. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'de. Sürat 1 mil ya da 5K, Dayanıklılık yarı maraton (yoksa 15K–20K, yoksa 10K) yaş derecesinden. Aerobik motor VDOT\'unu FRIEND laboratuvar yüzdelikleriyle karşılaştırır (Kaminsky 2015): ölçüm değil tahmin olduğu için yaklaşık.', 'yaş derecesi = standart(yaş, cinsiyet, mesafe) ÷ süre × 100'],
   ovr: ['Genel puan', 'Altı statın ortalaması. Her stat kendi bilimsel ölçüsünden 0–99 ölçeğine çevrilir; ham değer statın altında yazar.', 'genel = ortalama(aerobik, eşik, dayanıklılık, sürat, verimlilik, kondisyon)'],
   lvl: ['Seviye ve XP', 'XP, tüm koşularının toplam antrenman yüküdür (TRIMP). Uzun ve sert koşu daha çok, kısa kolay koşu daha az XP verir. Seviyeler gittikçe uzar.', 'seviye = ⌊√(XP / 300)⌋ + 1'],
@@ -154,9 +154,10 @@ document.addEventListener('click', e => {
 const inf = k => '<button type="button" class="info" data-info="' + k + '" aria-label="' + esc(GLOSS[k][0]) + ' nedir?">?</button>';
 // Büyük harfe çevrilen başlıklarda yabancı adlar Türkçe İ almasın (DANİELS değil DANIELS)
 const LAT = s => s.replace(/\b(Daniels|Friel|Huawei|Intervals\.icu|Runalyze)\b/g, '<span lang="en">$1</span>');
-function sheet(k) {
-  const g = GLOSS[k]; if (!g) return; const el = document.createElement('div'); el.className = 'sheet';
-  el.innerHTML = '<div role="dialog" aria-modal="true" aria-label="' + esc(g[0]) + '"><h3>' + LAT(esc(g[0])) + '</h3><p>' + esc(g[1]) + '</p>' + (g[2] ? '<div class="f">' + esc(g[2]) + '</div>' : '') + '<button type="button" class="x">Tamam</button></div>';
+function sheet(k) { const g = GLOSS[k]; if (g) openSheet(g[0], '<p>' + esc(g[1]) + '</p>' + (g[2] ? '<div class="f">' + esc(g[2]) + '</div>' : '')); }
+function openSheet(title, html) {
+  const el = document.createElement('div'); el.className = 'sheet';
+  el.innerHTML = '<div role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><h3>' + LAT(esc(title)) + '</h3>' + html + '<button type="button" class="x">Tamam</button></div>';
   const close = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), reduce ? 0 : 230); }; el.addEventListener('click', e => { if (e.target === el || e.target.closest('.x')) close(); });
   document.body.appendChild(el); el.querySelector('.x').focus();
 }
@@ -275,7 +276,7 @@ function renderKarakter() {
   $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VO2max', 'vdot'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr'], [A.hrmax, 'Maks. nabız', 'hrmax']].map(([v, l, k, u]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span>' + l + '</span></div>').join('');
   $('stats').innerHTML = A.stats.map((s, i) => {
     const p = A30 && A30.stats[i].score, d = s.score != null && p != null ? s.score - p : null;
-    const m = statMark(s.key), mk = !m ? '' : m.g ? '<span class="cl">' + m.g + '</span>' : '<span class="cl tr ' + m.c + '">3 ayda ' + m.a + (m.d ? ' ' + Math.abs(m.d) : '') + '</span>';
+    const m = statMark(s.key), mk = !m ? '' : m.g ? '<span class="cl">' + m.g + '</span>' : '<span class="cl ar ' + m.c + '">3 ayda ' + m.a + (m.d ? ' ' + Math.abs(m.d) : '') + '</span>';
     return '<div class="stat"><div><div class="nm">' + esc(s.name) + inf(s.key) + mk + '</div><div class="raw">' + esc(s.raw) + '</div></div><div class="sc"><div class="n">' + (s.score ?? '–') + '</div><span class="dl ' + (d > 0 ? 'up">▲ ' + d : d < 0 ? 'down">▼ ' + -d : 'eq">• 0') + '</span></div><div class="tr"><i data-w="' + (s.score || 0) + '"></i></div><div class="raw">' + esc(s.how) + '</div></div>';
   }).join('');
   bars($('stats'));
@@ -292,18 +293,27 @@ function statMark(k) {
   const i = A.stats.findIndex(s => s.key === k), a = A.stats[i].score, b = A90.stats[i].score; if (a == null || b == null) return null;
   const d = a - b; return {d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
 }
-// 7.5 Yetenekler kartı: açık (seviyeli), uykuda (sönük) ya da kilitli (ilerlemesiyle)
+// 7.5–7.6 Yetenekler: kartta en fazla 3 açık yetenek (en yüksek seviyeli), tamamı "Yetenek kitabı"nda durumuna göre
+const ROM = ['', 'I', 'II', 'III'], AB_ST = {open: 'Uyanmış', sleep: 'Uykuda', lock: 'Kilitli', wait: 'Veri birikiyor', none: 'Ölçülemiyor'};
+function abState(a) {
+  const loc = n => { const v = COACH.sfx(n); return n + '\'' + v + (/[ıu]$/.test(v) ? 'nda' : 'nde'); }, now = a.xs ? 'şu an ' + a.xs : '';
+  if (a.state === 'open') return a.type === 'agg' ? (a.ok ? 'Açık: ' + now : 'Açık, ama ' + now + ' eşiğin dışında; 8 hafta böyle kalırsa uykuya geçer') : (a.how === 'wake' ? 'Uyanış' : 'Kazanım (art arda ' + a.N + ' koşu)') + ': son ' + a.n10 + ' uygun koşunun ' + loc(a.np) + ' eşiği geçtin';
+  if (a.state === 'sleep') return 'Uykuda: 8 haftadır gösterilmedi. Silinmez, bir kez geçince uyanır.';
+  if (a.state === 'lock') return a.oppBy ? 'Kapalı: ' + a.oppBy + ' ağır basıyor (ikisi birden açılmaz)' : a.type === 'agg' ? 'Kilitli' + (now ? ': ' + now : '') : 'Kilitli: son ' + a.n10 + ' uygun koşunun ' + loc(a.np) + ' geçtin (' + a.wake + ' gerekiyor) · art arda ' + Math.min(a.streak, a.N) + '/' + a.N;
+  if (a.state === 'wait') return 'Veri birikiyor (' + a.n + '/' + a.need + (a.unit === 'uygun koşu' ? '' : ' ' + a.unit) + ')';
+  return 'Ölçülemiyor: uygun ' + a.unit + ' yok';
+}
+const abRow = (a, more) => '<div class="ab ' + a.state + '"><div class="nm">' + esc(a.name) + (a.lvl && (a.state === 'open' || a.state === 'sleep') ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
+  '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (more && a.xs && a.type === 'run' ? ' · senin ortancan ' + esc(a.xs) + ' (' + a.n + ' koşu)' : '') + '</p>' + (more ? '<p class="sub" style="margin:2px 0 0">Uygun: ' + esc(a.elig) + '</p>' : '') + '</div>';
 function renderAbil() {
   const box = $('abil'); if (!box || !A) return;
-  const pc = x => x == null ? '–' : '%' + num(x * 100, 1), R = ['', 'I', 'II', 'III'], loc = n => { const v = COACH.sfx(n); return n + '\'' + v + (/[ıu]$/.test(v) ? 'nda' : 'nde'); };
-  box.innerHTML = COACH.abilities(A).map(a => {
-    const st = a.at ? (a.sleep ? 'Uykuda: 8 haftadır eşiği geçmedin. Yetenek silinmez, bir kez geçince uyanır.' : (a.how === 'wake' ? 'Uyanış' : 'Kazanım (art arda ' + a.N + ' koşu)') + ': son ' + a.n10 + ' uygun koşunun ' + loc(a.np) + ' eşiği geçtin')
-      : !a.n ? 'Henüz uygun koşu yok' : 'Kilitli: son ' + a.n10 + ' uygun koşunun ' + loc(a.np) + ' geçtin (7 gerekiyor) · art arda ' + Math.min(a.streak, a.N) + '/' + a.N;
-    return '<div class="ab' + (a.at ? a.sleep ? ' sleep' : '' : ' lock') + '"><div class="nm">' + esc(a.name) + (a.lvl ? ' <span class="lv">' + R[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(st) + '</div>' +
-      '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (a.med != null ? ' · senin ortancan ' + pc(a.med) + ' (' + a.n + ' koşu)' : '') + '</p></div>';
-  }).join('') + more('Kurallar', '<dl class="basis"><dt>Uyanış</dt><dd>Son 10 uygun koşunun en az 7\'sinde eşiği geçtiysen yetenek zaten sende demektir</dd><dt>Kazanım</dt><dd>Art arda geçince kazanılır: Demir Kalp 4 hafta içinde 3 koşu, Saat Gibi 5 koşu</dd><dt>Seviye</dt><dd>' +
-      COACH.ABIL.map(a => esc(a.name) + ': ' + a.tierTxt.map((t, i) => R[i + 1] + ' ' + t).join(', ')).join('. ') + '</dd><dt>Uykuda</dt><dd>8 hafta eşiği geçmezsen sönük görünür, silinmez</dd>' +
-      COACH.ABIL.map(a => '<dt>' + esc(a.name) + '</dt><dd>Uygun koşu: ' + esc(a.elig) + '. Eşik: ' + esc(a.src) + '</dd>').join('') + '</dl><p class="sub">Eşikler makalelerden; uyanış, kazanım, seviye ve uyku kuralları oyun tasarımı.</p>');
+  const all = COACH.abilities(A), top = all.filter(a => a.state === 'open').sort((a, b) => b.lvl - a.lvl).slice(0, 3);
+  box.innerHTML = (top.length ? top.map(a => abRow(a)).join('') : '<p class="verdict">Henüz uyanmış yeteneğin yok. Kitapta hangisine ne kadar yakın olduğun yazıyor.</p>') +
+    '<button type="button" class="ghost" id="abBook" style="margin-top:10px">Yetenek kitabı (' + all.filter(a => a.state === 'open').length + '/' + all.length + ' açık)</button>';
+  $('abBook').onclick = () => openSheet('Yetenek kitabı', Object.keys(AB_ST).map(k => { const g = all.filter(a => a.state === k); return g.length ? '<h4 class="abh">' + AB_ST[k] + ' (' + g.length + ')</h4>' + g.map(a => abRow(a, true)).join('') : ''; }).join('') +
+    more('Kurallar ve dayanaklar', '<dl class="basis"><dt>Uyanış</dt><dd>Son 10 uygun koşunun en az 7\'sinde eşiği geçtiysen (Son Sprint, Gece Kuşu ve Şafak Koşucusu\'nda 6) yetenek zaten sende</dd><dt>Kazanım</dt><dd>Art arda geçince kazanılır: Demir Kalp 4 hafta içinde 3 koşu, diğerleri 5 koşu</dd><dt>Yeterli veri</dt><dd>En az 10 uygun koşu olmadan değerlendirilmez</dd><dt>Uykuda</dt><dd>8 hafta gösterilmezse sönük görünür, silinmez</dd><dt>Zıt çift</dt><dd>Gece Kuşu ve Şafak Koşucusu aynı anda açılmaz; son 10 koşuda oranı yüksek olan açık kalır</dd></dl>' +
+      '<dl class="basis">' + all.map(a => '<dt>' + esc(a.name) + '</dt><dd>' + esc(a.tag) + '. Seviye ' + a.lvTxt.map((t, i) => ROM[i + 1] + ' ' + t).join(', ') + ' [Oyun]</dd>').join('') + '</dl>' +
+      '<p class="sub">[Bilim] makaleden, [Kural] antrenörlükte yaygın kural, [Kişisel] kendi geçmişinle, [Oyun] oyun tasarımı: bilimsel iddia yok.</p>'));
 }
 // 7.2–7.4 Koşu sınıfı kartı
 function renderCls() {

@@ -270,10 +270,14 @@
     const rd = (x, k = 0) => x == null ? null : +x.toFixed(k);
     const sk = RM.streamKind(s), sp = RM.kmSplits(s).filter(x => x.len >= 990).map(x => x.pace), mp = sp.length >= 3 ? sp.reduce((a, b) => a + b, 0) / sp.length : null;
     // c: tam km bölümlerinin tempo değişkenlik katsayısı (7.5 Saat Gibi), en az 3 tam km
-    return { k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
+    // h: ikinci yarı süresi ÷ ilk yarı − 1 (7.6 Geç Açılan); l: son 1000 m temposu ÷ ortalama tempo − 1 (7.6 Son Sprint; son km'de durma varsa yok)
+    const dd = s.distance, D = dd ? dd[dd.length - 1] : 0, T = s.time[s.time.length - 1] - s.time[0];
+    const tAt = x => { const i = dd.findIndex(y => y >= x); return i <= 0 ? s.time[Math.max(i, 0)] - s.time[0] : s.time[i - 1] - s.time[0] + (s.time[i] - s.time[i - 1]) * (x - dd[i - 1]) / ((dd[i] - dd[i - 1]) || 1); };
+    const h1 = D >= 2000 ? tAt(D / 2) : 0, stopEnd = E && E.ev.some(x => x.k === 'stop' && x.at != null && x.at >= D - 1000);
+    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, l: D >= 2000 && !stopEnd ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' ? { k: 'stop', t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
-  const decFull = q => !!(q && q.e && 'k' in q && 'c' in q); // eksik alanlı eski kayıt yeniden işlenir
+  const decFull = q => !!(q && q.e && 'k' in q && 'c' in q && 'l' in q); // eksik alanlı eski kayıt yeniden işlenir
   async function syncDec(src, st, b) {
     const RM = root.RM; st.dec = st.dec || {};
     const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && st.perf[r.id].hr && !(st.dec[r.id] === 0 || decFull(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);

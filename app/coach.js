@@ -29,7 +29,7 @@
   // Genel = 5K/10K/YM yaş derecelerinin en yüksek ikisinin ortalaması (tek mesafe varsa o). Sürat = 1 mil/5K, Dayanıklılık = YM ve üstü, yoksa 15K–20K, yoksa 10K (en yüksek).
   // Aerobik motor = VDOT'un FRIEND yüzdeliği (laboratuvar ölçümü değil: yaklaşık). Geçen yıl = aynı hesap 365 gün önce.
   const CLS = { all: ['Fastest5k', 'Fastest10k', 'FastestHalfMarathon'], spd: [['FastestMile', 'Fastest5k']], end: [['FastestHalfMarathon', 'Fastest30k', 'FastestMarathon'], ['Fastest15k', 'Fastest10Mile', 'Fastest20k'], ['Fastest10k']] };
-  const KNAME = { FastestMile: '1 mil', Fastest5k: '5K', Fastest10k: '10K', Fastest15k: '15K', Fastest10Mile: '10 mil', Fastest20k: '20K', FastestHalfMarathon: 'Yarı maraton', Fastest30k: '30K', FastestMarathon: 'Maraton' };
+  const KNAME = { FastestMile: '1 mil', Fastest3k: '3K', Fastest2Mile: '2 mil', Fastest5k: '5K', Fastest5Mile: '5 mil', Fastest10k: '10K', Fastest15k: '15K', Fastest10Mile: '10 mil', Fastest20k: '20K', FastestHalfMarathon: 'Yarı maraton', Fastest30k: '30K', FastestMarathon: 'Maraton' };
   function classAt(runs, perf, by, female, at) {
     const eff = bestEfforts(runs, perf, at - 365 * DAY, at), ag = {};
     for (const e of eff) { const p = RM.ageGrade(e.k, e.s, new Date(e.t).getFullYear() - by, female); if (p != null) ag[e.k] = { ...e, p, n: KNAME[e.k] }; }
@@ -46,34 +46,99 @@
     return { ...now, by, female: f, ver: RM.WMA.ver, prev: classAt(A.runs, A.perf, by, f, A.now - 365 * DAY) };
   }
 
-  // 7.5 Yetenekler: veriden ortaya çıkar, verilmez. Her yeteneğin kendi uygun koşu filtresi ve makaleden gelen eşiği var.
-  // Uyanış: son 10 uygun koşunun en az 7'sinde eşik geçildi. Kazanım: art arda N uygun koşuda geçildi. Bir kez açılan silinmez;
-  // 8 haftadır geçilmediyse uykuda (Barbieri 2024: 8 haftada VO2max ~%13 düşer). Seviye basamakları (mesafe) oyun tasarımı, makaleden değil.
+  // 7.5–7.6 Yetenekler: veriden ortaya çıkar, verilmez (katalog: "K.A.U: Tüm koşu yetenekleri kataloğu").
+  // Koşu yeteneği (run): her uygun koşu eşiği geçer ya da geçmez. Uyanış: son 10 uygunun en az `wake`'inde (varsayılan 7) geçti.
+  // Kazanım: art arda N uygun koşuda geçti (win gün içinde). En az `need` (10) uygun koşu yoksa değerlendirilmez: "veri birikiyor".
+  // Durum yeteneği (agg): o tarihteki durum (seri, oran, iki dönem farkı); son 52 hafta haftalık taranır. Bir kez açılan silinmez;
+  // 8 haftadır gösterilmediyse uykuda (Barbieri 2024: 8 haftada VO2max ~%13 düşer). Seviye: lv[i](geçen koşular | durum) en yüksek tutan basamak.
+  // Yeni yetenek = bu listeye bir satır: ad, grup, filtre (ok), ölçü (val), eşik (pass), seviyeler (lv, lvTxt), dayanak (tag).
+  const DECK = ['race', 'tempo', 'thr', 'ltempo'], twice = f => ps => ps.filter(f).length >= 2, atLeast = n => ps => ps.length >= n;
+  const hourOf = r => new Date(r.t).getHours(), night = r => hourOf(r) >= 21 || hourOf(r) < DAY_CUT / 36e5, dawn = r => !night(r) && hourOf(r) < 7;
+  const pct1 = x => '%' + (Math.round(x * 1000) / 10).toString().replace('.', ','), sgnP = x => (Math.round(x * 1000) < 0 ? '−' : Math.round(x * 1000) > 0 ? '+' : '') + pct1(Math.abs(x));
   const ABIL = [
-    { key: 'iron', name: 'Demir Kalp', lim: 0.05, N: 3, win: 28, tiers: [15000, 21097.5], src: 'Smyth 2022', what: 'Uzun koşuda nabız kayması %5\'in altında', elig: '40 dakika ve üstü, temposu sabit, interval ya da progresif olmayan nabızlı koşular', tierTxt: ['açıldı', '15 km+ iki koşuda', 'yarı maratonda iki kez'],
-      ok: (r, q) => r.time >= 2400 && q.p != null && q.s && q.k !== 'int' && q.k !== 'prog', val: q => q.p },
-    { key: 'clock', name: 'Saat Gibi', lim: 0.03, N: 5, tiers: [10000, 21097.5], src: 'Smyth 2021, Wu ve Abbiss 2014', what: 'Tempo ve yarış koşularında km temposu değişkenliği %3\'ün altında', elig: 'Tempo, eşik ve yarış eforu koşuları (interval ve progresif hariç), en az 3 tam km', tierTxt: ['açıldı', '10 km+ iki koşuda', 'yarı maratonda iki kez'],
-      ok: (r, q, c) => ['race', 'tempo', 'thr', 'ltempo'].includes(c.k) && q.c != null && q.k !== 'int' && q.k !== 'prog', val: q => q.c }
+    { key: 'iron', name: 'Demir Kalp', grp: 'Fizyoloji', type: 'run', N: 3, win: 28, what: 'Uzun koşuda nabız kayması %5\'in altında', elig: '40 dakika ve üstü, temposu sabit, interval ya da progresif olmayan nabızlı koşular',
+      tag: '[Kural] TrainingPeaks\'in %5 nabız kayması sınırı; [Bilim] Smyth 2022: maratonda nabız/tempo oranını 1,1 altında tutanlar belirgin hızlı bitirdi',
+      ok: (r, q) => r.time >= 2400 && q.p != null && q.s && q.k !== 'int' && q.k !== 'prog', val: q => q.p, pass: x => x < 0.05, fmt: pct1,
+      lv: [3600, 5400, 7200].map(t => twice(e => e.r.time >= t)), lvTxt: ['60 dk', '90 dk', '120 dk boyunca, iki kez'] },
+    { key: 'clock', name: 'Saat Gibi', grp: 'Tempo ve strateji', type: 'run', N: 5, what: 'Tempo ve yarış koşularında km temposu değişkenliği %3\'ün altında', elig: 'Tempo, eşik ve yarış eforu koşuları (interval ve progresif hariç), en az 5 km',
+      tag: '[Bilim] yön: Haney ve Mercer 2011, Wu ve Abbiss 2014 (eşit tempo en verimli); %3 [Oyun]',
+      ok: (r, q, c) => DECK.includes(c.k) && r.dist >= 5000 && q.c != null && q.k !== 'int' && q.k !== 'prog', val: q => q.c, pass: x => x < 0.03, fmt: pct1,
+      lv: [twice(() => true), twice(e => e.r.dist >= 9900), twice(e => e.r.dist >= 21000)], lvTxt: ['tempo koşusunda', '10 km+', 'yarı maraton ve üstünde, iki kez'] },
+    { key: 'neg', name: 'Geç Açılan', grp: 'Tempo ve strateji', type: 'run', N: 5, what: 'İkinci yarıyı ilk yarıdan en az %1 hızlı koşmak (negatif split)', elig: 'Tempo, yarış ya da uzun koşu, en az 8 km (interval hariç)',
+      tag: '[Bilim] yön: Wu ve Abbiss 2014 eşit ya da negatif dağılımı uzun mesafede verimli buluyor; %1 [Oyun]',
+      ok: (r, q, c) => (DECK.includes(c.k) || c.k === 'long' || c.k === 'prog') && r.dist >= 8000 && q.h != null && q.k !== 'int', val: q => q.h, pass: x => x <= -0.01, fmt: sgnP,
+      lv: [9900, 21000, 42000].map(d => twice(e => e.r.dist >= d)), lvTxt: ['10 km', 'yarı maraton', 'maratonda, iki kez'] },
+    { key: 'kick', name: 'Son Sprint', grp: 'Tempo ve strateji', type: 'run', N: 5, wake: 6, what: 'Son 1 km\'yi koşu ortalamasından en az %5 hızlı bitirmek, uygun koşuların en az %60\'ında', elig: 'En az 5 km, son km\'de durma yok',
+      tag: '[Kişisel] Bitiriş atağı literatürde var (Wu ve Abbiss 2014) ama sabit sayı yok; %5 ve %60 uygulamanın seçimi',
+      ok: (r, q) => r.dist >= 5000 && q.l != null, val: q => q.l, pass: x => x <= -0.05, fmt: sgnP,
+      lv: [-0.05, -0.08, -0.12].map(y => twice(e => e.x <= y)), lvTxt: ['%5', '%8', '%12 hızlı, iki kez'] },
+    { key: 'owl', name: 'Gece Kuşu', grp: 'Alışkanlık ve istikrar', type: 'run', N: 5, wake: 6, opp: 'lark', what: 'Koşuların en az %60\'ı 21:00 sonrası (04:00\'e kadar)', elig: 'Tüm koşular, başlangıç saati',
+      tag: '[Oyun] Knaier 2022: saatin dayanıklılık performansına etkisi zayıf; bu yetenek performans değil kimlik',
+      ok: () => true, val: (q, r) => hourOf(r), pass: (x, r) => night(r), fmt: x => String(x).padStart(2, '0') + ':00', any: true,
+      lv: [10, 30, 100].map(atLeast), lvTxt: ['10', '30', '100 gece koşusu'] },
+    { key: 'lark', name: 'Şafak Koşucusu', grp: 'Alışkanlık ve istikrar', type: 'run', N: 5, wake: 6, opp: 'owl', what: 'Koşuların en az %60\'ı 07:00 öncesi', elig: 'Tüm koşular, başlangıç saati',
+      tag: '[Oyun] Knaier 2022: saatin dayanıklılık performansına etkisi zayıf; bu yetenek performans değil kimlik',
+      ok: () => true, val: (q, r) => hourOf(r), pass: (x, r) => dawn(r), fmt: x => String(x).padStart(2, '0') + ':00', any: true,
+      lv: [10, 30, 100].map(atLeast), lvTxt: ['10', '30', '100 şafak koşusu'] },
+    { key: 'range', name: 'Uzak Menzil', grp: 'Fizyoloji', type: 'agg', need: 2, unit: 'mesafe', what: 'Mesafe ikiye katlanınca az yavaşlamak: kişisel Riegel üssü k 1,06\'nın altında', elig: 'Son 12 ayın yarış benzeri eforları (Dayanıklılık statındaki gibi), en az 2 kat farklı iki mesafe',
+      tag: '[Bilim] Riegel 1981 ortalama 1,06; Vickers ve Vertosick 2016 amatörler için 1,07',
+      st: (A, at, M) => {
+        const b = {}; for (const e of M.race(at)) b[e.k] = e;
+        const ks = Object.values(b).sort((x, y) => x.d - y.d), kOf = (x, y) => Math.log(y.s / x.s) / Math.log(y.d / x.d), pr = [];
+        for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) if (ks[j].d >= 1.9 * ks[i].d) pr.push({ a: ks[i], b: ks[j], k: kOf(ks[i], ks[j]) });
+        const best = pr.reduce((m, p) => !m || p.k < m.k ? p : m, null), has = (x, y) => b[x] && b[y] && kOf(b[x], b[y]) < 1.06;
+        return { n: pr.length ? 2 : Math.min(1, ks.length), ok: !!best && best.k < 1.06, x: best ? best.k : null, txt: best ? KNAME[best.a.k] + '–' + KNAME[best.b.k] : '',
+          lvl: [['Fastest5k', 'Fastest10k'], ['Fastest5k', 'FastestHalfMarathon'], ['Fastest10k', 'FastestMarathon']].filter(([x, y]) => has(x, y)).length };
+      }, fmt: x => 'k ' + x.toFixed(2).replace('.', ','), lvTxt: ['5K–10K', '5K–yarı maraton', '10K–maraton arasında'] },
+    { key: 'calm', name: 'Sakin Kalp', grp: 'Gelişim ve geri dönüş', type: 'agg', need: 10, unit: 'kolay koşu', what: 'Aynı kolay tempoda nabzın son 8 haftada önceki 8 haftaya göre en az %3 düşük olması', elig: 'Kolay ve uzun kolay koşular (ortalama nabız %89 LTHR altı), iki dönemde en az 5\'er',
+      tag: '[Bilim] Buchheit 2014: egzersiz nabzı aerobik gelişimi en iyi yakalayan ölçü; ölçüm hatası ~%3, %3 bu yüzden gürültünün üstü',
+      st: (A, at) => {
+        const ez = A.withHr.filter(r => r.t <= at && r.t > at - 112 * DAY && A.perf[r.id].hr < 0.89 * A.lthr), w1 = ez.filter(r => r.t <= at - 56 * DAY), w2 = ez.filter(r => r.t > at - 56 * DAY);
+        if (w1.length < 5 || w2.length < 5) return { n: ez.length, ok: false, x: null };
+        const vr = ez.map(r => r.v).sort((a, b) => a - b)[ez.length >> 1], fit = w => { const f = RM.linreg(w.map(r => r.v), w.map(r => A.perf[r.id].hr)); return f && f.b > 0 ? f.a + f.b * vr : mean(w.map(r => A.perf[r.id].hr)); };
+        const x = fit(w2) / fit(w1) - 1;
+        return { n: ez.length, ok: x <= -0.03, x, lvl: [-0.03, -0.05, -0.08].filter(y => x <= y).length };
+      }, fmt: sgnP, lvTxt: ['%3', '%5', '%8 düşüş'] },
+    { key: 'chain', name: 'Zincir', grp: 'Alışkanlık ve istikrar', type: 'agg', need: 10, unit: 'koşu', what: 'Haftalık koşu hedefine (Ayarlar) art arda en az 4 hafta ulaşmak', elig: 'Tüm koşular; hafta pazartesi 04:00\'te başlar',
+      tag: '[Bilim] yön: Drew, Raysmith ve Charlton 2017: antrenmana kesintisiz devam başarı şansını artırıyor; hafta sayıları [Oyun]. Günlük seri bilerek yok: dinlenmeyi cezalandırır',
+      st: (A, at, M) => {
+        const wk = k => k - (new Date(ldayT(k)).getDay() + 6) % 7, cnt = {}; let n = 0;
+        for (const r of A.runs) if (r.t <= at) { const w = wk(lday(r.t)); cnt[w] = (cnt[w] || 0) + 1; n++; }
+        const cur = wk(lday(at)); let s = (cnt[cur] || 0) >= A.wkN ? 1 : 0; for (let w = cur - 7; (cnt[w] || 0) >= A.wkN; w -= 7) s++;
+        return { n, ok: s >= 4, x: s, lvl: [4, 12, 26].filter(y => s >= y).length };
+      }, fmt: x => x + ' hafta', lvTxt: ['4', '12', '26 hafta'] }
   ];
   function abilities(A) {
-    const dec = A.dec || {}, cls = {}, kindOf = r => cls[r.id] || (cls[r.id] = classify(r, A));
-    return ABIL.map(a => {
-      const el = A.runs.filter(r => dec[r.id] && r.t <= A.now && a.ok(r, dec[r.id], kindOf(r))).map(r => ({ r, x: a.val(dec[r.id]), pass: a.val(dec[r.id]) < a.lim }));
-      // at: ilk açıldığı koşu; how: 7/10 koşulu geçmişte bir kez bile tuttuysa Uyanış (doğuştan), yoksa Kazanım
+    const dec = A.dec || {}, cls = {}, kindOf = r => cls[r.id] || (cls[r.id] = classify(r, A)), rc = {};
+    const M = { race: at => rc[at] || (rc[at] = bestEfforts(A.runs, A.perf, at - 365 * DAY, at, (r, d, p) => d >= 3000 && d >= 0.75 * r.dist && p.hr >= 0.93 * A.lthr)) };
+    const out = ABIL.map(a => {
+      const base = { key: a.key, name: a.name, grp: a.grp, what: a.what, elig: a.elig, tag: a.tag, lvTxt: a.lvTxt, type: a.type, N: a.N, need: a.need || 10, unit: a.unit || 'uygun koşu', wake: a.wake || 7, opp: a.opp };
+      if (a.type === 'agg') {
+        // son 52 hafta haftalık: ilk açıldığı ve son tuttuğu an; seviye geçmişteki en yüksek
+        let at = null, last = null, lvl = 0, cur = null;
+        for (let i = 52; i >= 0; i--) { const t = A.now - i * 7 * DAY, q = a.st(A, t, M); if (!i) cur = q; if (q.ok) { at = at || t; last = t; lvl = Math.max(lvl, q.lvl || 0); } }
+        return { ...base, n: cur.n, x: cur.x, xs: cur.x != null ? a.fmt(cur.x) + (cur.txt ? ' (' + cur.txt + ')' : '') : null, at, how: at ? 'wake' : null, lvl, sleep: !!at && A.now - last > 56 * DAY, ok: cur.ok };
+      }
+      const el = A.runs.filter(r => r.t <= A.now && (a.any || dec[r.id] && a.ok(r, dec[r.id], kindOf(r)))).map(r => { const x = a.val(dec[r.id] || {}, r); return { r, x, pass: a.pass(x, r) }; });
+      const need = base.need, W = base.wake;
+      // at: ilk açıldığı koşu (en az `need` uygun koşu birikmişken); how: Uyanış koşulu bir kez bile tuttuysa Uyanış, yoksa Kazanım
       let at = null, wake = false;
-      for (let i = 0; i < el.length; i++) {
+      for (let i = need - 1; i < el.length; i++) {
         const np = el.slice(Math.max(0, i - 9), i + 1).filter(e => e.pass).length;
         let st = 0; for (let j = i; j >= 0 && el[j].pass; j--) st++;
         const gain = st >= a.N && (!a.win || el[i].r.t - el[i - a.N + 1].r.t <= a.win * DAY);
-        if (np >= 7) wake = true; if (!at && (np >= 7 || gain)) at = el[i].r.t;
+        if (np >= W) wake = true; if (!at && (np >= W || gain)) at = el[i].r.t;
       }
-      const how = at ? (wake ? 'wake' : 'gain') : null;
       const last10 = el.slice(-10), np = last10.filter(e => e.pass).length; let streak = 0; for (let j = el.length - 1; j >= 0 && el[j].pass; j--) streak++;
-      const lastPass = [...el].reverse().find(e => e.pass), passes = el.filter(e => e.pass);
-      const lvl = at ? 1 + a.tiers.filter(d => passes.filter(e => e.r.dist >= d).length >= 2).length : 0;
-      return { key: a.key, name: a.name, what: a.what, elig: a.elig, tierTxt: a.tierTxt, src: a.src, lim: a.lim, N: a.N, tiers: a.tiers, n: el.length, np, n10: last10.length, streak, at, how, lvl,
-        sleep: !!at && (!lastPass || A.now - lastPass.r.t > 56 * DAY), lastPass: lastPass ? lastPass.r.t : null, med: el.length ? el.map(e => e.x).sort((p, q) => p - q)[Math.floor(el.length / 2)] : null };
+      const passes = el.filter(e => e.pass), lastPass = passes[passes.length - 1], xs = el.map(e => e.x).filter(x => x != null).sort((p, q) => p - q);
+      const lvl = at ? a.lv.filter(f => f(passes)).length : 0;
+      return { ...base, n: el.length, np, n10: last10.length, streak, at, how: at ? (wake ? 'wake' : 'gain') : null, lvl, share: last10.length ? np / last10.length : 0,
+        sleep: !!at && (!lastPass || A.now - lastPass.r.t > 56 * DAY), med: xs.length && !a.any ? xs[xs.length >> 1] : null, xs: xs.length && !a.any ? a.fmt(xs[xs.length >> 1]) : null };
     });
+    // durum: open (açık), sleep (uykuda), lock (kilitli), wait (veri birikiyor), none (ölçülemiyor); zıt çiftten yalnız oranı yüksek olan açık
+    for (const a of out) a.state = a.at ? (a.sleep ? 'sleep' : 'open') : a.n >= a.need ? 'lock' : a.n ? 'wait' : 'none';
+    for (const a of out) { const o = a.opp && out.find(b => b.key === a.opp); if (o && a.at && o.at && (o.share > a.share || o.share === a.share && o.key < a.key)) { a.state = 'lock'; a.oppBy = o.name; } }
+    return out;
   }
 
   // Tek bir tarih itibarıyla tüm metrikler (stat değişimi ve geri test için tekrar çağrılır)

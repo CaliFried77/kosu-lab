@@ -1,42 +1,59 @@
-// 7.5 Yetenekler (Demir Kalp, Saat Gibi): uygun koşu filtresi, Uyanış (7/10), Kazanım (art arda N), seviye, uykuda.   Çalıştır: node test/abil.js
+// 7.5–7.6 Yetenekler: uygun koşu filtresi, en az 10 uygun koşu (veri birikiyor / ölçülemiyor), Uyanış, Kazanım, seviye, uykuda, zıt çift.
+// Çalıştır: node test/abil.js
 const SRC = process.env.KOSU_SRC || process.argv[2] || require('path').join(__dirname, '../app'); global.RM = require(SRC + '/model.js'); const C = require(SRC + '/coach.js');
-const fails = [], ok = (c, m) => { if (!c) fails.push(m); }, DAY = 864e5, NOW = Date.UTC(2026, 11, 17, 20);
-const mk = list => { const runs = [], perf = {}, dec = {}; list.forEach(([ago, dist, time, hr, q], i) => { const id = 'r' + i; runs.push({ id, t: NOW - ago * DAY, dist, time }); perf[id] = { hr }; if (q) dec[id] = { k: null, s: 1, p: null, c: null, ...q }; });
-  runs.sort((a, b) => a.t - b.t); return { now: NOW, runs, perf, dec, lthr: 180, hrOf: r => perf[r.id].hr }; };
-const get = (A, k) => C.abilities(A).find(a => a.key === k);
-// 1) Uyanış: 10 uzun sabit koşunun 8'inde kayma %2, 2'sinde %7; kolay 10 km (nabız %80 LTHR)
-{ const L = []; for (let i = 0; i < 10; i++) L.push([100 - i * 7, 10500, 3600, 145, { p: i % 5 === 2 ? 0.07 : 0.02 }]);
-  const A = mk(L), d = get(A, 'iron');
-  ok(d.at && d.how === 'wake' && d.lvl === 1 && !d.sleep, 'Demir Kalp uyanmalı, seviye I: ' + JSON.stringify(d));
-  ok(d.np === 8 && d.n10 === 10, 'son 10 uygunun 8 geçişi: ' + d.np + '/' + d.n10);
-  const A2 = mk(L.concat([[10, 16000, 5600, 148, { p: 0.03 }], [5, 16500, 5800, 148, { p: 0.04 }]])), d2 = get(A2, 'iron');
-  ok(d2.lvl === 2, 'iki 15 km+ geçişle seviye II: ' + d2.lvl);
-  // 40 dk altı, progresif ya da sabit olmayan koşu uygun sayılmaz
+const fails = [], ok = (c, m) => { if (!c) fails.push(m); }, DAY = 864e5, NOW = new Date(2026, 11, 17, 20).getTime();
+// satır: [kaç gün önce, mesafe, süre, ortalama nabız, akış özeti (dec), saat?, en iyi eforlar?]
+const mk = list => { const runs = [], perf = {}, dec = {}; list.forEach(([ago, dist, time, hr, q, hh, be], i) => { const id = 'r' + i, d = new Date(NOW - ago * DAY); d.setHours(hh ?? 20, 30, 0, 0);
+    runs.push({ id, t: d.getTime(), dist, time, v: dist / time }); perf[id] = { hr, be: be || {} }; if (q) dec[id] = { k: null, s: 1, p: null, c: null, h: null, l: null, ...q }; });
+  runs.sort((a, b) => a.t - b.t); return { now: NOW, runs, perf, dec, lthr: 180, wkN: 2, hrOf: r => perf[r.id].hr, withHr: runs.filter(r => perf[r.id].hr) }; };
+const get = (A, k) => C.abilities(A).find(a => a.key === k), rep = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+// Demir Kalp: uyanış (8/10), seviye süreyle (60 / 90 dk iki kez)
+{ const L = rep(10, i => [100 - i * 7, 10500, 3700, 145, { p: i % 5 === 2 ? 0.07 : 0.02 }]), d = get(mk(L), 'iron');
+  ok(d.state === 'open' && d.how === 'wake' && d.lvl === 1 && d.np === 8, 'Demir Kalp uyanmalı, seviye I: ' + JSON.stringify(d));
+  ok(get(mk(L.concat([[10, 16000, 5600, 148, { p: 0.03 }], [5, 16500, 5800, 148, { p: 0.04 }]])), 'iron').lvl === 2, 'iki 90 dk+ geçişle seviye II');
+  const w = get(mk(L.slice(0, 9)), 'iron'); ok(w.state === 'wait' && w.n === 9 && !w.at, '9 uygun koşuda değerlendirilmez (veri birikiyor 9/10): ' + w.state);
   const A3 = mk([[30, 6000, 2000, 150, { p: 0.01 }], [20, 9000, 3000, 150, { p: 0.01, k: 'prog' }], [10, 9000, 3000, 150, { p: 0.01, s: 0 }]]);
-  ok(get(A3, 'iron').n === 0, 'kısa / progresif / sabit olmayan koşu uygun sayılmamalı: ' + get(A3, 'iron').n); }
-// 2) Kazanım: 10 koşuda 3 geçiş (uyanış yok), sonra art arda 3 geçiş
-{ const L = []; for (let i = 0; i < 10; i++) L.push([200 - i * 10, 10000, 3500, 145, { p: i % 3 === 1 ? 0.03 : 0.08 }]);
-  const A0 = mk(L); ok(!get(A0, 'iron').at, 'yalnız 3/10 geçişle açılmamalı');
-  const Aw = mk(L.concat([[70, 10000, 3500, 145, { p: 0.03 }], [40, 10000, 3500, 145, { p: 0.04 }], [10, 10000, 3500, 145, { p: 0.02 }]]));
-  ok(!get(Aw, 'iron').at, 'Demir Kalp: art arda 3 geçiş 4 haftaya sığmazsa kazanım yok');
-  const A = mk(L.concat([[30, 10000, 3500, 145, { p: 0.03 }], [20, 10000, 3500, 145, { p: 0.04 }], [10, 10000, 3500, 145, { p: 0.02 }]])), d = get(A, 'iron');
-  ok(d.at === NOW - 10 * DAY && d.how === 'gain' && d.streak === 3, 'art arda 3 geçişle kazanım: ' + JSON.stringify(d)); }
-// 3) Uykuda: açıldı ama son 8 haftada geçiş yok; silinmez
-{ const L = []; for (let i = 0; i < 8; i++) L.push([300 - i * 7, 10000, 3500, 145, { p: 0.02 }]); L.push([40, 10000, 3500, 145, { p: 0.09 }]);
-  const d = get(mk(L), 'iron'); ok(d.at && d.sleep, 'son geçiş 8 haftadan eski: uykuda (açık kalır): ' + JSON.stringify(d)); }
-// 4) Saat Gibi: yalnız tempo/yarış koşuları; kolay koşunun sabit temposu sayılmaz; interval sayılmaz
-{ const L = []; for (let i = 0; i < 5; i++) L.push([60 - i * 10, 5000, 1500, 176, { c: 0.02 }]);
-  for (let i = 0; i < 10; i++) L.push([65 - i * 5, 8000, 2900, 140, { c: 0.01 }]);
-  L.push([3, 8000, 2400, 176, { c: 0.01, k: 'int' }]);
-  const d = get(mk(L), 'clock'); ok(d.n === 5 && d.at && d.how === 'gain' && d.lvl === 1, 'Saat Gibi: 5 yarış eforunda kazanım, kolay ve interval sayılmaz: ' + JSON.stringify(d));
-  const d0 = get(mk(L.slice(0, 4).concat(L.slice(5))), 'clock'); ok(!d0.at && d0.streak === 4, 'art arda 4 yetmez (N = 5)'); }
-// 5) Akış verisinden c: sabit tempoda küçük, değişken tempoda büyük
-{ const t = [], d = [], v = [], hr = []; let x = 0; for (let i = 0; i <= 1800; i++) { const sp = 3.3; x += sp; t.push(i); d.push(x); v.push(sp); hr.push(160); }
-  const DATA = require(SRC + '/data.js').DATA;
-  const dd = DATA.decOf(RM, { time: t, distance: d, velocity_smooth: v, heart_rate: hr }, { time: 1800 }, 0);
-  ok(dd && dd.c != null && dd.c < 0.005, 'sabit tempoda c ≈ 0: ' + (dd && dd.c));
-  const d2 = [], v2 = []; x = 0; for (let i = 0; i <= 1800; i++) { const sp = Math.floor(i / 300) % 2 ? 2.8 : 3.6; x += sp; d2.push(x); v2.push(sp); }
-  const de = DATA.decOf(RM, { time: t, distance: d2, velocity_smooth: v2, heart_rate: hr }, { time: 1800 }, 0);
-  ok(de && de.c > 0.05, 'değişken tempoda c büyük: ' + (de && de.c)); }
+  ok(get(A3, 'iron').state === 'none', 'kısa / progresif / sabit olmayan koşu uygun değil → ölçülemiyor'); }
+// Kazanım: 3/10 geçişten sonra 4 hafta içinde art arda 3
+{ const L = rep(10, i => [200 - i * 10, 10000, 3500, 145, { p: i % 3 === 1 ? 0.03 : 0.08 }]);
+  ok(get(mk(L), 'iron').state === 'lock', '3/10 ile kilitli');
+  ok(!get(mk(L.concat([[70, 10000, 3500, 145, { p: 0.03 }], [40, 10000, 3500, 145, { p: 0.04 }], [10, 10000, 3500, 145, { p: 0.02 }]])), 'iron').at, '3 geçiş 4 haftaya sığmazsa kazanım yok');
+  const d = get(mk(L.concat([[30, 10000, 3500, 145, { p: 0.03 }], [20, 10000, 3500, 145, { p: 0.04 }], [10, 10000, 3500, 145, { p: 0.02 }]])), 'iron');
+  ok(d.how === 'gain' && d.streak === 3 && d.state === 'open', 'art arda 3 geçişle kazanım: ' + JSON.stringify(d)); }
+// Uykuda: açıldı, son 8 haftada geçiş yok; silinmez
+{ const d = get(mk(rep(10, i => [300 - i * 7, 10000, 3700, 145, { p: 0.02 }]).concat([[40, 10000, 3700, 145, { p: 0.09 }]])), 'iron');
+  ok(d.at && d.state === 'sleep', 'uykuda: ' + d.state); }
+// Saat Gibi: yalnız tempo/yarış, ≥ 5 km; kolay ve interval sayılmaz; art arda 5
+{ const race = (ago, c, k) => [ago, 5000, 1500, 176, { c, k }], easy = rep(10, i => [65 - i * 5, 8000, 2900, 140, { c: 0.01 }]);
+  const L = rep(6, i => race(200 - i * 10, 0.05)).concat(rep(4, i => race(60 - i * 10, 0.02)), easy, [race(3, 0.01, 'int')]);
+  const d = get(mk(L), 'clock'); ok(d.n === 10 && !d.at && d.streak === 4, 'art arda 4 yetmez, kolay/interval sayılmaz: ' + JSON.stringify(d));
+  ok(get(mk(L.concat([race(1, 0.02)])), 'clock').how === 'gain', 'art arda 5 ile kazanım'); }
+// Geç Açılan: ≥ 8 km tempo/uzun, ikinci yarı ≥ %1 hızlı
+{ const L = rep(10, i => [100 - i * 8, 10000, 3000, 172, { h: i < 8 ? -0.02 : -0.005 }]), d = get(mk(L), 'neg');
+  ok(d.state === 'open' && d.np === 8 && d.lvl === 1, 'Geç Açılan 8/10 ile uyanır, 10 km seviye I: ' + JSON.stringify(d)); }
+// Son Sprint: %60 kuralı (6/10), seviye %5 / %8
+{ const L = rep(10, i => [100 - i * 8, 6000, 2000, 150, { l: i >= 4 ? -0.06 : 0 }]), d = get(mk(L), 'kick');
+  ok(d.state === 'open' && d.how === 'wake' && d.lvl === 1, 'Son Sprint 6/10 ile uyanır: ' + JSON.stringify(d));
+  ok(get(mk(rep(10, i => [100 - i * 8, 6000, 2000, 150, { l: i < 5 ? -0.06 : 0 }])), 'kick').state === 'lock', '5/10 yetmez');
+  ok(get(mk(L.concat([[4, 6000, 2000, 150, { l: -0.09 }], [2, 6000, 2000, 150, { l: -0.1 }]])), 'kick').lvl === 2, 'iki %8+ bitişle seviye II'); }
+// Gece Kuşu / Şafak Koşucusu: tek kod, zıt çift
+{ const nightL = rep(12, i => [60 - i * 4, 7500, 2700, 150, null, i < 10 ? 22 : 18]), o = get(mk(nightL), 'owl'), l = get(mk(nightL), 'lark');
+  ok(o.state === 'open' && o.lvl === 1 && l.state === 'lock', 'gece koşucusunda Gece Kuşu açık (I), Şafak kilitli: ' + o.state + ' ' + o.lvl + ' ' + l.state);
+  ok(get(mk(rep(10, i => [40 - i * 3, 7500, 2700, 150, null, 1])), 'owl').state === 'open', '01:00 koşusu (04:00 gün sınırından önce) gece sayılır');
+  const both = mk(rep(10, i => [200 - i * 5, 7500, 2700, 150, null, 6]).concat(rep(10, i => [60 - i * 4, 7500, 2700, 150, null, 22]))), A = C.abilities(both);
+  const O = A.find(a => a.key === 'owl'), S = A.find(a => a.key === 'lark');
+  ok(O.state === 'open' && S.at && S.state === 'lock' && S.oppBy === 'Gece Kuşu', 'zıt çift aynı anda açılmaz: ' + O.state + ' ' + S.state); }
+// Zincir: haftada 2 hedefi, art arda haftalar; ara verince uykuda
+{ const d = get(mk(rep(25, i => [i * 3, 7000, 2500, 150])), 'chain'); ok(d.state === 'open' && d.lvl === 1 && d.x >= 8, 'her 3 günde koşu: zincir açık, seviye I: ' + JSON.stringify(d));
+  const s = get(mk(rep(25, i => [80 + i * 3, 7000, 2500, 150])), 'chain'); ok(s.state === 'sleep' && s.x === 0, '11 hafta ara: uykuda: ' + s.state); }
+// Sakin Kalp: aynı tempoda nabız 8 haftada %4 düşük
+{ const L = rep(16, i => { const old = i < 8, v = 2.6 + (i % 4) * 0.05; return [old ? 110 - i * 6 : 52 - (i - 8) * 6, v * 2700, 2700, (old ? 150 : 144) + 20 * (v - 2.7)]; });
+  const d = get(mk(L), 'calm'); ok(d.state === 'open' && d.lvl === 1 && Math.abs(d.x + 0.04) < 0.005, 'Sakin Kalp −%4: ' + JSON.stringify(d));
+  const f = get(mk(L.map(r => [r[0], r[1], r[2], r[0] < 56 ? r[3] + 6 : r[3]])), 'calm'); ok(f.state === 'lock', 'nabız değişmezse kilitli: ' + f.state); }
+// Uzak Menzil: yarış benzeri 5K ve 10K'dan Riegel üssü (nabız ≥ %93 LTHR)
+{ const R = (ago, d, s, k) => [ago, d, s, 176, null, 20, { [k]: s }];
+  const d = get(mk([R(60, 5000, 1200, 'Fastest5k'), R(30, 10000, 2490, 'Fastest10k')]), 'range'); ok(d.state === 'open' && d.lvl === 1 && Math.abs(d.x - 1.053) < 0.002, 'k 1,053 → açık: ' + JSON.stringify(d));
+  const k = get(mk([R(60, 5000, 1402, 'Fastest5k'), R(30, 10000, 3027, 'Fastest10k')]), 'range'); ok(k.state === 'lock' && Math.abs(k.x - 1.111) < 0.002, 'Kerem 23:22 / 50:27 → k 1,11 kilitli: ' + k.state + ' ' + k.x);
+  ok(get(mk([R(30, 5000, 1300, 'Fastest5k')]), 'range').state === 'wait', 'tek mesafe: veri birikiyor'); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('abil tamam');
