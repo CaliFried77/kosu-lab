@@ -50,7 +50,7 @@ if (process.env.TEXT_DUMP) require('fs').writeFileSync(process.env.TEXT_DUMP, ou
 // yasak kalıplar (Aşama 3 listesi ve metin kuralları)
 const BAD = [[/(eşik|tempo|toparlanma|eforu|interval) koşu\b/i, 'isim tamlamasında "koşusu" olmalı'], [/dinlen var/, '"dinlen var"'], [/(toparlanma|kolay|uzun|eşik|tempo) var\./i, '"Yarın X var." (koşusu / dinlenme günü)'],
   [/%0 (art|azal|düş|yüksel)/, '"%0 arttı"'], [/[-−–]%0(,0)?\b/, '"−%0"'], [/[-−+]0 sn/, '"±0 sn"'], [/±0,0/, '"±0,0"'], [/\b\d+k\b/, 'küçük harf "5k"'],
-  [/NaN|undefined|null|Infinity/, 'NaN/undefined'], [/ +[.,;]/, 'noktalama öncesi boşluk'], [/\.\./, 'çift nokta'], [/\bInterval/, 'cümle başında "İnterval"'], [/fitness/i, '"fitness" (kondisyon)'], [/\b1 × [^.]*aralarda/, 'tek tekrarda "aralarda"'], [/temponun [^.]*yavaşladı/, '"temponun … yavaşladı"']];
+  [/NaN|undefined|null|Infinity/, 'NaN/undefined'], [/(^|[\s(:])-\d/, '11.5 sayıda ASCII eksi (− olmalı)'], [/Bugün koştun/, '11.5 BUGÜN başlığı altında "Bugün koştun"'], [/dengen iyi: koşu sürenin %[67]\d\b/, '11.5 %80 hedefken %60–75 "iyi"'], [/ +[.,;]/, 'noktalama öncesi boşluk'], [/\.\./, 'çift nokta'], [/\bInterval/, 'cümle başında "İnterval"'], [/fitness/i, '"fitness" (kondisyon)'], [/\b1 × [^.]*aralarda/, 'tek tekrarda "aralarda"'], [/temponun [^.]*yavaşladı/, '"temponun … yavaşladı"']];
 for (const l of out) {
   for (const [re, why] of BAD) if (re.test(l)) fails.push(why + ': ' + l);
   for (const m of l.matchAll(/(\d+):(\d\d)–(\d+):(\d\d)/g)) if (+m[1] * 60 + +m[2] > +m[3] * 60 + +m[4]) fails.push('aralık büyükten küçüğe: ' + l);

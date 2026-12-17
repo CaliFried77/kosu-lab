@@ -107,7 +107,7 @@ const GLOSS = {
   gap: ['Ara', 'Son koşundan bu yana geçen gün. 4 günden sonra figürün baskısı soluklaşmaya başlar: kan plazması ilk günlerde, VO2max iki haftadan sonra düşer.', 'soluklaşma = (gün − 3) / 25, en çok %70'],
   note: ['Antrenörün notu', 'Yapay zekâ kullanılmaz. Uygulama verinden 20 kadar konu çıkarır (son koşu, ara, yoğunluk, sıklık, yük, gelişim, nabız kayması, karakter değişimi, rekor, hedef, tavsiyeye uyum, uyku, dinlenik nabız, toparlanma süresi). Her konunun önemi ve ne kadar emin olunduğu puanlanır; en önemli iki konu seçilip bir antrenörün konuşma sırasıyla (gözlem, neden, ne yapmalı) cümleye dökülür. Son günlerde söylenen konular geri plana düşer; verilen tavsiyeye uyup uymadığın ertesi gün konuşulur. Notun bugün anlattığı konular aşağıdaki gözlemlerde tekrar edilmez.', 'emin olunmayan konularda "bence", "galiba" gibi ifadeler kullanılır'],
   abil: ['Yetenekler', 'Yetenek verilmez, verinden ortaya çıkar. Her yeteneğin kendi uygun koşu filtresi, ölçüsü ve eşiği var; en az 10 uygun koşu birikmeden değerlendirilmez. Kartta en yüksek seviyeli 3 açık yetenek görünür, tamamı Yetenek kitabında: uyanmış, uykuda, kilitli, veri birikiyor, ölçülemiyor. Her eşiğin dayanağı kitaptaki Kurallar bölümünde etiketli: [Bilim] makaleden, [Kural] antrenörlükte yaygın kural, [Kişisel] kendi geçmişinle karşılaştırma, [Oyun] oyun tasarımı.', 'açık = son 10 uygun koşunun ≥ 7\'sinde eşik ya da art arda N koşu'],
-  cls: ['Koşu sınıfı', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, yaşın ve cinsiyetin için o mesafedeki dünya standardıyla karşılaştırılır (WMA yaş derecesi, Alan Jones 2025 yol tabloları). %60, %70, %80 ve %90 WMA\'nın resmi basamakları (yerel, bölgesel, ulusal, dünya klasmanı); C, D, E ve F aynı 10 puanlık adımın aşağı uzatılmasıdır. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'de. Sürat 1 mil ya da 5K, Dayanıklılık yarı maraton (yoksa 15K–20K, yoksa 10K) yaş derecesinden. Aerobik motor VDOT\'unu FRIEND laboratuvar yüzdelikleriyle karşılaştırır (Kaminsky 2015): ölçüm değil tahmin olduğu için yaklaşık.', 'yaş derecesi = standart(yaş, cinsiyet, mesafe) ÷ süre × 100'],
+  cls: ['Koşu derecesi', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, yaşın ve cinsiyetin için o mesafedeki dünya standardıyla karşılaştırılır (WMA yaş derecesi, Alan Jones 2025 yol tabloları). %60, %70, %80 ve %90 WMA\'nın resmi basamakları (yerel, bölgesel, ulusal, dünya klasmanı); C, D, E ve F aynı 10 puanlık adımın aşağı uzatılmasıdır. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'de. Sürat 1 mil ya da 5K, Dayanıklılık yarı maraton (yoksa 15K–20K, yoksa 10K) yaş derecesinden. Aerobik motor VDOT\'unu FRIEND laboratuvar yüzdelikleriyle karşılaştırır (Kaminsky 2015): ölçüm değil tahmin olduğu için yaklaşık.', 'yaş derecesi = standart(yaş, cinsiyet, mesafe) ÷ süre × 100'],
   ovr: ['Genel puan', 'Altı statın ortalaması. Her stat kendi bilimsel ölçüsünden 0–99 ölçeğine çevrilir; ham değer statın altında yazar.', 'genel = ortalama(aerobik, eşik, dayanıklılık, sürat, verimlilik, kondisyon)'],
   lvl: ['Seviye ve XP', 'XP, tüm koşularının toplam antrenman yüküdür (TRIMP). Uzun ve sert koşu daha çok, kısa kolay koşu daha az XP verir. Seviyeler gittikçe uzar.', 'seviye = ⌊√(XP / 300)⌋ + 1'],
   aero: ['Aerobik motor', 'VO2max\'ın koşu karşılığı (Daniels VDOT). Son 120 günde 1 milden uzun en iyi eforundan hesaplanır.', 'puan: VDOT 20 → 0, VDOT 70 → 99'],
@@ -261,8 +261,8 @@ function renderKarakter() {
   countUp($('ovr'), A.ovr); $('season').textContent = 'Sezon ' + new Date().getFullYear();
   const sc = A.stats.filter(s => s.score != null).sort((a, b) => b.score - a.score);
   if (sc.length) $('title').textContent = PROF ? PROF.cls.name : TITLES[sc[0].key];
-  // 7.3: "En güçlü: Eşik" yorumu kalktı (eşiğin %VO2max'ı seviyeyi ayırmaz, Støa 2020); yerine koşu sınıfı
-  $('arch').innerHTML = !S.by ? '<a href="#ayarlar">Koşu sınıfı için doğum yılını gir</a>' : CL && CL.g ? 'Koşu sınıfı ' + CL.g + ' · yaş derecesi %' + num(CL.p, 1) : 'Koşu sınıfı: son 12 ayda 5K, 10K ya da yarı maraton yok';
+  // 7.3: "En güçlü: Eşik" yorumu kalktı (eşiğin %VO2max'ı seviyeyi ayırmaz, Støa 2020); yerine koşu derecesi (11.4 "sınıf" yalnız karakter sınıfı)
+  $('arch').innerHTML = !S.by ? '<a href="#ayarlar">Koşu derecesi için doğum yılını gir</a>' : CL && CL.g ? 'Koşu derecesi ' + CL.g + ' · yaş derecesi %' + num(CL.p, 1) : 'Koşu derecesi: son 12 ayda 5K, 10K ya da yarı maraton yok';
   safe(renderCls); safe(renderAbil);
   safe(renderChar);
   // Deneyim = toplam antrenman yükü (TRIMP): sert ve uzun koşu daha çok, kısa kolay koşu daha az puan verir
@@ -273,7 +273,7 @@ function renderKarakter() {
   $('xpTxt').textContent = 'Sonraki seviyeye ' + num(k1 - xp) + ' XP ≈ 45 dakikalık ' + Math.max(1, Math.ceil((k1 - xp) / easy45)) + ' kolay koşu';
   $('xp').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => $('xp').style.width = ((xp - k0) / (k1 - k0) * 100).toFixed(1) + '%'));
   radar();
-  $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VO2max', 'vdot'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr'], [A.hrmax, 'Maks. nabız', 'hrmax']].map(([v, l, k, u]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span>' + l + '</span></div>').join('');
+  $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VO2max', 'vdot'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr'], [Math.round(A.hrmax), 'Maks. nabız', 'hrmax']].map(([v, l, k, u]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span>' + l + '</span></div>').join('');
   $('stats').innerHTML = A.stats.map((s, i) => {
     const p = A30 && A30.stats[i].score, d = s.score != null && p != null ? s.score - p : null;
     const m = statMark(s.key), mk = !m ? '' : m.g ? '<span class="cl">' + m.g + '</span>' : '<span class="cl ar ' + m.c + '">3 ayda ' + m.a + (m.d ? ' ' + Math.abs(m.d) : '') + '</span>';
@@ -318,15 +318,15 @@ function renderAbil() {
 // 7.2–7.4 Koşu sınıfı kartı
 function renderCls() {
   const box = $('cls'); if (!box) return;
-  if (!S.by) { box.innerHTML = '<p class="verdict">Sınıfın yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
+  if (!S.by) { box.innerHTML = '<p class="verdict">Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
   if (!CL) { box.innerHTML = '<p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar">Ayarlar</a>\'dan düzelt.</p>'; return; }
   const P = CL.prev, pc = x => '%' + num(x, 1), sg = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + num(Math.abs(x), 1) + ' puan';
   const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? g + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
   const used = CL.used.map(x => x.n + ' ' + pc(x.p)), how = CL.used.length > 1 ? 'en iyi ikisinin ortalaması: ' + used.join(' ve ') : used.length ? 'tek mesafe: ' + used[0] : '';
   const effRow = (nm, c, pv) => '<tr><td><b>' + nm + '</b><br><small class="mute">' + (c ? esc(c.n + ' ' + fmtT(c.s)) : 'son 12 ayda yok') + '</small></td><td class="r">' + (c ? now(c.g, c.p) : '–') + '</td><td class="r">' + vs(c && c.g, pv && pv.g, c && c.p, pv && pv.p) + '</td></tr>';
   const ae = CL.aero, pa = P.aero, aeTxt = !ae ? 'VDOT yok' : 'VDOT ' + num(ae.v, 1) + (ae.q ? (ae.q.hi ? ' · 90. yüzdelik üstü' : ' · ~' + Math.round(ae.q.p) + '. yüzdelik') : ' · bu yaş için tablo yok');
-  box.innerHTML = (CL.g ? '<div class="clsBig"><div class="n">' + CL.g + '</div><div><div class="n" style="font-size:26px">' + pc(CL.p) + '</div><div class="sub" style="margin:0">yaş derecesi, son 12 ay<br>' + esc(how) + '</div></div></div>'
-      : '<p class="verdict">Son 12 ayda 5K, 10K ya da yarı maraton eforu yok; genel sınıf için bunlardan biri gerekir.</p>') +
+  box.innerHTML = (CL.g ? '<div class="clsBig"><div class="n">' + CL.g + '</div><div><div class="n" style="font-size:28px">' + pc(CL.p) + '</div><div class="sub" style="margin:0">yaş derecesi, son 12 ay<br>' + esc(how) + '</div></div></div>'
+      : '<p class="verdict">Son 12 ayda 5K, 10K ya da yarı maraton eforu yok; genel derece için bunlardan biri gerekir.</p>') +
     '<div class="scroll"><table class="nums"><tr><th></th><th class="r">Şimdi</th><th class="r">Geçen yıl</th></tr>' +
     '<tr><td><b>Genel</b><br><small class="mute">' + (CL.used.length ? CL.used.map(x => x.n).join(' + ') : 'son 12 ayda yok') + '</small></td><td class="r">' + now(CL.g, CL.p) + '</td><td class="r">' + vs(CL.g, P.g, CL.p, P.p) + '</td></tr>' +
     effRow('Sürat', CL.spd, P.spd) + effRow('Dayanıklılık', CL.end, P.end) +
@@ -349,6 +349,8 @@ function radar() {
   g += now.map((v, i) => { const [x, y] = P(i, R * (v || 0) / 99); return '<circle class="rd" data-i="' + i + '" cx="' + (reduce ? x : 0) + '" cy="' + (reduce ? y : 0) + '" r="4" fill="var(--acc)"/>'; }).join('');
   A.stats.forEach((s, i) => { const [x, y] = P(i, R + 26), an = Math.abs(x) < 5 ? 'middle' : x > 0 ? 'start' : 'end'; g += '<text x="' + x + '" y="' + (y - 9) + '" text-anchor="' + an + '">' + esc(s.name) + '</text><text class="v" x="' + x + '" y="' + (y + 15) + '" text-anchor="' + an + '">' + (s.score ?? '–') + (m => !m ? '' : m.g ? ' <tspan class="g">' + m.g + '</tspan>' : ' <tspan class="' + m.c + '">' + m.a + '</tspan>')(statMark(s.key)) + '</text>'; });
   svg.innerHTML = g;
+  // 11.5 etiketler taşmasın: görünüm kutusu yazıları da kapsar (merkez sabit, yatayda simetrik)
+  try { const b = svg.getBBox(), hw = Math.ceil(Math.max(165, -b.x, b.x + b.width)) + 4, y0 = Math.min(-140, Math.floor(b.y) - 4), y1 = Math.max(160, Math.ceil(b.y + b.height) + 4); svg.setAttribute('viewBox', -hw + ' ' + y0 + ' ' + 2 * hw + ' ' + (y1 - y0)); } catch (e) {}
   if (reduce) return;
   const t0 = performance.now(), d = 1100, back = k => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
   const step = t => { const k = Math.min(1, (t - t0) / d), f = back(k); const rp = $('rp'); if (!rp) return; rp.setAttribute('points', poly(now, f)); for (const c of svg.querySelectorAll('.rd')) { const [x, y] = P(+c.dataset.i, R * (now[c.dataset.i] || 0) / 99 * f); c.setAttribute('cx', x); c.setAttribute('cy', y); } if (k < 1) requestAnimationFrame(step); };

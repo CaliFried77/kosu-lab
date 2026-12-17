@@ -32,6 +32,15 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app');
     chk('10.7 ' + th + ' .ghost ikincil (şeffaf, mürekkep)', R.ghost[0] === 'rgba(0, 0, 0, 0)' && R.ghost[1] === R.T.ink && R.prim[0] !== R.ghost[0], R.ghost.join());
     chk('10.7 ' + th + ' .danger kötü renginde', R.danger[1] === R.T.bad, R.danger.join());
   }
+  // 11.1 yazı ölçeği 64/44/28/20/16/14/12; 12 altı yalnız eksen ve harita yazısı; cümle (.sub) Sans; 11.2 dokunma alanları ≥ 44 px
+  const F = await p.evaluate(() => { const bad = [], rules = []; const walk = L => { for (const r of L) { if (r.cssRules) walk(r.cssRules); if (r.style) rules.push(r); } }; for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) {} }
+    const AX = /svg text|\.zax|\.map text|\.rec7/; for (const r of rules) { const m = /font(?:-size)?:\s*(?:[0-9]{3}\s+)?(?:italic\s+)?([\d.]+)px/.exec(r.style.cssText); if (!m) continue; const v = +m[1], f = m[1] + 'px'; if (![12, 14, 16, 20, 28, 44, 64].includes(v) && !(v < 12 && AX.test(r.selectorText))) bad.push(r.selectorText + ' ' + f); }
+    const mh = sel => { const r = rules.find(x => x.selectorText === sel); return r ? parseFloat(r.style.minHeight) : 0; };
+    const sub = rules.find(x => x.selectorText === '.sub');
+    return { bad, seg: mh('.seg button'), sum: mh('details.card summary'), sub: sub && sub.style.cssText, info: !!rules.find(x => x.selectorText === '.info::after') }; });
+  chk('11.1 yazı boyutları ölçekte', !F.bad.length, F.bad.join(', '));
+  chk('11.1 .sub cümleleri Sans, 14 px', /txt/.test(F.sub) && /14px/.test(F.sub), F.sub);
+  chk('11.2 sekme düğmesi ve kart özet satırı ≥ 44 px, "?" dokunma alanı', F.seg >= 44 && F.sum >= 44 && F.info, JSON.stringify(F));
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('design tamam');

@@ -35,7 +35,9 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   await p.evaluate(() => { location.hash = 'karakter'; }); await p.waitForTimeout(1500);
   const b = await look(); console.log(b, errs);
   if (process.env.SHOT) { await p.screenshot({ path: process.env.SHOT + '-hero.png', fullPage: false }); await p.evaluate(() => document.getElementById('cls').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-cls.png' }); await p.evaluate(() => document.getElementById('abil').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-abil.png' }); }
-  chk('7.2 genel sınıf C kahraman satırında', /Koşu sınıfı C/.test(b.arch), b.arch);
+  const rad = await p.evaluate(() => { const s = document.getElementById('radar'), vb = s.viewBox.baseVal; return [...s.querySelectorAll('text')].filter(t => { const b = t.getBBox(); return b.x < vb.x || b.x + b.width > vb.x + vb.width || b.y < vb.y || b.y + b.height > vb.y + vb.height; }).map(t => t.textContent); });
+  chk('11.5 radar etiketleri görünüm kutusunun içinde', !rad.length, rad.join());
+  chk('7.2 genel derece C kahraman satırında (11.4 "sınıf" değil "derece")', /Koşu derecesi C/.test(b.arch) && !/sınıf/i.test(b.arch), b.arch);
   chk('7.2 yöntem ve WMA sürümü ekranda', /en iyi ikisinin ortalaması/.test(b.cls) && /2025-07-27/.test(b.cls) && /C–F K\.A\.U'nun uzatması/.test(b.cls), b.cls);
   chk('7.3 altıgende Sürat C, Dayanıklılık D, Aerobik ≈C', b.harf.slice().sort().join() === ['C', 'D', '≈C'].sort().join(), b.harf.join());
   chk('7.3 Verimlilik ve Kondisyon okla, Eşik işaretsiz', b.ok === 2, b.ok);
