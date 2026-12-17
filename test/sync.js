@@ -15,6 +15,10 @@ const mk = n => ({ runs: Array.from({ length: n }, (_, i) => ({ id: 'r' + i, tim
     await DATA.syncPerf(ok, st); chk('1.6 yeni hata 3 gün içinde denenmez', n === 0, n);
     st.perf.r0.err = Date.now() - 4 * DAY; await DATA.syncPerf(ok, st); chk('1.6 3 gün sonra yeniden denenir', n === 1 && st.perf.r0.hr === 150, n);
     const st2 = mk(1); st2.perf.r0 = { hr: null, err: 1 }; await DATA.syncPerf(ok, st2); chk('1.6 eski err: 1 kaydı yeniden denenir', st2.perf.r0.hr === 150); }
+  // 4.1 senkron ekler, silmez: kaynak artık vermese de telefondaki koşu kalır (tam ve kısmi senkronda)
+  { const st = { runs: [{ id: 'eski', t: 1, dist: 5000, time: 1800 }], perf: {}, lastFull: 0 }, src = { runs: async () => ({ items: [{ id: 'yeni', t: 2, dist: 6000, time: 2000 }], total: 1, next: null }) };
+    await DATA.syncRuns(src, st, null, true); chk('4.1 tam senkron eski koşuyu silmez', st.runs.map(r => r.id).join() === 'yeni,eski', st.runs.map(r => r.id).join());
+    await DATA.syncRuns(src, st, null, false); chk('4.1 kısmi senkron da silmez, çift yazmaz', st.runs.length === 2, st.runs.length); }
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('sync tamam');
 })();

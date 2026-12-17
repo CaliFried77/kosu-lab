@@ -103,13 +103,42 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     const br = await chromium.launch(), ctx = await br.newContext({ timezoneId: 'Europe/Istanbul' }), p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.clock.install({ time: now }); await p.route(/^https?:/, r => r.abort());
     await p.addInitScript(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', JSON.stringify(w)); }, [store, well]);
-    await p.goto('file://' + bundle(false) + '/index.html#antrenor'); await p.clock.runFor(2000);
+    await p.goto('file://' + bundle(false) + '/index.html#antrenor');
+    // 4.1 açılış IndexedDB'yi bekler (gerçek zamanlı G/Ç): sahte saat ilerlerken gerçek zamanın da geçmesine izin ver
+    for (let i = 0; i < 40 && !(await p.evaluate(() => document.querySelectorAll('.rec7 .dl').length)); i++) { await p.clock.runFor(100); await new Promise(f => setTimeout(f, 50)); }
+    await p.clock.runFor(2000);
     const dl = await p.evaluate(() => [...document.querySelectorAll('.rec7 .dl')].map(t => t.textContent));
     const wk = await p.evaluate(() => (document.querySelector('#week .sub') || {}).textContent || '');
     chk('2.15 saat ' + hh + ':00 hafta sonuna kalan gün (Çar ' + (hh < 4 ? 'gece → antrenman günü Salı, 6' : '→ 5') + ')', wk.startsWith('Pazar\'a kadar ' + (hh < 4 ? 6 : 5) + ' gün (' + (hh < 4 ? 'bu gece dahil' : 'bugün dahil')), wk);
     console.log({ saat: hh, gunler: dl.join(' ') });
     chk('1.9 saat ' + hh + ':00 dünün adı ' + want, dl[6] === 'Bugün' && dl[5] === want, dl.join(' ') + (errs.length ? ' | ' + errs[0] : ''));
     await br.close(); }
+  // 4.1 kalıcı kayıt: eski localStorage kaydı IndexedDB'ye taşınır ve silinir; yeniden açılışta veri IndexedDB'den gelir;
+  // yazma başarısızsa ekranda uyarı çıkar ve eski kayıt silinmez
+  { const ctx = await b.newContext(), errs = [], wait = async (p, f) => { for (let i = 0; i < 60 && !(await p.evaluate(f)); i++) await p.waitForTimeout(100); };
+    const well = { at: NOW, v: 3, days: [{ d: '2026-12-01', rhr: 50, sl: 7 }, { d: '2026-12-02', rhr: 51, sl: 6.5 }] };
+    const idbGet = k => new Promise(ok => { const q = indexedDB.open('kl', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => { const r = q.result.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result || null); }; });
+    let p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route(/^https?:/, r => r.abort());
+    await p.goto('file://' + SRC + '/index.html#ayarlar'); await p.evaluate(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', JSON.stringify(w)); localStorage.setItem('kl.polys', JSON.stringify({ at: 1, p: { r0: 'abc' } })); }, [store, well]);
+    await p.reload(); await wait(p, () => /Telefonda 30 koşu/.test(document.getElementById('dbState').textContent) && !localStorage.getItem('kl.v2'));
+    const m = await p.evaluate(async g => { const get = eval(g); return { ls: ['kl.v2', 'kl.icu.w', 'kl.polys'].map(k => localStorage.getItem(k)), st: ((await get('st')) || {}).runs?.length, w: ((await get('well')) || {}).days?.length, ps: ((await get('polys')) || {}).p?.r0, txt: document.getElementById('dbState').textContent }; }, idbGet.toString());
+    console.log({ tasima: m });
+    chk('4.1 eski localStorage kaydı taşındı ve silindi', m.ls.every(x => x === null), JSON.stringify(m.ls));
+    chk('4.1 IndexedDB: 30 koşu, 2 gün sağlık, rota çizgisi', m.st === 30 && m.w === 2 && m.ps === 'abc', JSON.stringify(m));
+    chk('4.1 Ayarlar > Depolama metni', /Telefonda 30 koşu \(30 tanesi nabızlı\).*1 rota çizgisi, 2 günlük sağlık kaydı/.test(m.txt), m.txt);
+    await p.reload(); await wait(p, () => /Telefonda 30 koşu/.test(document.getElementById('dbState').textContent));
+    chk('4.1 yeniden açılışta veri IndexedDB\'den', /Telefonda 30 koşu/.test(await p.evaluate(() => document.getElementById('dbState').textContent)));
+    await p.close();
+    // yazma hatası: depo dolu
+    p = await ctx.newPage(); await p.route(/^https?:/, r => r.abort());
+    await p.addInitScript(st => { IDBObjectStore.prototype.put = function () { throw new DOMException('dolu', 'QuotaExceededError'); }; localStorage.setItem('kl.v2', JSON.stringify(st)); }, { ...store, runs: store.runs.slice(0, 5) });
+    await p.goto('file://' + SRC + '/index.html#antrenor'); await wait(p, () => /kaydedilemedi/.test(document.getElementById('banner').textContent));
+    const e = await p.evaluate(() => ({ b: document.getElementById('banner').textContent, ls: !!localStorage.getItem('kl.v2') }));
+    console.log({ dolu: e });
+    chk('4.1 yazma hatası ekranda', /kaydedilemedi \(QuotaExceededError\)/.test(e.b), e.b);
+    chk('4.1 yazılamayınca eski kayıt silinmedi', e.ls);
+    chk('4.1 sayfa hatası yok', !errs.length, errs.join(' | '));
+    await ctx.close(); }
   // 0.1 ilk açılış (önbellek boş): çizilecek koşu yok ama paket sağlam, geri alınmamalı
   { const { p } = await open(bundle(false), false), r = await p.evaluate(() => window.__ready);
     console.log({ bos: r }); chk('boş önbellekte de notifyAppReady', r === 1, r); await p.close(); }

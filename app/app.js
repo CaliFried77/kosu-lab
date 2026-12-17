@@ -153,7 +153,9 @@ for (const h of document.querySelectorAll('[data-k-info]')) h.insertAdjacentHTML
 
 /* ---------- senkron ---------- */
 function syncUI(state, txt) { $('syncDot').className = state; $('syncTxt').textContent = txt; $('refresh').classList.toggle('spin', state === 'busy'); }
-const banner = m => { $('banner').innerHTML = m ? '<div class="banner">' + esc(m) + '</div>' : ''; };
+const saveErr = () => DATA.DB.err ? 'Veriler telefona kaydedilemedi (' + DATA.DB.err + '). Depolama dolu olabilir; Ayarlar > Depolama.' : '';
+const banner = m => { m = m || saveErr(); $('banner').innerHTML = m ? '<div class="banner">' + esc(m) + '</div>' : ''; };
+DATA.DB.onErr = () => { banner(''); dbState(); };
 function errText(e) {
   const c = DATA.errCode(e);
   if (NATIVE && c === 'needs_reauth') return 'Strava oturumu düştü. Ayarlar\'daki "Strava bağlantısını sıfırla" ile yeniden bağlan.';
@@ -187,6 +189,7 @@ async function sync(force) {
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time >= 600).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
     syncUI(res.stop ? 'err' : 'on', (res.left ? 'Nabız verisi işleniyor, ' + (tot - res.left) + '/' + tot : 'Güncel, ' + st.runs.length + ' koşu'));
     if (res.stop) banner(errText({code: res.stop}));
+    dbState();
     if (res.left && !res.stop) setTimeout(sync, 4000); // kilidi burada açma: o arada başlamış bir senkron olabilir
   } catch (e) { syncUI('err', 'Bağlantı hatası'); if (NATIVE && DATA.errCode(e) === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.'); } banner(errText(e)); }
   busy = false;
@@ -316,13 +319,23 @@ function nextCls(P) {
   return 'Dizel, 80/20 kuralına en yakın sınıf: burada kalmak gelişimin en sağlam yolu.';
 }
 
+// 4.1 Ayarlar > Depolama: telefonda ne var, ne kadar yer tutuyor
+async function dbState() {
+  const el = $('dbState'); if (!el) return; const nH = Object.values(st.perf).filter(p => p && p.hr).length, nW = HC.d && HC.d.days ? HC.d.days.length : 0;
+  let t = 'Telefonda ' + st.runs.length + ' koşu (' + nH + ' tanesi nabızlı), ' + Object.keys(st.dec || {}).length + ' koşu akışı özeti, ' + Object.values(PS.p).filter(Boolean).length + ' rota çizgisi, ' + nW + ' günlük sağlık kaydı.';
+  try { const E = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (E && E.usage != null) t += ' Kullanılan yer ' + num(E.usage / 1048576, 1) + ' MB' + (E.quota ? ' (sınır ' + num(E.quota / 1048576) + ' MB)' : '') + '.'; } catch (e) {}
+  try { if (navigator.storage && navigator.storage.persisted) t += await navigator.storage.persisted() ? ' Kalıcı depolama açık: sistem yer açmak için bu veriyi silmez.' : ' Kalıcı depolama izni yok: telefonda yer çok azalırsa sistem bu veriyi silebilir.'; } catch (e) {}
+  if (!DATA.DB.ok) t += ' IndexedDB kullanılamıyor; veri tarayıcı belleğinde (en çok ~5 MB).';
+  if (DATA.DB.err) t += ' Son kayıt başarısız: ' + DATA.DB.err + '.';
+  el.textContent = t;
+}
 /* ---------- Intervals.icu (yalnız APK): Huawei Health → (Huawei'nin resmi bağlantısı) → Intervals.icu → burası ---------- */
 // Günlük wellness kaydı tümüyle gelir (API alan seçtirmiyor) ama yalnız 5 alan saklanır: dinlenik nabız, HRV, uyku süresi, uyku puanı,
 // uykuda ortalama nabız. Koşular ve koşu nabzı Strava'dan; Intervals'ın kendi yük/fitness alanları ve kilo, adım vb. atılır.
 // İlk bağlantıda ve günde bir 365 gün (Huawei bir yıl geçmiş aktarır), arada son 14 gün okunup birleştirilir. Hangi alanların
 // geldiği yalnız sayı olarak tutulur (Ayarlar > Gelen veri), değerleri tutulmaz.
 // Kimlik: Intervals.icu > Settings > Developer Settings'teki API anahtarı (Basic, kullanıcı adı "API_KEY"); sporcu kimliği boşsa 0 = anahtarın sahibi.
-const HC = {d: LS.get('kl.icu.w', null), busy: false}; let REC = null;
+const HC = {d: null, busy: false}; // boot'ta DATA.open ile IndexedDB'den yüklenir let REC = null;
 const ICU = LS.get('kl.icu', {});
 localStorage.removeItem('kl.icu.d'); // 2026.1212.2320 biçimi
 const ICU_KEEP = {restingHR: 'rhr', hrv: 'hrv', sleepSecs: 'sl', sleepScore: 'ss', avgSleepingHR: 'shr', weight: 'kg'};
@@ -339,12 +352,12 @@ async function hcSync(ask) {
     if (!r.ok) { hcMsg('Intervals.icu yanıt vermedi (' + r.status + ').'); return; }
     const rows = (await r.json()) || [], has = v => v != null && v !== 0 && v !== false && v !== '' && !(Array.isArray(v) && !v.length);
     const keep = x => { const o = {d: x.id}; for (const k in ICU_KEEP) if (typeof x[k] === 'number' && x[k] > 0 && !(k === 'weight' && x.tempWeight)) o[ICU_KEEP[k]] = k === 'sleepSecs' ? Math.round(x[k] / 36) / 100 : x[k]; return o; }; // sl: saat
-    const m = new Map(full ? [] : (HC.d.days || []).map(x => [x.d, x]));
-    for (const x of rows) if (x && /^\d{4}-\d\d-\d\d$/.test(x.id)) { const o = keep(x); if (Object.keys(o).length > 1) m.set(o.d, o); else m.delete(o.d); }
+    const m = new Map(((HC.d && HC.d.days) || []).map(x => [x.d, x])); // 4.1 tam okuma da eskiyi silmez: Intervals'ın artık vermediği günler kalır
+    for (const x of rows) if (x && /^\d{4}-\d\d-\d\d$/.test(x.id)) { const o = keep(x); if (Object.keys(o).length > 1) m.set(o.d, o); }
     const inv = full ? {} : HC.d.inv || {};
     if (full) for (const x of rows) for (const k in x) if (k !== 'id' && k !== 'updated' && has(x[k])) inv[k] = (inv[k] || 0) + 1;
     HC.d = {v: 3, at: Date.now(), full: full ? Date.now() : HC.d.full, inv, n: full ? rows.length : HC.d.n, days: [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1)};
-    LS.set('kl.icu.w', HC.d);
+    DATA.put('well', HC.d);
     hcMsg(hcText());
     recompute();
   } catch (e) { hcMsg('Intervals.icu okunamadı: ' + (e.message || e)); }
@@ -1325,7 +1338,8 @@ $('stravaReset').addEventListener('click', () => { AUTH.c = {}; src = null; setu
 $('perfRetry').addEventListener('click', () => { for (const id in st.perf) if (st.perf[id].err) delete st.perf[id]; DATA.save(st); sync(true); }); // indirilemeyen nabız kayıtlarını hemen yeniden dene
 
 async function boot() {
-  buildRoutes(); route();
+  if (!boot.db) { boot.db = 1; const O = await DATA.open(st, PS); HC.d = O.well || null; } // 4.1 Yenile boot'u yeniden çağırır: yükleme bir kez
+  buildRoutes(); route(); dbState();
   if (st.runs.length) { recompute(); syncUI('', 'Önbellekten, ' + st.runs.length + ' koşu'); }
   if (window.appReady) appReady(); // ilk çizim hatasız bitti: güncelleme paketi sağlam (update.js)
   if (NATIVE) return nativeBoot();

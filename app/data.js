@@ -116,11 +116,40 @@
   }
 
   // ---- Yerel önbellek + senkron ----
-  const KEY = 'kl.v2';
-  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
-  const save = st => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  // 4.1 Kalıcı kayıt IndexedDB'de ('kl' veritabanı, 'kv' deposu; anahtarlar 'st' koşular+nabız+akış özetleri, 'polys' rota çizgileri,
+  // 'well' sağlık). localStorage ~5 MB ile sınırlı ve yazma hatası sessiz kalıyordu. Eski localStorage kaydı (kl.v2, kl.polys, kl.icu.w)
+  // açılışta bir kez IndexedDB'ye taşınır ve yazma başarılı olunca silinir; localStorage'da kayıt varsa o yazılır (eski sürümün yazdığı
+  // daha yenidir). IndexedDB yoksa localStorage'a yazılır. Yazma hatası onErr ile ekrana gider.
+  const OLD = { st: 'kl.v2', polys: 'kl.polys', well: 'kl.icu.w' };
+  const ls = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } };
+  const DB = { ok: typeof indexedDB !== 'undefined', onErr: null, n: 0 };
+  const idb = (mode, f) => new Promise((ok, no) => { const q = indexedDB.open('kl', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onerror = () => no(q.error);
+    q.onsuccess = () => { const db = q.result; let t, r; try { t = db.transaction('kv', mode); r = f(t.objectStore('kv')); } catch (e) { db.close(); return no(e); } t.oncomplete = () => { db.close(); ok(r && r.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; }; });
+  // yazılar sırayla gider (eski yazı yenisini ezmesin); her yazı nesnenin o anki kopyasını alır
+  let chain = Promise.resolve();
+  function put(k, v) {
+    const err = e => { DB.n++; DB.err = (e && (e.name || e.message)) || String(e); if (DB.onErr) DB.onErr(DB.err); };
+    if (!DB.ok) { try { localStorage.setItem(OLD[k], JSON.stringify(v)); } catch (e) { err(e); } return chain; }
+    let c; try { c = structuredClone(v); } catch (e) { err(e); return chain; }
+    return chain = chain.then(() => idb('readwrite', s => s.put(c, k))).then(() => { DB.err = null; }, err);
+  }
+  const get = k => DB.ok ? idb('readonly', s => s.get(k)) : Promise.resolve(ls(OLD[k]));
+  // Açılış: kayıtları IndexedDB'den nesnelerin içine yükler (st ve ps yerinde güncellenir), sağlığı döndürür
+  async function open(st, ps) {
+    const out = {};
+    for (const [k, o] of [['st', st], ['polys', ps], ['well', null]]) {
+      let v = null, old = ls(OLD[k]);
+      if (DB.ok) { try { v = await get(k); } catch (e) { DB.ok = false; DB.err = 'IndexedDB açılamadı: ' + ((e && e.name) || e); if (DB.onErr) DB.onErr(DB.err); v = old; old = null; } }
+      else { v = old; old = null; }
+      if (old) { v = old; await put(k, old); if (DB.ok && !DB.err) localStorage.removeItem(OLD[k]); } // taşıma
+      if (v && o) Object.assign(o, v); out[k] = v;
+    }
+    if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) navigator.storage.persist().then(p => { DB.persist = p; }, () => {});
+    return out;
+  }
+  const save = st => put('st', st);
   function store() {
-    return Object.assign({ runs: [], perf: {}, lt: {}, dec: {}, profile: null, allBest: [], zones: null, lastFull: 0, lastSync: 0, total: 0 }, load() || {});
+    return { runs: [], perf: {}, lt: {}, dec: {}, profile: null, allBest: [], zones: null, lastFull: 0, lastSync: 0, total: 0 };
   }
 
   // Tüm geçmişi (haftada bir) ya da sadece yeni koşuları çeker
@@ -130,7 +159,8 @@
     if (full) {
       const all = []; let off = 0, total = 0;
       while (off != null) { const p = await src.runs(off, 100, force); all.push(...p.items); total = p.total || all.length; off = p.next; onProg && onProg('Koşu geçmişi: ' + all.length + '/' + total); }
-      st.runs = all; st.lastFull = Date.now(); st.total = total;
+      for (const r of all) byId.set(r.id, r); // 4.1 senkron ekler, silmez: kaynakta görünmeyen koşu telefonda kalır
+      st.runs = [...byId.values()]; st.lastFull = Date.now(); st.total = total;
     } else {
       const p = await src.runs(0, 30, true); let fresh = 0;
       for (const r of p.items) { if (!byId.has(r.id)) fresh++; byId.set(r.id, r); }
@@ -192,16 +222,15 @@
   }
 
   // Tüm koşuların rota çizgileri: ayrı anahtar (büyük), haftada bir tam yenileme, arada yalnız ilk sayfa
-  const PK = 'kl.polys';
-  function polyStore() { try { return JSON.parse(localStorage.getItem(PK)) || { at: 0, p: {} }; } catch { return { at: 0, p: {} }; } }
+  function polyStore() { return { at: 0, p: {} }; }
   async function syncPolys(src, ps, st, force) {
     const full = force || Date.now() - ps.at > 7 * DAY || st.runs.filter(r => !(r.id in ps.p)).length > 100;
     let off = 0;
     do { const pg = await src.polys(off, force); for (const [id, p] of pg.items) ps.p[id] = p; off = full ? pg.next : null; } while (off != null);
     if (full) { for (const r of st.runs) if (!(r.id in ps.p)) ps.p[r.id] = ''; ps.at = Date.now(); } // '' = GPS'siz (bant) koşu
-    try { localStorage.setItem(PK, JSON.stringify(ps)); } catch {}
+    put('polys', ps);
     return ps;
   }
 
-  root.DATA = { mcpSource, restSource, store, save, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
+  root.DATA = { mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
 })(this);
