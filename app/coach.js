@@ -400,11 +400,11 @@
       if (x === 0) { add('Rekor', 0.6, n + ' rekorun son 60 gün içinde geldi: ' + fmtT(rec.s) + ' (' + new Date(rec.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + '). Formun zirveye yakın.'); break; }
       if (x <= 0.03) { add('Rekor', 0.7, 'Son 60 günde ' + n + ' en iyin ' + fmtT(rec.s) + ', rekorun ' + fmtT(all.s) + ': sadece ' + pctS(x) + ' uzakta. Bir test koşusu rekoru getirebilir.'); break; }
     }
-    const cad = A.runs.filter(r => r.cad > 120).slice(-30);
-    if (cad.length >= 12) {
-      const m = a => a.reduce((s, r) => s + r.cad, 0) / a.length, c1 = m(cad.slice(-10)), c0 = m(cad.slice(0, -10));
-      if (c1 < 165) add('Adım', 0.55, 'Ortalama adım frekansın ' + r0(c1) + ' adım/dk. %5–10 artırmak (daha kısa, sık adım) diz ve kalçaya binen yükü azaltır (Heiderscheit 2011).');
-      else if (Math.abs(c1 - c0) >= 3) add('Adım', 0.35, 'Adım frekansın ' + r0(c0) + ' → ' + r0(c1) + ' adım/dk ' + (c1 > c0 ? 'yükseldi; genelde daha hızlı koşuların işareti.' : 'düştü; yorgunluk ya da daha yavaş koşuların etkisi olabilir.'));
+    const CD = cadence(A);
+    if (CD.n >= 12) {
+      const c1 = CD.now, c0 = CD.prev;
+      if (c1 < 165) add('Adım', 0.55, 'Adım frekansın ' + r0(c1) + ' adım/dk (son ' + CD.n + ' koşunun ortancası). %5–10 artırmak (daha kısa, sık adım) diz ve kalçaya binen yükü azaltır (Heiderscheit 2011).');
+      else if (c0 != null && Math.abs(c1 - c0) >= 3) add('Adım', 0.35, 'Adım frekansın ' + r0(c0) + ' → ' + r0(c1) + ' adım/dk ' + (c1 > c0 ? 'yükseldi; genelde daha hızlı koşuların işareti.' : 'düştü; yorgunluk ya da daha yavaş koşuların etkisi olabilir.'));
       else add('Adım', 0.12, 'Adım frekansın ' + r0(c1) + ' adım/dk ile sağlıklı aralıkta ve istikrarlı.');
     }
     if (A30) {
@@ -725,6 +725,8 @@
   // (yarış benzeri eforlarda mesafe ikiye katlandıkça VDOT kaybı) bileşimi. 0 = dayanıklılık (tip I) yönü, 1 = güç (tip II) yönü.
   // Dayanıklılık antrenmanı kas liflerini oksidatif yöne, yoğun antrenman glikolitik/güç yönüne iter (Wilson ve ark. 2012).
   const median = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : null; };
+  // Kadans, tek kaynak: son 20 koşunun (adım verisi olan) ortancası; prev = ondan önceki 20 koşunun ortancası (değişim için en az 10 koşu)
+  function cadence(A) { const c = A.runs.filter(r => r.cad > 120).map(r => r.cad), now = c.slice(-20), pr = c.slice(-40, -20); return { now: median(now), prev: pr.length >= 10 ? median(pr) : null, n: now.length }; }
   function profile(A, dec = {}) {
     const now = A.now, r84 = A.runs.filter(r => r.t > now - WIN.prof * DAY), M = mixOf(r84, A.hrOf, A.lthr), mix = M ? 0.5 * M[1] + M[2] : null;
     const train = mix == null ? null : RM.clamp((mix - 0.1) / 0.5, 0, 1);
@@ -734,7 +736,7 @@
     const dl = A.runs.filter(r => r.t > now - 180 * DAY && dec[r.id] && dec[r.id].s).map(r => ({ r, p: dec[r.id].p, f: A.hrOf(r) / A.lthr }));
     const decN = A.runs.filter(r => r.t > now - 180 * DAY && r.time >= 2400 && r.id in dec).length;
     const drift = dl.length ? { med: median(dl.map(x => x.p)), n: dl.length, list: dl, hard: median(dl.filter(x => x.f >= 0.9).map(x => x.p)) } : null;
-    const cr = A.runs.filter(r => r.cad > 120).slice(-20), cad = median(cr.map(r => r.cad)), stride = cr.length ? median(cr.map(r => r.v / (r.cad / 60))) : null;
+    const cr = A.runs.filter(r => r.cad > 120).slice(-20), cad = cadence(A).now, stride = cr.length ? median(cr.map(r => r.v / (r.cad / 60))) : null;
     const last = A.runs[A.runs.length - 1], gap = last ? calDays(now, last.t) : 99, tsb = A.L.tsb;
     const st = Object.fromEntries(A.stats.map(s => [s.key, s.score]));
     let cls;
@@ -871,6 +873,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

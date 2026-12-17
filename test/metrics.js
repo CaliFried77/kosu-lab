@@ -51,5 +51,10 @@ for (const wx of [true, false]) {
 { const A = C.analyze(hist(), S, NOW), I = JSON.stringify(C.insights(A, null)), m = I.match(/son (\d+) günün hava kaydı olan (\d+) koşusu/);
   chk('2.5 model penceresi COACH.WIN.model', A.poolWin === C.WIN.model, A.poolWin);
   chk('2.5 sıcaklık gözlemi pencere ve sayı yazar', m && +m[1] === A.poolWin && +m[2] === A.regT.n, m && m[0]); }
+// 2.8 kadans tek kaynaktan: Karakter (profile) ve gözlem aynı sayı
+{ const D = hist(false); D.runs.forEach((r, i) => { r.cad = 160 + (i % 9) + (i > D.runs.length - 21 ? 8 : 0); }); const A = C.analyze(D, S, NOW), P = C.profile(A, {}), CD = C.cadence(A);
+  const I = JSON.stringify(C.insights(A, null)), m = I.match(/Adım frekansın (\d+) → (\d+) adım\/dk/);
+  chk('2.8 Karakter kadansı = cadence().now', P.cad === CD.now, P.cad + ' ' + CD.now);
+  chk('2.8 gözlemdeki değer aynı', m && +m[2] === Math.round(CD.now) && +m[1] === Math.round(CD.prev), m && m[0]); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');
