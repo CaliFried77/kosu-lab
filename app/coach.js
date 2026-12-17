@@ -7,7 +7,7 @@
   // Antrenman günü yerel saatle 04:00'te değişir: gece yarısından sonra, yatmadan yapılan koşu önceki güne sayılır
   const DAY_CUT = 4 * 36e5;
   // Analiz pencereleri (gün), tek yerde: kartlar etikette bunları yazar. recent: yoğunluk, en uzun koşu, sıklık; ready: hazırlık uzun koşusu (en uzun 3), readyWk: hazırlık haftalık km
-  const WIN = { recent: 56, ready: 70, readyWk: 42, prof: 84 };
+  const WIN = { recent: 56, ready: 70, readyWk: 42, prof: 84, model: 180 };
   // Yoğunluk dağılımı (tek tanım): koşu süresinin payı; kolay = ortalama nabız < %89 LTHR (Friel Z1–Z2), orta %89–95, sert ≥ %95. Nabızsız koşu sayılmaz.
   function mixOf(runs, hrOf, lthr) { const b = [0, 0, 0]; for (const r of runs) { const h = hrOf(r); if (h) b[h < 0.89 * lthr ? 0 : h < 0.95 * lthr ? 1 : 2] += r.time; } const T = b[0] + b[1] + b[2]; return T ? b.map(x => x / T) : null; }
   const WK_N = 2; // haftalık koşu sayısı varsayılanı (Karar 2)
@@ -41,7 +41,7 @@
     const hrmax = +S.max || hrmaxAuto || 190, rest = +S.rest || +S.restAuto || 60; // restAuto: saatten (Intervals.icu) son 14 günün medyanı
 
     // Kişisel nabız ~ hız modeli (son 180 gün, yetersizse 365)
-    let pool = withHr.filter(r => r.t > now - 180 * DAY); if (pool.length < 10) pool = withHr.filter(r => r.t > now - 365 * DAY);
+    let poolWin = WIN.model, pool = withHr.filter(r => r.t > now - poolWin * DAY); if (pool.length < 10) pool = withHr.filter(r => r.t > now - (poolWin = 365) * DAY);
     const reg = pool.length >= 6 ? RM.linreg(pool.map(r => r.v), pool.map(r => perf[r.id].hr)) : null;
     const regMAE = reg ? RM.looMAE(pool.map(r => r.v), pool.map(r => perf[r.id].hr)) : null;
     const wx = pool.filter(r => r.wx && isFinite(r.wx.temperature));
@@ -105,7 +105,7 @@
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
-    return { now, perf, runs, dec, wkN, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
+    return { now, perf, runs, dec, wkN, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -414,7 +414,7 @@
       if (!trendTopic(A) && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) add('Kolay tempo', 0.6, ['Aynı kolay nabızda (' + r0(0.85 * A.lthr) + ') hızın 30 günde ' + fmtPace(1000 / A30.vEasy) + ' → ' + fmtPace(1000 / A.vEasy) + '/km. ' + (c > 0 ? 'Aerobik motorun gelişiyor.' : 'Yorgunluk ya da sıcaklık etkisi olabilir.'), 'Kolay nabızdaki tempon ' + (c > 0 ? 'hızlandı' : 'yavaşladı') + ': ' + fmtPace(1000 / A30.vEasy) + ' → ' + fmtPace(1000 / A.vEasy) + '/km (30 gün).']); }
     }
     if (A.easyShare != null) add('Yoğunluk', A.easyShare < 0.6 ? 0.6 + (0.6 - A.easyShare) * 0.5 : 0.25, A.easyShare < 0.6 ? [cap1(easyTxt(A.easyShare)) + ' (kolay: ortalama nabız ' + RM.hrZones(A.lthr)[1].hi + ' altında). Her koşu orta ya da sert olunca eşik ve dayanıklılık yavaş gelişir; kolay günleri gerçekten kolay koş.', cap1(easyTxt(A.easyShare)) + '. İyi dayanıklılık koşucularında bu pay %80 civarında (Seiler 2010); sende tersine dönmüş.'] : 'Kolay ve sert koşu dengen iyi: koşu sürenin ' + pcP(A.easyShare) + ' kolay koşulardan.');
-    if (A.regT) add('Sıcaklık', Math.abs(A.regT.c) >= 0.3 ? 0.45 : 0.18, Math.abs(A.regT.c) < 0.3 ? 'Hava sıcaklığı nabzını neredeyse hiç etkilemiyor: ' + A.regT.n + ' koşuda, aynı hızda 10 derecelik fark nabzını ' + (Math.abs(A.regT.c) < 0.1 ? '1 atımdan az' : r0(Math.abs(A.regT.c) * 10) + ' atım kadar') + ' değiştiriyor.' : 'Aynı hızda hava 1 °C ısındıkça nabzın ' + num1(Math.abs(A.regT.c)) + ' atım ' + (A.regT.c > 0 ? 'artıyor' : 'azalıyor') + ' (' + A.regT.n + ' koşu). ' + (A.regT.c > 0 ? 'Sıcak günlerde tempoyu düşür.' : ''));
+    if (A.regT) add('Sıcaklık', Math.abs(A.regT.c) >= 0.3 ? 0.45 : 0.18, Math.abs(A.regT.c) < 0.3 ? 'Hava sıcaklığı nabzını neredeyse hiç etkilemiyor: son ' + A.poolWin + ' günün hava kaydı olan ' + A.regT.n + ' koşusunda, aynı hızda 10 derecelik fark nabzını ' + (Math.abs(A.regT.c) < 0.1 ? '1 atımdan az' : r0(Math.abs(A.regT.c) * 10) + ' atım kadar') + ' değiştiriyor.' : 'Aynı hızda hava 1 °C ısındıkça nabzın ' + num1(Math.abs(A.regT.c)) + ' atım ' + (A.regT.c > 0 ? 'artıyor' : 'azalıyor') + ' (son ' + A.poolWin + ' günün hava kaydı olan ' + A.regT.n + ' koşusu). ' + (A.regT.c > 0 ? 'Sıcak günlerde tempoyu düşür.' : ''));
     if (A.slope != null) add('Dayanıklılık', A.slope < -2 ? 0.5 : 0.25, 'Mesafe ikiye katlandıkça VDOT\'un ' + num1(-A.slope * Math.LN2) + ' puan düşüyor. ' + (A.slope < -2 ? 'En büyük kazancı uzun koşular ve haftalık hacim getirir.' : 'Uzun mesafede hızını iyi koruyorsun.'));
     const ef = A.withHr.filter(r => r.t > now - 365 * DAY).map(r => r.v * 60 / A.perf[r.id].hr);
     if (ef.length >= 10) { const m = a => a.reduce((s, x) => s + x, 0) / a.length, d = m(ef.slice(-5)) / m(ef.slice(-10, -5)) - 1; add('Verimlilik', Math.min(0.6, Math.abs(d) * 8), 'Son 5 koşuda aerobik verimliliğin (hız ÷ nabız) ' + pctS(d) + (d >= 0 ? ' arttı.' : ' düştü. Sebebi yorgunluk, sıcak hava ya da son koşuların türü olabilir.')); }

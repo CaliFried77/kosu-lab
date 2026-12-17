@@ -703,7 +703,7 @@ function zoneRows(rows) {
 function renderAnaliz() {
   if (!A) return;
   // 10 dk'dan kısa koşular nabız işlemine girmez; saat nabız kaydetmediyse koşu işlenmiş ama nabızsız sayılır
-  const doneN = st.runs.length - (st.perfLeft || 0), hrN = st.runs.filter(r => st.perf[r.id] && st.perf[r.id].hr).length, full = doneN >= st.runs.length;
+  const doneN = st.runs.length - (st.perfLeft || 0), hrN = st.runs.filter(r => st.perf[r.id] && st.perf[r.id].hr).length, y1 = st.runs.filter(r => r.t > Date.now() - 365 * DAY), full = doneN >= st.runs.length;
   const lt = [['modelde eşik hızındaki nabız', A.lA], ['Friel penceresi', A.lB], ['en sert 25–70 dk koşu', A.lC]].filter(x => x[1]);
   const spread = lt.length > 1 ? Math.max(...lt.map(x => x[1])) - Math.min(...lt.map(x => x[1])) : null;
   const btMae = BT.length ? BT.reduce((s, b) => s + Math.abs(b.err), 0) / BT.length : null;
@@ -718,11 +718,12 @@ function renderAnaliz() {
     tile('Formül denetimi', (Math.round(d50 - 1197) > 0 ? '+' : Math.round(d50 - 1197) < 0 ? '−' : '') + Math.abs(Math.round(d50 - 1197)) + ' sn', Math.abs(d50 - 1197) < 10, 'Daniels, VDOT 50 için 5K ' + fmtT(d50) + ' (tablo 19:57)', 'm_dan') +
     tile('Rüzgâr modeli', WC.sd ? '~' + Math.round(WC.eff) + ' sn' : '–', false, WC.sd ? 'sınanamadı: gürültü ±' + Math.round(WC.sd / 60) + ' dk' : 'veri bekleniyor', 'm_wind') + '</div>' +
     '<details class="more"><summary>Nasıl doğrulandı?</summary><div class="mc">' +
-    '<p><b>Nabız modeli:</b> yeni bir koşunun ortalama nabzını, onu görmeden (birini dışarıda bırak çapraz doğrulama, ' + (A.pool ? A.pool.length : 0) + ' koşu) tahmin edip gerçeğiyle karşılaştırdım.</p>' +
+    '<p><b>Veri kapsamı:</b> ' + st.runs.length + ' koşu, nabızlı olan ' + hrN + '. Son 1 yılda ' + y1.length + ' koşu, hava kaydı olan ' + y1.filter(r => r.wx && isFinite(r.wx.temperature)).length + '; sıcaklık ve rüzgâr analizleri yalnız bunları kullanır.</p>' +
+    '<p><b>Nabız modeli:</b> yeni bir koşunun ortalama nabzını, onu görmeden (birini dışarıda bırak çapraz doğrulama; son ' + A.poolWin + ' günün ' + (A.pool ? A.pool.length : 0) + ' nabızlı koşusu, 15 dk altı hariç) tahmin edip gerçeğiyle karşılaştırdım.</p>' +
     '<p><b>Eşik nabzı:</b> ' + lt.map(x => esc(x[0]) + ' <b>' + Math.round(x[1]) + '</b>').join(', ') + '.</p>' +
     '<p><b>Yarış tahmini geri testi:</b> son bir yılın her yarış benzeri eforu, yalnızca o tarihten önceki verinle tahmin edildi.</p>' +
     (BT.length ? '<div class="scroll"><table><tr><th>Efor</th><th>Tarih</th><th class="r">Gerçek</th><th class="r">Tahmin</th><th class="r">Sapma</th></tr>' + BT.map(b => '<tr><td>' + esc({Fastest3k: '3K', Fastest2Mile: '2 mil', Fastest5k: '5K', Fastest10k: '10K', Fastest15k: '15K', Fastest10Mile: '10 mil', Fastest20k: '20K', FastestHalfMarathon: 'Yarı maraton', Fastest30k: '30K', FastestMarathon: 'Maraton'}[b.k] || b.k.replace('Fastest', '')) + '</td><td>' + dshort(b.t) + '</td><td class="r">' + fmtT(b.actual) + '</td><td class="r">' + fmtT(b.pred) + '</td><td class="r ' + (Math.abs(b.err) < 0.03 ? 'ok' : 'warn') + '">' + (b.err > 0 ? '+' : '−') + '%' + num(Math.abs(b.err) * 100, 1) + '</td></tr>').join('') + '</table></div>' : '') +
-    '<p><b>Rüzgâr modeli:</b> ' + (WC.sd ? WC.n + ' koşuda o saatin hava kaydıyla rüzgârın etkisini hesaplayıp, koşu süresinin nabzına göre beklenen süreden sapmasıyla karşılaştırdım. Rüzgâr etkisi ortalama ' + Math.round(WC.eff) + ' sn, ama aynı nabızla koşu süren doğal olarak ±' + fmtT(WC.sd) + ' oynuyor; bu kadar küçük bir etki senin verinde ölçülemiyor. Model bu yüzden laboratuvar ölçümlerine (Pugh 1971, di Prampero) dayanıyor, kişisel olarak kalibre değil.' : 'Rota çizgisi, hava kaydı ve nabzı olan en az 8 koşu gerekiyor.') + '</p>' +
+    '<p><b>Rüzgâr modeli:</b> ' + (WC.sd ? 'Son 1 yılın rüzgâr kaydı olan ' + WC.n + ' koşusunda o saatin hava kaydıyla rüzgârın etkisini hesaplayıp, koşu süresinin nabzına göre beklenen süreden sapmasıyla karşılaştırdım. Rüzgâr etkisi ortalama ' + Math.round(WC.eff) + ' sn, ama aynı nabızla koşu süren doğal olarak ±' + fmtT(WC.sd) + ' oynuyor; bu kadar küçük bir etki senin verinde ölçülemiyor. Model bu yüzden laboratuvar ölçümlerine (Pugh 1971, di Prampero) dayanıyor, kişisel olarak kalibre değil.' : 'Rota çizgisi, hava kaydı ve nabzı olan en az 8 koşu gerekiyor.') + '</p>' +
     '<p class="mute">Eşik temposu kontrolü: VDOT 50 için ' + F(1000 / RM.vAtVO2(50 * 0.88)) + '/km (tablo 4:15).</p></div></details>';
   // trendler
   const vt = []; for (let i = 11; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i + 1); d.setDate(0); const end = Math.min(d.getTime() + DAY, Date.now()); const m = COACH.maxVdot(COACH.bestEfforts(st.runs, st.perf, end - 90 * DAY, end)); if (m.v) vt.push({x: end, y: m.v}); }
@@ -954,7 +955,7 @@ function typePace(k) {
 // typePace'in dayanağı, kullanıcıya açık metin
 function paceBasis(k) {
   if (!A) return '';
-  const EZ = COACH.easyZone(A), m = EZ && EZ.src === 'model', mt = m ? 'bu nabzın kişisel nabız–hız modelindeki karşılığı (' + (A.pool ? A.pool.length : 0) + ' koşu, hata ±' + num(A.regMAE, 1) + ' atım' + (A.regT && A.Tref != null ? ', ' + A.Tref + ' °C' : '') + ')' : 'nabız verisi az olduğundan Daniels VDOT değerinden (' + num(A.V.v, 1) + ')';
+  const EZ = COACH.easyZone(A), m = EZ && EZ.src === 'model', mt = m ? 'bu nabzın kişisel nabız–hız modelindeki karşılığı (son ' + A.poolWin + ' günün ' + (A.pool ? A.pool.length : 0) + ' nabızlı koşusu, hata ±' + num(A.regMAE, 1) + ' atım' + (A.regT && A.Tref != null ? ', ' + A.Tref + ' °C' : '') + ')' : 'nabız verisi az olduğundan Daniels VDOT değerinden (' + num(A.V.v, 1) + ')';
   if (!EZ) return '';
   if (k === 'thr' && A.mlss) return 'Eşik temposu: laktat eşiği hızı (kritik hızın %95\'i), son ' + A.effWin + ' günün 2–30 dk\'lık en iyi eforlarından.';
   return (k === 'long' ? 'Uzun koşuda hedef nabız ' + EZ.lo + ' (kolay aralığın alt ucu, eşik nabzının %85\'i)' : 'Kolay koşuda hedef nabız ' + Math.round(EZ.mid) + ' (kolay aralık ' + EZ.lo + '–' + EZ.hi + ' nabzın ortası)') + '; tempo ' + mt + '.';

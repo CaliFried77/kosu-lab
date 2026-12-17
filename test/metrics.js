@@ -47,5 +47,9 @@ for (const wx of [true, false]) {
   chk('2.4 profil karışımı = mixOf(son ' + W.prof + ' gün)', P.mix.every((x, i) => Math.abs(x - m12[i]) < 1e-12));
   const pE = Math.round(m12[0] * 100); chk('2.4 sınıf metni kolay payını yazar', P.cls.why.includes('%' + pE) && P.cls.why.includes('%' + (100 - pE)), P.cls.why);
   console.log(P.cls.name + ': ' + P.cls.why); }
+// 2.5 sayılar pencereyle: sıcaklık gözlemi modelin penceresini ve koşu sayısını yazar
+{ const A = C.analyze(hist(), S, NOW), I = JSON.stringify(C.insights(A, null)), m = I.match(/son (\d+) günün hava kaydı olan (\d+) koşusu/);
+  chk('2.5 model penceresi COACH.WIN.model', A.poolWin === C.WIN.model, A.poolWin);
+  chk('2.5 sıcaklık gözlemi pencere ve sayı yazar', m && +m[1] === A.poolWin && +m[2] === A.regT.n, m && m[0]); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');
