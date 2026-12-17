@@ -187,7 +187,7 @@ async function sync(force) {
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time >= 600).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
     syncUI(res.stop ? 'err' : 'on', (res.left ? 'Nabız verisi işleniyor, ' + (tot - res.left) + '/' + tot : 'Güncel, ' + st.runs.length + ' koşu'));
     if (res.stop) banner(errText({code: res.stop}));
-    if (res.left && !res.stop) setTimeout(() => { busy = false; sync(); }, 4000);
+    if (res.left && !res.stop) setTimeout(sync, 4000); // kilidi burada açma: o arada başlamış bir senkron olabilir
   } catch (e) { syncUI('err', 'Bağlantı hatası'); if (NATIVE && DATA.errCode(e) === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.'); } banner(errText(e)); }
   busy = false;
 }
@@ -1284,7 +1284,7 @@ const AUTH = {
     if (!r.ok) throw Object.assign(new Error('token ' + r.status), {code: 'needs_reauth'});
     const j = await r.json(); this.c = {...c, access: j.access_token, refresh: j.refresh_token, exp: j.expires_at};
   },
-  async token() { const c = this.c; if (!c.refresh) throw Object.assign(new Error('no token'), {code: 'needs_reauth'}); if (Date.now() / 1000 > c.exp - 120) await this.exchange({grant_type: 'refresh_token', refresh_token: c.refresh}); return this.c.access; }
+  async token() { const c = this.c; if (!c.refresh) throw Object.assign(new Error('no token'), {code: 'needs_reauth'}); if (Date.now() / 1000 > c.exp - 120) await (this.inFlight ||= this.exchange({grant_type: 'refresh_token', refresh_token: c.refresh}).finally(() => { this.inFlight = null; })); return this.c.access; }
 };
 function setupScreen(msg) {
   const c = AUTH.c;
@@ -1301,6 +1301,7 @@ function setupScreen(msg) {
 }
 async function nativeBoot() {
   const {App, Browser} = Capacitor.Plugins;
+  if (!nativeBoot.on) { nativeBoot.on = 1; // Yenile boot()'u yeniden çağırabilir: dinleyiciler bir kez eklenir
   App.addListener('appUrlOpen', async ({url}) => {
     if (!url.startsWith(REDIRECT)) return; Browser.close().catch(() => {});
     const q = new URL(url.replace(REDIRECT, 'https://localhost')).searchParams;
@@ -1309,6 +1310,7 @@ async function nativeBoot() {
     try { await AUTH.exchange({code: q.get('code'), grant_type: 'authorization_code'}); banner(''); start(); } catch (e) { setupScreen('Bağlantı kurulamadı: Client ID ya da Secret yanlış olabilir.'); }
   });
   App.addListener('resume', () => { if (src) { sync(); wxFresh(); ensureBase(); } hcSync(); });
+  }
   const start = () => { src = DATA.restSource(AUTH); ensureBase(); wxFresh(); sync(); }; // hava ve harita senkronu beklemez
   if (!AUTH.c.refresh) { syncUI('err', 'Strava bağlı değil'); return setupScreen(); }
   start();

@@ -71,6 +71,25 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     console.log({ azSabah: r, hatalar: errs });
     chk('1.7 az sabah nabzında sayfa hatası yok', !errs.length, errs.join(' | ')); chk('1.7 sabah nabzı grafiği çizildi', r.rhr && r.kg, JSON.stringify(r));
     await p.context().browser().close(); }
+  // 1.8 APK kipi: jeton süresi hep dolmak üzereyken eşzamanlı Strava istekleri tek tazelemede birleşmeli; dinleyiciler bir kez
+  { const dir = bundle(false), br = await chromium.launch(), p = await br.newPage(), errs = [], n = { tok: 0, api: 0 }; p.on('pageerror', e => errs.push(e.message));
+    await p.route(/^https?:/, async r => { const u = r.request().url();
+      if (u.includes('/oauth/token')) { n.tok++; await new Promise(f => setTimeout(f, 150)); return r.fulfill({ json: { access_token: 'a' + n.tok, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 60 } }); } // 60 sn: her istek tazelemek ister
+      if (u.includes('strava.com/api')) { n.api++; return r.fulfill({ json: u.includes('/athlete/activities') ? [] : u.includes('/activities/') ? { average_heartrate: 150, max_heartrate: 170, best_efforts: [] } : {} }); }
+      return r.abort(); });
+    await p.addInitScript(st => { window.__L = {};
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener: (e, f) => { (window.__L[e] ||= []).push(f); } }, Browser: { open() {}, close: async () => {} } } };
+      st = { ...st, perf: {} }; localStorage.setItem('kl.v2', JSON.stringify(st)); if (!sessionStorage.noAuth) localStorage.setItem('kl.strava', JSON.stringify({ id: '1', secret: 'x'.repeat(30), refresh: 'r', exp: 0 })); }, store);
+    await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(4000);
+    const L = await p.evaluate(() => Object.fromEntries(Object.entries(window.__L).map(([k, v]) => [k, v.length])));
+    console.log({ apk: n, dinleyici: L, hatalar: errs });
+    chk('1.8 eşzamanlı istekler tek tazelemede birleşiyor', n.api > 5 && n.tok < n.api, JSON.stringify(n));
+    chk('1.8 dinleyiciler bir kez (resume: uygulama + update.js)', L.resume === 2 && L.appUrlOpen === 1, JSON.stringify(L));
+    // Strava bağlı değilken Yenile boot()'u yeniden çağırır: dinleyici çoğalmamalı
+    await p.evaluate(() => { sessionStorage.noAuth = 1; localStorage.removeItem('kl.strava'); }); await p.reload(); await p.waitForTimeout(800);
+    await p.evaluate(() => { document.getElementById('refresh').click(); document.getElementById('refresh').click(); }); await p.waitForTimeout(300);
+    const L2 = await p.evaluate(() => window.__L.appUrlOpen.length); chk('1.8 Yenile dinleyiciyi çoğaltmıyor', L2 === 1, L2);
+    await br.close(); }
   // 0.1 ilk açılış (önbellek boş): çizilecek koşu yok ama paket sağlam, geri alınmamalı
   { const { p } = await open(bundle(false), false), r = await p.evaluate(() => window.__ready);
     console.log({ bos: r }); chk('boş önbellekte de notifyAppReady', r === 1, r); await p.close(); }
