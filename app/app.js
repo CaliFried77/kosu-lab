@@ -605,7 +605,7 @@ function renderWeek() {
   const wr = A.runs.filter(r => COACH.dayStart(r.t) >= ws), km = wr.reduce((s, r) => s + r.dist, 0) / 1000;
   const P = COACH.weekPlan(A), tKm = P.km, tN = P.n; // haftalık plan kartıyla aynı hedef
   const ring = (v, mx, lab, sub) => { const f = Math.min(1, v / mx), C = 2 * Math.PI * 26; return '<div class="ring"><svg viewBox="-32 -32 64 64"><circle r="26" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle r="26" fill="none" stroke="' + (f >= 1 ? 'var(--sea)' : 'var(--amber)') + '" stroke-width="8" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90)"/></svg><div><b>' + lab + '</b><span>' + sub + '</span></div></div>'; };
-  box.innerHTML = '<div class="rings">' + ring(wr.length, tN, wr.length + '/' + tN, 'koşu') + ring(km, tKm, num(km, 1) + '/' + tKm, 'km') + '</div><p class="sub">' + left + ' gün kaldı' + (wr.length >= tN ? ' · koşu hedefi tamam!' : tN - wr.length > left ? ' · 1–2 kısa kolay koşu yeter' : '') + '</p>';
+  box.innerHTML = '<div class="rings">' + ring(wr.length, tN, wr.length + '/' + tN, 'koşu') + ring(km, tKm, num(km, 1) + '/' + tKm, 'km') + '</div><p class="sub">Pazar\'a kadar ' + left + ' gün (' + (new Date().getHours() < 4 ? 'bu gece dahil: 04:00\'e kadar koşarsan önceki güne sayılır' : 'bugün dahil') + ')' + (wr.length >= tN ? ' · koşu hedefi tamam!' : tN - wr.length > left ? ' · 1–2 kısa kolay koşu yeter' : '') + '</p>';
 }
 // Monotonluk (Foster 1998): haftalık zorlanma çubukları + bu haftanın monotonluğu
 function renderMono() {
