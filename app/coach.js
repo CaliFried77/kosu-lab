@@ -321,12 +321,14 @@
     const z = RM.hrZones(A.lthr), pz = A.V.v ? RM.paceZones(A.V.v) : null, now = A.now, seed = dayStart(now);
     const cls = A.runs.slice(-15).map(r => ({ r, ...classify(r, A) }));
     const last = cls[cls.length - 1], lastQ = [...cls].reverse().find(isQ), lastL = [...cls].reverse().find(isL);
+    // uzun koşu km'si Bu hafta planındaki uzun oturumdan: bugün kartı ve haftalık plan aynı sayıyı söylesin (1.12)
+    const wpL = weekPlan(A).ses.find(s => s.k === 'long');
     const P = {
       e1: z[1].lo, e2: z[1].hi, rz: z[0].hi, z4: z[3].lo + '–' + z[4].lo,
       ep: easyZone(A) ? fmtPace(1000 / easyZone(A).v) : null, tp: A.mlss ? fmtPace(1000 / A.mlss) : pz ? fmtPace(1000 / pz[2].slow) : null,
       mp: A.pred(42195) ? fmtPace(A.pred(42195) / 42.195) : pz ? fmtPace(1000 / pz[1].slow) : null, // kişisel maraton tahmini (dayanıklılık eğimiyle)
       ip: pz ? fmtPace(1000 / pz[3].slow) : null, rp: pz ? fmtPace(1000 / pz[4].slow) : null,
-      km: Math.round(Math.min(Math.max(10, A.longest * 1.1), A.longest + 3)) || 10, fk: A.pred(5000) ? fmtPace(A.pred(5000) / 5) : null
+      km: wpL ? wpL.km : Math.round(Math.min(Math.max(10, A.longest * 1.1), A.longest + 3)) || 10, fk: A.pred(5000) ? fmtPace(A.pred(5000) / 5) : null
     };
     // Kalite türü: en zayıf iki kalite statı haftadan haftaya dönüşümlü hedeflenir
     const ws = A.stats.filter(s => ['thr', 'aero', 'spd'].includes(s.key) && s.score != null).sort((a, b) => a.score - b.score), weak = ws[Math.floor(now / (7 * DAY)) % Math.min(2, ws.length || 1)];

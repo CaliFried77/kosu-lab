@@ -68,5 +68,10 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   chk('1.12 yarış planı 1. hafta kalite yok', /yalnız kolay/.test(R.weeks[0].key), R.weeks[0].key);
   chk('1.12 antrenör notu kalite/uzun önermiyor', !/eşik|uzun koşu var|interval/i.test(n.paras.join(' ')), n.paras.join(' | '));
   const A2 = C.analyze(hist(regular.map(d => d - 39)), { rest: 50, max: 192, lthr: 182 }, NOW); chk('1.12 düzenli koşucuda kısıt yok', C.limits(A2).hard, C.limits(A2).why.join('; ')); }
+// 1.12 (Aşama 3'te bulundu): bugün kartı uzun koşu derse km'si Bu hafta planındaki uzun oturumla aynı (önce 12 km / 5 km)
+{ let hit = null;
+  for (let s = 0; s < 14 && !hit; s++) for (let gap = 2; gap < 7 && !hit; gap++) { const days = regular.map(d => d - 40 + s).filter(d => d >= gap); const A = C.analyze(hist(days), { rest: 50, max: 192, lthr: 182 }, NOW), c = C.coach(A); if (c.kind === 'long') hit = { c, P: C.weekPlan(A) }; }
+  chk('1.12 uzun koşu senaryosu bulundu', !!hit);
+  if (hit) { const L = hit.P.ses.find(x => x.k === 'long'); chk('1.12 bugün uzun km = haftalık plan uzun km', L && new RegExp('^' + L.km + ' km uzun').test(hit.c.text), hit.c.text + ' | plan ' + (L && L.km)); } }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('coach tamam');
