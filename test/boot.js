@@ -1,0 +1,74 @@
+// Uygulama açılış ve bağlantı testi (tarayıcıda, Playwright ile):
+// 0.1 güncelleme paketi ilk çizim hatasız bitince "hazırım" der; çizim çökerse demez (eklenti önceki sürüme döner).
+// 0.3 app.js analize verdiği veriyi (D nesnesi) eksiksiz geçiriyor mu, DATA.decOf koşu içi olayları doğru saklıyor mu?
+// Çalıştır: node test/boot.js   (kaynak: KOSU_SRC ya da ../app; update.js: ../shell)
+const fs = require('fs'), os = require('os'), path = require('path');
+const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), SHELL = path.join(__dirname, '../shell');
+let chromium; try { ({ chromium } = require('playwright')); } catch { console.log('boot: playwright yok, atlandı'); process.exit(0); }
+const { run } = require('./events.js');
+
+// Bilinen hatalar: düzeltilene kadar testi kırmaz; düzelince buradan çıkarılmalı (yoksa test kırmızı olur).
+const KNOWN = { 'D nesnesi st.dec içeriyor (1.1)': 1, 'decOf duruşu "stop" olarak saklıyor (1.14)': 1 };
+
+// APK paketini taklit et: app/ + update.js (build-www.mjs ile aynı ekleme); bozuk: ilk hesap çöker
+function bundle(broken) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'kau-'));
+  for (const f of fs.readdirSync(SRC)) fs.copyFileSync(path.join(SRC, f), path.join(d, f));
+  fs.writeFileSync(d + '/update.js', fs.readFileSync(SHELL + '/update.js', 'utf8').replace('__VER__', 'test'));
+  fs.writeFileSync(d + '/index.html', fs.readFileSync(d + '/index.html', 'utf8').replace('<script src="model.js">', '<script src="update.js"></script>\n<script src="model.js">'));
+  if (broken) fs.writeFileSync(d + '/coach.js', fs.readFileSync(d + '/coach.js', 'utf8').replace('function analyze(D, S, asOf) {', "function analyze(D, S, asOf) { throw new Error('bilerek bozuk');"));
+  return d;
+}
+// Önbellekteki sentetik koşular (yeniden eskiye, uygulamanın sırası) ve bir olay özeti
+const NOW = Date.now(), runs = [], perf = {};
+for (let k = 0; k < 30; k++) { const v = 2.4 + (k % 6) * 0.15, r = { id: 'r' + k, t: NOW - (k + 1) * 3 * 864e5, dist: v * 3000, time: 3000, v, name: 'Run', sport: 'Run', wx: null }; runs.push(r); perf[r.id] = { hr: 60 + 38 * v, mx: 185, be: {} }; }
+const store = { runs, perf, lt: {}, dec: { r0: { p: null, s: 0, dh: -1.2, dv: -0.05, e: [] } }, profile: null, allBest: [], lastFull: NOW, lastSync: NOW, total: runs.length };
+
+const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fails : known).push(n + (ok ? ': düzelmiş, KNOWN listesinden çıkar' : '')); return; } if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
+(async () => {
+  const b = await chromium.launch();
+  async function open(dir, withRuns) {
+    const p = await b.newPage(), errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+    await p.route(/^https?:/, r => r.abort()); // ağ yok: güncelleme denetimi ve hava isteği dışarı çıkmasın
+    await p.addInitScript(([st, withRuns]) => {
+      window.__ready = 0; window.__D = [];
+      window.Capacitor = { Plugins: { CapacitorUpdater: { notifyAppReady: async () => { window.__ready++; } }, App: { addListener() {} } } };
+      let C; Object.defineProperty(window, 'COACH', { configurable: true, get: () => C, set: v => { const a = v.analyze; v.analyze = (D, ...x) => { window.__D.push(D); return a(D, ...x); }; C = v; } });
+      if (withRuns && !localStorage.getItem('kl.v2')) localStorage.setItem('kl.v2', JSON.stringify(st));
+    }, [store, withRuns]);
+    await p.goto('file://' + dir + '/index.html');
+    await p.waitForTimeout(1500);
+    return { p, errs };
+  }
+  // 0.1 sağlam paket: hazır sinyali tam bir kez
+  { const { p, errs } = await open(bundle(false), true), r = await p.evaluate(() => window.__ready);
+    console.log({ saglam: r, hatalar: errs.length });
+    chk('sağlam pakette notifyAppReady bir kez', r === 1, r); chk('sağlam pakette sayfa hatası yok', !errs.length, errs.join(' | '));
+    // 0.3 analiz girişi: app.js'in kurduğu D, coach.analyze'ın okuduğu tüm alanları taşımalı
+    const D = await p.evaluate(() => window.__D.map(d => Object.keys(d)));
+    chk('analyze çağrıldı', D.length > 0);
+    chk('D nesnesi runs/perf/lt içeriyor', D.length && D.every(k => ['runs', 'perf', 'lt'].every(x => k.includes(x))), JSON.stringify(D[0]));
+    chk('D nesnesi st.dec içeriyor (1.1)', D.length && D.every(k => k.includes('dec')));
+    // 0.3 DATA.decOf: duruş + hızlanma içeren akış
+    const s = run(600, { stop: [1200, 40], surge: [2400, 200, 4.0] });
+    const q = await p.evaluate(s => DATA.decOf(RM, { time: s.time, velocity_smooth: s.v, heart_rate: s.hr, distance: s.dist, altitude: s.alt }, { time: 3600 }, 38), s);
+    const none = await p.evaluate(() => DATA.decOf(RM, { time: [0, 1] }, { time: 3600 }, 38));
+    console.log({ decOf: q.e.map(e => e.k + '@' + e.t0) });
+    chk('decOf akışsız koşuda 0', none === 0);
+    chk('decOf hızlanmayı buluyor', q.e.some(e => e.k === 'srg' && e.v > 0 && e.d > 600), JSON.stringify(q.e));
+    chk('decOf duruşu "stop" olarak saklıyor (1.14)', q.e.some(e => e.k === 'stop') && q.e.every(e => e.k !== 'hr' || e.dh != null)); // bugün nabız olayı (dh boş) diye saklanıyor
+    await p.close(); }
+  // 0.1 ilk açılış (önbellek boş): çizilecek koşu yok ama paket sağlam, geri alınmamalı
+  { const { p } = await open(bundle(false), false), r = await p.evaluate(() => window.__ready);
+    console.log({ bos: r }); chk('boş önbellekte de notifyAppReady', r === 1, r); await p.close(); }
+  // 0.1 bozuk paket: ilk hesap hata fırlatır → hazır sinyali gitmez (eklenti 10 sn sonra önceki sürüme döner)
+  { const { p, errs } = await open(bundle(true), true), r = await p.evaluate(() => window.__ready);
+    console.log({ bozuk: r, hata: errs[0] });
+    chk('bozuk pakette notifyAppReady çağrılmıyor', r === 0, r); chk('bozuk paket gerçekten çöktü', errs.some(e => /bilerek bozuk/.test(e)));
+    await p.close(); }
+  await b.close();
+  if (known.length) console.log('Bilinen hatalar (sonraki aşamada düzelecek):\n- ' + known.join('\n- '));
+  if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
+  console.log('boot tamam');
+})().catch(e => { console.log('BAŞARISIZ:', e); process.exit(1); });

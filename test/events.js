@@ -22,6 +22,7 @@ function run(s, o = {}) {
   }
   return { time, v, hr, alt, dist };
 }
+if (require.main !== module) return module.exports = { run }; // test/boot.js aynı akış üretecini kullanır
 const fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
 const E = (s, b = 30) => RM.events(s.time, s.v, s.hr, { b, dist: s.dist, alt: s.alt });
 // 1) olaysız koşular: yanlış alarm (model eğimi 30, gerçek 38: kişisel eğim tam bilinmese de)
