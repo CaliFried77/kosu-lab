@@ -199,6 +199,19 @@ setInterval(() => { if (!document.hidden) { sync(); wxFresh(); } }, 15 * 60e3);
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
 $('refresh').addEventListener('click', () => { if (!src) return boot(); sync(true); loadWx(); ensureBase(); });
 
+// 5.6 Ayarlar'daki otomatik değerler tek biçimde: kutu boşsa içinde soluk 'otomatik X', altında hesaplarda hangisinin, nereden kullanıldığı
+function autoFields() {
+  if (!A) return; const day = t => new Date(t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'});
+  const set = (id, user, auto, def, src, f = x => x) => { $(id).placeholder = auto != null ? 'otomatik ' + f(auto) : 'varsayılan ' + f(def);
+    $(id + 'Src').textContent = +user ? 'Hesaplarda senin yazdığın ' + f(+user) + ' kullanılıyor' + (auto != null ? '; otomatik değer ' + f(auto) + '.' : '.') : auto != null ? 'Hesaplarda ' + f(auto) + ': ' + src + '.' : 'Veri yok; hesaplarda ' + f(def) + ' kullanılıyor.'; };
+  set('sMax', S.max, A.hrmaxAuto, 190, 'son 1 yılın en yüksek kaydı (' + (A.hrmaxAt ? day(A.hrmaxAt) : '') + ' koşusu, Strava)');
+  const lp = [A.lA != null && 'kişisel modelinde eşik hızındaki nabız', A.lB != null ? 'Friel penceresi' : A.lC != null && 'en sert 25–70 dk koşunun ortalama nabzı'].filter(Boolean);
+  const lAuto = lp.length ? Math.round(Math.min([A.lA, A.lB != null ? A.lB : A.lC].filter(x => x).reduce((a, b) => a + b, 0) / lp.length, A.hrmax - 3)) : null;
+  set('sLthr', S.lthr, lAuto, Math.round(Math.min(A.hrmax * 0.92, A.hrmax - 3)), lp.length > 1 ? lp.join(' ile ') + ' ortalaması' : lp[0]);
+  set('sRest', S.rest, S.restAuto || null, 60, 'saatinden (Intervals.icu), son 14 sabahın ortancası');
+  const kA = icuKg() || (st.profile && st.profile.weight) || null;
+  set('sKg', S.kg, kA, 70, icuKg() ? 'tartından (Intervals.icu), son ölçüm' : 'Strava profilinden', x => num(x, x % 1 ? 1 : 0));
+}
 function dataD() { return {runs: st.runs, perf: st.perf, lt: st.lt, dec: st.dec || {}}; } // analizin tek girişi: olay ayıklaması (dec) dahil
 function recompute() {
   if (!st.runs.length) return;
@@ -207,9 +220,7 @@ function recompute() {
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
   A = COACH.analyze(D, S); REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); BT = COACH.backtest(D, S, A);
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
-  // maks. nabzın kaynağı Ayarlar'da: hesaplarda hangi değer, nereden
-  $('sMax').placeholder = A.hrmaxAuto ? 'otomatik ' + A.hrmaxAuto : '';
-  $('sMaxSrc').textContent = +S.max ? 'Hesaplarda senin yazdığın ' + S.max + ' kullanılıyor' + (A.hrmaxAuto ? '; otomatik değer ' + A.hrmaxAuto + '.' : '.') : A.hrmaxAuto ? 'Hesaplarda ' + A.hrmaxAuto + ': son 1 yılın en yüksek kaydı (' + new Date(A.hrmaxAt).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ' koşusu, Strava).' : 'Nabız kaydı yok; hesaplarda 190 kullanılıyor.';
+  autoFields();
   medalSync();
   for (const k in shown) shown[k] = false;
   render();
@@ -450,7 +461,7 @@ async function medalState() {
 if ($('medalGo')) { $('medalGo').addEventListener('click', async () => { try { await ovrP().pin(); } catch (e) {} setTimeout(medalState, 4000); }); medalState(); }
 function renderRec() {
   const box = $('rec'); if (!box) return; const R = REC;
-  box.hidden = !R; if ($('sRest')) $('sRest').placeholder = R && R.rest ? 'saatten ' + R.rest : '60'; if ($('sKg')) $('sKg').placeholder = icuKg() ? 'tartıdan ' + num(icuKg(), 1) : ''; if (!R) return;
+  box.hidden = !R; if (!R) return;
   const hm = COACH.hm, sl = R.sleep, h = R.rhr, RP = R.resp, row = (lab, val, cls, sub) => '<div class="zone"><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b></div>' + (sub ? '<p class="sub rsub">' + sub + '</p>' : '');
   const SL = COACH.SLEEP_LOW, sFlag = sl && (sl.h < SL || sl.avg7 < SL), hFlag = h && h.base != null && ((h.fresh && h.d >= h.thr1) || h.trend === 1);
   const lv = R.level >= 2 ? ['Eksik', 'warn'] : R.level ? ['Orta', 'warn'] : ['İyi', 'ok'];
