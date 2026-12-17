@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAY = 864e5, F = COACH.fmtPace;
 // nabız bölgesi rampası: deniz (kolay) → kehribar (tempo) → kor (sert); iki temada da okunur
-const ZCOL = ['#9FD9DC', '#4FB3BB', '#E9C46A', '#F4A340', '#EE6B4D', '#C93F2E', '#8A2418'];
+const ZCOL = ['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c'].map(z => 'var(--' + z + ')'); // 10.1 bölge renkleri CSS tokenlarında
 const LS = {get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }};
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 const fmtT = s => { if (s == null || !isFinite(s)) return '–'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }; // isFinite(null) doğru döner: tahmin yokken "0:00" yazıyordu
