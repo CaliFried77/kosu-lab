@@ -61,6 +61,16 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('decOf hızlanmayı buluyor', q.e.some(e => e.k === 'srg' && e.v > 0 && e.d > 600), JSON.stringify(q.e));
     chk('decOf duruşu "stop" olarak saklıyor (1.14)', q.e.some(e => e.k === 'stop') && q.e.every(e => e.k !== 'hr' || e.dh != null)); // bugün nabız olayı (dh boş) diye saklanıyor
     await p.close(); }
+  // 1.7 yalnız 3 sabah nabzı (7 günlük ortalama serisi boş): Analiz çizilmeli, sayfa hatası olmamalı
+  { const d = k => new Date(Date.now() - k * 864e5).toLocaleDateString('sv-SE'), well = { at: Date.now(), days: [3, 2, 1].map(k => ({ d: d(k), rhr: 52 + k, sl: 7 })) };
+    const dir = bundle(false), p = await chromium.launch().then(x => x.newPage()), errs = []; p.on('pageerror', e => errs.push(e.message));
+    await p.route(/^https?:/, r => r.abort());
+    await p.addInitScript(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', JSON.stringify(w)); }, [store, well]);
+    await p.goto('file://' + dir + '/index.html#analiz'); await p.waitForTimeout(1500);
+    const r = await p.evaluate(() => ({ rhr: !!document.querySelector('#chRhr polyline, #chRhr circle'), kg: document.getElementById('wellSec') && !document.getElementById('wellSec').hidden }));
+    console.log({ azSabah: r, hatalar: errs });
+    chk('1.7 az sabah nabzında sayfa hatası yok', !errs.length, errs.join(' | ')); chk('1.7 sabah nabzı grafiği çizildi', r.rhr && r.kg, JSON.stringify(r));
+    await p.context().browser().close(); }
   // 0.1 ilk açılış (önbellek boş): çizilecek koşu yok ama paket sağlam, geri alınmamalı
   { const { p } = await open(bundle(false), false), r = await p.evaluate(() => window.__ready);
     console.log({ bos: r }); chk('boş önbellekte de notifyAppReady', r === 1, r); await p.close(); }

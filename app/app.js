@@ -229,7 +229,7 @@ function renderKarakter() {
   countUp($('ovr'), A.ovr); $('season').textContent = 'Sezon ' + new Date().getFullYear();
   const sc = A.stats.filter(s => s.score != null).sort((a, b) => b.score - a.score);
   if (sc.length) { $('title').textContent = PROF ? PROF.cls.name : TITLES[sc[0].key]; $('arch').textContent = 'En güçlü: ' + sc[0].name + ', geliştir: ' + sc[sc.length - 1].name; }
-  renderChar();
+  safe(renderChar);
   // Deneyim = toplam antrenman yükü (TRIMP): sert ve uzun koşu daha çok, kısa kolay koşu daha az puan verir
   const tr = r => { const h = A.hrOf(r); return h ? RM.trimp(r.time / 60, h, A.rest, A.hrmax, !S.female) : 0; };
   const km = st.runs.reduce((s, r) => s + r.dist, 0) / 1000, xp = st.runs.reduce((s, r) => s + tr(r), 0), XP = 300, L = Math.floor(Math.sqrt(xp / XP)) + 1, k0 = XP * (L - 1) ** 2, k1 = XP * L ** 2;
@@ -502,7 +502,7 @@ function renderAntrenor() {
   if (!A) return;
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = bestSlot(), last = st.runs[0];
-  renderRec();
+  safe(renderRec);
   $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--heat)"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : 'iyi') + '</span>' : '') + '<span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(best.s.day + ' ' + best.s.lab) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3><p class="lead">' + esc(pp[0]) + '</p>' + (pp.length > 2 ? '<p class="lead">' + esc(pp[2]) + '</p>' + more('Başka neler var?', '<p>' + esc(pp[1]) + '</p>') : pp[1] ? '<p class="lead">' + esc(pp[1]) + '</p>' : '');
   if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
@@ -526,7 +526,7 @@ function renderAntrenor() {
     ['Kolay', '30–40 dk toparlanma, nabız ' + z[0].hi + ' altında.']
   ].slice(0, n);
   $('plan').innerHTML = ses.map((s, i) => '<div class="plan"><div class="d">' + (i + 1) + '. koşu<br>' + s[0] + '</div><div>' + esc(s[1]) + '</div></div>').join('') + '<p class="sub">Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Sert günlerin arasına bir kolay gün koy.</p>';
-  renderGoal(); renderDetr(); renderWeek(); renderMono(); renderReady(); renderShoes();
+  safe(renderGoal, renderDetr, renderWeek, renderMono, renderReady, renderShoes);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VO2max'}, told = nt.said.map(k => NK[k] || k);
   const ins = COACH.insights(A, A30).filter(i => !told.includes(i.k)), row = i => '<div class="ins"><b>' + esc(i.k) + '</b><p>' + esc(i.t) + '</p></div>';
@@ -632,6 +632,8 @@ function renderShoes() {
 }
 /* ---------- grafik ---------- */
 const charts = {};
+// bir kartın hatası diğer kartların çizilmesini engellemesin
+function safe(...fns) { for (const f of fns) try { f(); } catch (e) { console.error(f.name, e); } }
 function chart(id, data, o = {}) { charts[id] = [data, o]; draw(id); }
 function draw(id) {
   const svg = $(id); if (!svg || !charts[id] || !svg.clientWidth) return;
@@ -649,6 +651,7 @@ function draw(id) {
   if (o.band) g += '<rect x="' + L + '" width="' + (W - L - Rr) + '" y="' + Y(o.band[1]) + '" height="' + Math.max(1, Y(o.band[0]) - Y(o.band[1])) + '" fill="var(--blue)" fill-opacity=".13"/>';
   if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="3" fill="' + (o.barCol ? o.barCol(p) : 'var(--acc)') + '"/>').join(''); }
   else series.forEach((pts, k) => {
+    if (!pts.length) return; // ör. 1–3 sabah nabzında 7 günlük ortalama serisi boş
     const dOnly = o.dotOnly && o.dotOnly[k];
     if (o.dots || dOnly) g += pts.map(p => '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (p.x === o.hl ? 6 : 3) + '" fill="' + (p.x === o.hl ? 'var(--acc)' : 'var(--mute)') + '" fill-opacity="' + (p.x === o.hl ? 1 : .5) + '"/>').join('');
     if (dOnly) return;
@@ -669,7 +672,7 @@ function draw(id) {
       const bb = svg.getBoundingClientRect(), mx = e.clientX - bb.left, near = pts => pts.reduce((m, p) => Math.abs(c.X(p.x) - mx) < Math.abs(c.X(m.x) - mx) ? p : m, pts[0]);
       const hits = c.series.map(near); if (!hits[0]) return;
       const f = c.o.vf || c.o.yf || (v => num(v)), xx = c.X(hits[0].x), tx = cur.querySelector('text'), rc = cur.querySelector('rect');
-      tx.textContent = (c.o.xf || dshort)(hits[0].x) + ' · ' + hits.map((p, k) => (c.o.names ? c.o.names[k] + ' ' : '') + f(p.y) + (c.o.unit ? ' ' + c.o.unit : '')).join(' · ');
+      tx.textContent = (c.o.xf || dshort)(hits[0].x) + ' · ' + hits.flatMap((p, k) => p ? [(c.o.names ? c.o.names[k] + ' ' : '') + f(p.y) + (c.o.unit ? ' ' + c.o.unit : '')] : []).join(' · '); // boş seri atlanır
       cur.querySelector('line').setAttribute('x1', xx); cur.querySelector('line').setAttribute('x2', xx);
       cur.querySelectorAll('circle').forEach((ci, k) => { const p = hits[k]; ci.setAttribute('visibility', p && c.o.type !== 'bar' ? 'visible' : 'hidden'); if (p) { ci.setAttribute('cx', c.X(p.x)); ci.setAttribute('cy', c.Y(p.y)); } });
       const tw = tx.getComputedTextLength() + 12, bx = Math.min(c.W - tw - 1, Math.max(1, xx - tw / 2));
@@ -738,11 +741,11 @@ function renderAnaliz() {
     more('Ayrıntı', '<p>Son 30 gün = bu dönemdeki ' + E.nNow + ' koşunun ortalaması. VDOT en iyi eforlarından gelir. Kalibrasyon ×' + num(E.k, 2) + (E.nCal ? ', ' + E.nCal + ' yarış benzeri efordan.' : '; yarış eforu yok, düzeltmesiz.') + '</p>') : '<p class="mute">Nabız–hız modeli için veri bekleniyor.</p>';
   chart('chEff', E ? E.series.filter(x => x.t > Date.now() - 365 * DAY).map(x => ({x: x.t, y: x.v})) : [], {dots: true, smooth: true, yf: v => num(v), vf: v => 'VO2max ' + num(v, 1)});
   chart('chEf', efSeries(), {dots: true, smooth: true, yf: v => num(v, 2), vf: v => num(v, 2) + ' m/atım'});
-  renderHrTrend();
+  safe(renderHrTrend);
   const wk = [], w0 = new Date(); w0.setHours(0, 0, 0, 0); w0.setDate(w0.getDate() - (w0.getDay() + 6) % 7);
   for (let i = 15; i >= 0; i--) { const s = w0.getTime() - i * 7 * DAY; wk.push({x: s, y: st.runs.filter(r => r.t >= s && r.t < s + 7 * DAY).reduce((t, r) => t + r.dist / 1000, 0)}); }
   chart('chWeek', wk, {type: 'bar', y0: 0, xf: t => dshort(t) + '–' + dshort(t + 6 * DAY), vf: v => num(v, 1), unit: 'km'});
-  renderWell(); renderInv(); renderKg();
+  safe(renderWell, renderInv, renderKg);
   // bölgeler
   const hz = RM.hrZones(A.lthr), h0 = Math.round(0.75 * A.lthr), h1 = Math.max(A.hrmax, hz[6].lo + 8), hp = x => (Math.min(h1, Math.max(h0, x)) - h0) / (h1 - h0) * 100;
   $('zHr').innerHTML = zoneRows(hz.map((z, i, a) => ({name: z.name, t: i === 0 ? '< ' + a[1].lo : i === a.length - 1 ? z.lo + '+' : z.lo + '–' + z.hi, a: hp(i ? z.lo : h0), b: hp(i === a.length - 1 ? h1 : z.hi + 1)}))) + '<p class="mute">atım/dk, eşik nabzı ' + Math.round(A.lthr) + ', maks. ' + Math.round(A.hrmax) + '</p>';
