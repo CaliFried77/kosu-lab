@@ -1,0 +1,45 @@
+// 7.1–7.4 Karakter ekranı: doğum yılı yokken "doğum yılını gir", girilince sınıf kartı, altıgende harf ve ok, "En güçlü" yorumu yok.
+// Sahte claude.ai MCP, sentetik koşular (Kerem'in dereceleri). Çalıştır: node test/clsui.js
+const fs = require('fs'), path = require('path'), os = require('os'), { chromium } = require('playwright');
+const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-')); for (const f of fs.readdirSync(SRC)) fs.copyFileSync(path.join(SRC, f), path.join(dir, f));
+const NOW = Date.now(), DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 19), acts = [], perf = {};
+for (let k = 0; k < 60; k++) { const v = 2.6 + (k % 4) * 0.03, t = NOW - (k * 8 + 3) * DAY; acts.push({ id: 9000 + k, name: 'Run', sport_type: 'Run', start_local: iso(t), summary: { distance: v * 2700, moving_time: 2700, elapsed_time: 2700, avg_speed: v } }); perf[9000 + k] = { hr: 60 + 38 * v + (k % 3), be: [] }; }
+const race = (id, ago, d, T, be) => { acts.push({ id, name: 'Yarış', sport_type: 'Run', start_local: iso(NOW - ago * DAY), summary: { distance: d, moving_time: T, elapsed_time: T, avg_speed: d / T } }); perf[id] = { hr: 178, be: Object.entries(be).map(([type_value, value]) => ({ type_value, value })) }; };
+race(8001, 40, 5000, 1402, { FastestMile: 433, Fastest5k: 1402 }); race(8002, 60, 10000, 3027, { Fastest5k: 1500, Fastest10k: 3027 }); race(8003, 200, 21098, 7311, { Fastest10k: 3400, FastestHalfMarathon: 7311 });
+race(8004, 420, 5000, 1525, { Fastest5k: 1525 }); race(8005, 430, 10000, 3155, { Fastest10k: 3155 }); race(8006, 470, 21098, 9178, { FastestHalfMarathon: 9178 });
+acts.sort((a, b) => b.start_local.localeCompare(a.start_local));
+(async () => {
+  const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 400, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.route(/^https?:/, r => r.abort());
+  await p.addInitScript(([acts, perf]) => {
+    window.claude = { use: async n => n !== 'mcp' ? null : { callTool: async (s, t, i) => {
+      if (t === 'search_activities') { const o = i.offset || 0, sl = acts.slice(o, o + i.first); return { payload: { activities: sl, has_next_page: o + i.first < acts.length, next_offset: o + i.first, total_count: acts.length } }; }
+      if (t === 'get_activity_performance') { const h = perf[i.activity_id]; return { payload: { has_heartrate: true, average_heartrate: h.hr, max_heartrate: h.hr + 12, best_efforts: h.be } }; }
+      if (t === 'get_athlete_profile') return { payload: { first_name: 'K', weight: 70 } };
+      if (t === 'get_athlete_best_efforts') return { payload: { efforts: [] } };
+      throw Object.assign(new Error('no'), { code: 'tool_error' }); } } };
+  }, [acts, perf]);
+  await p.goto('file://' + dir + '/index.html#karakter'); await p.waitForTimeout(5000);
+  const look = () => p.evaluate(() => ({ arch: document.getElementById('arch').textContent, cls: document.getElementById('cls').innerText,
+    harf: [...document.querySelectorAll('#radar tspan.g')].map(t => t.textContent), ok: document.querySelectorAll('#radar tspan.up,#radar tspan.down,#radar tspan:not(.g)').length,
+    statHarf: [...document.querySelectorAll('#stats .cl')].map(t => t.textContent) }));
+  const a = await look();
+  chk('7.1 doğum yılı yokken "doğum yılını gir"', /doğum yılını gir/.test(a.arch) && /doğum yılını gir/.test(a.cls), a.arch);
+  chk('7.3 "En güçlü" yorumu yok', !/En güçlü/.test(a.arch), a.arch);
+  chk('doğum yılı yokken harf yok', !a.harf.length, a.harf.join());
+  await p.evaluate(() => { const i = document.getElementById('sBy'); i.value = '2003'; i.dispatchEvent(new Event('change')); }); await p.waitForTimeout(2500);
+  await p.evaluate(() => { location.hash = 'karakter'; }); await p.waitForTimeout(1500);
+  const b = await look(); console.log(b, errs);
+  if (process.env.SHOT) { await p.screenshot({ path: process.env.SHOT + '-hero.png', fullPage: false }); await p.evaluate(() => document.getElementById('cls').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-cls.png' }); }
+  chk('7.2 genel sınıf C kahraman satırında', /Koşu sınıfı C/.test(b.arch), b.arch);
+  chk('7.2 yöntem ve WMA sürümü ekranda', /en iyi ikisinin ortalaması/.test(b.cls) && /2025-07-27/.test(b.cls) && /C–F K\.A\.U'nun uzatması/.test(b.cls), b.cls);
+  chk('7.3 altıgende Sürat C, Dayanıklılık D, Aerobik ≈C', b.harf.slice().sort().join() === ['C', 'D', '≈C'].sort().join(), b.harf.join());
+  chk('7.3 Verimlilik ve Kondisyon okla, Eşik işaretsiz', b.ok === 2, b.ok);
+  chk('7.4 geçen yıl karşılaştırması (Dayanıklılık E → D)', /E → D\s+\+9,6 puan/.test(b.cls), b.cls);
+  chk('Aerobik motor "yaklaşık"', /yaklaşık/.test(b.cls));
+  chk('sayfa hatası yok', !errs.length, errs.join(' | '));
+  await br.close();
+  if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
+  console.log('clsui tamam');
+})();

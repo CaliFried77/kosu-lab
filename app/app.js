@@ -15,7 +15,7 @@ const EN = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const st = DATA.store(), S = LS.get('kl.set', {});
-let src = null, A = null, A30 = null, BT = [], busy = false, shown = {}, PROF = null, PROF30 = null, NOTE = null;
+let src = null, A = null, A30 = null, A90 = null, CL = null, BT = [], busy = false, shown = {}, PROF = null, PROF30 = null, NOTE = null;
 const PS = DATA.polyStore(), polyCache = new Map();
 
 /* ---------- tema: otomatik / gündüz / gece ---------- */
@@ -106,6 +106,7 @@ const GLOSS = {
   cad: ['Kadans', 'Dakikadaki adım sayısı, son 20 koşunun medyanı. Figürün koşu animasyonu bu hızda döner. Adım uzunluğu = hız ÷ kadans.', 'Strava koşu kadansı tek bacak sayar; uygulama ikiyle çarpar'],
   gap: ['Ara', 'Son koşundan bu yana geçen gün. 4 günden sonra figürün baskısı soluklaşmaya başlar: kan plazması ilk günlerde, VO2max iki haftadan sonra düşer.', 'soluklaşma = (gün − 3) / 25, en çok %70'],
   note: ['Antrenörün notu', 'Yapay zekâ kullanılmaz. Uygulama verinden 20 kadar konu çıkarır (son koşu, ara, yoğunluk, sıklık, yük, gelişim, nabız kayması, karakter değişimi, rekor, hedef, tavsiyeye uyum, uyku, dinlenik nabız, toparlanma süresi). Her konunun önemi ve ne kadar emin olunduğu puanlanır; en önemli iki konu seçilip bir antrenörün konuşma sırasıyla (gözlem, neden, ne yapmalı) cümleye dökülür. Son günlerde söylenen konular geri plana düşer; verilen tavsiyeye uyup uymadığın ertesi gün konuşulur. Notun bugün anlattığı konular aşağıdaki gözlemlerde tekrar edilmez.', 'emin olunmayan konularda "bence", "galiba" gibi ifadeler kullanılır'],
+  cls: ['Koşu sınıfı', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, yaşın ve cinsiyetin için o mesafedeki dünya standardıyla karşılaştırılır (WMA yaş derecesi, Alan Jones 2025 yol tabloları). %60, %70, %80 ve %90 WMA\'nın resmi basamakları (yerel, bölgesel, ulusal, dünya klasmanı); C, D, E ve F aynı 10 puanlık adımın aşağı uzatılmasıdır. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'de. Sürat 1 mil ya da 5K, Dayanıklılık yarı maraton (yoksa 15K–20K, yoksa 10K) yaş derecesinden. Aerobik motor VDOT\'unu FRIEND laboratuvar yüzdelikleriyle karşılaştırır (Kaminsky 2015): ölçüm değil tahmin olduğu için yaklaşık.', 'yaş derecesi = standart(yaş, cinsiyet, mesafe) ÷ süre × 100'],
   ovr: ['Genel puan', 'Altı statın ortalaması. Her stat kendi bilimsel ölçüsünden 0–99 ölçeğine çevrilir; ham değer statın altında yazar.', 'genel = ortalama(aerobik, eşik, dayanıklılık, sürat, verimlilik, kondisyon)'],
   lvl: ['Seviye ve XP', 'XP, tüm koşularının toplam antrenman yüküdür (TRIMP). Uzun ve sert koşu daha çok, kısa kolay koşu daha az XP verir. Seviyeler gittikçe uzar.', 'seviye = ⌊√(XP / 300)⌋ + 1'],
   aero: ['Aerobik motor', 'VO2max\'ın koşu karşılığı (Daniels VDOT). Son 120 günde 1 milden uzun en iyi eforundan hesaplanır.', 'puan: VDOT 20 → 0, VDOT 70 → 99'],
@@ -229,7 +230,7 @@ function recompute() {
   if (st.wxh) for (const r of st.runs) if ((!r.wx || r.wx.src) && st.wxh[r.id]) { const [ws, wd, T, pr, p12] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, precip: pr, rain12: p12, src: 'Open-Meteo'}; } // pr: koşu saatlerinde yağış, p12: önceki 12 saat (mm)
   const D = dataD();
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
-  A = COACH.analyze(D, S); REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); BT = COACH.backtest(D, S, A);
+  A = COACH.analyze(D, S); REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); BT = COACH.backtest(D, S, A);
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
   autoFields();
   medalSync();
@@ -257,7 +258,10 @@ function renderKarakter() {
   if (!A) return;
   countUp($('ovr'), A.ovr); $('season').textContent = 'Sezon ' + new Date().getFullYear();
   const sc = A.stats.filter(s => s.score != null).sort((a, b) => b.score - a.score);
-  if (sc.length) { $('title').textContent = PROF ? PROF.cls.name : TITLES[sc[0].key]; $('arch').textContent = 'En güçlü: ' + sc[0].name + ', geliştir: ' + sc[sc.length - 1].name; }
+  if (sc.length) $('title').textContent = PROF ? PROF.cls.name : TITLES[sc[0].key];
+  // 7.3: "En güçlü: Eşik" yorumu kalktı (eşiğin %VO2max'ı seviyeyi ayırmaz, Støa 2020); yerine koşu sınıfı
+  $('arch').innerHTML = !S.by ? '<a href="#ayarlar">Koşu sınıfı için doğum yılını gir</a>' : CL && CL.g ? 'Koşu sınıfı ' + CL.g + ' · yaş derecesi %' + num(CL.p, 1) : 'Koşu sınıfı: son 12 ayda 5K, 10K ya da yarı maraton yok';
+  safe(renderCls);
   safe(renderChar);
   // Deneyim = toplam antrenman yükü (TRIMP): sert ve uzun koşu daha çok, kısa kolay koşu daha az puan verir
   const tr = r => { const h = A.hrOf(r); return h ? RM.trimp(r.time / 60, h, A.rest, A.hrmax, !S.female) : 0; };
@@ -270,13 +274,43 @@ function renderKarakter() {
   $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VO2max', 'vdot'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr'], [A.hrmax, 'Maks. nabız', 'hrmax']].map(([v, l, k, u]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span>' + l + '</span></div>').join('');
   $('stats').innerHTML = A.stats.map((s, i) => {
     const p = A30 && A30.stats[i].score, d = s.score != null && p != null ? s.score - p : null;
-    return '<div class="stat"><div><div class="nm">' + esc(s.name) + inf(s.key) + '</div><div class="raw">' + esc(s.raw) + '</div></div><div class="sc"><div class="n">' + (s.score ?? '–') + '</div><span class="dl ' + (d > 0 ? 'up">▲ ' + d : d < 0 ? 'down">▼ ' + -d : 'eq">• 0') + '</span></div><div class="tr"><i data-w="' + (s.score || 0) + '"></i></div><div class="raw">' + esc(s.how) + '</div></div>';
+    const m = statMark(s.key), mk = !m ? '' : m.g ? '<span class="cl">' + m.g + '</span>' : '<span class="cl tr ' + m.c + '">3 ayda ' + m.a + (m.d ? ' ' + Math.abs(m.d) : '') + '</span>';
+    return '<div class="stat"><div><div class="nm">' + esc(s.name) + inf(s.key) + mk + '</div><div class="raw">' + esc(s.raw) + '</div></div><div class="sc"><div class="n">' + (s.score ?? '–') + '</div><span class="dl ' + (d > 0 ? 'up">▲ ' + d : d < 0 ? 'down">▼ ' + -d : 'eq">• 0') + '</span></div><div class="tr"><i data-w="' + (s.score || 0) + '"></i></div><div class="raw">' + esc(s.how) + '</div></div>';
   }).join('');
   bars($('stats'));
   const best = k => { const v = [...(st.allBest || []).filter(b => b.best_effort_type === k).map(b => b.value), ...Object.values(st.perf).map(p => p.be && p.be[k]).filter(Boolean)]; return v.length ? fmtT(Math.min(...v)) : null; };
   const longest = st.runs.reduce((m, r) => Math.max(m, r.dist), 0);
   $('badges').innerHTML = [['5K', best('Fastest5k')], ['10K', best('Fastest10k')], ['21K', best('FastestHalfMarathon')], ['42K', best('FastestMarathon')], ['UZUN', longest ? num(longest / 1000, 1) + ' km' : null], ['VDOT', A.race.length ? num(Math.max(...A.race.map(r => r.v)), 1) : null]]
     .filter(b => b[1]).map(([k, v]) => '<div class="badge"><div class="hex">' + k + '</div><div class="n">' + esc(v) + '</div><span>' + (k === 'UZUN' ? 'En uzun, tüm zamanlar' : k === 'VDOT' ? 'Yarış eforu, 1 yıl' : 'Tüm zamanlar') + '</span></div>').join('');
+}
+// 7.3 Altıgen işaretleri: Sürat, Dayanıklılık ve Aerobik motor (≈) harf alır; Verimlilik ve Kondisyon nüfus normu olmadığı için 3 ay önceki hâline göre ok; Eşik hiçbiri
+function statMark(k) {
+  if (k === 'spd' || k === 'end') return CL && CL[k] ? {g: CL[k].g} : null;
+  if (k === 'aero') return CL && CL.aero && CL.aero.g ? {g: '≈' + CL.aero.g} : null;
+  if (k !== 'eco' && k !== 'fit' || !A90) return null;
+  const i = A.stats.findIndex(s => s.key === k), a = A.stats[i].score, b = A90.stats[i].score; if (a == null || b == null) return null;
+  const d = a - b; return {d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
+}
+// 7.2–7.4 Koşu sınıfı kartı
+function renderCls() {
+  const box = $('cls'); if (!box) return;
+  if (!S.by) { box.innerHTML = '<p class="verdict">Sınıfın yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
+  if (!CL) { box.innerHTML = '<p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar">Ayarlar</a>\'dan düzelt.</p>'; return; }
+  const P = CL.prev, pc = x => '%' + num(x, 1), sg = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + num(Math.abs(x), 1) + ' puan';
+  const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? g + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
+  const used = CL.used.map(x => x.n + ' ' + pc(x.p)), how = CL.used.length > 1 ? 'en iyi ikisinin ortalaması: ' + used.join(' ve ') : used.length ? 'tek mesafe: ' + used[0] : '';
+  const effRow = (nm, c, pv) => '<tr><td><b>' + nm + '</b><br><small class="mute">' + (c ? esc(c.n + ' ' + fmtT(c.s)) : 'son 12 ayda yok') + '</small></td><td class="r">' + (c ? now(c.g, c.p) : '–') + '</td><td class="r">' + vs(c && c.g, pv && pv.g, c && c.p, pv && pv.p) + '</td></tr>';
+  const ae = CL.aero, pa = P.aero, aeTxt = !ae ? 'VDOT yok' : 'VDOT ' + num(ae.v, 1) + (ae.q ? (ae.q.hi ? ' · 90. yüzdelik üstü' : ' · ~' + Math.round(ae.q.p) + '. yüzdelik') : ' · bu yaş için tablo yok');
+  box.innerHTML = (CL.g ? '<div class="clsBig"><div class="n">' + CL.g + '</div><div><div class="n" style="font-size:26px">' + pc(CL.p) + '</div><div class="sub" style="margin:0">yaş derecesi, son 12 ay<br>' + esc(how) + '</div></div></div>'
+      : '<p class="verdict">Son 12 ayda 5K, 10K ya da yarı maraton eforu yok; genel sınıf için bunlardan biri gerekir.</p>') +
+    '<div class="scroll"><table class="nums"><tr><th></th><th class="r">Şimdi</th><th class="r">Geçen yıl</th></tr>' +
+    '<tr><td><b>Genel</b><br><small class="mute">' + (CL.used.length ? CL.used.map(x => x.n).join(' + ') : 'son 12 ayda yok') + '</small></td><td class="r">' + now(CL.g, CL.p) + '</td><td class="r">' + vs(CL.g, P.g, CL.p, P.p) + '</td></tr>' +
+    effRow('Sürat', CL.spd, P.spd) + effRow('Dayanıklılık', CL.end, P.end) +
+    '<tr><td><b>Aerobik motor</b> <small class="mute">yaklaşık</small><br><small class="mute">' + esc(aeTxt) + '</small></td><td class="r">' + (ae && ae.g ? '≈' + ae.g : '–') + '</td><td class="r">' + vs(ae && ae.g && '≈' + ae.g, pa && pa.g && '≈' + pa.g) + '</td></tr></table></div>' +
+    '<p class="sub">WMA yaş derecesi tabloları (Alan Jones, sürüm ' + esc(CL.ver) + '), ' + (CL.female ? 'kadın' : 'erkek') + ', doğum yılı ' + CL.by + '. B ve üstü WMA\'nın resmi basamakları, C–F K.A.U\'nun uzatması.</p>' +
+    more('Basamaklar ve kaynaklar', '<dl class="basis"><dt>S+</dt><dd>%90 ve üstü: dünya klasmanı</dd><dt>S</dt><dd>%80–90: ulusal klasman</dd><dt>A</dt><dd>%70–80: bölgesel klasman</dd><dt>B</dt><dd>%60–70: yerel klasman</dd><dt>C</dt><dd>%50–60</dd><dt>D</dt><dd>%40–50: büyük yarışları bitiren ortalama erkek bu bantta</dd><dt>E</dt><dd>%30–40</dd><dt>F</dt><dd>%30 altı</dd></dl>' +
+      '<p class="sub">Yaş derecesi = yaşın ve cinsiyetin için o mesafedeki dünya standardı ÷ senin süren. Yalnız doğum yılı bilindiği için yaş ±1 olabilir; 20–35 yaş arasında katsayı değişmez.</p>' +
+      '<p class="sub">Aerobik motor yaklaşıktır: VDOT yarış eforundan tahmin, FRIEND yüzdelikleri (Kaminsky 2015) laboratuvarda ölçülen VO2max. Tablo şimdilik 20–39 yaş için var. Eşik harf almaz: eşiğin VO2max\'a oranı rekreasyonelden elite aynı kalıyor (Støa 2020). Verimlilik ve Kondisyon için nüfus normu yok; altıgende 3 ay önceki hâline göre ok gösterilir.</p>');
 }
 function radar() {
   const svg = $('radar'), R = 100, n = 6, ang = i => (-90 + i * 60) * Math.PI / 180, P = (i, r) => [Math.cos(ang(i)) * r, Math.sin(ang(i)) * r];
@@ -289,7 +323,7 @@ function radar() {
   if (old) g += '<polygon points="' + poly(old, 1) + '" fill="none" stroke="var(--mute)" stroke-dasharray="4 4" stroke-width="1.5"/>';
   g += '<polygon id="rp" points="' + poly(now, reduce ? 1 : 0) + '" fill="var(--amber)" fill-opacity=".22" stroke="var(--amber)" stroke-width="2.5" stroke-linejoin="round"/>';
   g += now.map((v, i) => { const [x, y] = P(i, R * (v || 0) / 99); return '<circle class="rd" data-i="' + i + '" cx="' + (reduce ? x : 0) + '" cy="' + (reduce ? y : 0) + '" r="4" fill="var(--acc)"/>'; }).join('');
-  A.stats.forEach((s, i) => { const [x, y] = P(i, R + 26), an = Math.abs(x) < 5 ? 'middle' : x > 0 ? 'start' : 'end'; g += '<text x="' + x + '" y="' + (y - 9) + '" text-anchor="' + an + '">' + esc(s.name) + '</text><text class="v" x="' + x + '" y="' + (y + 15) + '" text-anchor="' + an + '">' + (s.score ?? '–') + '</text>'; });
+  A.stats.forEach((s, i) => { const [x, y] = P(i, R + 26), an = Math.abs(x) < 5 ? 'middle' : x > 0 ? 'start' : 'end'; g += '<text x="' + x + '" y="' + (y - 9) + '" text-anchor="' + an + '">' + esc(s.name) + '</text><text class="v" x="' + x + '" y="' + (y + 15) + '" text-anchor="' + an + '">' + (s.score ?? '–') + (m => !m ? '' : m.g ? ' <tspan class="g">' + m.g + '</tspan>' : ' <tspan class="' + m.c + '">' + m.a + '</tspan>')(statMark(s.key)) + '</text>'; });
   svg.innerHTML = g;
   if (reduce) return;
   const t0 = performance.now(), d = 1100, back = k => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
@@ -1365,7 +1399,7 @@ function trace() {
 }
 
 /* ---------- ayarlar ---------- */
-for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sWkN', 'wkN'], ['sSrc', 'src']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
+for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sBy', 'by'], ['sSex', 'female'], ['sWkN', 'wkN'], ['sSrc', 'src']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
 
 /* ---------- bildirimler (yalnız APK): önümüzdeki 7 günün antrenmanı, seçilen saatte ---------- */
 // shortcut: telefon arka planda Strava'yı okumaz; plan, uygulamanın son açıldığı andaki veriyle "o güne kadar koşmazsan" varsayımıyla kurulur. Koştuktan sonra uygulamayı açınca yeniden kurulur.

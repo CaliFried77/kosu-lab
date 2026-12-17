@@ -83,6 +83,8 @@ section.in-r{animation:inR .24s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .stat:last-child{border:0}
 .stat .nm{font:20px var(--num);text-transform:uppercase;display:flex;gap:8px;align-items:center}.stat .raw{font:500 12px var(--mono);color:var(--mute)}
 .stat .sc{grid-row:1/4;grid-column:2;text-align:right;align-self:center}.stat .sc .n{font-size:44px}
+.radar tspan.g{fill:var(--acc)}.radar tspan.up{fill:var(--sea)}.radar tspan.down{fill:var(--heat)}.stat .cl{font:15px var(--num);color:var(--acc)}.stat .cl.tr{font:600 12px var(--mono)}.stat .cl.up{color:var(--sea)}.stat .cl.down{color:var(--heat)}
+.clsBig{display:flex;gap:16px;align-items:center}.clsBig .n{font-size:72px;line-height:.9;color:var(--acc);min-width:64px;text-align:center}
 .dl{font:600 12px var(--mono);display:block}.dl.up{color:var(--sea)}.dl.down{color:var(--heat)}.dl.eq{color:var(--mute)}
 .badges{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 4px 8px 0}
 .badge{flex:none;scroll-snap-align:start;min-width:112px;padding:10px 12px;background:var(--surface);border:2px solid var(--edge);box-shadow:3px 3px 0 var(--edge)}
@@ -231,6 +233,7 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
     <p class="mute" style="text-align:center;margin-top:0" data-k-info="ovr">Kesikli çizgi: 30 gün önceki hâlin</p>
     <div class="vitals" id="vitals"></div>
     <div class="card"><h3 data-k-info="ovr">Statlar</h3><div id="stats"><p class="mute">Strava verin işleniyor…</p></div></div>
+    <div class="card"><h3 data-k-info="cls">Koşu sınıfı</h3><div id="cls"><p class="mute">Strava verin işleniyor…</p></div></div>
     <h2>Karakter</h2>
     <div class="card char"><canvas id="runner" role="img" aria-label="Koşu profiline göre çizilen koşucu figürü"></canvas><p class="sub" id="clsWhy"></p><p class="sub tap">Figüre dokun: ağır çekim</p>
       <div id="fiber" class="fib"></div>
@@ -323,6 +326,8 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
         <label>Maks. nabız<input id="sMax" type="number" inputmode="numeric"><small class="mute" id="sMaxSrc"></small></label>
         <label>LTHR<input id="sLthr" type="number" inputmode="numeric"><small class="mute" id="sLthrSrc"></small></label>
         <label>Kilo<input id="sKg" type="number" inputmode="decimal"><small class="mute" id="sKgSrc"></small></label>
+        <label>Doğum yılı<input id="sBy" type="number" inputmode="numeric" min="1920" max="2020" placeholder="ör. 1990"><small class="mute">Koşu sınıfı için</small></label>
+        <label>Cinsiyet<select id="sSex"><option value="">Erkek</option><option value="1">Kadın</option></select><small class="mute">Koşu sınıfı ve TRIMP için</small></label>
         <label>Haftada kaç koşu<select id="sWkN"><option value="">2 (varsayılan)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
         <label class="nat" hidden>Koşu kaynağı<select id="sSrc"><option value="">Strava (varsayılan)</option><option value="both">Strava + Intervals.icu</option><option value="icu">Yalnız Intervals.icu</option></select></label>
         <label class="nat" hidden>Antrenman bildirimi<select id="sNotif"><option value="">Kapalı</option><option value="06:00">06:00</option><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option><option value="22:00">22:00</option><option value="23:00">23:00</option></select></label>
