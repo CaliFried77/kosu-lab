@@ -41,6 +41,9 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app');
   chk('11.1 yazı boyutları ölçekte', !F.bad.length, F.bad.join(', '));
   chk('11.1 .sub cümleleri Sans, 14 px', /txt/.test(F.sub) && /14px/.test(F.sub), F.sub);
   chk('11.2 sekme düğmesi ve kart özet satırı ≥ 44 px, "?" dokunma alanı', F.seg >= 44 && F.sum >= 44 && F.info, JSON.stringify(F));
+  // 11.1 sekme adları 360 px ekranda da sığar (taşmaz, gerekirse iki satır)
+  { const q = await br.newPage({ viewport: { width: 360, height: 700 } }); await q.route(/^https?:/, r => r.abort()); await q.goto('file://' + SRC + '/index.html'); await q.waitForTimeout(500);
+    const ov = await q.evaluate(() => [...document.querySelectorAll('nav.tabs a')].filter(a => a.scrollWidth > a.clientWidth).map(a => a.textContent.trim())); chk('11.1 sekme adları 360 px ekranda taşmıyor', !ov.length, ov.join()); await q.close(); }
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('design tamam');

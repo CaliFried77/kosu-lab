@@ -47,6 +47,12 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   chk('7.6.1 "3 ayda" yazısı çubuk deseni altında değil (tam yükseklik, maske ve zemin yok)', ar.length === 2 && ar.every(([h, m, bg]) => h >= 12 && (!m || m === 'none') && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)), JSON.stringify(ar));
   chk('7.5 Demir Kalp uyandı (sabit akışlı koşular)', /DEMİR KALP\s+(I+\s+)?Uyanış: son 10 uygun koşunun 10'unda/i.test(b.abil), b.abil);
   chk('7.6.2 kartta en fazla 3 yetenek ve kitap düğmesi', (b.abil.match(/Uyanış|Kazanım|Açık:/g) || []).length <= 3 && /Yetenek kitabı \(\d+\/9 açık\)/.test(b.abil), b.abil);
+  const G = await p.evaluate(() => ({ big: document.querySelector('#cls .bigB .hx') && document.querySelector('#cls .bigB .hx').getAttribute('class'), st: [...document.querySelectorAll('#stats .cl .hx')].map(h => h.getAttribute('class') + ':' + h.textContent),
+    red: [...document.querySelectorAll('#stats .cl, #cls .bigB')].filter(e => getComputedStyle(e).color === getComputedStyle(document.body).getPropertyValue('--brand').trim()).length,
+    ab: [...document.querySelectorAll('#abil .ab')].map(a => !!a.querySelector('.hx') && a.querySelectorAll('.st').length === 1 && !a.querySelector('p.sub')) }));
+  chk('12 derece rozeti: C mürekkep altıgen', /hx-c/.test(G.big || ''), JSON.stringify(G));
+  chk('12 stat harfleri nadirlik rozetinde (D kesikli), kırmızı yazı yok', G.st.length === 3 && G.st.some(x => /hx-d.*:D/.test(x)) && G.st.some(x => /hx-c.*:C/.test(x)), JSON.stringify(G.st));
+  chk('12 yetenek kartı: amblem + tek satır durum, paragraf yok', G.ab.length && G.ab.every(Boolean), JSON.stringify(G.ab));
   await p.click('#abBook'); await p.waitForTimeout(400);
   const book = await p.evaluate(() => document.querySelector('.sheet').innerText);
   chk('7.6.2 Yetenek kitabında 9 yetenek ve durum grupları', ['Demir Kalp', 'Saat Gibi', 'Geç Açılan', 'Son Sprint', 'Gece Kuşu', 'Şafak Koşucusu', 'Uzak Menzil', 'Sakin Kalp', 'Zincir'].every(n => book.includes(n.toLocaleUpperCase('tr'))) && /UYANMIŞ \(\d\)/.test(book), book);

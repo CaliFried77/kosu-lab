@@ -276,7 +276,7 @@ function renderKarakter() {
   $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VO2max', 'vdot'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr'], [Math.round(A.hrmax), 'Maks. nabız', 'hrmax']].map(([v, l, k, u]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span>' + l + '</span></div>').join('');
   $('stats').innerHTML = A.stats.map((s, i) => {
     const p = A30 && A30.stats[i].score, d = s.score != null && p != null ? s.score - p : null;
-    const m = statMark(s.key), mk = !m ? '' : m.g ? '<span class="cl">' + m.g + '</span>' : '<span class="cl ar ' + m.c + '">3 ayda ' + m.a + (m.d ? ' ' + Math.abs(m.d) : '') + '</span>';
+    const m = statMark(s.key), mk = !m ? '' : m.g ? '<span class="cl">' + rarB(m.g, 24) + '</span>' : '<span class="cl ar ' + m.c + '">3 ayda ' + m.a + (m.d ? ' ' + Math.abs(m.d) : '') + '</span>';
     return '<div class="stat"><div><div class="nm">' + esc(s.name) + inf(s.key) + mk + '</div><div class="raw">' + esc(s.raw) + '</div></div><div class="sc"><div class="n">' + (s.score ?? '–') + '</div><span class="dl ' + (d > 0 ? 'up">▲ ' + d : d < 0 ? 'down">▼ ' + -d : 'eq">• 0') + '</span></div><div class="tr"><i data-w="' + (s.score || 0) + '"></i></div><div class="raw">' + esc(s.how) + '</div></div>';
   }).join('');
   bars($('stats'));
@@ -293,6 +293,10 @@ function statMark(k) {
   const i = A.stats.findIndex(s => s.key === k), a = A.stats[i].score, b = A90.stats[i].score; if (a == null || b == null) return null;
   const d = a - b; return {d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
 }
+// 12 Oyun katmanı: altıgen nadirlik rozeti. S altın, A marka dolgusu, B iyi, C mürekkep, D–F kesikli (hata gibi okunmasın: kırmızı yazı yok)
+const RAR = g => ({S: 's', A: 'a', B: 'b', C: 'c'})[String(g).replace(/[≈+]/g, '')[0]] || 'd';
+const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:34px"' : '') + '>' + esc(t) + '</text></svg>';
+const rarB = (g, px) => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + hexB(String(g).replace('≈', ''), RAR(g), px, 'Derece ' + g);
 // 7.5–7.6 Yetenekler: kartta en fazla 3 açık yetenek (en yüksek seviyeli), tamamı "Yetenek kitabı"nda durumuna göre
 const ROM = ['', 'I', 'II', 'III'], AB_ST = {open: 'Uyanmış', sleep: 'Uykuda', lock: 'Kilitli', wait: 'Veri birikiyor', none: 'Ölçülemiyor'};
 function abState(a) {
@@ -303,8 +307,12 @@ function abState(a) {
   if (a.state === 'wait') return 'Veri birikiyor (' + a.n + '/' + a.need + (a.unit === 'uygun koşu' ? '' : ' ' + a.unit) + ')';
   return 'Ölçülemiyor: ' + (a.na || 'uygun ' + a.unit + ' yok');
 }
-const abRow = (a, more) => '<div class="ab ' + a.state + '"><div class="nm">' + esc(a.name) + (a.lvl && (a.state === 'open' || a.state === 'sleep') ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
-  '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (more && a.xs && a.type === 'run' ? ' · senin ortancan ' + esc(a.xs) + ' (' + a.n + ' koşu)' : '') + '</p>' + (more ? '<p class="sub" style="margin:2px 0 0">Uygun: ' + esc(a.elig) + '</p>' : '') + '</div>';
+// 12 yetenek satırı: 32 px amblem (açık: seviye rengi I iyi / II marka / III altın; uykuda mürekkep; kilitli kesikli) + ad + seviye + tek satır durum + ilerleme
+const abProg = a => a.state === 'open' || a.state === 'sleep' ? (a.lvl || 1) / 3 : a.state === 'wait' && a.need ? Math.min(1, a.n / a.need) : a.state === 'lock' && a.type === 'run' && a.wake && !a.oppBy ? Math.min(1, a.np / a.wake) : null;
+const abRow = (a, more) => { const on = a.state === 'open' || a.state === 'sleep', k = a.state === 'open' ? ['b', 'b', 'a', 's'][a.lvl || 1] : a.state === 'sleep' ? 'c' : 'd', pr = abProg(a);
+  return '<div class="ab ' + a.state + '">' + hexB(on && a.lvl ? ROM[a.lvl] : a.name[0].toLocaleUpperCase('tr'), k, 32) + '<div><div class="nm">' + esc(a.name) + (a.lvl && on ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
+    (pr != null ? '<div class="abar" role="img" aria-label="İlerleme %' + Math.round(pr * 100) + '"><i style="width:' + Math.round(pr * 100) + '%"></i></div>' : '') +
+    (more ? '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (a.xs && a.type === 'run' ? ' · senin ortancan ' + esc(a.xs) + ' (' + a.n + ' koşu)' : '') + '. Uygun: ' + esc(a.elig) + '</p>' : '') + '</div></div>'; };
 function renderAbil() {
   const box = $('abil'); if (!box || !A) return;
   const all = COACH.abilities(A), top = all.filter(a => a.state === 'open').sort((a, b) => b.lvl - a.lvl).slice(0, 3);
@@ -321,11 +329,11 @@ function renderCls() {
   if (!S.by) { box.innerHTML = '<p class="verdict">Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
   if (!CL) { box.innerHTML = '<p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar">Ayarlar</a>\'dan düzelt.</p>'; return; }
   const P = CL.prev, pc = x => '%' + num(x, 1), sg = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + num(Math.abs(x), 1) + ' puan';
-  const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? g + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
+  const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? rarB(g, 22) + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
   const used = CL.used.map(x => x.n + ' ' + pc(x.p)), how = CL.used.length > 1 ? 'en iyi ikisinin ortalaması: ' + used.join(' ve ') : used.length ? 'tek mesafe: ' + used[0] : '';
   const effRow = (nm, c, pv) => '<tr><td><b>' + nm + '</b><br><small class="mute">' + (c ? esc(c.n + ' ' + fmtT(c.s)) : 'son 12 ayda yok') + '</small></td><td class="r">' + (c ? now(c.g, c.p) : '–') + '</td><td class="r">' + vs(c && c.g, pv && pv.g, c && c.p, pv && pv.p) + '</td></tr>';
   const ae = CL.aero, pa = P.aero, aeTxt = !ae ? 'VDOT yok' : 'VDOT ' + num(ae.v, 1) + (ae.q ? (ae.q.hi ? ' · 90. yüzdelik üstü' : ' · ~' + Math.round(ae.q.p) + '. yüzdelik') : ' · bu yaş için tablo yok');
-  box.innerHTML = (CL.g ? '<div class="clsBig"><div class="n">' + CL.g + '</div><div><div class="n" style="font-size:28px">' + pc(CL.p) + '</div><div class="sub" style="margin:0">yaş derecesi, son 12 ay<br>' + esc(how) + '</div></div></div>'
+  box.innerHTML = (CL.g ? '<div class="clsBig"><div class="bigB">' + rarB(CL.g, 72) + '</div><div><div class="n" style="font-size:28px">' + pc(CL.p) + '</div><div class="sub" style="margin:0">yaş derecesi, son 12 ay<br>' + esc(how) + '</div></div></div>'
       : '<p class="verdict">Son 12 ayda 5K, 10K ya da yarı maraton eforu yok; genel derece için bunlardan biri gerekir.</p>') +
     '<div class="scroll"><table class="nums"><tr><th></th><th class="r">Şimdi</th><th class="r">Geçen yıl</th></tr>' +
     '<tr><td><b>Genel</b><br><small class="mute">' + (CL.used.length ? CL.used.map(x => x.n).join(' + ') : 'son 12 ayda yok') + '</small></td><td class="r">' + now(CL.g, CL.p) + '</td><td class="r">' + vs(CL.g, P.g, CL.p, P.p) + '</td></tr>' +
