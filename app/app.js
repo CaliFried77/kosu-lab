@@ -743,7 +743,7 @@ function renderAnaliz() {
   const hz = RM.hrZones(A.lthr), h0 = Math.round(0.75 * A.lthr), h1 = Math.max(A.hrmax, hz[6].lo + 8), hp = x => (Math.min(h1, Math.max(h0, x)) - h0) / (h1 - h0) * 100;
   $('zHr').innerHTML = zoneRows(hz.map((z, i, a) => ({name: z.name, t: i === 0 ? '< ' + a[1].lo : i === a.length - 1 ? z.lo + '+' : z.lo + '–' + z.hi, a: hp(i ? z.lo : h0), b: hp(i === a.length - 1 ? h1 : z.hi + 1)}))) + '<p class="mute">atım/dk, eşik nabzı ' + Math.round(A.lthr) + ', maks. ' + Math.round(A.hrmax) + '</p>';
   const pz = A.V.v ? RM.paceZones(A.V.v) : null, v0 = pz && pz[0].slow * 0.97, v1 = pz && pz[4].fast * 1.02, vp = v => (v - v0) / (v1 - v0) * 100;
-  $('zPace').innerHTML = pz ? zoneRows(pz.map(z => ({name: z.name, t: F(1000 / z.slow) + '–' + F(1000 / z.fast), a: vp(z.slow), b: vp(z.fast)}))) + '<div class="zax"><span>yavaş</span><span>hızlı</span></div><p class="mute">dk/km, VDOT ' + num(A.V.v, 1) + '</p>' : '<p class="mute">Bekleniyor</p>';
+  $('zPace').innerHTML = pz ? zoneRows(pz.map(z => ({name: z.name, t: F(1000 / z.fast) + '–' + F(1000 / z.slow), a: vp(z.slow), b: vp(z.fast)}))) + '<div class="zax"><span>yavaş</span><span>hızlı</span></div><p class="mute">dk/km, Daniels tablosu (VDOT ' + num(A.V.v, 1) + ').' + (COACH.easyZone(A) && COACH.easyZone(A).src === 'model' ? ' Kişisel kolay tempon nabızdan: ' + F(1000 / COACH.easyZone(A).vHi) + '–' + F(1000 / COACH.easyZone(A).vLo) + '.' : '') + '</p>' : '<p class="mute">Bekleniyor</p>';
   bars($('zHr')); bars($('zPace'));
   const dists = [['5K', 5000], ['10K', 10000], ['Yarı mar.', 21097.5], ['Maraton', 42195]];
   $('tPred').innerHTML = '<tr><th>Mesafe</th><th class="r">Sana özel</th><th class="r">dk/km</th><th class="r" lang="en">Daniels</th></tr>' + (A.V.v ? dists.map(([n, d]) => { const t1 = RM.danielsTime(A.V.v, d), t2 = A.pred(d); return '<tr><td>' + n + '</td><td class="r big2">' + fmtT(t2) + '</td><td class="r">' + F(t2 / d * 1000) + '</td><td class="r mute">' + fmtT(t1) + '</td></tr>'; }).join('') : '');
@@ -948,17 +948,17 @@ $('rRoute').addEventListener('change', () => { rtUser = $('rRoute').value; LS.se
 const W_TYPES = [['easy', 'Kolay'], ['long', 'Uzun'], ['thr', 'Eşik']];
 function typePace(k) {
   if (!A) return 360;
-  // kolay: Z2 ortası (%87,5 LTHR), uzun: Z2 alt sınırı (%85 LTHR) — kişisel nabız-hız modelinden
-  const vAt = f => A.reg && A.reg.b > 0 ? (f * A.lthr - A.reg.a) / A.reg.b : null;
-  const vE = vAt(0.875) || (A.V.v ? RM.vAtVO2(A.V.v * 0.66) : 2.7), vL = vAt(0.85) || vE * 0.97;
+  // kolay: Z2 ortası, uzun: Z2 alt sınırı (COACH.easyZone: antrenör ve haftalık planla aynı tempo)
+  const EZ = COACH.easyZone(A), vE = EZ ? EZ.v : 2.7, vL = EZ ? EZ.vLo : vE * 0.97;
   return k === 'thr' && A.mlss ? 1000 / A.mlss : k === 'long' ? 1000 / vL : 1000 / vE;
 }
 // typePace'in dayanağı, kullanıcıya açık metin
 function paceBasis(k) {
   if (!A) return '';
-  const m = A.reg && A.reg.b > 0, mt = m ? 'bu nabzın kişisel nabız–hız modelindeki karşılığı (' + (A.pool ? A.pool.length : 0) + ' koşu, hata ±' + num(A.regMAE, 1) + ' atım)' : 'nabız verisi az olduğundan Daniels VDOT değerinden (' + num(A.V.v, 1) + ')';
+  const EZ = COACH.easyZone(A), m = EZ && EZ.src === 'model', mt = m ? 'bu nabzın kişisel nabız–hız modelindeki karşılığı (' + (A.pool ? A.pool.length : 0) + ' koşu, hata ±' + num(A.regMAE, 1) + ' atım' + (A.regT && A.Tref != null ? ', ' + A.Tref + ' °C' : '') + ')' : 'nabız verisi az olduğundan Daniels VDOT değerinden (' + num(A.V.v, 1) + ')';
+  if (!EZ) return '';
   if (k === 'thr' && A.mlss) return 'Eşik temposu: laktat eşiği hızı (kritik hızın %95\'i), son ' + A.effWin + ' günün 2–30 dk\'lık en iyi eforlarından.';
-  return (k === 'long' ? 'Uzun koşuda hedef nabız ' + Math.round(0.85 * A.lthr) + ' (eşik nabzının %85\'i)' : 'Kolay koşuda hedef nabız ' + Math.round(0.875 * A.lthr) + ' (Z2 ortası, eşik nabzının %87,5\'i)') + '; tempo ' + mt + '.';
+  return (k === 'long' ? 'Uzun koşuda hedef nabız ' + EZ.lo + ' (kolay aralığın alt ucu, eşik nabzının %85\'i)' : 'Kolay koşuda hedef nabız ' + Math.round(EZ.mid) + ' (kolay aralık ' + EZ.lo + '–' + EZ.hi + ' nabzın ortası)') + '; tempo ' + mt + '.';
 }
 $('wType').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wType = b.dataset.k; if (!rtUser) $('rRoute').value = pickRoute() || ''; WX.sel = null; wDir = null; renderRoute(); });
 $('wDir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wDir = b.dataset.k; renderRoute(); });

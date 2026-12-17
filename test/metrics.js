@@ -1,0 +1,28 @@
+// Aşama 2: aynı büyüklük her ekranda aynı sayı. Sentetik geçmişle tek kaynaktan okunan değerlerin tutarlılığı.
+// Çalıştır: node test/metrics.js   (kaynak: KOSU_SRC ya da ../app)
+const SRC = process.env.KOSU_SRC || require('path').join(__dirname, '../app');
+global.RM = require(SRC + '/model.js'); const C = require(SRC + '/coach.js');
+const DAY = 864e5, NOW = new Date(2026, 11, 10, 19, 0).getTime(), fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
+// nabız = 60 + 36·hız + 0,5·(sıcaklık − 15) + küçük gürültü; sıcaklık mevsimle 5–28 °C
+function hist(wx = true) {
+  const runs = [], perf = {};
+  for (let d = 300, k = 0; d > 0; d -= 3, k++) {
+    const v = 2.4 + (k % 7) * 0.12, t = new Date(NOW - d * DAY).setHours(21, 0, 0, 0), T = 16.5 + 11.5 * Math.cos((d - 150) / 365 * 2 * Math.PI);
+    const r = { id: 'r' + k, t, dist: v * 2700, time: 2700, v, name: 'Run', sport: 'Run', wx: wx ? { temperature: T } : null }; runs.push(r);
+    perf[r.id] = { hr: 60 + 36 * v + 0.5 * (T - 15) + ((k * 7) % 5 - 2) * 0.6, mx: 190, be: {} };
+  }
+  return { runs, perf, lt: {} };
+}
+const S = { rest: 50, max: 192, lthr: 182, wkN: 3 }, F = v => C.fmtPace(1000 / v);
+for (const wx of [true, false]) {
+  const A = C.analyze(hist(wx), S, NOW), E = C.easyZone(A), H = C.hrTrend(A), tag = wx ? 'sıcaklıklı' : 'sıcaklıksız';
+  chk('2.1 ' + tag + ': kolay tempo modelden', E && E.src === 'model', E && E.src);
+  chk('2.1 ' + tag + ': Tref ' + (wx ? 'var' : 'yok'), wx ? A.Tref != null : A.Tref === null, A.Tref);
+  chk('2.1 ' + tag + ': Model beklentisi Z2 temposu = kolay tempo', H && Math.abs(H.zones[0].v - E.v) < 1e-9, H && H.zones[0].v + ' ' + E.v);
+  chk('2.1 ' + tag + ': Verimlilik = kolay aralığın yavaş ucu', Math.abs(A.vEasy - E.vLo) < 1e-9 && A.stats.find(s => s.key === 'eco').raw.startsWith(E.lo + ' nabızda ' + F(E.vLo)), A.vEasy + ' ' + E.vLo);
+  const ses = C.weekPlan(A).ses.find(s => s.k === 'easy'), m = ses && ses.text.match(/≈(\d+:\d\d)–(\d+:\d\d)\/km/);
+  chk('2.1 ' + tag + ': haftalık plan aralığı aynı ve küçükten büyüğe', m && m[1] === F(E.vHi) && m[2] === F(E.vLo) && m[1] < m[2], ses && ses.text);
+  console.log(tag + ': kolay ' + F(E.v) + ' (' + F(E.vHi) + '–' + F(E.vLo) + '), Tref ' + A.Tref);
+}
+if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
+console.log('metrics tamam');

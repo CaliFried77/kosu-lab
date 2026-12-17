@@ -42,6 +42,8 @@
     const regMAE = reg ? RM.looMAE(pool.map(r => r.v), pool.map(r => perf[r.id].hr)) : null;
     const wx = pool.filter(r => r.wx && isFinite(r.wx.temperature));
     const regT = RM.linreg2(wx.map(r => r.v), wx.map(r => r.wx.temperature), wx.map(r => perf[r.id].hr));
+    // Kolay tempo ve bölge tempoları bu sıcaklıkta okunur (Model beklentisi kartıyla aynı: nabızlı koşuların ortanca sıcaklığı)
+    const temps = withHr.map(r => r.wx && r.wx.temperature).filter(Number.isFinite).sort((a, b) => a - b), Tref = temps.length >= 8 ? Math.round(temps[temps.length >> 1]) : null;
 
     // En iyi eforlar, VDOT, kritik hız
     let eff = bestEfforts(runs, perf, now - 120 * DAY, now), effWin = 120;
@@ -86,20 +88,20 @@
     const vV = V.v ? RM.vAtVO2(V.v) : null;
     // Sürat: dayanıklılık koşucusu için 5K hızı. Son 120 günün en iyi 5K'sı; 3K / 2 mil eforu daha iyi bir 5K eşdeğeri veriyorsa o (Daniels eşdeğeri)
     const s5 = eff.filter(e => ['Fastest5k', 'Fastest3k', 'Fastest2Mile'].includes(e.k)).map(e => ({ ...e, t5: e.k === 'Fastest5k' ? e.s : RM.danielsTime(vdotOf(e), 5000) })).sort((a, b) => a.t5 - b.t5)[0];
-    const vEasy = reg && reg.b > 0 ? (0.85 * lthr - reg.a) / reg.b : null;
+    const z2 = RM.hrZones(lthr)[1], vEasy = vAtHr({ reg, regT, Tref }, z2.lo); // kolay aralığın yavaş ucu (easyZone.vLo ile aynı sayı)
     const endParts = [RM.lin(longest, ...RM.SCALE.endLong), slope != null ? RM.lin(slope, ...RM.SCALE.endSlope) : null].filter(x => x != null);
     const stats = [
       { key: 'aero', name: 'Aerobik motor', score: RM.lin(V.v, ...RM.SCALE.aero), raw: V.v ? num1(V.v) + ' VDOT' : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
       { key: 'thr', name: 'Eşik', score: mlss && vV ? RM.lin(mlss / vV, ...RM.SCALE.thr) : null, raw: mlss && vV ? '%' + Math.round(mlss / vV * 100) + ' vVO2max' : '–', how: 'Laktat eşiği hızının VO2max hızına oranı' },
       { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: num1(longest) + ' km' + (slope != null ? ' · mesafe ×2: −' + num1(-slope * Math.LN2) + ' VDOT' : ''), how: 'Son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT kaybın' },
       { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? '5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? '' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'Son ' + effWin + ' günün en hızlı 5K\'sı (ya da 3K eforundan eşdeğeri)' },
-      { key: 'eco', name: 'Verimlilik', score: vEasy ? RM.lin(vEasy, ...RM.SCALE.econ) : null, raw: vEasy ? Math.round(0.85 * lthr) + ' nabızda ' + fmtPace(1000 / vEasy) + '/km' : '–', how: 'Kolay nabızda (%85 LTHR) koşabildiğin hız, kişisel modelden' },
+      { key: 'eco', name: 'Verimlilik', score: vEasy ? RM.lin(vEasy, ...RM.SCALE.econ) : null, raw: vEasy ? z2.lo + ' nabızda ' + fmtPace(1000 / vEasy) + '/km' : '–', how: 'Kolay nabız aralığının alt ucunda (Z2 alt sınırı, %85 LTHR) koşabildiğin hız, kişisel modelden' },
       { key: 'fit', name: 'Kondisyon', score: RM.lin(L.ctl, ...RM.SCALE.fit), raw: 'CTL ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (TRIMP, eşikte 1 saat = 100)' }
     ];
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
-    return { now, perf, runs, dec, wkN, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
+    return { now, perf, runs, dec, wkN, hrmax, hrmaxAuto, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -170,9 +172,9 @@
     const kinds = [null, ['long'], ['thr', 'long'], ['easy', 'thr', 'long'], ['easy', 'thr', 'long', 'rec'], ['easy', 'thr', 'long', 'spd', 'rec']][n];
     const lg = n === 1 ? km : Math.min(km * (n === 2 ? 0.55 : 0.4), Math.max(A.longest * 1.1, km / n)), other = Math.round((km - lg) / (n - 1 || 1));
     const kms = kinds.map(k => k === 'long' ? 0 : other); kms[kinds.indexOf('long')] = km - kms.reduce((a, b) => a + b, 0); // yuvarlama farkı uzun koşuya
-    const z = RM.hrZones(A.lthr), pc = h => vAtHr(A, h) ? fmtPace(1000 / vAtHr(A, h)) : null, tp = A.mlss ? fmtPace(1000 / A.mlss) + '/km, ' : '', p5 = A.pred(5000) ? ' (' + fmtPace(A.pred(5000) / 5) + '/km)' : '';
+    const z = RM.hrZones(A.lthr), EZ = easyZone(A), tp = A.mlss ? fmtPace(1000 / A.mlss) + '/km, ' : '', p5 = A.pred(5000) ? ' (' + fmtPace(A.pred(5000) / 5) + '/km)' : '';
     const T = {
-      easy: k => k + ' km kolay, nabız ' + z[1].lo + '–' + z[1].hi + (pc(z[1].lo) ? ' (≈' + pc(z[1].hi) + '–' + pc(z[1].lo) + '/km)' : '') + '.',
+      easy: k => k + ' km kolay, nabız ' + z[1].lo + '–' + z[1].hi + (EZ ? ' (≈' + fmtPace(1000 / EZ.vHi) + '–' + fmtPace(1000 / EZ.vLo) + '/km)' : '') + '.',
       thr: k => k + ' km: 15 dk ısınma, ' + RM.clamp(Math.round((k - 3.5) / 1.6), 1, 3) + ' × 8 dk eşik temposu (' + tp + 'nabız ' + z[3].lo + '–' + z[4].lo + '), aralarda 2 dk yavaş koşu, kalanı kolay.',
       long: k => k + ' km uzun koşu, nabız ' + z[1].hi + ' altında.',
       spd: k => k + ' km: 15 dk ısınma, ' + RM.clamp(Math.round(k - 4), 2, 5) + ' × 1 km 5K temposunda' + p5 + ', aralarda 2 dk yavaş koşu.',
@@ -187,7 +189,17 @@
 
   // Bugünün önerisi. Kurallar sırayla: aşırı yük → bugün koştun mu → dün kalite/uzun → yorgunluk → uzun koşu vakti → kalite vakti → kolay.
   // Kişisel nabız–hız modelinden: bu nabızda koşabileceğin hız (m/s). Kolay tempo, nabız hedefiyle çelişmesin diye Daniels yerine bu kullanılır.
-  const vAtHr = (A, hr) => A.reg && A.reg.b > 5 && A.reg.r2 > 0.3 ? Math.max(1.2, (hr - A.reg.a) / A.reg.b) : null;
+  // Sıcaklık verisi yeterliyse nabız ~ hız + sıcaklık modeli ortanca sıcaklıkta (Tref) okunur, yoksa yalnız hız.
+  const vAtHr = (A, hr) => { const m = A.regT && A.Tref != null && A.regT.b > 5 ? { a: A.regT.a + A.regT.c * A.Tref, b: A.regT.b, r2: A.regT.r2 } : A.reg;
+    return m && m.b > 5 && m.r2 > 0.3 ? Math.max(1.2, (hr - m.a) / m.b) : null; };
+  // Kolay tempo, tek tanım: Z2 (Friel, %85–89 LTHR) nabız aralığının kişisel modeldeki karşılığı. v = orta nabız, vLo/vHi = yavaş/hızlı uç.
+  // Model yoksa Daniels kolay (E) aralığı. Haftalık plan, antrenör, Hava sayfası, Verimlilik ve Model beklentisi hep bunu okur.
+  function easyZone(A) {
+    const z = RM.hrZones(A.lthr)[1], mid = (z.lo + z.hi) / 2, v = vAtHr(A, mid);
+    if (v) return { lo: z.lo, hi: z.hi, mid, v, vLo: vAtHr(A, z.lo), vHi: vAtHr(A, z.hi), src: 'model' };
+    const pz = A.V && A.V.v ? RM.paceZones(A.V.v)[0] : null;
+    return pz ? { lo: z.lo, hi: z.hi, mid, v: (pz.slow + pz.fast) / 2, vLo: pz.slow, vHi: pz.fast, src: 'vdot' } : null;
+  }
   // ---- Günlük sağlık verisi (Huawei Health → Intervals.icu). Yalnız gece/sabah ölçümleri: dinlenik nabız, uyku süresi ve puanı,
   // uyku nabzı, HRV (Huawei göndermiyor, gelirse kullanılır). Koşular ve koşu nabzı Strava'dan gelir; buradan alınmaz.
   // H.days: [{d:'YYYY-MM-DD' (uyanılan gün), rhr, hrv, sl (saat), ss (uyku puanı), shr (uyku ortalama nabzı)}]
@@ -305,7 +317,7 @@
     const last = cls[cls.length - 1], lastQ = [...cls].reverse().find(isQ), lastL = [...cls].reverse().find(isL);
     const P = {
       e1: z[1].lo, e2: z[1].hi, rz: z[0].hi, z4: z[3].lo + '–' + z[4].lo,
-      ep: vAtHr(A, (z[1].lo + z[1].hi) / 2) ? fmtPace(1000 / vAtHr(A, (z[1].lo + z[1].hi) / 2)) : pz ? fmtPace(1000 / ((pz[0].slow + pz[0].fast) / 2)) : null, tp: A.mlss ? fmtPace(1000 / A.mlss) : pz ? fmtPace(1000 / pz[2].slow) : null,
+      ep: easyZone(A) ? fmtPace(1000 / easyZone(A).v) : null, tp: A.mlss ? fmtPace(1000 / A.mlss) : pz ? fmtPace(1000 / pz[2].slow) : null,
       mp: A.pred(42195) ? fmtPace(A.pred(42195) / 42.195) : pz ? fmtPace(1000 / pz[1].slow) : null, // kişisel maraton tahmini (dayanıklılık eğimiyle)
       ip: pz ? fmtPace(1000 / pz[3].slow) : null, rp: pz ? fmtPace(1000 / pz[4].slow) : null,
       km: Math.round(Math.min(Math.max(10, A.longest * 1.1), A.longest + 3)) || 10, fk: A.pred(5000) ? fmtPace(A.pred(5000) / 5) : null
@@ -612,7 +624,7 @@
     const d = new Date(A.now), rows = [];
     for (let i = months - 1; i >= 0; i--) { const t = i ? new Date(d.getFullYear(), d.getMonth() - i + 1, 1).getTime() - 1 : A.now; rows.push({ t, f: fitAt(t) }); }
     const cur = rows.filter(r => r.f).pop(); if (!cur) return null;
-    const zones = RM.hrZones(A.lthr).slice(1, 4).map(z => { const mid = (z.lo + z.hi) / 2; return { name: z.name.split(' ')[0], lo: z.lo, hi: z.hi, mid, v: (mid - cur.f.a) / cur.f.b }; }).filter(z => z.v > 1.2);
+    const zones = RM.hrZones(A.lthr).slice(1, 4).map(z => { const mid = (z.lo + z.hi) / 2; return { name: z.name.split(' ')[0], lo: z.lo, hi: z.hi, mid, v: vAtHr(A, mid) || (mid - cur.f.a) / cur.f.b }; }).filter(z => z.v > 1.2);
     if (!zones.length) return null;
     // en çok koştuğun bölge (son 90 günün ortalama nabızları; altı ilk, üstü son bölgeye sayılır): antrenör bunu konuşur, kart bununla açılır
     const cnt = zones.map(() => 0); for (const r of rs.filter(r => r.t > A.now - 90 * DAY)) { const h = hr(r), k = zones.findIndex(z => h <= z.hi + 0.5); cnt[k < 0 ? zones.length - 1 : k]++; }
@@ -855,6 +867,6 @@
 
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, vAtHr, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
