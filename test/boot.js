@@ -137,7 +137,20 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     console.log({ dolu: e });
     chk('4.1 yazma hatası ekranda', /kaydedilemedi \(QuotaExceededError\)/.test(e.b), e.b);
     chk('4.1 yazılamayınca eski kayıt silinmedi', e.ls);
+    await p.evaluate(() => localStorage.removeItem('kl.v2')); await p.close(); // sonraki adım IndexedDB'deki 30 koşuyla sürsün
     chk('4.1 sayfa hatası yok', !errs.length, errs.join(' | '));
+    // 4.2 tarayıcıda dışa aktarma dosya indirir; yeni (boş) bir telefonda içe aktarma koşuları geri getirir
+    p = await ctx.newPage(); await p.route(/^https?:/, r => r.abort()); await p.goto('file://' + SRC + '/index.html#ayarlar'); await wait(p, () => /Telefonda 30/.test(document.getElementById('dbState').textContent));
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('bkOut').click())]), file = await dl.path(), J = JSON.parse(fs.readFileSync(file, 'utf8'));
+    chk('4.2 dışa aktarma: 30 koşu, sağlık, anahtarsız', J.kau === 1 && J.st.runs.length === 30 && J.well.days.length === 2 && !('kl.strava' in J.ls), dl.suggestedFilename());
+    await p.close(); const ctx2 = await b.newContext(); p = await ctx2.newPage(); await p.route(/^https?:/, r => r.abort());
+    await p.goto('file://' + SRC + '/index.html#ayarlar'); await wait(p, () => /Telefonda 0 koşu/.test(document.getElementById('dbState').textContent));
+    await p.setInputFiles('#bkFile', file); await wait(p, () => /İçe aktarıldı/.test(document.getElementById('bkState').textContent));
+    const im = await p.evaluate(() => document.getElementById('bkState').textContent); console.log({ ice: im });
+    chk('4.2 içe aktarma: 30 yeni koşu', /30 yeni koşu, 30 nabız kaydı, 2 günlük sağlık/.test(im), im);
+    await p.reload(); await wait(p, () => /Telefonda 30 koşu/.test(document.getElementById('dbState').textContent));
+    chk('4.2 içe aktarılan veri kalıcı', /Telefonda 30 koşu/.test(await p.evaluate(() => document.getElementById('dbState').textContent)));
+    await ctx2.close();
     await ctx.close(); }
   // 0.1 ilk açılış (önbellek boş): çizilecek koşu yok ama paket sağlam, geri alınmamalı
   { const { p } = await open(bundle(false), false), r = await p.evaluate(() => window.__ready);

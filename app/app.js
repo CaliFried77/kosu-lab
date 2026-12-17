@@ -329,6 +329,29 @@ async function dbState() {
   if (DATA.DB.err) t += ' Son kayıt başarısız: ' + DATA.DB.err + '.';
   el.textContent = t;
 }
+// 4.2 Yedek: APK'da Filesystem + Share eklentileriyle (yeni APK), yoksa Web Share ile dosya, tarayıcıda indirme
+$('bkOut').addEventListener('click', async () => {
+  const msg = t => { $('bkState').textContent = t; }, name = 'kau-yedek-' + new Date().toLocaleDateString('sv-SE') + '.json';
+  const txt = JSON.stringify(DATA.backup(st, PS, HC.d)), P = window.Capacitor && Capacitor.Plugins, mb = num(txt.length / 1048576, 1) + ' MB';
+  try {
+    if (NATIVE && P.Filesystem && P.Share) { const {uri} = await P.Filesystem.writeFile({path: name, data: txt, directory: 'CACHE', encoding: 'utf8'}); await P.Share.share({title: 'K.A.U yedeği', files: [uri], dialogTitle: 'Yedeği nereye kaydedeyim?'}); return msg(name + ' (' + mb + ') hazırlandı; Drive, e-posta ya da Dosyalar\'a kaydedebilirsin.'); }
+    const f = typeof File === 'function' ? new File([txt], name, {type: 'application/json'}) : null;
+    if (f && navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: 'K.A.U yedeği'}); return msg(name + ' (' + mb + ') paylaşıldı.'); }
+    if (NATIVE) return msg('Bu APK sürümü dosya kaydedemiyor: dışa aktarma bir sonraki APK ile gelecek (Filesystem ve Share eklentisi).');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+    msg(name + ' (' + mb + ') indirildi.');
+  } catch (e) { if (e && e.name === 'AbortError') return; msg('Dışa aktarılamadı: ' + ((e && e.message) || e)); }
+});
+$('bkIn').addEventListener('click', () => $('bkFile').click());
+$('bkFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const R = DATA.restore(st, PS, HC.d, JSON.parse(await f.text())); HC.d = R.well;
+    await DATA.save(st); await DATA.put('polys', PS); if (HC.d) await DATA.put('well', HC.d); polyCache.clear();
+    $('bkState').textContent = DATA.DB.err ? 'Okundu ama kaydedilemedi: ' + DATA.DB.err : 'İçe aktarıldı: ' + R.n.runs + ' yeni koşu, ' + R.n.perf + ' nabız kaydı, ' + R.n.well + ' günlük sağlık kaydı, ' + R.n.ls + ' ayar. Var olan kayıtlara dokunulmadı.' + (R.n.ls ? ' Ayarların geçmesi için uygulamayı yeniden aç.' : '');
+    buildRoutes(); if (st.runs.length) recompute(); dbState();
+  } catch (err) { $('bkState').textContent = 'İçe aktarılamadı: ' + (err instanceof SyntaxError ? 'dosya JSON değil' : err.message || err); }
+});
 /* ---------- Intervals.icu (yalnız APK): Huawei Health → (Huawei'nin resmi bağlantısı) → Intervals.icu → burası ---------- */
 // Günlük wellness kaydı tümüyle gelir (API alan seçtirmiyor) ama yalnız 5 alan saklanır: dinlenik nabız, HRV, uyku süresi, uyku puanı,
 // uykuda ortalama nabız. Koşular ve koşu nabzı Strava'dan; Intervals'ın kendi yük/fitness alanları ve kilo, adım vb. atılır.

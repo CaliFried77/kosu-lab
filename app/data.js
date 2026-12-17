@@ -232,5 +232,28 @@
     return ps;
   }
 
-  root.DATA = { mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
+  // 4.2 Yedek: tek JSON. Strava ve Intervals.icu anahtarları (kl.strava, kl.icu) yedeğe girmez.
+  const NO_BACKUP = ['kl.strava', 'kl.icu'];
+  function backup(st, ps, well) {
+    const ls = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^kl\./.test(k) && !NO_BACKUP.includes(k) && !Object.values(OLD).includes(k)) ls[k] = localStorage.getItem(k); } } catch (e) {}
+    return { kau: 1, at: Date.now(), st, polys: ps, well, ls };
+  }
+  // İçe aktarma birleştirir, silmez: telefonda olmayan koşu, nabız, akış özeti, rota ve sağlık günü eklenir; var olan kayıt korunur.
+  // Ayarlar yalnız telefonda boşsa yazılır. Dönen sayılar ekrana yazılır.
+  function restore(st, ps, well, b) {
+    if (!b || b.kau !== 1 || !b.st || !Array.isArray(b.st.runs)) throw new Error('Bu dosya K.A.U yedeği değil');
+    const n = { runs: 0, perf: 0, well: 0, ls: 0 }, ids = new Set(st.runs.map(r => r.id));
+    for (const r of b.st.runs) if (r && r.id != null && r.t > 0 && !ids.has(String(r.id))) { st.runs.push({ ...r, id: String(r.id) }); ids.add(String(r.id)); n.runs++; }
+    st.runs.sort((x, y) => y.t - x.t);
+    for (const k of ['perf', 'lt', 'dec']) { st[k] = st[k] || {}; for (const [id, v] of Object.entries(b.st[k] || {})) if (!(id in st[k])) { st[k][id] = v; if (k === 'perf') n.perf++; } }
+    for (const k of ['profile', 'allBest', 'zones']) if (!st[k] || (Array.isArray(st[k]) && !st[k].length)) if (b.st[k]) st[k] = b.st[k];
+    if (b.polys && b.polys.p) for (const [id, v] of Object.entries(b.polys.p)) if (!ps.p[id]) ps.p[id] = v;
+    let w = well;
+    if (b.well && Array.isArray(b.well.days)) { const m = new Map(((well && well.days) || []).map(x => [x.d, x])); for (const x of b.well.days) if (x && x.d && !m.has(x.d)) { m.set(x.d, x); n.well++; }
+      w = { ...(b.well), ...(well || {}), days: [...m.values()].sort((x, y) => x.d < y.d ? -1 : 1) }; }
+    try { for (const [k, v] of Object.entries(b.ls || {})) if (/^kl\./.test(k) && !NO_BACKUP.includes(k) && localStorage.getItem(k) == null && typeof v === 'string') { localStorage.setItem(k, v); n.ls++; } } catch (e) {}
+    return { n, well: w };
+  }
+
+  root.DATA = { backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
 })(this);
