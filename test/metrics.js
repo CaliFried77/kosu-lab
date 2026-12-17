@@ -78,5 +78,9 @@ for (const wx of [true, false]) {
   const km = T.match(/Sondaki \d+ m'lik parça [^|]*sayılmadı/); chk('2.12 hızlı son parça açıklanır', !!km, T.match(/En hızlı[^|]*/));
   console.log([bz && bz[0], tp && tp[0], km && km[0]].join(' / '));
   chk('2.12 maks. nabız tarihi', A.hrmaxAt != null && D.perf[A.runs.find(r => r.t === A.hrmaxAt).id].mx === A.hrmaxAuto); }
+// 2.14 tempo grafiklerinde hızlı yukarıda: tempoyu (F) eksen etiketi yapan her chart() çağrısı flip: true taşır (koşu grafiği kendi çiziminde aynı yön)
+{ const src = require('fs').readFileSync(SRC + '/app.js', 'utf8'), calls = src.split('\n').filter(l => /\bchart\('/.test(l) && /yf: v => F\(/.test(l));
+  chk('2.14 tempo grafiği var', calls.length > 0); chk('2.14 tempo grafiklerinde flip', calls.every(l => /flip: true/.test(l)), calls.filter(l => !/flip: true/.test(l)).join(' / ').slice(0, 160));
+  chk('2.14 koşu grafiğinde hızlı tempo üstte (YP: p0 en hızlı, T üst kenar)', /YP = p => T \+ \(Math\.min\(p1, Math\.max\(p0, p\)\) - p0\)/.test(src)); }
 if (fails.length) { console.error('HATA:\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('metrics tamam');

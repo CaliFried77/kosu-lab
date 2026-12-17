@@ -641,7 +641,7 @@ function draw(id) {
   let x0 = Math.min(...all.map(p => p.x)), x1 = Math.max(...all.map(p => p.x)), y0 = o.y0 ?? Math.min(...ys), y1 = Math.max(...ys);
   if (o.span && y1 - y0 < o.span) { const c = (y0 + y1) / 2; y0 = c - o.span / 2; y1 = c + o.span / 2; } // düz seride eksen tek sayıya çökmesin
   if (x0 === x1) { x0--; x1++; } if (o.type === 'bar' && data.length > 1) { const h = (x1 - x0) / (data.length - 1) / 2; x0 -= h; x1 += h; } const pad = (y1 - y0) * 0.12 || 1; if (o.y0 == null) y0 -= pad; y1 += pad;
-  const X = x => L + (x - x0) / (x1 - x0) * (W - L - Rr), Y = y => Tp + (1 - (y - y0) / (y1 - y0)) * (H - Tp - B);
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - Rr), Y = y => Tp + (o.flip ? (y - y0) / (y1 - y0) : 1 - (y - y0) / (y1 - y0)) * (H - Tp - B); // flip: tempo grafiklerinde hızlı (küçük sn/km) yukarıda
   let g = '';
   for (let i = 0; i <= 3; i++) { const v = y0 + (y1 - y0) * i / 3; g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + esc((o.yf || (v => num(v)))(v)) + '</text>'; }
   for (let i = 0; i < 4; i++) { const v = x0 + (x1 - x0) * i / 3; g += '<text x="' + X(v) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : i === 3 ? 'end' : 'middle') + '">' + esc(dshort(o.type === 'bar' ? data[Math.round((data.length - 1) * i / 3)].x : v)) + '</text>'; }
@@ -1177,7 +1177,7 @@ function sameRoute(r) {
   const rank = [...same].sort((a, b) => a.time - b.time).findIndex(x => x.id === r.id) + 1, ef = x => st.perf[x.id] && st.perf[x.id].hr ? x.v * 60 / st.perf[x.id].hr : null;
   const efs = same.map(ef).filter(Boolean), e0 = ef(r), better = e0 ? efs.filter(x => x > e0).length : null;
   $('rdSameTxt').textContent = 'Bu rotayı ' + same.length + ' kez koştun. Bu koşu süre olarak ' + rank + '. sırada' + (e0 && efs.length >= 3 ? '; verimlilikte (hız ÷ nabız) ' + (better + 1) + '. sırada.' : '.');
-  chart('rdSameCh', same.map(x => ({x: x.t, y: x.time / x.dist * 1000})).reverse(), {dots: true, yf: v => F(v), vf: v => F(v) + '/km', hl: r.t});
+  chart('rdSameCh', same.map(x => ({x: x.t, y: x.time / x.dist * 1000})).reverse(), {dots: true, flip: true, yf: v => F(v), vf: v => F(v) + '/km', hl: r.t});
   $('rdSameT').innerHTML = '<tr><th>Tarih</th><th class="r">Süre</th><th class="r">Tempo</th><th class="r">Nabız</th></tr>' + same.slice(0, 8).map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td><a href="#kosu/' + esc(x.id) + '">' + dshort(x.t) + '</a></td><td class="r">' + fmtT(x.time) + '</td><td class="r">' + F(x.time / x.dist * 1000) + '</td><td class="r">' + (st.perf[x.id] && st.perf[x.id].hr ? Math.round(st.perf[x.id].hr) : '–') + '</td></tr>').join('');
 }
 
