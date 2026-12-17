@@ -174,6 +174,7 @@ async function sync(force) {
     syncUI('busy', 'Koşular kontrol ediliyor…');
     const before = st.runs.length;
     await DATA.syncRuns(src, st, t => syncUI('busy', t), force);
+    if (src.more) { try { await src.more(st); DATA.save(st); } catch (e) { banner('Intervals.icu koşuları okunamadı: ' + (e.message || e)); } } // 4.4
     if (st.runs.length !== before || !A) recompute();
     if (!st.profile || (NATIVE && !st.profile.shoes) || force || Date.now() - (st.profAt || 0) > DAY) {
       const [p, b] = await Promise.all([src.profile().catch(() => null), src.allBest().catch(() => null)]);
@@ -423,6 +424,12 @@ function renderInv() {
 }
 if ($('icuKey')) {
   $('icuId').value = ICU.id || ''; $('icuKey').value = ICU.key || '';
+  // 4.4 Intervals.icu'da koşular var mı, hangi kaynaktan, akışla mı? (koşu kaynağı seçimi bu sonuca göre açılacak)
+  $('icuAudit').addEventListener('click', async () => { const el = $('icuAuditTxt'); if (!ICU.key) return el.textContent = 'Önce API anahtarını gir.'; el.textContent = 'Denetleniyor…';
+    try { const R = await DATA.intervalsSource(ICU).audit(), ks = Object.keys(R.by);
+      el.textContent = !ks.length ? 'Intervals.icu\'da hiç koşu yok.' : 'Intervals.icu\'daki koşular: ' + ks.map(k => k + ' ' + R.by[k].n + (R.by[k].ok < R.by[k].n ? ' (' + R.by[k].ok + ' tanesi API\'de okunabiliyor)' : '')).join(', ') + '.' +
+        (R.last ? ' Okunabilen en yeni koşu ' + new Date(R.last.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ', ' + num(R.last.dist / 1000, 2) + ' km; akışında: ' + (Array.isArray(R.streams) ? R.streams.join(', ') || 'veri yok' : R.streams) + '.' : ' API\'de okunabilen koşu yok: Intervals\'ta Huawei bağlantısının koşuları da aktardığını kontrol et.');
+    } catch (e) { el.textContent = 'Denetlenemedi: ' + (e.message || e); } });
   $('hcGo').addEventListener('click', () => { ICU.id = $('icuId').value.trim(); ICU.key = $('icuKey').value.trim(); LS.set('kl.icu', ICU); hcSync(true); });
   hcMsg(hcText());
 }
@@ -1277,7 +1284,7 @@ function trace() {
 }
 
 /* ---------- ayarlar ---------- */
-for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sWkN', 'wkN']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
+for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sWkN', 'wkN'], ['sSrc', 'src']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
 
 /* ---------- bildirimler (yalnız APK): önümüzdeki 7 günün antrenmanı, seçilen saatte ---------- */
 // shortcut: telefon arka planda Strava'yı okumaz; plan, uygulamanın son açıldığı andaki veriyle "o güne kadar koşmazsan" varsayımıyla kurulur. Koştuktan sonra uygulamayı açınca yeniden kurulur.
@@ -1340,6 +1347,7 @@ function setupScreen(msg) {
     Capacitor.Plugins.Browser.open({url: DATA.STRAVA.oauth + '/mobile/authorize?client_id=' + id + '&redirect_uri=' + encodeURIComponent(REDIRECT) + '&response_type=code&approval_prompt=auto&scope=read,activity:read_all,profile:read_all'});
   };
 }
+const mkSrc = () => DATA.routed(DATA.restSource(AUTH), ICU.key ? DATA.intervalsSource(ICU) : null, S.src || ''); // 4.4 koşu kaynağı
 async function nativeBoot() {
   const {App, Browser} = Capacitor.Plugins;
   if (!nativeBoot.on) { nativeBoot.on = 1; // Yenile boot()'u yeniden çağırabilir: dinleyiciler bir kez eklenir
@@ -1352,10 +1360,11 @@ async function nativeBoot() {
   });
   App.addListener('resume', () => { if (src) { sync(); wxFresh(); ensureBase(); } hcSync(); });
   }
-  const start = () => { src = DATA.restSource(AUTH); ensureBase(); wxFresh(); sync(); }; // hava ve harita senkronu beklemez
-  if (!AUTH.c.refresh) { syncUI('err', 'Strava bağlı değil'); return setupScreen(); }
+  const start = () => { src = mkSrc(); ensureBase(); wxFresh(); sync(); }; // hava ve harita senkronu beklemez
+  if (!AUTH.c.refresh && !(S.src === 'icu' && ICU.key)) { syncUI('err', 'Strava bağlı değil'); return setupScreen(); }
   start();
 }
+$('sSrc').addEventListener('change', () => { if (NATIVE && (src || S.src === 'icu')) { src = mkSrc(); banner(''); sync(true); } });
 if (NATIVE) { $('stravaReset').hidden = false; for (const e of document.querySelectorAll('.nat')) e.hidden = false; }
 $('stravaReset').addEventListener('click', () => { AUTH.c = {}; src = null; setupScreen(); });
 $('perfRetry').addEventListener('click', () => { for (const id in st.perf) if (st.perf[id].err) delete st.perf[id]; DATA.save(st); sync(true); }); // indirilemeyen nabız kayıtlarını hemen yeniden dene

@@ -113,6 +113,64 @@
   function normRest(a) {
     return { id: String(a.id), t: new Date(String(a.start_date_local).replace('Z', '')).getTime(), dist: a.distance || 0, time: a.moving_time || 0, v: a.average_speed || 0, re: a.suffer_score ?? null, wx: null, name: a.name || '', sport: a.sport_type, cad: a.average_cadence ? a.average_cadence * 2 : null, elev: a.total_elevation_gain ?? null, loc: a.location_city || '', gear: a.gear_id || null };
   }
+  // ---- 4.3/4.4 Intervals.icu koşu kaynağı (aynı biçim; id 'i…', src 'icu') ----
+  // icu: {key, id} (Ayarlar'daki API anahtarı). Intervals, Strava'dan aktarılan koşuları API'de vermez (yalnız kimlik ve not döner):
+  // bunlar listeden atılır. Akış adları Intervals'ta 'heartrate', 'latlng'; uygulamanın adlarına çevrilir. En iyi efor ve rota çizgisi
+  // listede yok: rekorlar ve harita yalnız Strava'dan (ya da akıştan) gelir.
+  function intervalsSource(icu) {
+    const B = 'https://intervals.icu/api/v1', aid = () => (String(icu.id || '0').replace(/^i/i, '') === '0' ? '0' : 'i' + String(icu.id).replace(/^i/i, ''));
+    async function get(url) {
+      const r = await fetch(url, { headers: { Authorization: 'Basic ' + btoa('API_KEY:' + icu.key), Accept: 'application/json' } });
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { code: r.status === 401 || r.status === 403 ? 'needs_reauth' : r.status === 429 ? 'rate_limited' : r.status >= 500 ? 'server_unavailable' : 'tool_error' });
+      return r.json();
+    }
+    let list = null;
+    const all = async refresh => { if (!list || refresh) list = await get(B + '/athlete/' + aid() + '/activities?oldest=2000-01-01&newest=' + new Date(Date.now() + DAY).toLocaleDateString('sv-SE')); return list; };
+    const RUNS = ['Run', 'TrailRun', 'VirtualRun'], ok = a => a && RUNS.includes(a.type) && a.start_date_local && a.distance > 0 && a.moving_time > 0;
+    const KEYS = { time: 'time', distance: 'distance', heartrate: 'heart_rate', velocity_smooth: 'velocity_smooth', altitude: 'altitude', cadence: 'cadence', latlng: 'location' };
+    const streams = async id => { const j = await get(B + '/activity/' + id + '/streams.json?types=' + Object.keys(KEYS).join(','));
+      const o = {}; for (const x of j || []) if (KEYS[x.type] && Array.isArray(x.data)) o[KEYS[x.type]] = x.type === 'latlng' && Array.isArray(x.data2) ? x.data.map((la, i) => [la, x.data2[i]]) : x.data; return o; };
+    return {
+      name: 'Intervals.icu',
+      runs: async (offset, first, refresh) => { const a = (await all(refresh || !offset)).filter(ok).map(normIcu).sort((x, y) => y.t - x.t); return { items: a.slice(offset, offset + first), next: offset + first < a.length ? offset + first : null, total: a.length }; },
+      perf: async id => { const a = (await all()).find(x => x.id === id); return { hr: a && a.average_heartrate || null, mx: a && a.max_heartrate || null, be: {} }; },
+      streams, hrStream: id => streams(id).then(s => ({ time: s.time, hr: s.heart_rate })),
+      // Kaynak denetimi (Ayarlar): Intervals'taki koşular kaynağa göre, kaç tanesi API'de kullanılabilir, en yenisinin akışında ne var
+      audit: async () => { const a = (await all(true)).filter(x => x && (RUNS.includes(x.type) || x.source === 'STRAVA')), by = {};
+        for (const x of a) { const k = x.source || 'bilinmiyor'; by[k] = by[k] || { n: 0, ok: 0 }; by[k].n++; if (ok(x)) by[k].ok++; }
+        const last = a.filter(ok).sort((x, y) => String(y.start_date_local).localeCompare(String(x.start_date_local)))[0];
+        let st = null; if (last) try { const s = await streams(last.id); st = Object.keys(s).filter(k => s[k] && s[k].length); } catch (e) { st = 'hata: ' + e.message; }
+        return { by, last: last ? normIcu(last) : null, streams: st }; }
+    };
+  }
+  // 4.4 Koşu kaynağı seçimi: mode '' Strava (bugünkü davranış), 'both' Strava + Intervals, 'icu' yalnız Intervals.
+  // Kimliği 'i' ile başlayan koşunun nabzı ve akışı Intervals'tan, diğerleri Strava'dan. Hava ve harita işlevleri her kipte aynı (Open-Meteo).
+  function routed(strava, icu, mode) {
+    if (!icu || !mode) return strava;
+    const by = id => String(id).startsWith('i') ? icu : strava, only = mode === 'icu';
+    return Object.assign({}, strava, {
+      name: only ? 'Intervals.icu' : 'Strava + Intervals.icu', mode,
+      runs: only ? icu.runs : strava.runs,
+      perf: id => by(id) === icu ? icu.perf(id).then(p => ({ ...p, v: strava.perfV })) : strava.perf(id), streams: id => by(id).streams(id), hrStream: id => by(id).hrStream(id),
+      polys: only ? async () => ({ items: [], next: null }) : strava.polys,
+      profile: only ? async () => null : strava.profile, allBest: only ? async () => [] : strava.allBest,
+      // senkronun ikinci adımı: 'both' kipinde Intervals koşularını ekle; her kipte aynı koşunun iki kaydını birleştir
+      more: async st => { const n0 = st.runs.length; if (!only) { const p = await icu.runs(0, 1e6, true), ids = new Set(st.runs.map(r => r.id)); for (const r of p.items) if (!ids.has(r.id)) st.runs.push(r); }
+        st.runs = matchRuns(st.runs); return st.runs.length - n0; }
+    });
+  }
+  function normIcu(a) {
+    return { id: String(a.id), src: 'icu', t: new Date(String(a.start_date_local).replace('Z', '')).getTime(), dist: a.distance || 0, time: a.moving_time || 0, v: a.average_speed || (a.distance / a.moving_time) || 0, re: null, wx: null, name: a.name || '', sport: a.type, cad: a.average_cadence || null, elev: a.total_elevation_gain ?? null, loc: '', gear: null };
+  }
+  // Aynı koşu iki kaynaktan geldiyse tek kayıt: başlangıç ±5 dk ve mesafe ±%3 (en az 200 m). Strava kaydı kalır (en iyi eforlar, rota,
+  // ayakkabı ondan; akış da Strava'dan), Intervals kaydının kimliği alt'a yazılır. Kaynakta karşılığı olmayan koşu iki kaynakta da kalır.
+  function matchRuns(runs) {
+    const str = runs.filter(r => r.src !== 'icu'), out = [...str];
+    for (const r of runs) { if (r.src !== 'icu') continue;
+      const m = str.find(x => Math.abs(x.t - r.t) <= 5 * 60e3 && Math.abs(x.dist - r.dist) <= Math.max(200, 0.03 * r.dist));
+      if (m) m.alt = r.id; else out.push(r); }
+    return out.sort((a, b) => b.t - a.t);
+  }
   // Strava özetini uygulamanın tek biçimine çevir. start_local yerel saattir.
   function norm(a) {
     const s = a.summary || {};
@@ -259,5 +317,5 @@
     return { n, well: w };
   }
 
-  root.DATA = { STRAVA, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
+  root.DATA = { STRAVA, intervalsSource, matchRuns, routed, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, errCode, polyStore, syncPolys };
 })(this);
