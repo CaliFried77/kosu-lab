@@ -53,6 +53,10 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   chk('12 derece rozeti: C mürekkep altıgen', /hx-c/.test(G.big || ''), JSON.stringify(G));
   chk('12 stat harfleri nadirlik rozetinde (D kesikli), kırmızı yazı yok', G.st.length === 3 && G.st.some(x => /hx-d.*:D/.test(x)) && G.st.some(x => /hx-c.*:C/.test(x)), JSON.stringify(G.st));
   chk('12 yetenek kartı: amblem + tek satır durum, paragraf yok', G.ab.length && G.ab.every(Boolean), JSON.stringify(G.ab));
+  // 13 "?" alt sayfası tek kalıp: Ne ölçer, Sende şu an, Hesap, Kaynak
+  await p.click('#vitals .info[data-info="vdot"]'); await p.waitForTimeout(400);
+  const gl = await p.evaluate(() => { const d = document.querySelector('.sheet'); const r = { h: [...d.querySelectorAll('.glh')].map(h => h.textContent), v: (d.querySelector('.glv') || {}).textContent, t: d.innerText }; d.querySelector('.x').click(); return r; }); await p.waitForTimeout(400);
+  chk('13 "?" sayfası: Ne ölçer / Sende şu an / Hesap / Kaynak', gl.h.join('|') === 'Ne ölçer|Sende şu an|Hesap|Kaynak' && /^\d+,\d$/.test(gl.v) && /Daniels/.test(gl.t), JSON.stringify(gl).slice(0, 300));
   await p.click('#abBook'); await p.waitForTimeout(400);
   const book = await p.evaluate(() => document.querySelector('.sheet').innerText);
   chk('7.6.2 Yetenek kitabında 9 yetenek ve durum grupları', ['Demir Kalp', 'Saat Gibi', 'Geç Açılan', 'Son Sprint', 'Gece Kuşu', 'Şafak Koşucusu', 'Uzak Menzil', 'Sakin Kalp', 'Zincir'].every(n => book.includes(n.toLocaleUpperCase('tr'))) && /UYANMIŞ \(\d\)/.test(book), book);

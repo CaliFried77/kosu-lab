@@ -151,10 +151,24 @@ document.addEventListener('click', e => {
   if (!d.open) { d.open = true; d._an = body.animate([{height: '0px', opacity: 0, transform: 'translateY(-6px)'}, {height: h(), opacity: 1, transform: 'none'}], {duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)'}); d._an.onfinish = done; }
   else { d.classList.add('closing'); d._an = body.animate([{height: h(), opacity: 1}, {height: '0px', opacity: 0}], {duration: 240, easing: 'cubic-bezier(.4,0,.6,1)'}); d._an.onfinish = () => { d.open = false; d.classList.remove('closing'); done(); }; }
 });
+// 13 boş durum tek kalıp: kesikli çerçeve, ne eksik, sayılabiliyorsa "n/gereken"
+const empty = (t, n, need) => '<p class="empty">' + esc(t) + (need ? ' <b>' + Math.min(n, need) + '/' + need + '</b>' : '') + '</p>';
+const nHr = () => st.runs.filter(r => st.perf[r.id] && st.perf[r.id].hr).length;
 const inf = k => '<button type="button" class="info" data-info="' + k + '" aria-label="' + esc(GLOSS[k][0]) + ' nedir?">?</button>';
 // Büyük harfe çevrilen başlıklarda yabancı adlar Türkçe İ almasın (DANİELS değil DANIELS)
 const LAT = s => s.replace(/\b(Daniels|Friel|Huawei|Intervals\.icu|Runalyze)\b/g, '<span lang="en">$1</span>');
-function sheet(k) { const g = GLOSS[k]; if (g) openSheet(g[0], '<p>' + esc(g[1]) + '</p>' + (g[2] ? '<div class="f">' + esc(g[2]) + '</div>' : '')); }
+// 13 her "?" aynı alt sayfa: Ne ölçer · Sende şu an (hesaplanabiliyorsa) · Hesap (formül varsa) · Kaynak (metinde adı geçen yöntem ve çalışmalar)
+const SRCN = ['Daniels', 'Banister', 'Friel', 'Foster', 'Coggan', 'Seiler', 'Riegel', 'Runalyze', 'WMA', 'Coyle', 'Mujika', 'Houmard', 'Støa', 'Kaminsky', 'Swain', 'Stryd', 'Minetti'];
+const SRCY = /((?:[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(?:\s?&\s?|\s))?[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(?: vd\.)?) \(?((?:19|20)\d\d(?:\/(?:19|20)?\d\d)?)/g;
+function glSrc(t) { const y = [...t.matchAll(SRCY)].map(m => m[1] + ' ' + m[2]), n = SRCN.filter(x => t.includes(x) && !y.some(z => z.includes(x))); return [...new Set([...y, ...n])]; }
+function glVal(k) {
+  if (!A) return null;
+  const s = A.stats.find(x => x.key === k); if (s) return (s.score != null ? s.score + ' puan' : 'henüz yok') + (s.raw ? ' · ' + s.raw : '');
+  return {vdot: () => A.V.v ? num(A.V.v, 1) : null, tpace: () => A.mlss ? F(1000 / A.mlss) + '/km' : null, lthr: () => Math.round(A.lthr) + ' atım/dk', hrmax: () => Math.round(A.hrmax) + ' atım/dk',
+    form: () => 'Form ' + num(A.L.tsb), cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
+}
+function sheet(k) { const g = GLOSS[k]; if (!g) return; const v = glVal(k), src = glSrc(g[1] + ' ' + (g[2] || ''));
+  openSheet(g[0], '<h4 class="glh">Ne ölçer</h4><p>' + esc(g[1]) + '</p>' + (v ? '<h4 class="glh">Sende şu an</h4><p class="glv">' + esc(v) + '</p>' : '') + (g[2] ? '<h4 class="glh">Hesap</h4><div class="f">' + esc(g[2]) + '</div>' : '') + (src.length ? '<h4 class="glh">Kaynak</h4><p class="sub">' + esc(src.join(' · ')) + '</p>' : '')); }
 function openSheet(title, html) {
   const el = document.createElement('div'); el.className = 'sheet';
   el.innerHTML = '<div role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><h3>' + LAT(esc(title)) + '</h3>' + html + '<button type="button" class="x">Tamam</button></div>';
@@ -316,7 +330,7 @@ const abRow = (a, more) => { const on = a.state === 'open' || a.state === 'sleep
 function renderAbil() {
   const box = $('abil'); if (!box || !A) return;
   const all = COACH.abilities(A), top = all.filter(a => a.state === 'open').sort((a, b) => b.lvl - a.lvl).slice(0, 3);
-  box.innerHTML = (top.length ? top.map(a => abRow(a)).join('') : '<p class="verdict">Henüz uyanmış yeteneğin yok. Kitapta hangisine ne kadar yakın olduğun yazıyor.</p>') +
+  box.innerHTML = (top.length ? top.map(a => abRow(a)).join('') : empty('Henüz uyanmış yeteneğin yok. Kitapta hangisine ne kadar yakın olduğun yazıyor.')) +
     '<button type="button" class="ghost" id="abBook" style="margin-top:10px">Yetenek kitabı (' + all.filter(a => a.state === 'open').length + '/' + all.length + ' açık)</button>';
   $('abBook').onclick = () => openSheet('Yetenek kitabı', Object.keys(AB_ST).map(k => { const g = all.filter(a => a.state === k); return g.length ? '<h4 class="abh">' + AB_ST[k] + ' (' + g.length + ')</h4>' + g.map(a => abRow(a, true)).join('') : ''; }).join('') +
     more('Kurallar ve dayanaklar', '<dl class="basis"><dt>Uyanış</dt><dd>Son 10 uygun koşunun en az 7\'sinde eşiği geçtiysen (Son Sprint, Gece Kuşu ve Şafak Koşucusu\'nda 6) yetenek zaten sende</dd><dt>Kazanım</dt><dd>Art arda geçince kazanılır: Demir Kalp 4 hafta içinde 3 koşu, diğerleri 5 koşu</dd><dt>Yeterli veri</dt><dd>En az 10 uygun koşu olmadan değerlendirilmez</dd><dt>Uykuda</dt><dd>8 hafta gösterilmezse sönük görünür, silinmez</dd><dt>Zıt çift</dt><dd>Gece Kuşu ve Şafak Koşucusu aynı anda açılmaz; son 10 koşuda oranı yüksek olan açık kalır</dd></dl>' +
@@ -334,7 +348,7 @@ function renderCls() {
   const effRow = (nm, c, pv) => '<tr><td><b>' + nm + '</b><br><small class="mute">' + (c ? esc(c.n + ' ' + fmtT(c.s)) : 'son 12 ayda yok') + '</small></td><td class="r">' + (c ? now(c.g, c.p) : '–') + '</td><td class="r">' + vs(c && c.g, pv && pv.g, c && c.p, pv && pv.p) + '</td></tr>';
   const ae = CL.aero, pa = P.aero, aeTxt = !ae ? 'VDOT yok' : 'VDOT ' + num(ae.v, 1) + (ae.q ? (ae.q.hi ? ' · 90. yüzdelik üstü' : ' · ~' + Math.round(ae.q.p) + '. yüzdelik') : ' · bu yaş için tablo yok');
   box.innerHTML = (CL.g ? '<div class="clsBig"><div class="bigB">' + rarB(CL.g, 72) + '</div><div><div class="n" style="font-size:28px">' + pc(CL.p) + '</div><div class="sub" style="margin:0">yaş derecesi, son 12 ay<br>' + esc(how) + '</div></div></div>'
-      : '<p class="verdict">Son 12 ayda 5K, 10K ya da yarı maraton eforu yok; genel derece için bunlardan biri gerekir.</p>') +
+      : empty('Son 12 ayda 5K, 10K ya da yarı maraton eforu yok; genel derece için bunlardan biri gerekir.')) +
     '<div class="scroll"><table class="nums"><tr><th></th><th class="r">Şimdi</th><th class="r">Geçen yıl</th></tr>' +
     '<tr><td><b>Genel</b><br><small class="mute">' + (CL.used.length ? CL.used.map(x => x.n).join(' + ') : 'son 12 ayda yok') + '</small></td><td class="r">' + now(CL.g, CL.p) + '</td><td class="r">' + vs(CL.g, P.g, CL.p, P.p) + '</td></tr>' +
     effRow('Sürat', CL.spd, P.spd) + effRow('Dayanıklılık', CL.end, P.end) +
@@ -584,7 +598,7 @@ function renderRec() {
     const W = 320, cw = W / 7, Y = v => 84 - (Math.max(4, Math.min(10, v)) - 4) / 6 * 80;
     for (let i = 0; i < 7; i++) {
       const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
-      if (v != null) { const y = Math.min(Y(v), 82), inb = 84 - y >= 18; strip += '<rect x="' + (x - 15) + '" y="' + y + '" width="30" height="' + (84 - y) + '" rx="2" fill="' + (v < COACH.SLEEP_LOW ? 'var(--bad)' : 'var(--good)') + '"/><text x="' + x + '" y="' + (inb ? y + 13 : y - 4) + '" text-anchor="middle" class="sv' + (inb ? ' in' : '') + '">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
+      if (v != null) { const y = Math.min(Y(v), 82), inb = 84 - y >= 18; strip += '<rect x="' + (x - 15) + '" y="' + y + '" width="30" height="' + (84 - y) + '" rx="0" fill="' + (v < COACH.SLEEP_LOW ? 'var(--bad)' : 'var(--good)') + '"/><text x="' + x + '" y="' + (inb ? y + 13 : y - 4) + '" text-anchor="middle" class="sv' + (inb ? ' in' : '') + '">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
       strip += '<text x="' + x + '" y="100" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="123" text-anchor="middle" class="rv' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
     }
     strip = '<svg class="rec7" viewBox="0 0 ' + W + ' 127"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk uyku süresi (ölçek 4–10 saat, kesikli çizgi 7 saat), en alttaki sayı dinlenik nabız' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '</p>';
@@ -723,19 +737,19 @@ function renderDetr() {
   // nabız satırı: verin yeterliyse senin etkin (model beklentisinin kullandığı değer), değilse literatür
   const G = COACH.gapEff(A, Date.now()), me = D && g <= D.maxGap ? G.off : null;
   let h = '<div class="cal">' + cal + '</div><div class="calk"><span>12 hafta önce</span><span>12 haftada en uzun ara ' + gMax + ' gün</span><span>bugün</span></div>' +
-    '<div class="legend" style="margin:-6px 0 12px"><span><i style="background:var(--sunk)"></i>koşu yok</span><span><i style="background:var(--sea);opacity:.35"></i>6 km altı</span><span><i style="background:var(--sea);opacity:.65"></i>6–10 km</span><span><i style="background:var(--sea)"></i>10 km ve üstü</span></div>' + // 5.7 takvimin renk anlamı
+    '<div class="legend"><span><i style="background:var(--sunk)"></i>koşu yok</span><span><i style="background:var(--sea);opacity:.35"></i>6 km altı</span><span><i style="background:var(--sea);opacity:.65"></i>6–10 km</span><span><i style="background:var(--sea)"></i>10 km ve üstü</span></div>' + // 5.7 takvimin renk anlamı
     '<div class="dnow"><div><div class="n">' + g + '</div><span>gün ara</span></div><div><b>' + esc(stg[1]) + '</b><p>' + esc(stg[2]) + '</p></div></div>' +
     bar('Plazma hacmi', pv, 0.12, '−%' + num(-pv * 100, 1)) + (me != null ? bar('Aynı tempoda nabız, sende', me / hrE, 0.11, Math.abs(me) < 0.5 ? 'değişmiyor' : (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım') : bar('Aynı tempoda nabız', hr, 0.11, '+' + Math.round(hr * hrE) + ' atım')) + bar('VO2max', vo, 0.16, '−%' + num(-vo * 100, 1)) + bar('Kas enzimleri', en, 1, '−%' + Math.round(-en * 100));
   // kişisel karşılaştırma: ara gruplarına göre aradan sonraki koşuda nabız farkı, sen ve literatür yan yana
   // fark tipik araya göre (sende önceki koşuların ortalaması, literatürde tipik aradaki etki): tipik aradan kısa aralarda eksi çıkar, 0 değil
   h += '<h4>Sen ve literatür</h4><p class="sub">Aradan sonraki koşuda nabzın, aynı tempoda, kaç atım farklı? ' + (D ? 'Kıyas tipik aran (' + D.gMed + ' gün): ondan kısa aradan sonra eksi (daha düşük), uzun aradan sonra artı çıkar. Bütün geçmişinden ' + D.pts.length + ' koşu.' : '') + '</p>';
-  if (!D) h += '<p class="mute">Nabız kayıtlı en az 15 koşu gerekiyor.</p>';
+  if (!D) h += empty('Veri birikiyor: nabız kayıtlı en az 15 koşu gerekiyor.', nHr(), 15);
   else {
     const rows = D.B.map(q => ({lab: q.b > 900 ? q.a + '+ gün' : q.a + '–' + q.b + ' gün', me: q.n >= 2 ? q.d : null, n: q.n, lit: D.lit(Math.sqrt(q.a * Math.min(q.b, 42))), now: g >= q.a && g <= q.b}));
     const mx = Math.max(8, ...rows.map(r => Math.max(Math.abs(r.me || 0), Math.abs(r.lit)))), z0 = 30, P = v => z0 + v / mx * (v >= 0 ? 100 - z0 : z0); // sıfır %30'da
     const hb = (v, c) => v == null ? '' : '<i class="' + c + '" style="left:' + Math.min(P(0), P(v)).toFixed(1) + '%;width:0" data-w="' + Math.abs(P(v) - P(0)).toFixed(1) + '"></i>';
     const sg = v => { if (v == null) return '–'; const q = Math.round(v * 10) / 10; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), 1); };
-    h += '<div class="cmpk"><span><i class="me"></i>Sen</span><span><i class="lit"></i>Literatür</span></div>' + rows.map(r => '<div class="cmp' + (r.now ? ' now' : '') + '"><div class="cl"><b>' + r.lab + '</b><span>' + (r.now ? 'şu an' : r.n + ' koşu') + '</span></div><div class="cb"><em style="left:' + z0 + '%"></em>' + hb(r.me, 'me') + hb(r.lit, 'lit') + '</div><div class="cv"><b>' + sg(r.me) + '</b><span>' + sg(r.lit) + '</span></div></div>').join('');
+    h += '<div class="legend"><span><i class="me"></i>Sen</span><span><i class="lit"></i>Literatür</span></div>' + rows.map(r => '<div class="cmp' + (r.now ? ' now' : '') + '"><div class="cl"><b>' + r.lab + '</b><span>' + (r.now ? 'şu an' : r.n + ' koşu') + '</span></div><div class="cb"><em style="left:' + z0 + '%"></em>' + hb(r.me, 'me') + hb(r.lit, 'lit') + '</div><div class="cv"><b>' + sg(r.me) + '</b><span>' + sg(r.lit) + '</span></div></div>').join('');
     const g14 = Math.max(14, D.gMed + 7), p14 = D.pers(g14), l14 = D.lit(g14), ratio = l14 > 0 ? p14 / l14 : null;
     h += '<p class="verdict">' + (!D.sig ? 'Senin verinde ara etkisi henüz belirgin değil. Kişisel model, koşu raporundaki beklenen nabza bu yüzden literatürün öngördüğünü değil, verinin desteklediği kadarını ekliyor' + (me == null || Math.abs(me) < 0.5 ? '; şu an bu neredeyse sıfır.' : ': şu an ' + (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım.') : (ratio != null && ratio < 0.6 ? 'Aradan literatürün beklediğinden az etkileniyorsun (' + (ratio < 0.4 ? 'üçte biri kadar' : 'yarısı kadar') + ').' : ratio != null && ratio > 1.4 ? 'Aradan beklenenden fazla etkileniyorsun: kısa ama sık koşular sende çok değerli.' : 'Senin verin literatürle uyumlu.') + ' Koşu raporundaki beklenen nabız bu kişisel etkiyi kullanıyor.') + '</p>' +
       more('Nasıl hesaplandı?', '<p>' + D.pts.length + ' koşunun her birinde nabzı, aynı hız' + (D.fitT ? ' ve sıcaklıkta' : 'ta') + ' beklenen değerle ve aradan önceki son koşularınla kıyasladım. Bütün geçmişinde iki koşun arası genelde ' + D.gMed + ' gün (ortanca); ara ikiye katlandıkça nabzın <b>' + sg(D.perDbl) + ' atım</b> değişiyor (belirsizlik ±' + num(D.se * Math.LN2, 1) + '). ' + g14 + ' günlük arada senin eğrin ' + sg(p14) + ', literatür ' + sg(l14) + ' atım öngörüyor. Eğri ne kadar belirsizse beklenen nabza o kadar az yansır: şu an etkinin %' + Math.round(G.k * 100) + ' kadarı kullanılıyor.</p><p class="mute">Literatür değerleri senin tipik aranla (' + D.gMed + ' gün) kıyaslanarak verildi; düşük hacimli koşucularda plazma kazanımı da kaybı da küçüktür. En uzun ölçülmüş aran ' + D.maxGap + ' gün, ötesi tahmin.</p>');
@@ -774,7 +788,7 @@ function renderReady() {
 // Ayakkabılar: Strava'daki km; 600 km'de uyarı, 800 km'de değiştir (yaygın öneri, kesin bir bilimsel sınır yok)
 function renderShoes() {
   const sh = (st.profile && st.profile.shoes || []).filter(x => !x.retired).sort((a, b) => b.primary - a.primary || b.km - a.km);
-  $('shoes').innerHTML = !st.profile || !st.profile.shoes ? '<p class="mute">Strava\'dan bekleniyor.</p>' : !sh.length ? '<p class="mute">Strava\'da kayıtlı ayakkabın yok (Ayarlar › Ekipman).</p>' :
+  $('shoes').innerHTML = !st.profile || !st.profile.shoes ? empty('Ayakkabı bilgisi Strava\'dan bekleniyor.') : !sh.length ? empty('Strava\'da kayıtlı ayakkabın yok (Strava › Ayarlar › Ekipman).') :
     sh.map(x => { const n = A.runs.filter(r => r.gear === x.id), last = n.length ? n[n.length - 1].t : null; return '<div class="dbar"><span>' + esc(x.name) + (x.primary ? ' · varsayılan' : '') + '</span><b>' + num(x.km) + ' km</b><div class="zb"><i style="left:0;width:0;background:' + (x.km >= 800 ? 'var(--bad)' : x.km >= 600 ? 'var(--caution)' : 'var(--good)') + '" data-w="' + Math.min(100, x.km / 8).toFixed(1) + '"></i></div>' + (x.km >= 600 || last ? '<p class="sub" style="grid-column:1/-1">' + (x.km >= 800 ? 'Değiştirme zamanı. ' : x.km >= 600 ? 'Ömrünün sonuna yaklaşıyor. ' : '') + (last ? 'Son koşu: ' + new Date(last).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) : '') + '</p>' : '') + '</div>'; }).join('');
   bars($('shoes'));
 }
@@ -797,7 +811,7 @@ function draw(id) {
   for (let i = 0; i < 4; i++) { const v = x0 + (x1 - x0) * i / 3; g += '<text x="' + X(v) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : i === 3 ? 'end' : 'middle') + '">' + esc((o.xa || dshort)(o.type === 'bar' ? data[Math.round((data.length - 1) * i / 3)].x : v)) + '</text>'; }
   const cols = o.cols || ['var(--ink)', 'var(--good)']; // 10.2 tek seride mürekkep; kırmızı yalnız eşik/dikkat
   if (o.band) g += '<rect x="' + L + '" width="' + (W - L - Rr) + '" y="' + Y(o.band[1]) + '" height="' + Math.max(1, Y(o.band[0]) - Y(o.band[1])) + '" fill="var(--blue)" fill-opacity=".13"/>';
-  if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="3" fill="' + (o.barCol ? o.barCol(p) : 'var(--ink)') + '"/>').join(''); }
+  if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="0" fill="' + (o.barCol ? o.barCol(p) : 'var(--ink)') + '"/>').join(''); }
   else series.forEach((pts, k) => {
     if (!pts.length) return; // ör. 1–3 dinlenik nabzında 7 günlük ortalama serisi boş
     const dOnly = o.dotOnly && o.dotOnly[k];
@@ -846,7 +860,7 @@ function efSeries() { return A ? A.withHr.filter(r => r.t > Date.now() - 365 * D
 let hrZ = null;
 function renderHrTrend() {
   const H = COACH.hrTrend(A), box = $('hrTr'), seg = $('hrZ'); if (!box) return;
-  if (!H) { seg.innerHTML = ''; chart('chHrTr', []); box.innerHTML = '<p class="mute">Nabız–hız modeli için en az 6 nabızlı koşu gerekiyor.</p>'; return; }
+  if (!H) { seg.innerHTML = ''; chart('chHrTr', []); box.innerHTML = empty('Veri birikiyor: nabız–hız modeli için en az 6 nabızlı koşu gerekiyor.', nHr(), 6); return; }
   const k = hrZ != null && hrZ < H.zones.length ? hrZ : H.main, z = H.zones[k], last = H.rows[H.rows.length - 1].t;
   seg.innerHTML = H.zones.map((x, i) => '<button type="button" data-i="' + i + '" aria-pressed="' + (i === k) + '">' + x.name + '<small>' + F(1000 / x.v) + '/km</small></button>').join('');
   seg.onclick = e => { const b = e.target.closest('button'); if (b) { hrZ = +b.dataset.i; renderHrTrend(); } };
@@ -912,7 +926,7 @@ function renderAnaliz() {
   const E = COACH.effVO2(A);
   $('effTxt').innerHTML = E ? '<div class="chips"><span>Son 30 gün ' + (E.now ? num(E.now, 1) : '–') + '</span>' + (A.V.v ? '<span>VDOT ' + num(A.V.v, 1) + '</span>' : '') + (E.prev && E.now ? '<span>önceki 30 gün ' + num(E.prev, 1) + '</span>' : '') + '</div>' +
     (E.now && A.V.v - E.now > 2 ? '<p class="verdict">Son koşularında aynı nabızla daha yavaşsın. Yorgunluk, ara ya da hava etkisi olabilir; VDOT\'u belirleyen en iyi eforların da eskimiş olabilir.</p>' : '') +
-    more('Ayrıntı', '<p>Son 30 gün = bu dönemdeki ' + E.nNow + ' koşunun ortalaması. VDOT en iyi eforlarından gelir. Kalibrasyon ×' + num(E.k, 2) + (E.nCal ? ', ' + E.nCal + ' yarış benzeri efordan.' : '; yarış eforu yok, düzeltmesiz.') + '</p>') : '<p class="mute">Nabız–hız modeli için veri bekleniyor.</p>';
+    more('Ayrıntı', '<p>Son 30 gün = bu dönemdeki ' + E.nNow + ' koşunun ortalaması. VDOT en iyi eforlarından gelir. Kalibrasyon ×' + num(E.k, 2) + (E.nCal ? ', ' + E.nCal + ' yarış benzeri efordan.' : '; yarış eforu yok, düzeltmesiz.') + '</p>') : empty('Veri birikiyor: nabız–hız modeli henüz kurulamadı (nabızlı koşu gerekiyor).');
   chart('chEff', E ? E.series.filter(x => x.t > Date.now() - 365 * DAY).map(x => ({x: x.t, y: x.v})) : [], {dots: true, smooth: true, yf: v => num(v), vf: v => 'VO2max ' + num(v, 1)});
   chart('chEf', efSeries(), {dots: true, smooth: true, yf: v => num(v, 2), vf: v => num(v, 2) + ' m/atım'});
   safe(renderHrTrend);
@@ -1237,7 +1251,7 @@ function renderRoute() {
   setType();
   for (const b of $('wType').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === wType);
   const rt = ROUTES.find(r => r.key === $('rRoute').value) || ROUTES[0];
-  if (!rt) { $('wBest').innerHTML = '<p class="mute">' + (polyDone ? 'GPS kayıtlı koşu bulunamadı; rüzgâr hesabı için rota gerekiyor.' : 'Rotaların Strava\'dan yükleniyor…') + '</p>'; return; }
+  if (!rt) { $('wBest').innerHTML = polyDone ? empty('GPS kayıtlı koşu bulunamadı; rüzgâr hesabı için rota gerekiyor.') : '<p class="mute">Rotaların Strava\'dan yükleniyor…</p>'; return; }
   const pace = typePace(wType), base = {pace, mass: kgOf(), z0: 0.1}, pts0 = decoded(rt.id);
   $('wPace').textContent = (W_TYPES.find(t => t[0] === wType) || [, ''])[1] + ' koşu temposu ' + F(pace) + '/km (kişisel modelinden)';
   if (!WX.slots.length) { $('wBest').innerHTML = '<div class="k">En iyi zaman</div><p>' + esc($('fMsg').textContent || 'Hava tahmini bekleniyor…') + '</p>'; RW = {pts: pts0, res: null}; renderMap(); $('rOut').innerHTML = ''; $('rKm').innerHTML = ''; $('fSlots').innerHTML = ''; return; }
@@ -1386,14 +1400,14 @@ function drawRun() {
     g += kmMarks(f, pts) + endMark(f, pts[pts.length - 1]) + startMark(f, pts[0]) + '</g>';
     svg.innerHTML = g; overlay(svg, mapOver(f));
     $('rdLeg').innerHTML = s && s.heart_rate ? z.map((q, i) => '<span><i style="background:' + ZCOL[i] + '"></i>' + esc(q.name.split(' ')[0]) + '</span>').join('') + '<span>● başlangıç ■ bitiş</span>' : '<span>Nabız akışı yok</span>';
-  } else if (svg && !pts) (svg.parentNode.classList.contains('mapbox') ? svg.parentNode : svg).outerHTML = '<p class="mute" id="rdMap">Bu koşuda GPS verisi yok.</p>';
+  } else if (svg && !pts) (svg.parentNode.classList.contains('mapbox') ? svg.parentNode : svg).outerHTML = empty('Bu koşuda GPS verisi yok.').replace('<p ', '<p id="rdMap" ');
   trace();
   if (rep.zt) {
     const T = rep.zt.reduce((a, b) => a + b, 0) || 1;
     // 10.5 etiket bölge adından (önce Z6, Z7 yazıyordu); 10.4 Z5b/Z5c üstünde açık yazı
     $('rdZbar').innerHTML = rep.zt.map((t, i) => '<i' + (i >= 5 ? ' class="lt"' : '') + ' style="background:' + ZCOL[i] + ';width:' + (t / T * 100).toFixed(1) + '%">' + (t / T >= 0.12 ? esc(z[i].name.split(' ')[0]) : '') + '</i>').join('');
     $('rdZ').innerHTML = rep.zt.map((t, i) => t > 0 ? '<div class="zone"><span>' + esc(z[i].name) + '</span><b>' + fmtT(t) + ' · %' + Math.round(t / T * 100) + '</b><div class="zb"><i style="left:0;width:' + (t / T * 100).toFixed(1) + '%;background:' + ZCOL[i] + '"></i></div></div>' : '').join('');
-  } else { $('rdZbar').style.display = 'none'; $('rdZ').innerHTML = '<p class="mute">Nabız akışı yok.</p>'; }
+  } else { $('rdZbar').style.display = 'none'; $('rdZ').innerHTML = empty('Bu koşuda nabız akışı yok.'); }
   const sp = rep.splits;
   if (sp.length) {
     const fast = Math.min(...sp.map(x => x.pace)), slow = Math.max(...sp.map(x => x.pace));

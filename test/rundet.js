@@ -40,6 +40,7 @@ const STR = { 8001: strOf(S1), 8002: strOf(S2) };
   chk('uzun sabit koşu: km verimi grafiği görünür ve çizili', a1.kart && a1.km && a1.km[0] > 50 && a1.km[1] > 3, JSON.stringify(a1));
   chk('25 dk yarış eforu (kayma yok): km verimi grafiği yine görünür', a2.kart && a2.km && a2.km[0] > 50 && a2.km[1] > 2, JSON.stringify(a2));
   chk('benzer koşular grafiği çizili', a1.benzer && a1.benzer[0] > 50 && a1.benzer[1] >= 3, JSON.stringify(a1.benzer));
+  chk('13 boş durum tek kalıp (GPS yok)', await p.evaluate(() => !!document.querySelector('#rdMap.empty')));
   chk('sayfa hatası yok', !errs.length, errs.join(' | '));
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
