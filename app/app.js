@@ -503,7 +503,7 @@ function renderAntrenor() {
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = bestSlot(), last = st.runs[0];
   safe(renderRec);
-  $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--heat)"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : 'iyi') + '</span>' : '') + '<span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(best.s.day + ' ' + best.s.lab) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
+  $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--heat)"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : 'iyi') + '</span>' : '') + '<span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3><p class="lead">' + esc(pp[0]) + '</p>' + (pp.length > 2 ? '<p class="lead">' + esc(pp[2]) + '</p>' + more('Başka neler var?', '<p>' + esc(pp[1]) + '</p>') : pp[1] ? '<p class="lead">' + esc(pp[1]) + '</p>' : '');
   if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
   gauge(A.L.tsb);
@@ -1033,23 +1033,26 @@ function slotEval(pts, base) {
   return WX.slots.map(s => { const p = {...base, windFrom: s.dir, u10: s.kmh / 3.6, T: s.temp}, a = RM.windRoute(fw, p), b = RM.windRoute(bw, p); return {a, b, best: b.delta < a.delta - 3 ? 'rev' : 'fwd', d: Math.min(a.delta, b.delta)}; });
 }
 function chooseSlot(ev) {
-  const hh = habitHours(), ok = i => WX.slots[i].rain < 40, idx = WX.slots.map((_, i) => i).filter(ok);
+  const now = Date.now(), live = WX.slots.map((_, i) => i).filter(i => WX.slots[i].t >= now - 10 * 60e3); // başlamış saat önerilmez (tahmin 30 dk'da bir yenilenir)
+  const hh = habitHours(), ok = i => WX.slots[i].rain < 40, idx = live.filter(ok);
   const hab = idx.filter(i => !WX.slots[i].coarse && hh.has(new Date(WX.slots[i].t).getHours()));
   const by = arr => arr.reduce((b, i) => b < 0 || ev[i].d < ev[b].d ? i : b, -1);
-  return {pick: hab.length ? by(hab) : by(idx.length ? idx : WX.slots.map((_, i) => i)), best: by(idx), hab: hab.length > 0, hh};
+  return {pick: hab.length ? by(hab) : by(idx.length ? idx : live), best: by(idx), hab: hab.length > 0, hh};
 }
 function bestSlot() {
   // antrenör kartı için: varsayılan rotada en uygun dilim
   if (!A || !WX.slots.length) return null; setType();
   const rt = ROUTES.find(r => r.key === pickRoute()); if (!rt) return null;
   const pts = decoded(rt.id), ev = slotEval(pts, {pace: typePace(wType), mass: kgOf(), z0: 0.1}), c = chooseSlot(ev);
-  return c.pick < 0 ? null : {s: WX.slots[c.pick], d: ev[c.pick].d, rev: ev[c.pick].best === 'rev'};
+  return c.pick < 0 || !c.hab ? null : {s: WX.slots[c.pick], d: ev[c.pick].d, rev: ev[c.pick].best === 'rev'}; // alışık saatlerinde uygun dilim yoksa öneri yok
 }
 // kilo: elle girilen, yoksa tartının (Huawei → Intervals.icu) son ölçümü, yoksa Strava profili
 const icuKg = () => { const d = HC.d && HC.d.days; if (d) for (let i = d.length - 1; i >= 0; i--) if (d[i].kg > 30 && d[i].kg < 200) return d[i].kg; return null; };
 const kgOf = () => +S.kg || icuKg() || (st.profile && st.profile.weight) || 70;
 const sgn = x => (x >= 0 ? '+' : '−') + fmtT(Math.abs(x));
-const hourLab = s => s.day + ' ' + s.lab;
+// 00–04 arası dilim önceki günün gecesidir (antrenman günü 04:00'te değişir): "Per 00:00" yerine "Çar gece 00:00"
+const slotDay = s => new Date(s.t).getHours() < 4 ? new Date(s.t - 4 * 36e5).toLocaleDateString('tr-TR', {weekday: 'short'}) + ' gece' : s.day;
+const hourLab = s => slotDay(s) + ' ' + s.lab;
 
 // varsayılan antrenman türü bugünün önerisinden
 function setType() { if (wType || !A) return; const w = COACH.coach(A), k = w.kind === 'done' ? w.tomorrow.kind : w.kind; wType = k === 'long' ? 'long' : ['thr', 'int', 'spd'].includes(k) ? 'thr' : 'easy'; if (!rtUser && ROUTES.length) $('rRoute').value = pickRoute(); }
@@ -1073,7 +1076,7 @@ function renderRoute() {
     '<div class="chips"><span>Rüzgâr ' + esc(COMPASS[Math.round(s.dir / 22.5) % 16]) + ' ' + Math.round(s.kmh) + ' km/sa</span><span>' + Math.round(s.temp) + '° (hissedilen ' + Math.round(s.feel) + '°)</span><span>Yağış %' + Math.round(s.rain) + '</span><span>Rüzgâr etkisi ' + sgn(e.d) + '</span></div>' +
     (WX.sel == null && habTxt ? '<p class="why">' + habTxt + (ch.hab ? '; bu saatler içindeki en az rüzgârlı ve kuru dilim seçildi.' : '; o saatler tahmin aralığında değil, tüm dilimlerin en iyisi seçildi.') + '</p>' : '');
   // saat dilimleri
-  $('fSlots').innerHTML = WX.slots.map((x, k) => '<button type="button" class="slot" data-i="' + k + '" aria-pressed="' + (k === i) + '"><span class="mute">' + esc(x.day) + '</span><b>' + esc(x.lab) + '</b><svg viewBox="-13 -13 26 26"><g transform="rotate(' + (x.dir + 180) + ')"><path d="M0,9 L0,-8 M-5,-3 L0,-9 L5,-3" fill="none" stroke="var(--blue)" stroke-width="2.6" stroke-linecap="round"/></g></svg><span>' + Math.round(x.kmh) + ' km/sa, ' + Math.round(x.temp) + '°</span><span style="color:' + (ev[k].d > 0 ? 'var(--heat)' : 'var(--sea)') + ';font-weight:600">' + sgn(ev[k].d) + '</span><span class="mute">yağış %' + Math.round(x.rain) + '</span>' + (k === ch.pick ? '<span class="best">Önerilen</span>' : ch.hh.has(new Date(x.t).getHours()) && !x.coarse ? '<span class="mute">alışık saat</span>' : '') + '</button>').join('');
+  $('fSlots').innerHTML = WX.slots.map((x, k) => '<button type="button" class="slot" data-i="' + k + '" aria-pressed="' + (k === i) + '"><span class="mute">' + esc(slotDay(x)) + '</span><b>' + esc(x.lab) + '</b><svg viewBox="-13 -13 26 26"><g transform="rotate(' + (x.dir + 180) + ')"><path d="M0,9 L0,-8 M-5,-3 L0,-9 L5,-3" fill="none" stroke="var(--blue)" stroke-width="2.6" stroke-linecap="round"/></g></svg><span>' + Math.round(x.kmh) + ' km/sa, ' + Math.round(x.temp) + '°</span><span style="color:' + (ev[k].d > 0 ? 'var(--heat)' : 'var(--sea)') + ';font-weight:600">' + sgn(ev[k].d) + '</span><span class="mute">yağış %' + Math.round(x.rain) + '</span>' + (k === ch.pick ? '<span class="best">Önerilen</span>' : ch.hh.has(new Date(x.t).getHours()) && !x.coarse ? '<span class="mute">alışık saat</span>' : '') + '</button>').join('');
   // sonuç
   let h1 = 0, h2 = 0, acc = 0; for (const g of res.segs) { acc < res.dist / 2 ? h1 += g.head * g.len : h2 += g.head * g.len; acc += g.len; }
   const v = 1000 / pace, effV = res.segs.reduce((t, g) => t + RM.effortEquivalent(v, g.head, base.mass, s.temp) * g.len, 0) / res.dist;

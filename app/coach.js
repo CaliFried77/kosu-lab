@@ -294,7 +294,7 @@
     }
     if (st.cd === 0) {
       const tm = decide({ ...st, cd: 1, sinceQ: isQ(last) ? 1 : st.sinceQ + 1, sinceL: isL(last) ? 1 : st.sinceL + 1 }, A, P, seed + DAY);
-      w = { type: 'Bugün koştun', kind: 'done', text: num1(last.r.dist / 1000) + ' km ' + last.name.toLocaleLowerCase('tr') + ' koşu tamam' + (last.hr ? ', ortalama nabız ' + r0(last.hr) : '') + '. Bugünün geri kalanında bol su ve uyku.', why: 'Yarın için: ' + tm.type.toLocaleLowerCase('tr') + '. ' + tm.text, tomorrow: tm };
+      w = { type: 'Bugün koştun', kind: 'done', text: num1(last.r.dist / 1000) + ' km ' + last.name.toLocaleLowerCase('tr') + ' koşu tamam' + (last.hr ? ', ortalama nabız ' + r0(last.hr) : '') + '. ' + (new Date(now).getHours() < 4 || new Date(now).getHours() >= 20 ? 'Bu gece' : 'Bugünün geri kalanında') + ' bol su ve uyku.', why: 'Yarın için: ' + tm.type.toLocaleLowerCase('tr') + '. ' + tm.text, tomorrow: tm };
     }
     return w;
   }
