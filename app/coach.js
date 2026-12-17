@@ -881,8 +881,38 @@
   }
 
 
+  // 5.4 Koşu incelemesi (koşu raporunun yanında, saf): tekrarlar tablosu, plana uyum, nabız kayması, benzer koşular,
+  // bölge grubuna göre uyaran ve sonraki koşu. ctx.adv: o günlerin önerileri ({d: gün başı, kind, type}).
+  function runReview(r, s, rep, A, ctx = {}) {
+    const out = {}, time = s && s.time, v = s && s.velocity_smooth, hr = s && s.heart_rate, dist = s && s.distance;
+    const at = t => { let i = time.findIndex(x => x >= t); return i < 0 ? time.length - 1 : i; };
+    const avg = (arr, i0, i1) => { let x = 0, n = 0; for (let i = i0; i <= i1; i++) if (arr[i] > 0) { x += arr[i]; n++; } return n ? x / n : null; };
+    // (a) tekrarlar: süre, mesafe, tempo, ortalama ve en yüksek nabız; ardından gelen toparlanmanın süresi ve sonundaki nabız
+    if (rep.reps && rep.reps.length && time && v) out.reps = rep.reps.map(([t0, t1], k) => {
+      const i0 = at(t0), i1 = Math.max(i0, at(t1) - 1), d = dist ? dist[i1] - dist[i0] : avg(v, i0, i1) * (t1 - t0), nx = rep.reps[k + 1];
+      const row = { n: k + 1, dur: t1 - t0, dist: d, pace: d > 0 ? (t1 - t0) / d * 1000 : null, hr: hr ? avg(hr, i0, i1) : null, hrMax: hr ? Math.max(...hr.slice(i0, i1 + 1)) : null };
+      if (nx && hr) { const j = Math.max(i1, at(nx[0]) - 1); row.rec = { dur: nx[0] - t1, hrEnd: hr[j], drop: row.hrMax - hr[j] }; }
+      return row; });
+    // (b) plana uyum: koşunun antrenman gününe (04:00 sınırı) verilmiş öneri
+    const adv = (ctx.adv || []).find(x => x.d === dayStart(r.t));
+    if (adv) { const k = rep.kind.k, easyK = ['easy', 'rec'].includes(adv.kind), ok = adv.kind === 'rest' ? false : easyK ? !isQ({ k }) && k !== 'long' : adv.kind === 'long' ? k === 'long' : isQ({ k });
+      out.plan = { said: adv.kind === 'rest' ? 'dinlenme günü' : lc1(KRUN[adv.kind] || adv.type), did: lc1(KRUN[k] || rep.kind.name), ok }; }
+    // (c) nabız kayması: yarılar arası hız ÷ nabız farkı (Friel Pa:HR) ve km bazında verim (m/atım)
+    if (rep.dec) out.drift = { pct: rep.dec.pahr * 100, steady: rep.dec.steady, km: (rep.splits || []).filter(x => x.len >= 500 && x.hr).map(x => ({ km: x.km, ef: 1000 / x.pace * 60 / x.hr })) };
+    // (d) benzer koşular: mesafe ±%20, tempo ±%6, nabızlı; nabız bu koşunun temposuna kişisel modelin eğimiyle düzeltilir
+    const mhr = x => A.perf[x.id] && A.perf[x.id].hr || null, h0 = mhr(r), b = A.reg && A.reg.b > 0 ? A.reg.b : null; // yalnız ölçülmüş nabız
+    if (h0 && b) { const sim = A.runs.filter(x => x.id !== r.id && x.t < r.t && Math.abs(x.dist / r.dist - 1) <= 0.2 && Math.abs(x.v / r.v - 1) <= 0.06 && mhr(x)).slice(-6);
+      if (sim.length >= 2) out.similar = { rows: [...sim, r].map(x => ({ id: x.id, t: x.t, pace: 1000 / x.v, hr: mhr(x), adj: mhr(x) + b * (r.v - x.v) })), d: h0 - (mhr(sim[0]) + b * (r.v - sim[0].v)) }; }
+    // (e) uyaran: nabız bölgesi gruplarında süre (Z1–Z3 aerobik taban, Z4–Z5a eşik, Z5b–Z5c anaerobik kapasite)
+    if (rep.zt) { const g = [rep.zt.slice(0, 3), rep.zt.slice(3, 5), rep.zt.slice(5)].map(a => a.reduce((x, y) => x + y, 0)), T = g.reduce((x, y) => x + y, 0);
+      if (T > 0) out.gain = { min: g.map(x => x / 60), main: g[2] >= 120 ? 2 : g[1] >= 600 || g[1] / T >= 0.3 ? 1 : 0 }; }
+    // (f) sonraki koşu: yalnız son koşuda, bugünün kararından
+    if (ctx.next) out.next = ctx.next;
+    return out;
+  }
+
   function fmtPace(s) { if (!isFinite(s)) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
