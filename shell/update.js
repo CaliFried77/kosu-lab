@@ -30,7 +30,9 @@
       const r = await fetch(BASE + 'version.json?t=' + Date.now(), {cache: 'no-store'});
       if (!r.ok) return say('denetlenemedi (' + r.status + ')');
       const {version, file, sha256, sig} = await r.json();
-      if (!version || version === VER) return say('güncel');
+      // 9.5 yalnız daha yeni sürüm kurulur: imzalı ama eski bir paket geri yüklenemez (sürüm YYYY.AAGG.SSDD, parça parça sayı)
+      const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+      if (!version || !newer(version, VER)) return say('güncel');
       if (!await signed(version, file, sha256, sig)) return say('yeni sürüm ' + version + ' imzasız ya da imzası geçersiz, kurulmadı');
       say('yeni sürüm ' + version + ' indiriliyor');
       pending = await U.download({url: BASE + file, version, checksum: sha256}); // eklenti 9 sağlama toplamı olmadan indirmez

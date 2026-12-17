@@ -18,13 +18,15 @@ fs.writeFileSync(dir + '/index.html', '<!DOCTYPE html><meta charset="utf-8"><p i
     ['doğru imza', { ...V, sig: sign(V, privateKey) }, 1],
     ['başka anahtarla imza', { ...V, sig: sign(V, other) }, 0],
     ['imza başka sürüme ait', { ...V, version: '2026.1217.2100', sig: sign(V, privateKey) }, 0],
-    ['imzasız', V, 0]]) {
+    ['imzasız', V, 0],
+    ['9.5 imzalı ama kurulu sürümden eski', (o => ({ ...o, sig: sign(o, privateKey) }))({ ...V, version: '2025.1231.2359', file: 'bundle-2025.1231.2359.zip' }), 0],
+    ['9.5 kurulu sürümle aynı', (o => ({ ...o, sig: sign(o, privateKey) }))({ ...V, version: '2026.0101.0000', file: 'bundle-2026.0101.0000.zip' }), 0]]) {
     const p = await br.newPage();
     await p.route(/raw\.githubusercontent\.com/, r => r.request().url().includes('version.json') ? r.fulfill({ json: body }) : r.abort());
     await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(3800);
     const [n, txt] = await p.evaluate(() => [window.__dl.length, document.getElementById('updState').textContent]);
     console.log({ [name]: n, durum: txt });
-    chk('6 ' + name + (want ? ' → indirildi' : ' → reddedildi'), n === want && (want || /imza/.test(txt)), n + ' ' + txt);
+    chk('6 ' + name + (want ? ' → indirildi' : ' → reddedildi'), n === want && (want || /imza|güncel/.test(txt)), n + ' ' + txt);
     await p.close();
   }
   await br.close();
