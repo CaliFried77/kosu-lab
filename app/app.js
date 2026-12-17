@@ -307,10 +307,10 @@ function abState(a) {
   if (a.state === 'wait') return 'Veri birikiyor (' + a.n + '/' + a.need + (a.unit === 'uygun koşu' ? '' : ' ' + a.unit) + ')';
   return 'Ölçülemiyor: ' + (a.na || 'uygun ' + a.unit + ' yok');
 }
-// 12 yetenek satırı: 32 px amblem (açık: seviye rengi I iyi / II marka / III altın; uykuda mürekkep; kilitli kesikli) + ad + seviye + tek satır durum + ilerleme
+// 12 yetenek satırı: 32 px amblem (açık: seviye rengi I iyi / II marka / III altın; uykuda mürekkep; kilitli ?, veri bekliyor …, ölçülemiyor –, kesikli; harf derece sanılmasın) + ad + seviye + tek satır durum + ilerleme
 const abProg = a => a.state === 'open' || a.state === 'sleep' ? (a.lvl || 1) / 3 : a.state === 'wait' && a.need ? Math.min(1, a.n / a.need) : a.state === 'lock' && a.type === 'run' && a.wake && !a.oppBy ? Math.min(1, a.np / a.wake) : null;
 const abRow = (a, more) => { const on = a.state === 'open' || a.state === 'sleep', k = a.state === 'open' ? ['b', 'b', 'a', 's'][a.lvl || 1] : a.state === 'sleep' ? 'c' : 'd', pr = abProg(a);
-  return '<div class="ab ' + a.state + '">' + hexB(on && a.lvl ? ROM[a.lvl] : a.name[0].toLocaleUpperCase('tr'), k, 32) + '<div><div class="nm">' + esc(a.name) + (a.lvl && on ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
+  return '<div class="ab ' + a.state + '">' + hexB(on ? ROM[a.lvl || 1] : {lock: '?', wait: '…'}[a.state] || '–', k, 32) + '<div><div class="nm">' + esc(a.name) + (a.lvl && on ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
     (pr != null ? '<div class="abar" role="img" aria-label="İlerleme %' + Math.round(pr * 100) + '"><i style="width:' + Math.round(pr * 100) + '%"></i></div>' : '') +
     (more ? '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (a.xs && a.type === 'run' ? ' · senin ortancan ' + esc(a.xs) + ' (' + a.n + ' koşu)' : '') + '. Uygun: ' + esc(a.elig) + '</p>' : '') + '</div></div>'; };
 function renderAbil() {
@@ -338,7 +338,7 @@ function renderCls() {
     '<div class="scroll"><table class="nums"><tr><th></th><th class="r">Şimdi</th><th class="r">Geçen yıl</th></tr>' +
     '<tr><td><b>Genel</b><br><small class="mute">' + (CL.used.length ? CL.used.map(x => x.n).join(' + ') : 'son 12 ayda yok') + '</small></td><td class="r">' + now(CL.g, CL.p) + '</td><td class="r">' + vs(CL.g, P.g, CL.p, P.p) + '</td></tr>' +
     effRow('Sürat', CL.spd, P.spd) + effRow('Dayanıklılık', CL.end, P.end) +
-    '<tr><td><b>Aerobik motor</b> <small class="mute">yaklaşık</small><br><small class="mute">' + esc(aeTxt) + '</small></td><td class="r">' + (ae && ae.g ? '≈' + ae.g : '–') + '</td><td class="r">' + vs(ae && ae.g && '≈' + ae.g, pa && pa.g && '≈' + pa.g) + '</td></tr></table></div>' +
+    '<tr><td><b>Aerobik motor</b> <small class="mute">yaklaşık</small><br><small class="mute">' + esc(aeTxt) + '</small></td><td class="r">' + (ae && ae.g ? rarB('≈' + ae.g, 22) : '–') + '</td><td class="r">' + vs(ae && ae.g && '≈' + ae.g, pa && pa.g && '≈' + pa.g) + '</td></tr></table></div>' +
     '<p class="sub">WMA yaş derecesi tabloları (Alan Jones, sürüm ' + esc(CL.ver) + '), ' + (CL.female ? 'kadın' : 'erkek') + ', doğum yılı ' + CL.by + '. B ve üstü WMA\'nın resmi basamakları, C–F K.A.U\'nun uzatması.</p>' +
     more('Basamaklar ve kaynaklar', '<dl class="basis"><dt>S+</dt><dd>%90 ve üstü: dünya klasmanı</dd><dt>S</dt><dd>%80–90: ulusal klasman</dd><dt>A</dt><dd>%70–80: bölgesel klasman</dd><dt>B</dt><dd>%60–70: yerel klasman</dd><dt>C</dt><dd>%50–60</dd><dt>D</dt><dd>%40–50: büyük yarışları bitiren ortalama erkek bu bantta</dd><dt>E</dt><dd>%30–40</dd><dt>F</dt><dd>%30 altı</dd></dl>' +
       '<p class="sub">Yaş derecesi = yaşın ve cinsiyetin için o mesafedeki dünya standardı ÷ senin süren. Yalnız doğum yılı bilindiği için yaş ±1 olabilir; 20–35 yaş arasında katsayı değişmez.</p>' +
