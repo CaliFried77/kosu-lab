@@ -374,7 +374,7 @@ const HC = {d: null, busy: false}; // boot'ta DATA.open ile IndexedDB'den yükle
 const ICU = LS.get('kl.icu', {});
 localStorage.removeItem('kl.icu.d'); // 2026.1212.2320 biçimi
 const ICU_KEEP = {restingHR: 'rhr', hrv: 'hrv', sleepSecs: 'sl', sleepScore: 'ss', avgSleepingHR: 'shr', weight: 'kg'};
-const ICU_NAME = {restingHR: 'Dinlenik nabız', hrv: 'HRV (RMSSD)', sleepSecs: 'Uyku süresi', sleepScore: 'Uyku puanı', avgSleepingHR: 'Uykuda ortalama nabız', hrvSDNN: 'HRV (SDNN)', sleepQuality: 'Uyku kalitesi (1 iyi, 4 kötü)', tempWeight: 'Kilo önceki günden mi', tempRestingHR: 'Dinlenik nabız önceki günden mi', steps: 'Adım', weight: 'Kilo', bodyFat: 'Yağ oranı', systolic: 'Tansiyon (büyük)', diastolic: 'Tansiyon (küçük)', vo2max: 'VO2max (saatin)', spO2: 'SpO2', respiration: 'Solunum', readiness: 'Hazırlık puanı', menstrualPhase: 'Döngü', menstrualPhasePredicted: 'Döngü (tahmin)', kcalConsumed: 'Alınan kalori', ctl: 'Intervals kondisyonu (CTL)', atl: 'Intervals yorgunluk (ATL)', rampRate: 'Intervals artış hızı', ctlLoad: 'Intervals yük', atlLoad: 'Intervals yük', sportInfo: 'Intervals spor özeti', soreness: 'Kas ağrısı (elle)', fatigue: 'Yorgunluk (elle)', stress: 'Stres', mood: 'Ruh hali', motivation: 'Motivasyon', injury: 'Sakatlık (elle)', hydration: 'Sıvı', lactate: 'Laktat', abdomen: 'Bel çevresi', baevskySI: 'Baevsky stres indeksi', bloodGlucose: 'Kan şekeri', hydrationVolume: 'Sıvı miktarı', comments: 'Not'};
+const ICU_NAME = {restingHR: 'Dinlenik nabız', hrv: 'HRV (RMSSD)', sleepSecs: 'Uyku süresi', sleepScore: 'Uyku puanı', avgSleepingHR: 'Uykuda ortalama nabız', hrvSDNN: 'HRV (SDNN)', sleepQuality: 'Uyku kalitesi (1 iyi, 4 kötü)', tempWeight: 'Kilo önceki günden mi', tempRestingHR: 'Dinlenik nabız önceki günden mi', steps: 'Adım', weight: 'Kilo', bodyFat: 'Yağ oranı', systolic: 'Tansiyon (büyük)', diastolic: 'Tansiyon (küçük)', vo2max: 'VO2max (saatin)', spO2: 'SpO2', respiration: 'Solunum', readiness: 'Hazırlık puanı', menstrualPhase: 'Döngü', menstrualPhasePredicted: 'Döngü (tahmin)', kcalConsumed: 'Alınan kalori', ctl: 'Intervals kondisyonu (CTL)', atl: 'Intervals yorgunluk (ATL)', rampRate: 'Intervals artış hızı', ctlLoad: 'Intervals kondisyon yükü', atlLoad: 'Intervals yorgunluk yükü', sportInfo: 'Intervals spor özeti', soreness: 'Kas ağrısı (elle)', fatigue: 'Yorgunluk (elle)', stress: 'Stres', mood: 'Ruh hali', motivation: 'Motivasyon', injury: 'Sakatlık (elle)', hydration: 'Sıvı', lactate: 'Laktat', abdomen: 'Bel çevresi', baevskySI: 'Baevsky stres indeksi', bloodGlucose: 'Kan şekeri', hydrationVolume: 'Sıvı miktarı', comments: 'Not'};
 const ICU_WHY = {steps: 'koşu dışı hareket, gerekmiyor', sleepQuality: 'uyku puanının kaba özeti', tempWeight: 'Intervals.icu işareti, ölçüm değil', tempRestingHR: 'Intervals.icu işareti, ölçüm değil', bodyFat: 'gerekmiyor', vo2max: 'VO2max koşularından hesaplanıyor', ctl: 'yük Strava koşularından', atl: 'yük Strava koşularından', rampRate: 'yük Strava koşularından', ctlLoad: 'yük Strava koşularından', atlLoad: 'yük Strava koşularından', sportInfo: 'koşular Strava\'dan', hrvSDNN: 'RMSSD yeterli', systolic: 'gerekmiyor', diastolic: 'gerekmiyor'};
 function hcMsg(t) { if ($('hcState')) $('hcState').textContent = t; }
 async function hcSync(ask) {
@@ -480,13 +480,14 @@ function renderRec() {
   const kN = COACH.lday(Date.now()), S7 = new Map((sl ? sl.series : []).map(p => [COACH.lday(p.t), p.v])), H7 = new Map((h && h.series || []).map(p => [COACH.lday(p.t), p.v]));
   let strip = '';
   if (S7.size || H7.size) {
-    const W = 320, cw = W / 7, Y = v => 56 - Math.min(10, v) / 10 * 50;
+    // 5.7 ölçek 4–10 saat (önce 0–10 saat 50 piksele sıkışıyordu, farklar görünmüyordu); saat çubuğun içinde, kısa çubukta üstünde
+    const W = 320, cw = W / 7, Y = v => 84 - (Math.max(4, Math.min(10, v)) - 4) / 6 * 80;
     for (let i = 0; i < 7; i++) {
       const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
-      if (v != null) strip += '<rect x="' + (x - 9) + '" y="' + Y(v) + '" width="18" height="' + (58 - Y(v)) + '" rx="2" fill="' + (v < COACH.SLEEP_LOW ? 'var(--acc)' : 'var(--blue)') + '"/><text x="' + x + '" y="70" text-anchor="middle" class="sv">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>';
-      strip += '<text x="' + x + '" y="85" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="108" text-anchor="middle" class="rv' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
+      if (v != null) { const y = Math.min(Y(v), 82), inb = 84 - y >= 18; strip += '<rect x="' + (x - 15) + '" y="' + y + '" width="30" height="' + (84 - y) + '" rx="2" fill="' + (v < COACH.SLEEP_LOW ? 'var(--acc)' : 'var(--blue)') + '"/><text x="' + x + '" y="' + (inb ? y + 13 : y - 4) + '" text-anchor="middle" class="sv' + (inb ? ' in' : '') + '">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
+      strip += '<text x="' + x + '" y="100" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="123" text-anchor="middle" class="rv' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
     }
-    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' 112"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk ve üstündeki saat uyku süresi (kesikli çizgi 7 saat), alttaki sayı dinlenik nabız' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '</p>';
+    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' 127"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk uyku süresi (ölçek 4–10 saat, kesikli çizgi 7 saat), en alttaki sayı dinlenik nabız' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '</p>';
   }
   const today = R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Dinlenik nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
   box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3><div class="zone"><span>Durum</span><b class="' + lv[1] + '">' + lv[0] + '</b></div>' + rows + strip + '<p class="verdict">' + esc(today) + '</p>';
@@ -514,7 +515,7 @@ function renderWell() {
   const sg = (x, d = 1) => { const q = Math.round(x * 10 ** d) / 10 ** d; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), d); }, h = R.rhr, sl = R.sleep, RP = R.resp, PF = R.perf, N = R.night;
   // dinlenik nabız
   if (h && h.series && h.series.length) {
-    chart('chRhr', [h.series.map(p => ({x: p.t, y: p.v})), h.series.filter(p => p.r7 != null).map(p => ({x: p.t, y: p.r7}))], {multi: true, dotOnly: [true, false], names: ['Sabah', '7 gün'], band: h.base != null ? [h.base - h.thr7, h.base + h.thr7] : null, yf: v => num(v), vf: v => num(v, 1)});
+    chart('chRhr', [h.series.map(p => ({x: p.t, y: p.v})), h.series.filter(p => p.r7 != null).map(p => ({x: p.t, y: p.r7}))], {multi: true, dotOnly: [true, false], names: ['Günlük', '7 gün ort.'], band: h.base != null ? [h.base - h.thr7, h.base + h.thr7] : null, yf: v => num(v), vf: v => num(v, 1)});
     $('wRhr').innerHTML = h.base == null ? '<p class="sub">Normal aralık için en az 10 sabah gerekiyor (şimdi ' + h.n + ').</p>' :
       '<p class="verdict">' + esc(h.trend === 1 ? 'Bu hafta normalinin ' + num(h.d7, 1) + ' atım üstündesin; birkaç gün sürerse yorgunluk birikiyor demektir.' : h.trend === -1 ? 'Bu hafta normalinin ' + num(-h.d7, 1) + ' atım altındasın: iyi toparlanıyorsun.' : 'Bu hafta normal aralığındasın: 7 günlük ortalaman ' + (h.r7 != null ? num(h.r7, 1) : '–') + ', normalin ' + num(h.base, 1) + '.') + '</p>' +
       more('Nasıl okunur?', '<p>Normal = son 60 günün ortalaması (son hafta hariç), günlük oynaman ±' + num(h.sd, 1) + ' atım. Tek sabah ' + num(h.thr1, 0) + '+ atım yüksekse ya da 7 günlük ortalama bandın (±' + num(h.thr7, 1) + ') üstüne çıkarsa uyarı verilir. Tek gecelik sıçramalar çoğu zaman önemsizdir; eğilim daha güvenilirdir (Buchheit 2014).</p>' + (h.shr ? '<p>Uykuda ortalama nabız: ' + Math.round(h.shr.now) + (h.shr.base ? ' (normal ' + Math.round(h.shr.base) + ')' : '') + '.</p>' : ''));
@@ -589,6 +590,9 @@ function gauge(tsb) {
   const lab = tsb < -30 ? 'Aşırı yük' : tsb < -10 ? 'Gelişim bölgesi' : tsb < 5 ? 'Dengede' : tsb < 25 ? 'Taze, yarışa hazır' : 'Form kaybı riski';
   const ang = a(tsb) * 180 / Math.PI;
   $('gauge').innerHTML = zones.map(z => arc(z[0], z[1], z[2])).join('') + '<g id="ndl" style="transform:rotate(' + (reduce ? -ang : 0) + 'deg);transition:transform 1.2s cubic-bezier(.3,1.4,.5,1)"><line x1="0" y1="0" x2="' + (R - 22) + '" y2="0" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></g><circle r="7" fill="var(--ink)"/><text y="38" text-anchor="middle" style="font-size:28px;fill:var(--ink)">' + num(tsb) + '</text><text y="56" text-anchor="middle" style="fill:var(--mute)">' + esc(lab) + '</text>';
+  // 5.7 renk dilimlerinin anlamı (aralıklar form puanı)
+  const zl = [['Aşırı yük', '−30 altı'], ['Gelişim', '−30…−10'], ['Dengede', '−10…+5'], ['Taze', '+5…+25'], ['Form kaybı', '+25 üstü']];
+  if ($('gaugeLeg')) $('gaugeLeg').innerHTML = zones.map((z, i) => '<span><i style="background:' + z[2] + '"></i>' + zl[i][0] + ' ' + zl[i][1] + '</span>').join('');
   if (!reduce) requestAnimationFrame(() => requestAnimationFrame(() => { const n = $('ndl'); if (n) n.style.transform = 'rotate(' + -ang + 'deg)'; }));
 }
 
@@ -628,6 +632,7 @@ function renderDetr() {
   // nabız satırı: verin yeterliyse senin etkin (model beklentisinin kullandığı değer), değilse literatür
   const G = COACH.gapEff(A, Date.now()), me = D && g <= D.maxGap ? G.off : null;
   let h = '<div class="cal">' + cal + '</div><div class="calk"><span>12 hafta önce</span><span>12 haftada en uzun ara ' + gMax + ' gün</span><span>bugün</span></div>' +
+    '<div class="legend" style="margin:-6px 0 12px"><span><i style="background:var(--sunk)"></i>koşu yok</span><span><i style="background:var(--sea);opacity:.35"></i>6 km altı</span><span><i style="background:var(--sea);opacity:.65"></i>6–10 km</span><span><i style="background:var(--sea)"></i>10 km ve üstü</span></div>' + // 5.7 takvimin renk anlamı
     '<div class="dnow"><div><div class="n">' + g + '</div><span>gün ara</span></div><div><b>' + esc(stg[1]) + '</b><p>' + esc(stg[2]) + '</p></div></div>' +
     bar('Plazma hacmi', pv, 0.12, '−%' + num(-pv * 100, 1)) + (me != null ? bar('Aynı tempoda nabız, sende', me / hrE, 0.11, Math.abs(me) < 0.5 ? 'değişmiyor' : (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım') : bar('Aynı tempoda nabız', hr, 0.11, '+' + Math.round(hr * hrE) + ' atım')) + bar('VO2max', vo, 0.16, '−%' + num(-vo * 100, 1)) + bar('Kas enzimleri', en, 1, '−%' + Math.round(-en * 100));
   // kişisel karşılaştırma: ara gruplarına göre aradan sonraki koşuda nabız farkı, sen ve literatür yan yana
@@ -731,7 +736,10 @@ function draw(id) {
       rc.setAttribute('x', bx); rc.setAttribute('width', tw); tx.setAttribute('x', bx + 6); cur.setAttribute('visibility', 'visible'); svg.querySelectorAll('.lg').forEach(t => t.setAttribute('visibility', 'hidden'));
     };
     svg.addEventListener('pointerdown', show); svg.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) show(e); });
-    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { const cur = svg.querySelector('.cur'); if (cur) cur.setAttribute('visibility', 'hidden'); svg.querySelectorAll('.lg').forEach(t => t.setAttribute('visibility', 'visible')); } });
+    const hide = () => { const cur = svg.querySelector('.cur'); if (cur) cur.setAttribute('visibility', 'hidden'); svg.querySelectorAll('.lg').forEach(t => t.setAttribute('visibility', 'visible')); };
+    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
+    // 5.7 dokunmada ipucu parmak kalkınca 2,5 sn sonra kapanır (önce takılı kalıp lejantı örtüyordu)
+    svg.addEventListener('pointerdown', () => clearTimeout(svg._ht)); for (const ev of ['pointerup', 'pointercancel']) svg.addEventListener(ev, e => { if (e.pointerType !== 'mouse') { clearTimeout(svg._ht); svg._ht = setTimeout(hide, 2500); } });
   }
 }
 // 5.8 her çizim kendi kutusunun genişliği değişince yeniden çizilir (önce sayfanın yüksekliği her değiştiğinde hepsi çiziliyordu);

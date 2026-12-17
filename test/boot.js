@@ -52,6 +52,13 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     const af = await p.evaluate(() => ['sMax', 'sLthr', 'sRest', 'sKg'].map(id => [document.getElementById(id).placeholder, document.getElementById(id + 'Src').textContent]));
     console.log({ ayar: af });
     chk('5.6 maks. ve LTHR otomatik', /^otomatik \d+$/.test(af[0][0]) && /^otomatik \d+$/.test(af[1][0]) && /^Hesaplarda \d+: son 1 yılın/.test(af[0][1]) && /^Hesaplarda \d+: (kişisel modelinde|en sert 25–70 dk koşunun ortalama nabzı|Friel)/.test(af[1][1]), JSON.stringify(af));
+    // 5.7 form göstergesi ve ara verme takviminin renk anlamı; dokunmada ipucu kendiliğinden kapanır
+    const lg = await p.evaluate(() => [document.querySelectorAll('#gaugeLeg span').length, (document.querySelector('#detr .legend') || {}).textContent || '']);
+    chk('5.7 form göstergesi lejantı 5 dilim', lg[0] === 5, lg[0]); chk('5.7 takvim lejantı', /koşu yok.*6 km altı.*6–10 km.*10 km ve üstü/.test(lg[1]), lg[1]);
+    const tip = await p.evaluate(async () => { const s = document.getElementById('chLoad'), r = s.getBoundingClientRect(), o = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerType: 'touch', bubbles: true };
+      s.dispatchEvent(new PointerEvent('pointerdown', o)); const v1 = s.querySelector('.cur').getAttribute('visibility'); s.dispatchEvent(new PointerEvent('pointerup', o));
+      await new Promise(f => setTimeout(f, 2700)); return [v1, s.querySelector('.cur').getAttribute('visibility')]; });
+    chk('5.7 dokunma ipucu açılır ve 2,5 sn sonra kapanır', tip[0] === 'visible' && tip[1] === 'hidden', tip.join(' → '));
     // 5.8 gizli sekmedeki grafik sekme açılınca çizilir; sayfa uzayınca yeniden çizilmez, genişlik değişince çizilir
     await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(800);
     const g1 = await p.evaluate(() => { const s = document.getElementById('chWeek'); const n = s.querySelectorAll('path,rect,circle').length; if (s.firstElementChild) s.firstElementChild.setAttribute('data-m', '1'); document.querySelector('main').insertAdjacentHTML('beforeend', '<div id="tall" style="height:900px"></div>'); return n; });
@@ -127,6 +134,8 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     const wk = await p.evaluate(() => (document.querySelector('#week .sub') || {}).textContent || '');
     chk('2.15 saat ' + hh + ':00 hafta sonuna kalan gün (Çar ' + (hh < 4 ? 'gece → antrenman günü Salı, 6' : '→ 5') + ')', wk.startsWith('Pazar\'a kadar ' + (hh < 4 ? 6 : 5) + ' gün (' + (hh < 4 ? 'bu gece dahil' : 'bugün dahil')), wk);
     console.log({ saat: hh, gunler: dl.join(' ') });
+    const bar = await p.evaluate(() => { const r = document.querySelector('.rec7 rect'), t = document.querySelector('.rec7 .sv'); return r && t ? [+r.getAttribute('height'), t.getAttribute('class')] : null; });
+    chk('5.7 uyku çubuğu 4–10 saat ölçeğinde, saat çubuğun içinde (7 sa = 40 birim)', bar && bar[0] === 40 && /in/.test(bar[1]), JSON.stringify(bar));
     chk('1.9 saat ' + hh + ':00 dünün adı ' + want, dl[6] === 'Bugün' && dl[5] === want, dl.join(' ') + (errs.length ? ' | ' + errs[0] : ''));
     await br.close(); }
   // 4.1 kalıcı kayıt: eski localStorage kaydı IndexedDB'ye taşınır ve silinir; yeniden açılışta veri IndexedDB'den gelir;

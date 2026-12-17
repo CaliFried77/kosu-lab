@@ -183,7 +183,7 @@ section[hidden]{display:none}
 button.more{width:100%;margin:14px 0;background:transparent;color:var(--ink)}
 .back{display:inline-flex;align-items:center;min-height:44px;color:var(--amber);font:600 13px var(--mono);text-transform:uppercase;text-decoration:none;margin-top:6px}
 .zone:has(+p.rsub){border-bottom:0;padding-bottom:0}p.rsub{margin:0 0 4px;font:400 14px/1.4 var(--txt)}.zone+p.rsub{border-bottom:1px dashed var(--line);padding-bottom:8px}
-.rec7{display:block;width:100%;height:auto;margin:12px 0 0;overflow:visible}.rec7 text{font:500 11px var(--mono);fill:var(--mute)}.rec7 .sv{font-size:10px}.rec7 .rv{font:18px var(--num);fill:var(--ink)}.rec7 .sv{fill:var(--ink)}.rec7 .rv.warn{fill:var(--acc)}
+.rec7{display:block;width:100%;height:auto;margin:12px 0 0;overflow:visible}.rec7 text{font:500 11px var(--mono);fill:var(--mute)}.rec7 .sv{font-size:10px}.rec7 .rv{font:18px var(--num);fill:var(--ink)}.rec7 .sv{fill:var(--ink)}.rec7 .sv.in{fill:var(--surface);font-weight:600}.rec7 .rv.warn{fill:var(--acc)}
 #rec .vitals{margin:6px 0 10px;box-shadow:none}#rec .vitals .n.warn{color:var(--heat)}.vitals .rs{text-transform:none;letter-spacing:0;white-space:normal}
 .vitals.six{grid-template-columns:repeat(3,minmax(0,1fr))}.vitals.six>div:nth-child(4){border-left:0}.vitals.six>div:nth-child(n+4){border-top:2px solid var(--edge)}
 .pbar{position:relative;height:24px;min-width:120px}.pbar i{position:absolute;left:0;top:3px;bottom:3px;opacity:.9}.pbar b{position:relative;padding-left:8px;line-height:24px;font:600 13px/24px var(--mono);color:#0C0B0A}
@@ -245,9 +245,9 @@ tr.hl td{color:var(--amber);font-weight:600}td a{color:inherit}
     <div class="card today" id="today"><div class="k">BUGÜN</div><div class="n">Hesaplanıyor</div></div>
     <div id="lastRun"></div>
     <div class="card" id="detr"><h3>Ara verme etkisi</h3><p class="mute">Hesaplanıyor…</p></div>
-    <div class="card"><h3 data-k-info="form">Form</h3><p class="sub">Kondisyon − yorgunluk. Grafik haftalık ortalama.</p><svg class="gauge" id="gauge" viewBox="-110 -100 220 160"></svg><svg class="ch" id="chLoad"></svg></div>
+    <div class="card"><h3 data-k-info="form">Form</h3><p class="sub">Kondisyon − yorgunluk. Grafik haftalık ortalama.</p><svg class="gauge" id="gauge" viewBox="-110 -100 220 160"></svg><div class="legend" id="gaugeLeg"></div><svg class="ch" id="chLoad"></svg></div>
     <div class="card" id="rec" hidden></div>
-    <div class="card"><h3 data-k-info="mono">Yük çeşitliliği</h3><p class="sub">Haftalık zorlanma, son 8 hafta</p><svg class="ch" id="chMono"></svg><div id="monoTxt"></div></div>
+    <div class="card"><h3 data-k-info="mono">Yük çeşitliliği</h3><p class="sub">Haftalık zorlanma, son 8 hafta; boş hafta: o hafta nabızlı koşu yok</p><svg class="ch" id="chMono"></svg><div id="monoTxt"></div></div>
     <div class="card"><h3 data-k-info="split">Yoğunluk dağılımı</h3><p class="mute" id="splitTxt"></p><div class="split" id="split"></div><p class="sub">Hedef: ~%80 kolay, ~%20 tempo ve üstü</p></div>
     <div class="card"><h3>Bu hafta</h3><div id="week"></div><div id="plan"></div></div>
     <div class="card"><h3>Hedef yarış</h3>
