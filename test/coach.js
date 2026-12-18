@@ -102,7 +102,7 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   const P12 = C.weekPlan(C.analyze(mkD(hist10.concat([[ws + 20 * 36e5, 12, 0.8]])), S, at)), rest = P12.ses.filter(x => !x.done);
   chk('8.3 haftada 12 km koşulmuşsa kalan oturumlar isteğe bağlı (önce 10 + 12 km)', P12.ses.some(x => x.done) && rest.every(x => x.opt), JSON.stringify(P12.ses.map(x => [x.k, x.km, !!x.done, x.opt])));
   const P4 = C.weekPlan(C.analyze(mkD(hist10.concat([[ws + 20 * 36e5, 4, 0.8]])), S, at)), r4 = P4.ses.filter(x => !x.done && !x.opt).reduce((a, x) => a + x.km, 0);
-  chk('8.3 4 km koşulmuşsa kalanlar 12 − 4 = 8 km', P4.km === 12 && r4 === 8, P4.km + ' ' + r4); }
+  chk('8.3 4 km koşulmuşsa kalan seanslar planlanan payını aşmaz (≤ 12 − 4 km)', P4.km === 12 && r4 <= 8 && r4 >= 5, P4.km + ' ' + r4); }
 // 8.4 4 haftalık simülasyon: salı ve cumartesi koşan, kartı izleyen koşucu. Salı kalite, cumartesi uzun; plan ve kart aynı sırada;
 // "son kalite N gün önce" gerçek gün sayısı
 { const S = { rest: 50, max: 192, lthr: 182, wkN: 2 }, D = { runs: [], perf: {}, lt: {} }; let k = 0;

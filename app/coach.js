@@ -348,6 +348,8 @@
     const qi = kinds.findIndex(k => ['thr','int','spd'].includes(k)), li = kinds.indexOf('long');
     if (qi >= 0 && li >= 0 && minutes) { const need = Math.ceil(qualNeed(A, kinds[qi], minutes) * 10) / 10, give = Math.min(need - kms[qi], kms[li] - 3);
       if (need > kms[qi] && give >= need - kms[qi]) { kms[qi] = Math.round((kms[qi] + give) * 10) / 10; kms[li] = Math.round((kms[li] - give) * 10) / 10; } }
+    // Kalite payı uzun koşudan alınınca kalan, kalite seansından ya da son koşuların ortancasından kısaysa ona uzun demeyiz (ChatGPT incelemesi, 19 Ara)
+    const dists = A.recent.map(r => r.dist / 1000), shortLong = li >= 0 && (qi >= 0 && kms[li] < kms[qi] || dists.length >= 3 && kms[li] < median(dists));
     const z = RM.hrZones(A.lthr), EZ = easyZone(A), tp = A.mlss ? fmtPace(1000 / A.mlss) + '/km, ' : '', p5 = A.pred(5000) ? ' (' + fmtPace(A.pred(5000) / 5) + '/km)' : '', pz = A.V.v ? RM.paceZones(A.V.v) : null;
     const T = {
       easy: k => num1(k) + ' km kolay, nabız ' + z[1].lo + '–' + z[1].hi + (EZ ? ' (≈' + fmtPace(1000 / EZ.vHi) + '–' + fmtPace(1000 / EZ.vLo) + '/km)' : '') + '.',
@@ -357,7 +359,7 @@
       spd: k => num1(k) + ' km: 15 dk ısınma, ' + RM.clamp(Math.round(k - 4), 2, 5) + ' × 1 km 5K temposunda' + p5 + ', aralarda 2 dk yavaş koşu.',
       rec: k => num1(k) + ' km toparlanma, nabız ' + z[0].hi + ' altında.' };
     const NM = { easy: 'Kolay', thr: 'Eşik', int: 'VO2max interval', long: 'Uzun', spd: '5K temposu', rec: 'Toparlanma' };
-    const LM = limits(A), ks = LM.hard && km >= 6 ? kinds : kinds.map(k => k === 'rec' ? k : 'easy'); // kısıt varken bu hafta kalite/uzun yok
+    const LM = limits(A), ks = LM.hard && km >= 6 ? kinds.map(k => k === 'long' && shortLong ? 'easy' : k) : kinds.map(k => k === 'rec' ? k : 'easy'); // kısıt varken bu hafta kalite/uzun yok
     const ses = ks.map((k, i) => ({ k, name: NM[k], km: kms[i], text: T[k](kms[i]), done: null, opt: false }));
     // bu hafta koşulanlar oturumları sırayla kapatır: uzun → uzun, kalite → kalite, diğeri → ilk boş kolay/toparlanma (yoksa ilk boş)
     const wr = A.runs.filter(r => dayStart(r.t) >= ws && r.t <= A.now).map(r => ({ r, ...classify(r, A) })), Qs = ['thr', 'int', 'spd'];
@@ -374,7 +376,7 @@
       used = target;
       if (doneKm > 0 && rem < 3 * R.length) { s.opt = true; s.km = Math.max(0,k); s.text = 'İsteğe bağlı. Kalan mesafe kısa, dinlenebilirsin.'; }
       else {
-        s.km = k; s.text = T[s.k](k);
+        s.km = Math.min(k, s.km); s.text = T[s.k](s.km); // eksik kalan km sonraki koşuya eklenmez
       }
     }
     for(const s of R) if(!s.opt)fitSession(A,s,minutes);
@@ -574,7 +576,7 @@
     // 8.4 haftalık planın sıradaki yapılmamış oturumu (plan kartıyla aynı sıra ve tür). Uzun koşu hafta sonu (cumartesi, pazar);
     // hafta içinde yalnız uzun koşu kaldıysa dinlenme. Yeni haftaya geçen gün (yarın pazartesi) planın tamamı açık sayılır.
     const wp = st.wp, nw = wp && seed >= wp.ws + 7 * DAY, R = !wp ? [] : wp.ses.filter(s => nw || (!s.done && !s.opt)), dow = new Date(seed+3*36e5).getUTCDay(), we = dow === 0 || dow === 6;
-    const longS = R.find(s => s.k === 'long'), next = R.find(s => s.k !== 'long'), LK = num1(longS ? longS.km : P.km), pos = wp ? 'Haftalık planda ' + (wp.n - R.length + 1) + '/' + wp.n + '. koşu. ' : '';
+    const longS = R.find(s => s.k === 'long'), next = R.find(s => s.k !== 'long'), LK = num1(longS ? longS.km : P.km), pos = wp ? 'Haftalık planın ' + (wp.n - R.length + 1) + '. koşusu. ' : '';
     const qWhy = pos + (sinceQ <= 30 ? 'Son kalite antrenmanın ' + sinceQ + ' gün önceydi. ' : 'Bir aydan uzun süredir kalite antrenmanı yok. ') + (weak ? 'Kalite statların içinde en düşüğü ' + weak.name + ' (' + weak.score + '); bu antrenman onu hedefliyor.' : '');
     if (longS && cd >= 1 && we) return T('Uzun koşu', 'long', [LK + ' km uzun koşu, nabız ' + P.e2 + ' altında, sabit tempo.', LK + ' km uzun koşu' + (P.mp ? '; son 2 km\'yi maraton temposunda (' + P.mp + '/km) bitirebilirsin.' : '.'), Math.round(longS.km * 6.8) + ' dk civarı uzun koşu (≈' + LK + ' km), nabız ' + P.e2 + ' altında; 40. dakikadan sonra su iç.'], pos + (st.lastL ? 'Son uzun koşun ' + sinceL + ' gün önceydi (' + num1(st.lastL.r.dist / 1000) + ' km).' : 'Son 15 koşunda uzun koşu yok.') + ' Form ' + sg0(tsb) + ': hazırsın. Dayanıklılık statın en çok bundan beslenir.');
     if (next && cd >= 1 && ['thr', 'int', 'spd'].includes(next.k)) {
@@ -1285,6 +1287,15 @@
     const phase=left===0?'Yarış günü':left<=span?'Azaltma':left<=span+14?'Yarışa hazırlık':'Temel dönem';
     return {d,t,left,phase,scale:left<=6?.5:left<span?.7:1};
   }
+  // Zor geçen koşunun sporcunun yazdığı sebebe göre gerekçesi; sebep yazılmadıysa sebep uydurulmaz
+  const WHY = {hill:['yokuş','Yokuşta tempo düşmesi normal; bir sonraki yokuşlu koşuda tempoya değil nabza bak.'],
+    wind:['rüzgâr','Rüzgârda aynı tempo daha pahalıdır; bugün tempoyu değil nabzı sabit tut.'],
+    heat:['sıcak','Sıcakta nabız yükselir; bugün nabzı sabit tut, temponun düşmesine izin ver.'],
+    sleep:['uykusuzluk','Uykusuzken rahat tempo bile ağır gelebilir; ilk dakikalar zor geçerse erken bitir.'],
+    stop:['mola','Molalar ritmi bozar; bir sonraki koşuda mümkünse kesintisiz koş.'],
+    race:['yarış','Yarış eforundan sonra birkaç gün kolay koşmak normaldir.']};
+  const hardWhy = (r, e, why, today) => { const d = today - lday(r.t), w = WHY[why];
+    return ['Bugünkü', 'Dünkü', 'İki gün önceki'][d] + ' koşunu 10 üzerinden ' + e + ' zorlukta buldun' + (w ? ', sebep olarak ' + w[0] + ' yazdın. ' + w[1] : '.'); };
   function contextOf(A) {
     const last=A.runs.at(-1), today=lday(A.now), notes=A.prefs?.journal||{};
     const check=notes['day'+today]||{}, recent=A.runs.filter(r=>today-lday(r.t)<14);
@@ -1294,7 +1305,7 @@
     const strain=easy.slice(-2).filter(r=>effort(r)>=7);
     const pattern=responsePattern(A), soft=pattern.active||check.state==='tired'||heavy.length>0||strain.length>=2;
     return {pattern,check,soft,limit:check.minutes>0?+check.minutes:null,goal:goalContext(A),
-      reason:check.state==='stop'?'Bugün dinlenmek istediğini kaydettin.':check.state==='tired'?'Bugün yorgun hissettiğini söyledin.':heavy.length?'Son iki günde '+effort(heavy.at(-1))+'/10 efor bildirdin.':pattern.active?'Zor günlerden sonra benzer koşulara daha yüksek efor puanı verdin.':strain.length>=2?'Nabzın düşük kalsa da son iki kolay koşuyu zor buldun.':''};
+      reason:check.state==='stop'?'Bugün dinlenmek istediğini kaydettin.':check.state==='tired'?'Bugün yorgun hissettiğini söyledin.':heavy.length?hardWhy(heavy.at(-1),effort(heavy.at(-1)),notes['run'+heavy.at(-1).id]?.reason,today):pattern.active?'Zor günlerden sonra benzer koşulara daha yüksek efor puanı verdin.':strain.length>=2?'Nabzın düşük kalsa da son iki kolay koşuyu zor buldun.':''};
   }
   // Isınma (10 dk) + soğuma (8 dk) + n tekrar + aralar (2 dk) km olarak; pace dk/km
   function qualCost(A,kind,pace){
