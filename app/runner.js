@@ -6,10 +6,10 @@
   const PR = {
     th: [[0, .052, .06], [.18, .06, .056], [.5, .055, .042], [.82, .04, .032], [1, .031, .03]],
     sh: [[0, .03, .031], [.22, .03, .045], [.45, .026, .037], [.78, .019, .021], [1, .017, .019]],
-    tr: [[0, .058, .068], [.12, .056, .07], [.32, .052, .05], [.52, .055, .048], [.74, .068, .055], [.92, .062, .058], [1, .05, .052], [1.1, .026, .04]],
-    ua: [[0, .029, .031], [.3, .029, .027], [.75, .022, .02], [1, .019, .018]],
-    fa: [[0, .02, .02], [.35, .023, .02], [1, .016, .015]],
-    nk: [[0, .024, .028], [1, .022, .024]]
+    tr: [[0, .056, .066], [.12, .053, .064], [.34, .05, .05], [.54, .057, .05], [.74, .072, .058], [.9, .068, .062], [1, .054, .056], [1.1, .03, .04]],
+    ua: [[0, .026, .027], [.3, .025, .023], [.75, .019, .018], [1, .017, .016]],
+    fa: [[0, .018, .018], [.35, .02, .018], [1, .014, .014]],
+    nk: [[0, .028, .032], [1, .025, .027]]
   };
   const bump = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
   // kas: lif eğilimi m (0 dayanıklılık → 1 güç) bölgesel hacmi değiştirir
@@ -261,7 +261,7 @@
     arm(P.aL, true); leg(P.L, true); const nl = leg(P.R, false);
     // gövde, boyun, baş
     const tr = seg('tr', hip, Sh, H, m, true, .1); tr.reg = [[-1, .2, C.ink], [.2, 2, C.sea]]; tr.shade = t => t > .2 ? -.04 : 0;
-    const fat = look.fat || 0, headTilt = (8 + 14 * fat) * D2R, nb = add(Sh, rot(tr.d, 0), H * .07), hc = add(add(nb, rot([0, -1], headTilt), H * .075), [1, 0], H * .018);
+    const fat = look.fat || 0, headTilt = (8 + 14 * fat) * D2R, nb = add(Sh, rot(tr.d, 0), H * .045), hc = add(add(nb, rot([0, -1], headTilt), H * .07), [1, 0], H * .02);
     // 5.5 boyun başın alt kenarında biter (önce başın içine 0,03 H uzanıyor, gölge noktaları çenenin üstüne çıkıyordu)
     const hv = [nb[0] - hc[0], nb[1] - hc[1]], hl = Math.hypot(...hv) || 1, nkEnd = add(hc, [hv[0] / hl, hv[1] / hl], H * .052);
     const nk = seg('nk', add(Sh, tr.d, H * .03), nkEnd, H, m, true);
