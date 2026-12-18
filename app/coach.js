@@ -1048,6 +1048,7 @@
     }
     // hafta: pazartesi–çarşamba, geçen haftanın planı (hedef km ve koşu sayısı, aynı weekKm kuralı) ile yapılan
     const WR = weekReview(A); if (WR) T('Hafta', WR.s, WR.tone, 0.9, WR.obs, WR.why, WR.act);
+    const SW = statWhy(A, A30); if (SW) T(SW.k, SW.s, SW.tone, SW.conf, SW.obs, SW.why, SW.act);
     // his: son koşuya verdiğin efor puanı (1–10, Borg CR-10) nabızla birlikte okunur (Foster 2001 seans eforu)
     const J = A.prefs && A.prefs.journal || {}, jn = last && J['run' + last.id], ef = jn && +jn.effort;
     if (ef && cd <= 3) {
@@ -1151,6 +1152,36 @@
       return { k: 'Takip', fk: x.k, s: 0.86, tone: 'warn', conf: 0.85, obs, why: { fade: 'Başlangıç hâlâ hızlı ya da bu mesafe bu tempo için henüz uzun.', drift: 'Tempo bu süre için hâlâ biraz hızlı.', hot: 'Kolay günün kolay geçmemesi, sert günlerin verimini de düşürür.' }[x.k], act: again ? again.act : { fade: 'Bir dahaki sefere ilk kilometreyi nabız ' + z[1].hi + ' altında geç.', drift: 'Bir sonraki uzun koşuyu kilometrede 15–20 saniye daha yavaş dene.', hot: 'Saate değil nabza bak; sınırı geçince yavaşla, gerekirse kısa yürü.' }[x.k], id: r.id };
     }
     if (made) { const t = MK[made.k](made); return { k: 'Takip', fk: made.k, s: calDays(A.now, r.t) <= 1 ? 0.74 : 0.62, tone: 'warn', conf: 0.85, ...t, id: r.id }; }
+    return null;
+  }
+  // Stat değişiminin sebebi (Karakter'deki 30 günlük oklarla aynı karşılaştırma: A ↔ A30). Puanın dayandığı koşu pencereden çıktıysa
+  // bu takvim etkisidir, form kaybı değil; yeni bir koşu yükselttiyse gerçek gelişme. Yalnız en büyük (≥ 3 puan) değişim konuşulur;
+  // ölçüm eksikse (puan yok) konuşulmaz.
+  function statWhy(A, A30) {
+    if (!A30) return null;
+    const MN = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], dd = t => new Date(t).getDate() + ' ' + MN[new Date(t).getMonth()], km = d => num1(Math.round(d / 100) / 10);
+    const ch = A.stats.map((s, i) => ({ s, p: A30.stats[i], d: s.score != null && A30.stats[i].score != null ? s.score - A30.stats[i].score : null })).filter(x => x.d != null && Math.abs(x.d) >= 3 && ['aero', 'end', 'spd', 'fit'].includes(x.s.key)).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+    if (!ch) return null;
+    const { s, p, d } = ch, up = d > 0, H = s.name + ' puanın bir ay önce ' + p.score + ' iken şimdi ' + s.score + '. ';
+    if (s.key === 'aero' || s.key === 'spd') {
+      const e0 = s.key === 'aero' ? A30.V.e : null, e1 = s.key === 'aero' ? A.V.e : null;
+      if (s.key === 'aero' && e0 && e1 && e0.id !== e1.id) {
+        if (!up && e0.t < A.now - A.effWin * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(e0.t) + ' tarihli en iyi eforun (' + (KNAME[e0.k] || km(e0.d) + ' km') + ') ' + A.effWin + ' günlük değerlendirme penceresinden çıktı.', why: 'Bu bir form kaybı değil, takvim etkisi: puan son dönemde koştuğun en iyi eforlardan hesaplanıyor.', act: 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.' };
+        if (up && e1.t > A30.now) return { k: 'Stat', s: 0.62, tone: 'good', conf: 0.9, obs: H + dd(e1.t) + ' koşun yeni en iyi eforun oldu (' + (KNAME[e1.k] || km(e1.d) + ' km') + ').', why: 'Bu gerçek bir gelişme: aynı mesafeyi bir ay öncekinden hızlı koştun. Tempo bölgelerini buna göre hızlandırdım.', act: null };
+      }
+      return null;
+    }
+    if (s.key === 'end') {
+      const lg = X => X.runs.filter(r => r.t > X.now - WIN.recent * DAY && r.t <= X.now).sort((a, b) => b.dist - a.dist)[0], l0 = lg(A30), l1 = lg(A);
+      if (!up && l0 && (!l1 || l1.dist < l0.dist * 0.95) && l0.t < A.now - WIN.recent * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(l0.t) + ' tarihli ' + km(l0.dist) + ' km\'lik koşun ' + WIN.recent / 7 + ' haftalık pencereden çıktı; şimdi en uzunun ' + (l1 ? km(l1.dist) + ' km' : 'yok') + '.', why: 'Bu takvim etkisi: dayanıklılık son ' + WIN.recent / 7 + ' haftanın en uzun koşusuna bakıyor.', act: 'Puan, uzun koşuların yeniden uzadıkça geri gelir; acele etme, haftalık artış en çok %10.' };
+      if (up && l1 && l1.t > A30.now && (!l0 || l1.dist > l0.dist)) return { k: 'Stat', s: 0.55, tone: 'good', conf: 0.9, obs: H + dd(l1.t) + ' günü ' + km(l1.dist) + ' km koştun; son ' + WIN.recent / 7 + ' haftanın en uzunu bu.', why: 'Uzun koşu dayanıklılığın temeli: kas lifleri ve enerji depoları uzun sürede uyum yapar.', act: null };
+      return null;
+    }
+    if (s.key === 'fit') {
+      const w6 = X => X.runs.filter(r => r.t > X.now - 42 * DAY && r.t <= X.now).reduce((a, r) => a + r.dist, 0) / 6000, k0 = w6(A30), k1 = w6(A);
+      if (!(k0 > 0) || Math.abs(k1 / k0 - 1) < 0.15 || (k1 > k0) !== up) return null; // km farkı puanı açıklamıyorsa (yük yoğunluktan değişti) konuşma
+      return { k: 'Stat', s: 0.45, tone: up ? 'good' : 'info', conf: 0.85, obs: H + 'Son altı haftada haftada ortalama ' + num1(Math.round(k1 * 10) / 10) + ' km koştun; bir ay önce bu ' + num1(Math.round(k0 * 10) / 10) + ' km idi.', why: up ? 'Kondisyon son altı haftanın yükünden geliyor; düzenli koşu onu yavaş ama sağlam büyütür.' : 'Kondisyon son altı haftanın yükünden geliyor; koşu azalınca yavaş yavaş geriler.', act: up ? null : 'Haftaya kısa bir kolay koşu eklemek düşüşü durdurur.' };
+    }
     return null;
   }
   // Geçen haftanın değerlendirmesi (yalnız yeni haftanın ilk üç günü). Hedef o haftanın kuralıyla yeniden hesaplanır (weekKm geçmiş koşulardan).
@@ -1556,6 +1587,6 @@
       ['thr','int','spd'].includes(next.kind)?'Son tekrardaki eforunu kaydet. Isınma ve soğumayı koru, süre daralırsa bir tekrarı çıkar.':'Bir sonraki rahat koşuda saati kovalamadan eforunu not et. Benzer tempoda nabız ve his birlikte değişiyor mu bakalım.');
     return {lead,points,follow,signal,matched,planned};
   }
-  const api = { weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

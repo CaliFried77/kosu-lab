@@ -49,6 +49,9 @@ for (const [tag, now, o] of SC) {
 // hafta değerlendirmesi: pazartesi–çarşamba var, perşembe yok
 { for (const [d, h, every] of [[14, 9, 3], [15, 9, 7], [16, 9, 2], [17, 9, 3]]) { const now = new Date(2026, 11, d, h, 0).getTime(), A = C.analyze(hist(now, { every }), S, now), w = C.weekReview(A);
     if ((d <= 16) !== !!w) fails.push('hafta değerlendirmesi günü yanlış: ' + d + ' Aralık'); if (w) add('hafta ' + d, [w.obs, w.why, w.act]); } }
+// stat değişimi: uzun koşu 8 haftalık pencereden çıkınca takvim etkisi olarak söylenir
+{ const now = BASE, D = hist(now, { add: [{ t: now - 58 * DAY, dist: 18000, time: 7000, hr: 150 }] }), A = C.analyze(D, S, now), A30 = C.analyze(D, S, now - 30 * DAY), w = C.statWhy(A, A30);
+  if (!w || !/pencereden çıktı/.test(w.obs)) fails.push('stat değişimi sebebi çıkmadı: ' + (w && w.obs)); else add('stat', [w.obs, w.why, w.act]); }
 // his: efor puanı ve sebep, kolay ve sert koşuda
 { const now = BASE, D = hist(now), last = D.runs.at(-1);
   for (const [e, why, hr] of [[8, '', 140], [8, 'sleep', 140], [9, 'wind', 180], [3, '', 180], [3, '', 140]]) { const P = { ...D.perf, [last.id]: { ...D.perf[last.id], hr } };
