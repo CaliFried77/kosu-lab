@@ -32,7 +32,9 @@ public class OvrWidget extends AppWidgetProvider {
 
     static RemoteViews views(Context ctx) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_ovr);
-        v.setImageViewBitmap(R.id.widget_img, medal(ctx, ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("ovr", -1)));
+        int score = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("ovr", -1);
+        v.setImageViewBitmap(R.id.widget_img, medal(ctx, score));
+        v.setContentDescription(R.id.widget_img, score < 0 ? "Genel puan henüz yok" : "Genel puan " + Math.min(99, score));
         Intent open = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
