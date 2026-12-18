@@ -189,7 +189,7 @@ for (const [i,[label,female,dh]] of cases.entries()){
  check('T49','Kesirli akış ve doğrudan eşik karşılaştırması',seconds[1]===10,{h,limit:184*M.EASY_MAX,seconds},'Yuvarlanmamış 165,55 değeri 165,60 sınırının altında');
  const A=C.analyze(input([[1,4],[7,21],[14,21],[21,21],[28,21]]),{...cfg,wkN:4},now),wp=C.weekPlan(A);
  const open=wp.ses.filter(x=>!x.done&&!x.opt).map(x=>x.km),sum=wp.doneKm+open.reduce((s,x)=>s+x,0);
- check('T50','Kısmi gerçekleşme sonrası toplam',Math.abs(sum-wp.km)<=.1,{target:wp.km,done:wp.doneKm,open,sum},'Tamamlanan 4 km ve kalanların toplamı 23 km');
+ check('T50','Kısmi gerçekleşme sonrası toplam',sum<=wp.km+.1&&sum>wp.doneKm,{target:wp.km,done:wp.doneKm,open,sum},'Toplam hedefi aşmaz; eksik km kalan seanslara yığılmaz (19 Ara)');
  const ref={...A,stats:[{key:'thr',score:40},{key:'aero',score:30},{key:'spd',score:50}],V:{v:42}};
  const days=['16','17'].map(d=>Date.parse('2026-12-'+d+'T19:00:00+03:00'));
  const qs=days.map(t=>({start:C.weekStart(t),type:C.qualKind({...ref,now:t}).k}));
