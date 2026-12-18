@@ -46,6 +46,12 @@ for (const [tag, now, o] of SC) {
 { const now = BASE, A = C.analyze(hist(now), S, now), d = k => new Date(now - k * DAY).toLocaleDateString('sv-SE');
   const H = { at: now, days: Array.from({ length: 70 }, (_, k) => ({ d: d(69 - k), rhr: k === 69 ? 47 : 52 + (k % 3), sl: k > 63 ? 5.6 : 7.2, ss: 70 })) };
   add('toparlanma', C.wellness(H, A)); { const w = C.coach({ ...A, rec: C.wellness(H, A) }); add('toparlanma öneri', [w.type, w.text, w.why]); } }
+// takip (önerinin sonucu ve yeni öneri): her tür ve sonuç
+{ const now = BASE, A = C.analyze(hist(now), S, now), last = A.runs.at(-1);
+  for (const k of ['fade', 'drift', 'hot']) for (const ok of [null, 'yes', 'better', 'no']) {
+    const it = { k, id: 'z', t: last.t - 5 * DAY, b: k === 'fade' ? 0.07 : k === 'drift' ? 0.08 : -0.12, hr: 170, cap: 157, type: 'long', dist: 8000, time: 3000 };
+    const fu = ok ? [{ ...it, res: { id: last.id, t: last.t, v: k === 'hot' ? -0.1 : 0.03, hr: 160, cap: 157, ok } }] : [{ ...it, id: last.id, t: last.t }];
+    const t = C.fuSay(A, fu, last); add('takip ' + k + ' ' + (ok || 'yeni'), [t.obs, t.why, t.act]); } }
 if (process.env.TEXT_DUMP) require('fs').writeFileSync(process.env.TEXT_DUMP, out.join('\n') + '\n');
 // yasak kalıplar (Aşama 3 listesi ve metin kuralları)
 const BAD = [[/(eşik|tempo|toparlanma|eforu|interval) koşu\b/i, 'isim tamlamasında "koşusu" olmalı'], [/dinlen var/, '"dinlen var"'], [/(toparlanma|kolay|uzun|eşik|tempo) var\./i, '"Yarın X var." (koşusu / dinlenme günü)'],
