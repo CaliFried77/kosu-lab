@@ -3,9 +3,9 @@
 (function (root) {
   const DAY = 864e5;
   const errCode = e => (e && e.code) || 'upstream_error';
-  // 4.5 Strava adresleri tek yerde. 1 Haziran 2027'de API yeni ana adrese geçiyor (Strava değişiklik günlüğü: api-v3.strava.com,
-  // 4 Ocak 2027'den itibaren açık; yol ve OAuth adreslerinin değişip değişmediği henüz açıklanmadı). Jeton zaten başlıkta (Authorization: Bearer)
-  // gidiyor; oauth/deauthorize kullanılmıyor. Geçişte yalnız bu iki satır değişir.
+  // REST ve OAuth bağımsız yapılandırılır. Adres değişikliği için sürümden önce uyumluluk sınaması gerekir.
+
+
   const STRAVA = { api: 'https://www.strava.com/api/v3', oauth: 'https://www.strava.com/oauth' };
 
   // ---- claude.ai bağlayıcıları (Strava MCP + AccuWeather) ----
@@ -58,14 +58,29 @@
   // auth: {token(): Promise<string>} — OAuth jetonunu tazeleyerek verir (app.js)
   function restSource(auth) {
     const API = STRAVA.api;
+    const budget={resume:0,remaining:null};let queue=Promise.resolve();
+    function slot(url,headers) {
+      if(!url.startsWith(API))return fetch(url,{headers});
+      const run=async()=>{
+        if(Date.now()<budget.resume)throw Object.assign(new Error('Kota bekleniyor'),{code:'rate_limited'});
+        const res=await fetch(url,{headers});
+        const hdr=name=>res.headers?.get?.(name), vals=n=>(hdr(n)||'').split(',').filter(Boolean).map(Number);
+        const limits=vals('X-ReadRateLimit-Limit'),used=vals('X-ReadRateLimit-Usage');
+        if(limits.length&&limits.length===used.length)budget.remaining=limits.map((v,i)=>v-used[i]);
+        const now=Date.now(),reset=budget.remaining?.[1]<=0?DAY:900000, next=(Math.floor(now/reset)+1)*reset;
+        if(res.status===429||budget.remaining?.some(x=>x<=0))budget.resume=Math.max(next,now+(Number(hdr('Retry-After'))||0)*1000);
+        return res;
+      };
+      const pending=queue.then(run);queue=pending.then(()=>{},()=>{});return pending;
+    }
     async function get(url) {
-      const r = await fetch(url, { headers: url.startsWith(API) ? { Authorization: 'Bearer ' + await auth.token() } : {} });
+      const r = await slot(url, url.startsWith(API) ? { Authorization: 'Bearer ' + await auth.token() } : {});
       if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { code: r.status === 401 ? 'needs_reauth' : r.status === 429 ? 'rate_limited' : r.status >= 500 ? 'server_unavailable' : 'tool_error' });
       return r.json();
     }
     const RUN = ['Run', 'TrailRun', 'VirtualRun'];
     // Strava adları büyük harfli gelir ("5K", "Half-Marathon"); küçük harfle eşle
-    const BE = { '400m': 'Fastest400', '1/2 mile': 'FastestHalfMile', '1k': 'Fastest1k', '1 mile': 'FastestMile', '2 mile': 'Fastest2Mile', '5k': 'Fastest5k', '10k': 'Fastest10k', '15k': 'Fastest15k', '10 mile': 'Fastest10Mile', '20k': 'Fastest20k', 'half-marathon': 'FastestHalfMarathon', '30k': 'Fastest30k', 'marathon': 'FastestMarathon' }, be = n => BE[String(n).toLowerCase()];
+    const BE = { '400m': 'Fastest400', '1/2 mile': 'FastestHalfMile', '2k': 'Fastest2k', '3k': 'Fastest3k', '5 mile': 'Fastest5Mile', '1k': 'Fastest1k', '1 mile': 'FastestMile', '2 mile': 'Fastest2Mile', '5k': 'Fastest5k', '10k': 'Fastest10k', '15k': 'Fastest15k', '10 mile': 'Fastest10Mile', '20k': 'Fastest20k', 'half-marathon': 'FastestHalfMarathon', '30k': 'Fastest30k', 'marathon': 'FastestMarathon' }, be = n => BE[String(n).toLowerCase()];
     const page = (offset, n) => get(API + '/athlete/activities?per_page=' + n + '&page=' + (Math.floor(offset / n) + 1));
     // Strava akışları tam çözünürlükte gelir; MCP'deki gibi ~600 noktaya seyrelt
     const thin = (o, max) => { const n = (o.time || []).length, k = Math.max(1, Math.ceil(n / max)), out = {}; for (const key in o) out[key] = o[key].filter((_, i) => i % k === 0 || i === n - 1); return out; };
@@ -77,17 +92,17 @@
     };
     const WMO = c => c === 0 ? 'Açık' : c <= 2 ? 'Az bulutlu' : c === 3 ? 'Kapalı' : c <= 48 ? 'Sis' : c <= 57 ? 'Çisenti' : c <= 67 ? 'Yağmur' : c <= 77 ? 'Kar' : c <= 82 ? 'Sağanak' : c <= 86 ? 'Kar sağanağı' : 'Gök gürültülü';
     return {
-      name: 'Strava',
-      runs: (offset, first) => page(offset, first).then(a => ({ items: a.filter(x => RUN.includes(x.sport_type)).map(normRest), next: a.length === first ? offset + first : null, total: null })),
-      polys: offset => page(offset, 200).then(a => ({ items: a.filter(x => RUN.includes(x.sport_type) && x.map && x.map.summary_polyline).map(x => [String(x.id), x.map.summary_polyline]), next: a.length === 200 ? offset + 200 : null })),
-      streams: id => streams(id, ['time', 'distance', 'heartrate', 'velocity_smooth', 'altitude', 'cadence', 'latlng'], 600),
+      name: 'Strava',budget,
+      runs: (offset, first) => page(offset, first).then(a => ({ items: a.filter(x => RUN.includes(x.sport_type)).map(normRest).filter(r=>Number.isFinite(r.t)&&r.time>0&&r.dist>0), next: a.length === first ? offset + first : null, total: null })),
+      polys: offset => page(offset, 200).then(a => ({ items: a.filter(x => RUN.includes(x.sport_type) && x.map && x.map.summary_polyline).map(x => [String(x.id_str ?? x.id), x.map.summary_polyline]), next: a.length === 200 ? offset + 200 : null })),
+      streams: id => streams(id, ['time', 'distance', 'heartrate', 'velocity_smooth', 'altitude', 'cadence', 'latlng'], Infinity),
       perf: id => get(API + '/activities/' + id).then(p => ({
         hr: p.has_heartrate ? p.average_heartrate : null, mx: p.has_heartrate ? p.max_heartrate : null,
         be: Object.fromEntries((p.best_efforts || []).filter(b => be(b.name)).map(b => [be(b.name), b.elapsed_time])), v: 2
       })),
       perfV: 2, // eski sürümün eşleyemediği en iyi eforlar için kayıtlar bir kez yeniden çekilir
       hrStream: id => streams(id, ['time', 'heartrate'], 4000).then(p => ({ time: p.time, hr: p.heart_rate })),
-      profile: () => get(API + '/athlete').then(a => ({ first_name: a.firstname, last_name: a.lastname, weight: a.weight, location: { city: a.city }, shoes: (a.shoes || []).map(g => ({ id: g.id, name: g.name || g.nickname || 'Ayakkabı', km: (g.distance || 0) / 1000, primary: !!g.primary, retired: !!g.retired })) })),
+      profile: () => get(API + '/athlete').then(a => ({ id:a.id_str || (a.id==null?null:String(a.id)), first_name: a.firstname, last_name: a.lastname, weight: a.weight, location: { city: a.city }, shoes: (a.shoes || []).map(g => ({ id: g.id, name: g.name || g.nickname || 'Ayakkabı', km: (g.distance || 0) / 1000, primary: !!g.primary, retired: !!g.retired })) })),
       allBest: async () => [], // REST'te yok: rekorlar koşu başına en iyi eforlardan çıkarılır (app.js best())
       zones: () => get(API + '/athlete/zones'),
       wxSearch: q => get('https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name=' + encodeURIComponent(q))
@@ -102,8 +117,9 @@
         const now = Date.now(), out = [];
         h.time.forEach((ts, i) => {
           const t = new Date(ts).getTime(), ahead = (t - now) / 36e5; if (ahead < -1 || ahead > 60) return;
+          if(![h.wind_direction_10m[i],h.wind_speed_10m[i],h.temperature_2m[i]].every(Number.isFinite))return;
           const coarse = ahead > 24; if (coarse && new Date(t).getHours() % 3) return;
-          out.push({ t, lab: new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), day: new Date(t).toLocaleDateString('tr-TR', { weekday: 'short' }), dir: h.wind_direction_10m[i], kmh: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], temp: h.temperature_2m[i], feel: h.apparent_temperature[i], rain: h.precipitation_probability[i] ?? 0, phrase: WMO(h.weather_code[i]), coarse });
+          out.push({ t, lab: new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), day: new Date(t).toLocaleDateString('tr-TR', { weekday: 'short' }), dir: h.wind_direction_10m[i], kmh: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], temp: h.temperature_2m[i], feel: h.apparent_temperature?.[i] ?? h.temperature_2m[i], rain: h.precipitation_probability?.[i] ?? null, phrase: WMO(h.weather_code[i]), coarse });
         });
         return out.filter(s => s.t > now - 36e5);
       }
@@ -111,7 +127,7 @@
   }
   // Strava REST özetini aynı biçime çevir. start_date_local yerel saattir ama sonunda 'Z' taşır.
   function normRest(a) {
-    return { id: String(a.id), t: new Date(String(a.start_date_local).replace('Z', '')).getTime(), dist: a.distance || 0, time: a.moving_time || 0, v: a.average_speed || 0, re: a.suffer_score ?? null, wx: null, name: a.name || '', sport: a.sport_type, cad: a.average_cadence ? a.average_cadence * 2 : null, elev: a.total_elevation_gain ?? null, loc: a.location_city || '', gear: a.gear_id || null };
+    return { id: String(a.id_str ?? a.id), timeUncertain: /T00:00:0[01](?:\.0+)?Z?$/.test(a.start_date_local) && a.start_date === a.start_date_local, utc:Date.parse(a.start_date)||null, localStart:a.start_date_local, t:a.start_date && !(/T00:00:0[01]Z$/.test(a.start_date_local)&&a.start_date===a.start_date_local) ? Date.parse(a.start_date) : new Date(String(a.start_date_local).replace('Z', '')).getTime(), dist: a.distance || 0, time: a.moving_time || 0, v: a.average_speed || 0, re: a.suffer_score ?? null, wx: null, name: a.name || '', sport: a.sport_type, cad: a.average_cadence ? a.average_cadence * 2 : null, elev: a.total_elevation_gain ?? null, loc: a.location_city || '', gear: a.gear_id || null };
   }
   // ---- 4.3/4.4 Intervals.icu koşu kaynağı (aynı biçim; id 'i…', src 'icu') ----
   // icu: {key, id} (Ayarlar'daki API anahtarı). Intervals, Strava'dan aktarılan koşuları API'de vermez (yalnız kimlik ve not döner):
@@ -189,12 +205,19 @@
   const idb = (mode, f) => new Promise((ok, no) => { const q = indexedDB.open('kl', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onerror = () => no(q.error);
     q.onsuccess = () => { const db = q.result; let t, r; try { t = db.transaction('kv', mode); r = f(t.objectStore('kv')); } catch (e) { db.close(); return no(e); } t.oncomplete = () => { db.close(); ok(r && r.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; }; });
   // yazılar sırayla gider (eski yazı yenisini ezmesin); her yazı nesnenin o anki kopyasını alır
-  let chain = Promise.resolve();
+  const pendingErrors = new Map(); let chain = Promise.resolve();
   function put(k, v) {
-    const err = e => { DB.n++; DB.err = (e && (e.name || e.message)) || String(e); if (DB.onErr) DB.onErr(DB.err); };
-    if (!DB.ok) { try { localStorage.setItem(OLD[k], JSON.stringify(v)); if (DB.onSave) DB.onSave(k); } catch (e) { err(e); } return chain; }
+    const saved = () => {
+      pendingErrors.delete(k);
+      if (pendingErrors.size) DB.err = [...pendingErrors.values()].join(' · ');
+      else if (DB.ok || DB.err === oldError) DB.err = null;
+      if (DB.onSave) DB.onSave(k);
+    };
+    const oldError = pendingErrors.get(k);
+    const err = e => { DB.n++; DB.err = (e && (e.name || e.message)) || String(e); pendingErrors.set(k, DB.err); if (DB.onErr) DB.onErr(DB.err); };
+    if (!DB.ok) { try { localStorage.setItem(OLD[k], JSON.stringify(v)); saved(); } catch (e) { err(e); } return chain; }
     let c; try { c = structuredClone(v); } catch (e) { err(e); return chain; }
-    return chain = chain.then(() => idb('readwrite', s => s.put(c, k))).then(() => { DB.err = null; if (DB.onSave) DB.onSave(k); }, err);
+    return chain = chain.then(() => idb('readwrite', s => s.put(c, k))).then(saved, err);
   }
   const get = k => DB.ok ? idb('readonly', s => s.get(k)) : Promise.resolve(ls(OLD[k]));
   // Açılış: kayıtları IndexedDB'den nesnelerin içine yükler (st ve ps yerinde güncellenir), sağlığı döndürür
@@ -218,18 +241,24 @@
   // Tüm geçmişi (haftada bir) ya da sadece yeni koşuları çeker
   async function syncRuns(src, st, onProg, force) {
     const full = force || !st.runs.length || Date.now() - st.lastFull > 7 * DAY;
-    const byId = new Map(st.runs.map(r => [r.id, r])), keep = r => { const o = byId.get(r.id); byId.set(r.id, o && o.alt ? { ...r, alt: o.alt } : r); }; // eşleşmiş Intervals kimliği (alt) kaynaktan yenilenen kayıtta kalır
+    const byId = new Map(st.runs.map(r => [r.id, r])), keep = r => { const o = byId.get(r.id); if (o && (o.t !== r.t || o.time !== r.time || o.dist !== r.dist || o.v !== r.v || o.sport !== r.sport)) {
+      (st.changed ||= []).push(r.id); for (const k of ['perf','lt','dec','wxh']) if (st[k]) delete st[k][r.id];
+    } byId.set(r.id, o && o.alt ? { ...r, alt: o.alt } : r); }; // eşleşmiş Intervals kimliği (alt) kaynaktan yenilenen kayıtta kalır
     if (full) {
       const all = []; let off = 0, total = 0;
       while (off != null) { const p = await src.runs(off, 100, force); all.push(...p.items); total = p.total || all.length; off = p.next; onProg && onProg('Koşu geçmişi: ' + all.length + '/' + total); }
       const known = new Set(st.runs.map(r => r.alt).filter(Boolean));
-      for (const r of all) if (!known.has(r.id)) keep(r); // 4.1 senkron ekler, silmez: kaynakta görünmeyen koşu telefonda kalır
+      for (const r of all) if (src.budget||!known.has(r.id)) keep(r); // 4.1 senkron ekler, silmez: kaynakta görünmeyen koşu telefonda kalır
       st.runs = [...byId.values()]; st.lastFull = Date.now(); st.total = total;
     } else {
-      const p = await src.runs(0, 30, true), known = new Set(st.runs.map(r => r.alt).filter(Boolean)); let fresh = 0;
+      let p = await src.runs(0, 30, true); const known = new Set(st.runs.map(r => r.alt).filter(Boolean)); let fresh = 0;
       for (const r of p.items) { if (!byId.has(r.id) && !known.has(r.id)) fresh++; if (!known.has(r.id)) keep(r); }
       st.runs = [...byId.values()]; st.total = p.total || st.runs.length;
-      if (p.items.length && fresh === p.items.length && p.next != null) return syncRuns(src, st, onProg, true); // boşluk var: tam senkron (9.2 son 30 etkinlikte koşu yoksa boşluk sayılmaz)
+      while(p.next!=null && ((p.items.length>0 && fresh===p.items.length)||(!p.items.length && src.budget))){
+        p=await src.runs(p.next,30,true);fresh=0;
+        for(const r of p.items){if(!byId.has(r.id))fresh++;if(!known.has(r.id))keep(r)}
+      }
+      st.runs=[...byId.values()]; // boşluk var: tam senkron (9.2 son 30 etkinlikte koşu yoksa boşluk sayılmaz)
     }
     st.runs = matchRuns(st.runs); st.lastSync = Date.now(); save(st); // 8.1 her kipte: aynı koşunun iki kaynaktan kaydı tek kayıt
     return st;
@@ -237,7 +266,7 @@
   // Nabız/en iyi efor verisi eksik koşuları sırayla tamamlar (Strava istek sınırına saygılı: tur başına ≤ max)
   async function syncPerf(src, st, onProg, max = 40) {
     // err: başarısız indirmenin zamanı; 3 gün sonra yeniden denenir (eski kayıtlardaki err: 1 hemen denenir)
-    const need = r => { const p = st.perf[r.id]; return r.time >= 600 && (!p || (p.err ? Date.now() - p.err > 3 * DAY : src.perfV && p.v !== src.perfV)); };
+    const need = r => { const p = st.perf[r.id]; return r.time > 0 && (!p || (p.err ? Date.now() - p.err > 3 * DAY : src.perfV && p.v !== src.perfV)); };
     const todo = st.runs.filter(need).slice(0, max);
     let done = 0, stop = null;
     const worker = async () => {
@@ -258,36 +287,38 @@
     const RM = root.RM;
     const c = st.runs.filter(r => r.t > Date.now() - 365 * DAY && r.time >= 1800 && st.perf[r.id] && st.perf[r.id].hr >= 0.95 * lthrGuess && !(r.id in st.lt))
       .sort((a, b) => st.perf[b.id].hr - st.perf[a.id].hr).slice(0, 3);
-    for (const r of c) { try { const s = await src.hrStream(r.id); st.lt[r.id] = RM.frielWindow(s.time, s.hr) || 0; } catch { break; } }
-    save(st); return c.length;
+    let saved = 0; for (const r of c) { try { const s = await src.hrStream(r.id); const f=RM.frielWindow(s.time,s.hr);
+      st.lt[r.id]=f && f>0 && f<=Math.max(st.perf[r.id].mx||0,...s.hr.filter(Number.isFinite).slice(-6000)) ? f : 0;
+      (st.ltStatus||={})[r.id]={at:r.t,mode:'automatic',usable:!!st.lt[r.id]}; saved++; } catch { break; } }
+    save(st); return saved;
   }
 
   // Koşu akışı özeti (kalıcı, koşu başına bir kez): koşu içi olaylar (RM.events: hızlanma, tempo sabitken nabız sapması),
   // temiz ortalama farkları (dh, dv) ve nabız kayması (Friel Pa:HR; olaylar ayıklanmış, yalnız ≥ 40 dk koşularda). Son 400 gün, tur başına ≤ 15.
   // st.dec[id] = { k, p, s, e: [olay], dh, dv } | 0 (akış yok); k: akıştan tür (prog/int/null). e ya da k alanı olmayan eski kayıtlar yeniden işlenir
   function decOf(RM, s, r, b) {
-    if (!s || !s.heart_rate || !s.velocity_smooth || !s.time) return 0;
-    const E = RM.events(s.time, s.velocity_smooth, s.heart_rate, { b, dist: s.distance, alt: s.altitude });
-    const v = E ? s.velocity_smooth.map((x, i) => E.mask[i] ? 0 : x) : s.velocity_smooth, d = r.time >= 2400 ? RM.decoupling(s.time, v, E ? E.hrC : s.heart_rate) : null;
+    if (!s || !s.velocity_smooth || !s.time) return 0;
+    const E = s.heart_rate && RM.events(s.time, s.velocity_smooth, s.heart_rate, { b, dist: s.distance, alt: s.altitude });
+    const v = E ? s.velocity_smooth.map((x, i) => E.mask[i] ? 0 : x) : s.velocity_smooth, d = s.heart_rate && r.time >= 2400 ? RM.decoupling(s.time, v, E ? E.hrC : s.heart_rate) : null;
     const rd = (x, k = 0) => x == null ? null : +x.toFixed(k);
-    // 8.2 bölünme ölçüleri hareket süresiyle: durakta (ışık, mola) geçen süre sayılmaz. Bir aralıkta tipik hızın yarısından azı kadar yol
-    // alındıysa o aralığa yalnız o yolu tipik hızla koşma süresi yazılır (seyrek akışta durağa denk gelen aralık da kısmen düzelir).
+    // Yalnız mesafenin değişmediği aralık duruş sayılır. Yavaş koşu korunur.
+
     const dd = s.distance, D = dd ? dd[dd.length - 1] : 0, tm = [0];
-    if (dd) { const vs = []; for (let i = 1; i < dd.length; i++) { const dt = s.time[i] - s.time[i - 1]; if (dt > 0) vs.push((dd[i] - dd[i - 1]) / dt); }
-      const vm = vs.sort((a, b) => a - b)[vs.length >> 1] || 1;
-      for (let i = 1; i < dd.length; i++) { const dt = s.time[i] - s.time[i - 1], dx = Math.max(0, dd[i] - dd[i - 1]); tm.push(tm[i - 1] + (dx >= 0.5 * vm * dt ? dt : dx / vm)); } }
+
+    if(dd)for(let i=1;i<dd.length;i++)tm.push(tm.at(-1)+(dd[i]>dd[i-1]?Math.max(0,s.time[i]-s.time[i-1]):0));
+
     const T = tm[tm.length - 1], sk = RM.streamKind(s), sp = dd ? RM.kmSplits({ ...s, time: tm }).filter(x => x.len >= 990).map(x => x.pace) : [], mp = sp.length >= 3 ? sp.reduce((a, b) => a + b, 0) / sp.length : null;
     // c: tam km bölümlerinin tempo değişkenlik katsayısı (7.5 Saat Gibi), en az 3 tam km
     // h: ikinci yarı süresi ÷ ilk yarı − 1 (7.6 Geç Açılan); l: son 1000 m temposu ÷ ortalama tempo − 1 (7.6 Son Sprint); m: hareket süresi sürümü
     const tAt = x => { const i = dd.findIndex(y => y >= x); return i <= 0 ? tm[Math.max(i, 0)] : tm[i - 1] + (tm[i] - tm[i - 1]) * (x - dd[i - 1]) / ((dd[i] - dd[i - 1]) || 1); };
     const h1 = D >= 2000 ? tAt(D / 2) : 0;
-    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
+    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 2, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' ? { k: 'stop', t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
   const decFull = q => !!(q && q.e && 'k' in q && 'c' in q && q.m === 1); // eksik alanlı eski kayıt yeniden işlenir
   async function syncDec(src, st, b) {
     const RM = root.RM; st.dec = st.dec || {};
-    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && st.perf[r.id].hr && !(st.dec[r.id] === 0 || decFull(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);
+    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && !(st.dec[r.id] === 0 || (decFull(st.dec[r.id]) && st.dec[r.id].algo===2))).sort((a, b) => b.t - a.t).slice(0, 15);
     let n = 0;
     for (const r of c) {
       try { st.dec[r.id] = decOf(RM, await src.streams(r.id), r, b); n++; }
@@ -301,7 +332,7 @@
   async function syncPolys(src, ps, st, force) {
     const full = force || Date.now() - ps.at > 7 * DAY || st.runs.filter(r => !(r.id in ps.p)).length > 100;
     let off = 0;
-    do { const pg = await src.polys(off, force); for (const [id, p] of pg.items) ps.p[id] = p; off = full ? pg.next : null; } while (off != null);
+    do { const pg = await src.polys(off, force); for (const [id, p] of pg.items) if(!src.budget||st.runs.some(r=>r.id===id))ps.p[id] = p; off = full ? pg.next : null; } while (off != null);
     if (full) { for (const r of st.runs) if (!(r.id in ps.p)) ps.p[r.id] = ''; ps.at = Date.now(); } // '' = GPS'siz (bant) koşu
     put('polys', ps);
     return ps;
@@ -309,27 +340,76 @@
 
   // 4.2 Yedek: tek JSON. Strava ve Intervals.icu anahtarları (kl.strava, kl.icu) yedeğe girmez.
   const NO_BACKUP = ['kl.strava', 'kl.icu'];
+  const ALLOW=['kl.set','kl.theme','kl.cm','kl.ledger','kl.an','kl.route'];
+  function checkImport(b,st,well){
+    if(!b||b.kau!==1||!Array.isArray(b.st?.runs))throw Error('Bu dosya K.A.U yedeği değil');
+    if(b.units&&b.units!=='m-s-bpm')throw Error('Beklenmeyen birimler');
+    const owner=st.owner||st.profile?.id, remote=b.st.owner||b.st.profile?.id;
+    if(owner&&remote&&String(owner)!==String(remote))throw Error('Bu yedek başka bir Strava profiline ait.');
+    if(well?.owner&&b.well?.owner&&well.owner!==b.well.owner)throw Error('Günlük sağlık profili farklı.');
+    const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+    for(const x of [b.st.perf,b.st.lt,b.st.dec,b.st.wxh,b.polys,b.polys?.p,b.ls])if(x!=null&&!obj(x))throw Error('Beklenmeyen veri türü');
+    for(const v of Object.values(b.st.lt||{}))if(v!=null&&(!Number.isFinite(v)||v<0||v>260))throw Error('Eşik kaydı geçersiz');
+    for(const v of Object.values(b.st.dec||{}))if(v&&(!obj(v)||v.e!=null&&!Array.isArray(v.e)||['dh','dv','p'].some(k=>v[k]!=null&&!Number.isFinite(v[k]))))throw Error('Akış özeti geçersiz');
+    for(const v of Object.values(b.st.wxh||{}))if(v!=null&&(!Array.isArray(v)||v.slice(0,5).some(y=>y!=null&&!Number.isFinite(y))))throw Error('Hava verisi geçersiz');
+    for(const v of Object.values(b.polys?.p||{}))if(v!=null&&typeof v!=='string')throw Error('Rota kaydı geçersiz');
+    if(b.st.profile?.shoes&&!Array.isArray(b.st.profile.shoes))throw Error('Ayakkabı kaydı geçersiz');
+    for(const k of ['inactiveIcu','incompleteRuns'])if(b.st[k]&&(!Array.isArray(b.st[k])||b.st[k].some(v=>!obj(v)||v.id==null)))throw Error('Arşiv kaydı geçersiz');
+    const ids=new Set();
+    for(const r of b.st.runs){
+      if(!r||r.id==null||!String(r.id).trim()||!Number.isFinite(r.t)||!(r.t>0&&r.t<8640000000000000)||!Number.isFinite(r.dist)||r.dist<=0||
+        r.time!=null&&(!Number.isFinite(r.time)||r.time<=0)||ids.has(String(r.id)))throw Error('Eksik veya yinelenen koşu kaydı');
+      ids.add(String(r.id));
+    }
+    for(const [id,p] of Object.entries(b.st.perf||{})){
+      if(!p||typeof p!=='object'||[p.mx,p.hr].some(x=>x!=null&&(!Number.isFinite(x)||x<0))||Object.values(p.be||{}).some(v=>!(Number.isFinite(v)&&v>0)))throw Error('Geçersiz performans kaydı '+id);
+    }
+    if(b.well && (!Array.isArray(b.well.days)||b.well.days.some(x=>!x||!/^\d{4}-\d\d-\d\d$/.test(x.d)||!Number.isFinite(Date.parse(x.d))||new Date(x.d).toISOString().slice(0,10)!==x.d||['sl','kg','rhr','hrv'].some(k=>x[k]!=null&&!Number.isFinite(x[k])))))throw Error('Geçersiz sağlık günü');
+    for(const [k,v] of Object.entries(b.ls||{}))if(ALLOW.includes(k)){
+      if(typeof v!=='string')throw Error('Ayar kaydı geçersiz');
+      const parsed=JSON.parse(v);
+      if(['kl.cm','kl.set','kl.ledger'].includes(k)&&!obj(parsed))throw Error('Ayar grubu geçersiz');
+      if(k==='kl.cm')for(const n of ['adv','plans','focus'])if(parsed[n]!=null&&(!Array.isArray(parsed[n])||parsed[n].some(x=>!obj(x)||n==='plans'&&!Array.isArray(x.rows))))throw Error('Antrenör geçmişi geçersiz');
+      if(k==='kl.set'){
+        if(parsed.weekGoals!=null&&(!obj(parsed.weekGoals)||Object.values(parsed.weekGoals).some(x=>!Number.isInteger(x)||x<1||x>5)))throw Error('Hafta hedefi geçersiz');
+        if(parsed.journal!=null&&(!obj(parsed.journal)||Object.values(parsed.journal).some(q=>!obj(q)||q.effort!=null&&!(+q.effort>=1&&+q.effort<=10)||q.minutes!=null&&!(+q.minutes>=1&&+q.minutes<=240))))throw Error('Efor kaydı geçersiz');
+      }
+    }
+    return {runs:ids.size, days:b.well?.days.length||0, owner:remote, unknown:!!((owner||remote)&&!(owner&&remote))};
+  }
+  function legacyPreference(b,k,v){
+    if (b.units || !/^kl\.[a-zA-Z]{1,32}$/.test(k) || typeof v!=='string'||v.length>256 || /oauth|strava|icu|key|token|auth|pass|user|profile|secret|id$|loc|ayna|ovrw|notif/i.test(k)) return false;
+    try{return ['string','number','boolean'].includes(typeof JSON.parse(v))}catch{return false}
+  }
   function backup(st, ps, well) {
-    const ls = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^kl\./.test(k) && !NO_BACKUP.includes(k) && !Object.values(OLD).includes(k)) ls[k] = localStorage.getItem(k); } } catch (e) {}
-    return { kau: 1, at: Date.now(), st, polys: ps, well, ls };
+    const ls = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (ALLOW.includes(k) && /^kl\./.test(k) && !NO_BACKUP.includes(k) && !Object.values(OLD).includes(k)) ls[k] = localStorage.getItem(k); } } catch (e) {}
+    return { kau: 1, units:'m-s-bpm', at: Date.now(), st, polys: ps, well, ls };
   }
   // İçe aktarma birleştirir, silmez: telefonda olmayan koşu, nabız, akış özeti, rota ve sağlık günü eklenir; var olan kayıt korunur.
   // Ayarlar yalnız telefonda boşsa yazılır. Dönen sayılar ekrana yazılır.
-  function restore(st, ps, well, b) {
+  function restore(st, ps, well, b, preview=false) {
     if (!b || b.kau !== 1 || !b.st || !Array.isArray(b.st.runs)) throw new Error('Bu dosya K.A.U yedeği değil');
-    const n = { runs: 0, perf: 0, well: 0, ls: 0 }, ids = new Set(st.runs.map(r => r.id));
-    for (const r of b.st.runs) if (r && r.id != null && r.t > 0 && !ids.has(String(r.id))) { st.runs.push({ ...r, id: String(r.id) }); ids.add(String(r.id)); n.runs++; }
+    const info=checkImport(b,st,well);
+    if(preview)return info;
+    if(!st.owner && info.owner && !st.runs.length)st.owner=String(info.owner);
+    for(const key of ['inactiveIcu','incompleteRuns'])if(Array.isArray(b.st[key]))st[key]=[...new Map([...(st[key]||[]),...b.st[key]].map(r=>[String(r.id),r])).values()];
+    const n = { runs: 0, perf: 0, well: 0, ls: 0 }, ids = new Set(st.runs.map(r => String(r.id)));
+    for (const r of b.st.runs) if (r && r.id != null && (r.time == null || Number.isFinite(r.time) && r.time>0) && [r.t,r.dist].every(x => Number.isFinite(x) && x > 0) && r.t < 8640000000000000 && !ids.has(String(r.id))) { st.runs.push({ ...r, incomplete: !r.time, v: Number.isFinite(r.v) && r.v > 0 ? r.v : r.time ? r.dist / r.time : null, id: String(r.id) }); ids.add(String(r.id)); n.runs++; }
     st.runs.sort((x, y) => y.t - x.t);
-    for (const k of ['perf', 'lt', 'dec']) { st[k] = st[k] || {}; for (const [id, v] of Object.entries(b.st[k] || {})) if (!(id in st[k])) { st[k][id] = v; if (k === 'perf') n.perf++; } }
+    for (const k of ['perf', 'lt', 'dec', 'wxh']) { st[k] = st[k] || {}; for (const [id, v] of Object.entries(b.st[k] || {})) if (!(id in st[k])) { st[k][id] = v; if (k === 'perf') n.perf++; } }
     for (const k of ['profile', 'allBest', 'zones']) if (!st[k] || (Array.isArray(st[k]) && !st[k].length)) if (b.st[k]) st[k] = b.st[k];
     if (b.polys && b.polys.p) for (const [id, v] of Object.entries(b.polys.p)) if (!ps.p[id]) ps.p[id] = v;
     let w = well;
-    if (b.well && Array.isArray(b.well.days)) { const m = new Map(((well && well.days) || []).map(x => [x.d, x])); for (const x of b.well.days) if (x && x.d && !m.has(x.d)) { m.set(x.d, x); n.well++; }
+    if (b.well && Array.isArray(b.well.days)) { const m = new Map(((well && well.days) || []).map(x => [x.d, x])); for (const x of b.well.days) if (x && x.d && m.has(x.d)) {
+      const old = m.get(x.d), merged = {...old};
+      for (const [k,v] of Object.entries(x)) if (merged[k] == null && v != null) merged[k]=v;
+      m.set(x.d,merged);
+    } else if (x && x.d) { m.set(x.d, x); n.well++; }
       w = { ...(b.well), ...(well || {}), days: [...m.values()].sort((x, y) => x.d < y.d ? -1 : 1) }; }
     // 9.4 eski depolama anahtarları (kl.v2 …) yazılmaz: açılışta IndexedDB'deki yeni verinin üstüne taşınırdı
-    try { for (const [k, v] of Object.entries(b.ls || {})) if (/^kl\./.test(k) && !NO_BACKUP.includes(k) && !Object.values(OLD).includes(k) && localStorage.getItem(k) == null && typeof v === 'string') { localStorage.setItem(k, v); n.ls++; } } catch (e) {}
+    try { for (const [k, v] of Object.entries(b.ls || {})) if ((ALLOW.includes(k) || legacyPreference(b,k,v)) && /^kl\./.test(k) && !NO_BACKUP.includes(k) && !Object.values(OLD).includes(k) && localStorage.getItem(k) == null && typeof v === 'string') { localStorage.setItem(k, v); n.ls++; } } catch (e) {}
     return { n, well: w };
   }
 
-  root.DATA = { STRAVA, intervalsSource, matchRuns, routed, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, errCode, polyStore, syncPolys };
+  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, matchRuns, routed, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, errCode, polyStore, syncPolys };
 })(this);

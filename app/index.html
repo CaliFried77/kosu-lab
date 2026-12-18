@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#EAE3D4">
 <title>K.A.U</title>
-<meta name="claude:search" content="Strava koşu geçmişinden VO2max, laktat eşiği, nabız bölgeleri ve antrenman yükünü bilimsel yöntemlerle hesaplayan kişisel koşu antrenörü uygulaması. Oyunlardaki karakter ekranı gibi altıgen stat radarı, seviye ve gelişim göstergeleri, günlük antrenman önerisi, her koşunun harita, tempo ve nabız grafikleri ile ayrıntılı incelemesi ve rota üzerinde otomatik rüzgâr analizi sunar. Spor oyuncu kartı görünümlü, kâğıt zeminli, sade renkli mobil arayüz.">
+<meta name="claude:search" content="Strava koşu geçmişinden VDOT, laktat eşiği, nabız bölgeleri ve antrenman yükünü bilimsel yöntemlerle hesaplayan kişisel koşu antrenörü uygulaması. Oyunlardaki karakter ekranı gibi altıgen stat radarı, seviye ve gelişim göstergeleri, günlük antrenman önerisi, her koşunun harita, tempo ve nabız grafikleri ile ayrıntılı incelemesi ve rota üzerinde otomatik rüzgâr analizi sunar. Spor oyuncu kartı görünümlü, kâğıt zeminli, sade renkli mobil arayüz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Sans+Condensed:wght@400;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -218,7 +218,7 @@ svg.ch.tall{height:240px;touch-action:pan-y;cursor:crosshair}
 tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:inherit}
 @media(max-width:420px){.vitals .n{font-size:20px}.title{font-size:28px}.bib .n{font-size:64px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
+@media(max-width:420px){.stat .nm,.chips,[data-journal] label{flex-wrap:wrap}.stat .raw,.stat .nm,.verdict,[data-journal] label{overflow-wrap:anywhere;white-space:normal}[data-journal] select{max-width:100%;min-height:40px}}</style>
 </head>
 <body>
 <header class="bar"><div class="wrap">
@@ -309,12 +309,12 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
     <details class="card"><summary>Yöntemler ve kaynaklar</summary><div class="mc" id="methods"></div></details>
     </div>
     <div id="anGel" class="anp" hidden>
-    <div class="card"><h3 data-k-info="form">Form</h3><p class="sub">Kondisyon − yorgunluk. Grafik haftalık ortalama.</p><svg class="gauge" id="gauge" viewBox="-110 -100 220 160"></svg><div class="legend" id="gaugeLeg"></div><svg class="ch" id="chLoad"></svg></div>
+    <div class="card"><h3 data-k-info="form">Form</h3><p class="sub">Sabah formu · grafik 7 günlük ortalamalar.</p><svg class="gauge" id="gauge" viewBox="-110 -100 220 160"></svg><div class="legend" id="gaugeLeg"></div><svg class="ch" id="chLoad"></svg></div>
     <div class="card"><h3 data-k-info="mono">Yük çeşitliliği</h3><p class="sub">Haftalık zorlanma, son 8 hafta; boş hafta: o hafta nabızlı koşu yok</p><svg class="ch" id="chMono"></svg><div id="monoTxt"></div></div>
     <div class="card"><h3 data-k-info="split">Yoğunluk dağılımı</h3><p class="mute" id="splitTxt"></p><div class="split" id="split"></div><p class="sub">Hedef: ~%80 kolay, ~%20 tempo ve üstü</p></div>
     <div class="card"><h3 data-k-info="ready">Yarış hazırlığı</h3><div id="ready"></div></div>
-    <div class="card"><h3 data-k-info="vdot">VO2max (VDOT)</h3><p class="sub">Her ay sonunda, önceki 90 günün en iyi eforlarından</p><svg class="ch" id="chVdot"></svg></div>
-    <div class="card"><h3 data-k-info="effv">Her koşudan VO2max</h3><div id="effTxt"></div><svg class="ch" id="chEff"></svg></div>
+    <div class="card"><h3 data-k-info="vdot">VDOT · aylık performans</h3><p class="sub">Ay sonu itibarıyla son 120 gün. Üç uygun efor yoksa son 365 gün. İçinde bulunduğun ay bugüne kadar.</p><svg class="ch" id="chVdot"></svg></div>
+    <div class="card"><h3 data-k-info="effv">Koşu başına performans tahmini</h3><div id="effTxt"></div><svg class="ch" id="chEff"></svg></div>
     <div class="card"><h3 data-k-info="ef">Aerobik verimlilik</h3><p class="sub">Hız ÷ nabız; yükseliyorsa aynı nabızla daha hızlısın</p><svg class="ch" id="chEf"></svg></div>
     <div class="card"><h3 data-k-info="hrtr">Model beklentisi</h3><p class="sub">Aynı tempoda modelin beklediği nabız, her ay sonunda</p><div class="seg" id="hrZ" style="margin:10px 0 8px" role="group" aria-label="Nabız bölgesi"></div><svg class="ch" id="chHrTr"></svg><div id="hrTr"></div></div>
     <div class="card"><h3>Haftalık mesafe</h3><p class="sub">Son 16 hafta, km</p><svg class="ch" id="chWeek"></svg></div>
@@ -333,6 +333,12 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
   </section>
 
   <section id="ayarlar" hidden>
+    <details><summary>Hesap tercihleri ve veri durumu</summary>
+    <label>Nabız modeli<select id="modelSport"><option value="">Yol</option><option value="TrailRun">Patika</option><option value="VirtualRun">Sanal</option></select></label>
+    <label>Ayakkabı kontrolü (km)<input type="number" id="shoeReminder" min="100" max="3000" step="50"></label>
+    <p id="massSource"></p><p id="deviceInfo"></p><button id="tryReminder" type="button">Deneme bildirimi</button>
+    <p>Harita altlığı © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları · ODbL</a>. Hava verileri Open-Meteo.</p>
+    <button id="forgetBase" type="button">İndirilen harita altlığını temizle</button></details>
     <div class="card" id="setCard"><h3>Ayarlar</h3><div class="mc">
       <div class="form">
         <label>Dinlenik nabız<input id="sRest" type="number" inputmode="numeric"><small class="mute" id="sRestSrc"></small></label>
@@ -342,7 +348,7 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
         <label>Doğum yılı<input id="sBy" type="number" inputmode="numeric" min="1920" max="2020" placeholder="ör. 1990"><small class="mute">Koşu sınıfı için</small></label>
         <label>Cinsiyet<select id="sSex"><option value="">Erkek</option><option value="1">Kadın</option></select><small class="mute">Koşu sınıfı ve TRIMP için</small></label>
         <label>Haftada kaç koşu<select id="sWkN"><option value="">2 (varsayılan)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
-        <label class="nat" hidden>Koşu kaynağı<select id="sSrc"><option value="">Strava (varsayılan)</option><option value="both">Strava + Intervals.icu</option><option value="icu">Yalnız Intervals.icu</option></select></label>
+        <select hidden id="sSrc"><option value="">Strava</option></select><p class="sub">Koşu ve nabız Strava’dan, günlük toparlanma Intervals.icu üzerinden alınır. Sanal koşular hız ve nabız modelinden ayrı tutulur.</p>
         <label class="nat" hidden>Antrenman bildirimi<select id="sNotif"><option value="">Kapalı</option><option value="06:00">06:00</option><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option><option value="22:00">22:00</option><option value="23:00">23:00</option></select></label>
       </div>
       <p class="mute">Dinlenik nabız antrenman yükü (TRIMP) hesabında kullanılır. Boş bırakırsan saatinden (Intervals.icu) gelen son 14 sabahın medyanı kullanılır; elle girersen sabah yataktan kalkmadan ölç. Kilo rüzgâr hesabında kullanılır; boş bırakırsan tartının Huawei Health'e gönderdiği son ölçüm alınır.</p>
