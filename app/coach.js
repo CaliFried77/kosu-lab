@@ -1166,15 +1166,15 @@
     if (s.key === 'aero' || s.key === 'spd') {
       const e0 = s.key === 'aero' ? A30.V.e : null, e1 = s.key === 'aero' ? A.V.e : null;
       if (s.key === 'aero' && e0 && e1 && e0.id !== e1.id) {
-        if (!up && e0.t < A.now - A.effWin * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(e0.t) + ' tarihli en iyi eforun (' + (KNAME[e0.k] || km(e0.d) + ' km') + ') ' + A.effWin + ' günlük değerlendirme penceresinden çıktı.', why: 'Bu bir form kaybı değil, takvim etkisi: puan son dönemde koştuğun en iyi eforlardan hesaplanıyor.', act: 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.' };
-        if (up && e1.t > A30.now) return { k: 'Stat', s: 0.62, tone: 'good', conf: 0.9, obs: H + dd(e1.t) + ' koşun yeni en iyi eforun oldu (' + (KNAME[e1.k] || km(e1.d) + ' km') + ').', why: 'Bu gerçek bir gelişme: aynı mesafeyi bir ay öncekinden hızlı koştun. Tempo bölgelerini buna göre hızlandırdım.', act: null };
+        if (!up && e0.t < A.now - A.effWin * DAY && e0.t > A.now - (A.effWin + 10) * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(e0.t) + ' tarihli en iyi eforun (' + (KNAME[e0.k] || km(e0.d) + ' km') + ') ' + A.effWin + ' günlük değerlendirme penceresinden çıktı.', why: 'Bu bir form kaybı değil, takvim etkisi: puan son dönemde koştuğun en iyi eforlardan hesaplanıyor.', act: 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.' };
+        if (up && e1.t > A30.now && e1.t > A.now - 10 * DAY) return { k: 'Stat', s: 0.62, tone: 'good', conf: 0.9, obs: H + dd(e1.t) + ' koşun yeni en iyi eforun oldu (' + (KNAME[e1.k] || km(e1.d) + ' km') + ').', why: 'Bu gerçek bir gelişme: aynı mesafeyi bir ay öncekinden hızlı koştun. Tempo bölgelerini buna göre hızlandırdım.', act: null };
       }
       return null;
     }
     if (s.key === 'end') {
       const lg = X => X.runs.filter(r => r.t > X.now - WIN.recent * DAY && r.t <= X.now).sort((a, b) => b.dist - a.dist)[0], l0 = lg(A30), l1 = lg(A);
-      if (!up && l0 && (!l1 || l1.dist < l0.dist * 0.95) && l0.t < A.now - WIN.recent * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(l0.t) + ' tarihli ' + km(l0.dist) + ' km\'lik koşun ' + WIN.recent / 7 + ' haftalık pencereden çıktı; şimdi en uzunun ' + (l1 ? km(l1.dist) + ' km' : 'yok') + '.', why: 'Bu takvim etkisi: dayanıklılık son ' + WIN.recent / 7 + ' haftanın en uzun koşusuna bakıyor.', act: 'Puan, uzun koşuların yeniden uzadıkça geri gelir; acele etme, haftalık artış en çok %10.' };
-      if (up && l1 && l1.t > A30.now && (!l0 || l1.dist > l0.dist)) return { k: 'Stat', s: 0.55, tone: 'good', conf: 0.9, obs: H + dd(l1.t) + ' günü ' + km(l1.dist) + ' km koştun; son ' + WIN.recent / 7 + ' haftanın en uzunu bu.', why: 'Uzun koşu dayanıklılığın temeli: kas lifleri ve enerji depoları uzun sürede uyum yapar.', act: null };
+      if (!up && l0 && (!l1 || l1.dist < l0.dist * 0.95) && l0.t < A.now - WIN.recent * DAY && l0.t > A.now - (WIN.recent + 10) * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(l0.t) + ' tarihli ' + km(l0.dist) + ' km\'lik koşun ' + WIN.recent / 7 + ' haftalık pencereden çıktı; şimdi en uzunun ' + (l1 ? km(l1.dist) + ' km' : 'yok') + '.', why: 'Bu takvim etkisi: dayanıklılık son ' + WIN.recent / 7 + ' haftanın en uzun koşusuna bakıyor.', act: 'Puan, uzun koşuların yeniden uzadıkça geri gelir; acele etme, haftalık artış en çok %10.' };
+      if (up && l1 && l1.t > A30.now && l1.t > A.now - 10 * DAY && (!l0 || l1.dist > l0.dist)) return { k: 'Stat', s: 0.55, tone: 'good', conf: 0.9, obs: H + dd(l1.t) + ' günü ' + km(l1.dist) + ' km koştun; son ' + WIN.recent / 7 + ' haftanın en uzunu bu.', why: 'Uzun koşu dayanıklılığın temeli: kas lifleri ve enerji depoları uzun sürede uyum yapar.', act: null };
       return null;
     }
     if (s.key === 'fit') {
@@ -1208,7 +1208,7 @@
     const cand = topics(A, A30, null, ctx).map(t => ({ ...t, s: t.s * (t.s >= 0.85 && t.tone === 'warn' ? 1 : 0.6 ** Math.min(2, said.filter(k => k === t.k).length)) })) /* 5.3 son 4 günde kaç kez konuşulduysa o kadar geri; yüksek puanlı iyi haber (Rekor) de muaf değil */.filter(t => t.s >= 0.28).sort((a, b) => b.s - a.s);
     if (!cand.length) return { lead: 'Konuşacak yeni bir şey yok, plan aynen devam.', paras: ['Konuşacak yeni bir şey yok, plan aynen devam. ' + plan], said: [], judged: null, topics: [], main: null };
     const m = cand[0], sec = cand.find(t => t !== m && t.k !== m.k), good = m.tone !== 'good' && (!sec || sec.tone !== 'good') ? cand.find(t => t.tone === 'good' && t !== m && t !== sec) : null;
-    const P = (arr, k) => pick(arr, seed + (ctx.slot || 0) + k), hedge = (t, s) => t.conf < 0.55 ? P(['Bence ', 'Galiba '], t.k) + lc1(s) : s;
+    const P = (arr, k) => pick(arr, seed + (ctx.slot || 0) + k), hedge = (t, s) => t.conf < 0.55 ? s + P([' Yine de tek koşudan kesin konuşmak zor.', ' Bunu birkaç koşu daha izleyelim.'], t.k) : s;
     const p1 = m.obs + ' ' + hedge(m, m.why);
     let p2 = '';
     // "Son koşun da bunun bir örneği" yalnız ikinci konu son koşunun kendisiyse (Hacim gibi konular koşu değil)
