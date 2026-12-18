@@ -310,7 +310,8 @@
     // uzun aradan dönüş (Ara verme kartındaki rehber): 7–13 gün ara → ilk 3 koşu kolay; 14–27 → ilk hafta, 28+ → ilk 2 hafta yalnız kolay
     const ctx=contextOf(A), ret = (() => { const rs = A.runs, limit = A.wkN === 1 ? 8 : 7, gap = rs.length ? calDays(now, rs.at(-1).t) : 0; if (gap >= limit) return {g:gap,n:0,d:0}; for (let i = rs.length - 1; i > 0; i--) { const d = calDays(now, rs[i].t), g = calDays(rs[i].t, rs[i - 1].t); if (d > 28) return null;
       if (g >= limit) { const n = rs.length - i, ok = g < 14 ? n >= 3 : d >= (g < 28 ? 7 : 14); return ok ? null : { g, n, d }; } } return null; })();
-    if(ctx.reason)why.push(ctx.reason); if(ctx.goal?.left<=6)why.push('yarış haftası');
+    // Bugünkü his ve efor girişi (ctx.reason) haftanın planını değiştirmez: yalnız bugünün kararında (decision, x.soft) kullanılır
+    if(ctx.goal?.left<=6)why.push('yarış haftası');
     if (A.L.tsb < -10) why.push('form ' + num1(Math.round(A.L.tsb)) + ', yorgunsun');
     if (acwr > 1.3) why.push('akut/kronik yük oranın ' + num1(acwr) + ' (son 7 günün yükü 6 haftalık ortalamaya göre)');
     if (R && R.level >= 2) why.push('toparlanma göstergelerin düşük');
@@ -1352,7 +1353,8 @@
     if(restrictive || x.limit && (!maxTime || x.limit<maxTime || current?.dose?.minutes>x.limit)){
       const cap=Math.min(x.limit||35,x.pattern.active?x.pattern.cap:35,maxTime??30,x.goal?.left<=2?20:30);
       if(cap<10)return rest('Kalan mesafeye uzun bir seans sığmıyor.');
-      return {kind:'easy',type:'Kolay koşu',text:'En fazla '+cap+' dk rahat koş. Süreyi doldurmak zorunda değilsin.',
+      // ses: haftalık planda bugünün yerine geçtiği seans; cut: o seans bugün kısaltıldı (plan kartı aynı kararı gösterir)
+      return {kind:'easy',type:'Kolay koşu',text:'En fazla '+cap+' dk rahat koş. Süreyi doldurmak zorunda değilsin.',ses:plan.ses.indexOf(current),cut:true,
         why:x.reason|| (x.goal?.left<=2?'Yarışa '+x.goal.left+' gün kaldı.':A.rec?.level>=2?'Toparlanma göstergelerinde birden fazla uyarı var.':'Bugün '+x.limit+' dakika ayırdın. Tam seansı bu süreye sıkıştırmıyorum.')};
     }
     if(['long','thr','int','spd'].includes(out.kind)){
@@ -1362,6 +1364,7 @@
     if(out.kind==='easy' && current && !plan.lim.ret && maxTime && maxTime<35)
       out.text=num1(current.km)+' km sınırında rahat koş. Geçmiş tempona göre yaklaşık '+Math.floor(maxTime*.9)+'–'+Math.ceil(maxTime*1.1)+' dk.';
     if(x.goal)out.why=x.goal.phase+' · '+x.goal.left+' gün kaldı. '+out.why;
+    out.ses=current.k===out.kind?plan.ses.indexOf(current):-1;
     return out;
   }
   function coach(A){return decision(A);}

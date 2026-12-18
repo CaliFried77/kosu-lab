@@ -15,7 +15,8 @@ const run=(data,over={})=>C.analyze(data,{...base,...over},t);
 const regular=fixture(Array.from({length:36},(_,i)=>2+3*i));
 const check=(state,minutes)=>run(regular,{journal:{['day'+day]:{state,minutes}}});
 const A=check('stop',30);
-test('Dinlenme isteği',C.coach(A).kind==='rest'&&!C.limits(A).hard);
+// 19 Ara: bugünkü his yalnız bugünün kararını değiştirir, haftanın planını (limits) değil
+test('Dinlenme isteği',C.coach(A).kind==='rest'&&C.limits(A).hard===C.limits(run(regular)).hard);
 test('Süre bilgisi yarına taşınmaz',!C.contextOf({...A,now:t+D}).limit);
 test('Ön plan ile bugünkü karar ayrı',C.forecast(A,t+D).provisional&&C.forecast(A,t).kind==='rest');
 const limited=C.coach(check('tired',15));
