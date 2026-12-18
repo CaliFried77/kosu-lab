@@ -64,5 +64,10 @@ const say = (a, fu) => C.fuSay(a, fu, a.runs.at(-1));
   chk('notta Takip var, Uyum yok', ks.includes('Takip') && !ks.includes('Uyum'), ks.join(','));
   console.log('not:', n.paras.join(' | ')); }
 
+// 6 bugünkü öneri açık takip maddesini hatırlatır (yalnız uyan seans türünde)
+{ const a = A([]), it = { k: 'drift', id: 'q', t: NOW - 3 * DAY, b: 0.07, dist: 10000, time: 4000 };
+  const w = C.coach({ ...a, fu: [it] }), w0 = C.coach(a);
+  chk('hatırlatma yalnız uzun koşuda', w.kind === 'long' ? /nabzın ikinci yarıda %7 kaymıştı/.test(w.text) : w.text === w0.text, w.kind + ': ' + w.text);
+  const w2 = C.coach({ ...a, fu: [{ ...it, res: { id: 'z', t: NOW, ok: 'yes' } }] }); chk('sonuçlanmış madde hatırlatılmaz', !/kaymıştı/.test(w2.text)); }
 console.log(fails.length ? 'BAŞARISIZ:\n- ' + fails.join('\n- ') : 'takip: tüm kontroller geçti');
 process.exit(fails.length ? 1 : 0);

@@ -1491,8 +1491,18 @@
     if(out.kind==='easy' && current && !plan.lim.ret && maxTime && maxTime<35)
       out.text=num1(current.km)+' km sınırında rahat koş. Geçmiş tempona göre yaklaşık '+Math.floor(maxTime*.9)+'–'+Math.ceil(maxTime*1.1)+' dk.';
     if(x.goal)out.why=x.goal.phase+' · '+x.goal.left+' gün kaldı. '+out.why;
+    const rm=fuToday(A,out.kind); if(rm)out.text=out.text+' '+rm;
     out.ses=current.k===out.kind?plan.ses.indexOf(current):-1;
     return out;
+  }
+  // Açık takip maddesi bugünkü seansa uyuyorsa bir cümlelik hatırlatma (Bugün kartı ve bildirim aynı metni okur)
+  function fuToday(A, kind) {
+    const pc = x => '%' + num1(Math.abs(Math.round(x * 1000) / 10));
+    const it = (A.fu || []).filter(x => !x.res && A.now - x.t < FU_DAYS * DAY && A.now > x.t).find(x => x.k === 'hot' ? (x.type === 'long' ? kind === 'long' : ['easy', 'rec'].includes(kind)) : x.k === 'drift' ? kind === 'long' : ['easy', 'long', 'rec'].includes(kind));
+    if (!it) return null;
+    return it.k === 'hot' ? 'Geçen ' + (it.type === 'long' ? 'uzun' : 'kolay') + ' koşunda nabız ortalaman ' + r0(it.hr) + ' olmuştu; bugün sona kadar ' + it.cap + ' altında kal.' :
+      it.k === 'drift' ? 'Geçen uzun koşuda nabzın ikinci yarıda ' + pc(it.b) + ' kaymıştı; bugün kilometrede 10–15 saniye daha yavaş başla.' :
+      'Geçen benzer koşuda ikinci yarı ' + pc(it.b) + ' yavaştı; bugün ilk iki kilometreyi bilerek sakin geç.';
   }
   function coach(A){return decision(A);}
   function forecast(A,t) {
