@@ -4,6 +4,17 @@ const fs = require('fs'), path = require('path');
 const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), code = fs.readFileSync(SRC + '/runner.js', 'utf8'), fails = [];
 const chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
 chk('5.5 boyun ucu başın içinde değil (baş merkezinden 0,052 H)', /nkEnd = add\(hc, \[hv\[0\] \/ hl, hv\[1\] \/ hl\], H \* \.052\)/.test(code) && /seg\('nk', [^\n]*, nkEnd,/.test(code));
+// Koşu motoru (18 Ara): gerçek tempo ve kadansla koşar, basan ayak yerde kaymaz, yorgunlukta gövde öne düşer
+{ const R = (() => { const m = { exports: {} }; new Function('module', 'exports', code).call(m.exports, m, m.exports); return m.exports.RUNNER; })();
+  const look = { cad: 178, stride: .93, fat: 0 }, m = R.metrics(look), T = 1 / m.cycFreq;
+  chk('hız = adım boyu × kadans', Math.abs(m.v - .93 * 178 / 60) < 1e-9 && Math.abs(m.stepLen - .93) < 1e-9, m.v);
+  chk('döngü frekansı = kadans ÷ 120', Math.abs(m.cycFreq - 178 / 120) < 1e-9);
+  let slip = 0, high = 0; for (let i = 1; i < 60; i++) { const ph = m.beta * i / 60, a = R.pose(ph, look).R, b = R.pose(ph + 1e-4, look).R, pk = f => f.heel.y < 1e-6 ? f.heel : f.ball.y < 1e-6 ? f.ball : null, pa = pk(a), pb = pk(b);
+    if (i < 45) high = Math.max(high, Math.min(a.heel.y, a.ball.y)); if (pa && pb && pa === a.heel === (pb === b.heel)) slip = Math.max(slip, Math.abs((pb.x - pa.x) / (1e-4 * T) + m.v)); }
+  chk('basan ayak yerde (taban y = 0)', high < 1e-6, high); chk('basan ayak kaymıyor (< 1 cm/sn)', slip < .01, slip);
+  chk('salınan ayak yere girmiyor', [...Array(100).keys()].every(i => { const L = R.pose(m.beta + (1 - m.beta) * i / 100, look).R; return Math.min(L.heel.y, L.ball.y, L.toe.y) > -1e-6; }));
+  chk('yorgunken gövde daha eğik', R.metrics({ cad: 178, stride: .93, fat: 1 }).lean > m.lean + 4);
+  chk('veri yoksa varsayılan tempo', Math.abs(R.metrics({}).v - 165 / 60) < 1e-9); }
 let chromium; try { ({ chromium } = require('playwright')); } catch { chromium = null; }
 (async () => {
   if (chromium) {

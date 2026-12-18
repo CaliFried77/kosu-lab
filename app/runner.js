@@ -1,29 +1,7 @@
-// Koşucu figürü: riso baskı görünümlü parametrik bir koşucu. Canvas'ta gerçek bir koşu döngüsüyle (eklem açıları) hareket eder.
-// Görünüşü koşucu profilinden (COACH.profile → look) gelir; burada veri hesaplanmaz, yalnız çizilir.
+// Koşucu figürü: riso baskı görünümlü parametrik bir koşucu. Hareketi aşağıdaki biyomekanik koşu motorundan gelir.
+// Görünüşü, temposu ve kadansı koşucu profilinden (COACH.profile → look) gelir; burada veri hesaplanmaz, yalnız çizilir.
 (function (root) {
   const TAU = Math.PI * 2, D2R = Math.PI / 180;
-  // Bir koşu döngüsü (yakın bacak, 0 = yere temas), derece. Koşu biyomekaniği ortalamalarına yakın (Novacheck 1998).
-  // kalça + = öne fleksiyon, diz + = büküm, ayak bileği + = dorsifleksiyon
-  const KF = {
-    hip: [[0, 26], [.14, 12], [.36, -16], [.5, -6], [.62, 14], [.8, 33], [.9, 31]],
-    knee: [[0, 16], [.14, 40], [.36, 14], [.5, 74], [.63, 108], [.78, 74], [.92, 20]],
-    ank: [[0, 4], [.14, 20], [.36, -28], [.5, -14], [.7, 2], [.9, 6]]
-  };
-  const N = 120;
-  function table(kf) {
-    const out = new Float32Array(N);
-    for (let i = 0; i < N; i++) {
-      const t = i / N; let j = kf.findIndex(k => k[0] > t); if (j < 0) j = kf.length;
-      const a = kf[j - 1], b = kf[j % kf.length], tb = j === kf.length ? b[0] + 1 : b[0];
-      out[i] = a[1] + (b[1] - a[1]) * (t - a[0]) / ((tb - a[0]) || 1);
-    }
-    for (let p = 0; p < 3; p++) { const c = out.slice(); for (let i = 0; i < N; i++) { let s = 0; for (let k = -4; k <= 4; k++) s += c[(i + k + N) % N]; out[i] = s / 9; } }
-    return out;
-  }
-  const TB = { hip: table(KF.hip), knee: table(KF.knee), ank: table(KF.ank) };
-  const at = (tb, ph) => { ph = ((ph % 1) + 1) % 1; const x = ph * N, i = Math.floor(x), f = x - i; return tb[i % N] * (1 - f) + tb[(i + 1) % N] * f; };
-  // segment boyları (boy = 1), Drillis & Contini
-  const LEN = { th: .245, sh: .246, ua: .186, fa: .146, tr: .29 };
   // kesit profilleri: [t, ön, arka] yarı kalınlık (boy oranı)
   const PR = {
     th: [[0, .052, .06], [.18, .06, .056], [.5, .055, .042], [.82, .04, .032], [1, .031, .03]],
@@ -67,27 +45,115 @@
   const add = (p, v, s = 1) => [p[0] + v[0] * s, p[1] + v[1] * s];
   const dirA = a => [Math.sin(a), Math.cos(a)]; // dikeyden (aşağı) açı, + öne (sağa)
 
-  // Poz: faz ph (0–1) için tüm eklemler. look: mus, sp (adım), fat (yorgunluk)
-  function pose(ph, look, H) {
-    const sp = look.sp ?? .5, fat = look.fat || 0, hipS = .82 + .4 * sp, kneeS = .85 + .25 * sp - .12 * fat, armS = (.85 + .3 * sp) * (1 - .35 * fat);
-    const lean = (5 + 4 * sp + 6 * fat) * D2R;
-    const leg = p => {
-      const h = at(TB.hip, p) * hipS, k = at(TB.knee, p) * kneeS, a = at(TB.ank, p);
-      const a1 = h * D2R, a2 = (h - k) * D2R, th = dirA(a1), sh = dirA(a2), fwd = rot([sh[1], -sh[0]], 0), foot = rot(fwd, -a * D2R);
-      return { h, th, sh, foot };
-    };
-    const R = leg(ph), Lg = leg(ph + .5);
-    const arm = (hipAng, p) => { const s = (-1.15 * (hipAng - 8)) * armS, e = 102 + (s > 0 ? .5 : .2) * s; const a1 = lean + s * D2R; return { ua: dirA(a1), fa: dirA(a1 + e * D2R) }; };
-    const fl = p => { p = ((p % 1) + 1) % 1; return p > .36 && p < .5 ? Math.sin(Math.PI * (p - .36) / .14) : p > .86 ? Math.sin(Math.PI * (p - .86) / .14) : 0; };
-    return { R, L: Lg, aR: arm(Lg.h, ph), aL: arm(R.h, ph + .5), lean, flight: Math.max(fl(ph), fl(ph + .5)) * (.016 + .012 * sp) * (1 - .4 * fat), fat };
+  // ---- Hareket motoru (Kerem'in Antigravity prototipinden, 18 Ara) ----
+  // Basan ayak yerde kaymaz: ayak yere sabit, bacak ters kinematikle (iki kemikli IK) ona uzanır; kalça yay-kütle gibi
+  // basışta çöker, uçuşta balistik yükselir; salınan bacak eklem açılarının Hermite eğrisiyle temasa yumuşakça bağlanır.
+  // Girdi yalnız tempo ve kadans (gerçek koşulardan). Temas süresi, salınım, basış tipi bu ikisinden türeyen yaklaşık
+  // ifadelerdir: yalnız hareketi biçimlendirir, ekranda ölçüm diye gösterilmez.
+  const AN = { thigh: .436, shank: .438, ankleH: .078, heelBack: .05, ballFwd: .142, toeLen: .068, sole: .192, torso: .525, ua: .302, fa: .254, hand: .088, hipY: .952, h: 1.78 };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), lerp = (a, b, t) => a + (b - a) * t;
+  const sstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+  const herm = (p0, m0, p1, m1, u) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * m1; };
+  function chain(k, t) {
+    if (t <= k[0].t) return k[0].v; const z = k[k.length - 1]; if (t >= z.t) return z.v;
+    for (let i = 0; i < k.length - 1; i++) { const a = k[i], b = k[i + 1]; if (t <= b.t) { const dt = b.t - a.t; return herm(a.v, a.m * dt, b.v, b.m * dt, (t - a.t) / dt); } }
+    return z.v;
   }
-  // ayakkabı noktaları (ayak yönü f, yukarı u; boy oranı); ayak bileği orijin
-  const SHOE = [[-.042, .028], [-.052, -.006], [-.05, -.034], [.112, -.04], [.134, -.026], [.116, -.006], [.05, .012], [.012, .034]];
-  const shoePts = (A, f, H) => { const u = [f[1], -f[0]]; return SHOE.map(([x, y]) => [A[0] + (f[0] * x + u[0] * y) * H, A[1] + (f[1] * x + u[1] * y) * H]); };
+  // look → hareket ölçüleri. Hız = adım boyu × kadans (ikisi de adım verisi olan son koşuların ortancası), fat = yorgunluk (form)
+  function metrics(look) {
+    const cad = clamp(look.cad || 165, 138, 230), v = clamp(look.v || (look.stride || 1) * cad / 60, 1.96, 8.7), fat = clamp(look.fat || 0, 0, 1);
+    const stepDur = 60 / cad, cycDur = 120 / cad, sn = clamp((v - 2.1) / 5.7, 0, 1), dCad = cad - clamp(166 + sn * 46, 164, 218);
+    const gct = clamp((.04 + .66 / (v + .55)) * Math.pow(176 / cad, .28), .092, Math.min(stepDur * .86, .78 / v)), flight = Math.max(.018, stepDur - gct);
+    const over = clamp((-dCad - 7) / 26, 0, 1);
+    return {
+      cad, v, fat, sn, over, gct, stepLen: v * stepDur, cycFreq: cad / 120, beta: gct / cycDur,
+      rise: .125 * 9.81 * flight * flight,
+      drop: clamp(lerp(.056, .032, sn) * lerp(1.16, .88, clamp((cad - 148) / 64, 0, 1)) + over * .02, .026, .074),
+      strike: clamp(-.48 + sn * 1.42 - over * .9 + clamp(dCad / 42, -.35, .35), -1, 1),
+      lean: clamp(lerp(4.4, 10.4, Math.pow(sn, .92)) - over * 2, 2.2, 11.5) + 5 * fat // yorgunken gövde öne düşer
+    };
+  }
+  function ik(hip, ank, L1, L2) {
+    const dx = ank.x - hip.x, dy = ank.y - hip.y, raw = Math.hypot(dx, dy), mx = (L1 + L2) * .9965, d = clamp(raw, Math.abs(L1 - L2) + .05, mx);
+    const a = raw > mx && raw > 1e-6 ? { x: hip.x + dx * mx / raw, y: hip.y + dy * mx / raw } : ank;
+    const tw = Math.atan2(a.y - hip.y, a.x - hip.x) + Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    const knee = { x: hip.x + Math.cos(tw) * L1, y: hip.y + Math.sin(tw) * L1 };
+    return { knee, ankle: a, hipRad: Math.atan2(knee.x - hip.x, -(knee.y - hip.y)), kneeRad: Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1)) };
+  }
+  function stanceFoot(xb, fa, tf, py) {
+    const c = Math.cos(fa), s = Math.sin(fa); let heel, ball, ankle;
+    if (fa > 0) { heel = { x: xb - AN.sole, y: py }; ankle = { x: heel.x + AN.heelBack * c - AN.ankleH * s, y: heel.y + AN.heelBack * s + AN.ankleH * c }; ball = { x: heel.x + AN.sole * c, y: heel.y + AN.sole * s }; }
+    else { ball = { x: xb, y: py }; ankle = { x: ball.x - AN.ballFwd * c - AN.ankleH * s, y: ball.y - AN.ballFwd * s + AN.ankleH * c }; heel = { x: ball.x - AN.sole * c, y: ball.y - AN.sole * s }; }
+    const ta = fa < 0 ? Math.max(fa + tf, -.04) : fa;
+    return { ankle, heel, ball, toe: { x: ball.x + AN.toeLen * Math.cos(ta), y: Math.max(0, ball.y + AN.toeLen * Math.sin(ta)) }, fa, ta };
+  }
+  function swingFoot(ankle, fa, relax) {
+    const c = Math.cos(fa), s = Math.sin(fa), ta = fa + relax;
+    const heel = { x: ankle.x - AN.heelBack * c + AN.ankleH * s, y: ankle.y - AN.heelBack * s - AN.ankleH * c }, ball = { x: ankle.x + AN.ballFwd * c + AN.ankleH * s, y: ankle.y + AN.ballFwd * s - AN.ankleH * c };
+    return { ankle, heel, ball, toe: { x: ball.x + AN.toeLen * Math.cos(ta), y: ball.y + AN.toeLen * Math.sin(ta) }, fa, ta };
+  }
+  function footAng(u, m) {
+    const ic = (m.strike < 0 ? lerp(2.5, 19.5, -m.strike) + m.over * 7.5 : lerp(2.5, -11.5, m.strike)) * D2R, to = -lerp(42, 58, m.sn) * D2R;
+    if (m.strike > .3) { const mh = -lerp(1.5, 5.5, (m.strike - .3) / .7) * D2R; return u < .34 ? lerp(ic, mh, sstep(0, .34, u)) : lerp(mh, to, Math.pow(sstep(.34, 1, u), 1.32)); }
+    const fs = m.strike < -.22 ? .18 : .09, hr = lerp(.46, .34, m.sn);
+    return u < fs ? lerp(ic, 0, sstep(0, fs, u)) : u < hr ? 0 : lerp(0, to, Math.pow(sstep(0, 1, (u - hr) / (1 - hr)), 1.35));
+  }
+  function pelvisAt(ph, m) {
+    const sp = (ph * 2) % 1, fs = clamp(m.beta * 2, .3, .88), ff = 1 - fs, yE = AN.hipY - lerp(.025, .021, m.sn) + m.over * .012, vE = 4 * m.rise / ff, sMid = .46 * fs;
+    const y = sp < sMid ? herm(yE, -vE * sMid, yE - m.drop, 0, sp / sMid) : sp < fs ? herm(yE - m.drop, 0, yE, vE * (fs - sMid), (sp - sMid) / (fs - sMid)) : yE + 4 * m.rise * ((sp - fs) / ff) * (1 - (sp - fs) / ff);
+    return { x: -lerp(.005, .012, m.sn * .6 + m.over * .6) * Math.sin(TAU * (sp - sMid)), y, shift: lerp(.014, .026, m.sn) * Math.cos(TAU * (ph + .05)), sp, sMid };
+  }
+  // Poz: faz ph (0–1, sağ ayak yere değdiğinde 0) için tüm eklemler, metre, yer y = 0. Sağ = yakın taraf.
+  function evalPose(phIn, m) {
+    const ph = ((phIn % 1) + 1) % 1, beta = m.beta, pc = pelvisAt(ph, m), pelvis = { x: pc.x, y: pc.y };
+    const span = m.v * m.gct, xIC = clamp(span * clamp(lerp(.37, .36, m.sn) + m.over * .11, .3, .48) + .052 + m.over * .085, .18, .44), peelY = lerp(.022, .032, m.sn);
+    const stanceAt = (u, side) => {
+      const p = pelvisAt(side > 0 ? u * beta : (u * beta + .5) % 1, m), hip = { x: p.x + p.shift * side, y: p.y }, fa = footAng(u, m);
+      const f = stanceFoot(xIC - span * u, fa, fa < 0 ? -fa * .9 : 0, u > .82 ? Math.pow(sstep(.82, 1, u), 1.4) * peelY : 0), s = ik(hip, f.ankle, AN.thigh, AN.shank);
+      const dx = s.ankle.x - f.ankle.x, dy = s.ankle.y - f.ankle.y, mv = q => ({ x: q.x + dx, y: Math.max(0, q.y + dy) });
+      return Object.assign({ hip, knee: s.knee, hipRad: s.hipRad, kneeRad: s.kneeRad }, f, Math.abs(dx) > 1e-5 || Math.abs(dy) > 1e-5 ? { ankle: s.ankle, heel: mv(f.heel), ball: mv(f.ball), toe: mv(f.toe) } : {});
+    };
+    const e = .015, IC = stanceAt(0, 1), IC2 = stanceAt(e, 1), TO = stanceAt(1, 1), TO2 = stanceAt(1 - e, 1), k = (1 - beta) / beta;
+    const dHipTO = clamp((TO.hipRad - TO2.hipRad) / e * k, -1.8, -.05), dKneeTO = clamp((TO.kneeRad - TO2.kneeRad) / e * k, .25, 3.2);
+    const dHipIC = clamp((IC2.hipRad - IC.hipRad) / e * k, -2.6, -.55), dKneeIC = clamp((IC2.kneeRad - IC.kneeRad) / e * k, -2.8, .2);
+    const ext = TO.hipRad - lerp(2.2, 5.2, m.sn) * D2R, wF = lerp(.68, .72, m.sn), flex = (lerp(35, 72, Math.pow(m.sn, .9)) + m.over * 6) * D2R * (1 - .1 * m.fat);
+    const hipK = [{ t: 0, v: TO.hipRad, m: dHipTO * .55 }, { t: .08, v: ext, m: 0 }, { t: .38, v: lerp(ext, flex, .44), m: (flex - ext) / (wF - .08) * 1.32 }, { t: wF, v: flex, m: 0 }, { t: 1, v: IC.hipRad, m: Math.min(dHipIC * .78, -.95) }];
+    const kneeK = [{ t: 0, v: TO.kneeRad, m: Math.max(dKneeTO * .65, 1.4) }, { t: lerp(.36, .33, m.sn), v: (lerp(90, 140, Math.pow(m.sn, .72)) - m.over * 18) * D2R * (1 - .12 * m.fat), m: 0 },
+      { t: wF, v: (lerp(56, 70, m.sn) - m.over * 22) * D2R, m: -lerp(1.65, 2.35, m.sn) }, { t: 1, v: IC.kneeRad, m: Math.min(dKneeIC * .65, -1.1) }];
+    const leg = (lp, hj, side) => {
+      if (lp < beta) return Object.assign({ stance: true }, stanceAt(lp / beta, side));
+      const w = (lp - beta) / (1 - beta), hipRad = chain(hipK, w); let kneeRad = clamp(chain(kneeK, w), .14, 2.52);
+      const tw = -Math.PI / 2 + hipRad, sw = tw - kneeRad, knee = { x: hj.x + Math.cos(tw) * AN.thigh, y: hj.y + Math.sin(tw) * AN.thigh };
+      let ankle = { x: knee.x + Math.cos(sw) * AN.shank, y: knee.y + Math.sin(sw) * AN.shank };
+      const nf = sw + Math.PI / 2, toA = footAng(1, m), icA = footAng(0, m), cock = (lerp(5, 13, m.sn) - m.over * 4) * D2R, trail = -lerp(12, 18, m.sn) * D2R;
+      const fa = w < .14 ? lerp(toA, nf + trail, sstep(0, .14, w)) : w < .42 ? lerp(nf + trail, nf + cock, sstep(.14, .42, w)) : w < .78 ? nf + cock : lerp(nf + cock, icA, sstep(.78, 1, w));
+      const relax = w < .16 ? lerp(TO.ta - toA, .035, sstep(0, .16, w)) : w > .88 ? lerp(.035, IC.ta - icA, sstep(.88, 1, w)) : .035;
+      let f = swingFoot(ankle, fa, relax);
+      const g = sstep(.02, .1, w) * (1 - sstep(.9, .98, w)), lo = Math.min(f.heel.y, f.ball.y, f.toe.y);
+      if (g > .001 && lo < .008) { const s = ik(hj, { x: ankle.x, y: ankle.y + (.008 - lo) * g }, AN.thigh, AN.shank); knee.x = s.knee.x; knee.y = s.knee.y; ankle = s.ankle; kneeRad = s.kneeRad; f = swingFoot(ankle, fa, relax); }
+      return Object.assign({ stance: false, hip: hj, knee, hipRad, kneeRad }, f);
+    };
+    const R = leg(ph, { x: pc.x + pc.shift, y: pc.y }, 1), L = leg((ph + .5) % 1, { x: pc.x - pc.shift, y: pc.y }, -1);
+    const osc = .02 * Math.cos(TAU * (pc.sp - pc.sMid)), lean = m.lean * D2R + osc;
+    const sc = { x: pelvis.x + Math.sin(lean) * AN.torso, y: pelvis.y + Math.cos(lean) * AN.torso - lerp(.006, .011, m.sn) * Math.cos(TAU * (pc.sp - pc.sMid - .08)) };
+    const ssh = -lerp(.016, .032, m.sn) * Math.cos(TAU * (ph + .05)), armA = 1 - .3 * m.fat;
+    const arm = (lp, sh) => {
+      const c = TAU * (lp - lerp(.36, .31, m.sn)), vel = -Math.sin(c), s = clamp(Math.cos(c) + .08 * Math.sin(2 * c), -1.05, 1.05);
+      const ua = -Math.PI / 2 + (s >= 0 ? s * lerp(18, 48, Math.pow(m.sn, .92)) : s * lerp(30, 58, Math.pow(m.sn, .9))) * armA * D2R;
+      const elbow = { x: sh.x + Math.cos(ua) * AN.ua, y: sh.y + Math.sin(ua) * AN.ua };
+      const fl = s >= 0 ? lerp(86, lerp(74, 64, m.sn), clamp(s, 0, 1)) : lerp(86, lerp(98, 114, m.sn), clamp(-s, 0, 1)), fa = ua + (180 - fl) * D2R;
+      const fs = s >= 0 ? lerp(.96, .85, clamp(s, 0, 1)) : lerp(.96, 1, clamp(-s, 0, 1)), wrist = { x: elbow.x + Math.cos(fa) * AN.fa * fs, y: elbow.y + Math.sin(fa) * AN.fa * fs };
+      const ha = fa + .06 - vel * .09;
+      return { shoulder: sh, elbow, wrist, hand: { x: wrist.x + Math.cos(ha) * AN.hand, y: wrist.y + Math.sin(ha) * AN.hand } };
+    };
+    return { pelvis, sc, lean, R, L, aR: arm(ph, { x: sc.x + ssh, y: sc.y }), aL: arm((ph + .5) % 1, { x: sc.x - ssh, y: sc.y }), com: { x: pelvis.x + Math.sin(lean) * .08, y: pelvis.y + .06 }, flight: !R.stance && !L.stance };
+  }
+  const MC = new WeakMap(), met = look => { let m = MC.get(look); if (!m) MC.set(look, m = metrics(look)); return m; };
+  const pose = (ph, look) => evalPose(ph, met(look));
 
   function colors() {
     const cs = getComputedStyle(document.body), g = k => cs.getPropertyValue(k).trim();
-    return { ink: g('--ink') || '#1A1714', paper: g('--surface') || '#FBF8F1', red: g('--amber') || '#C9361E', sea: g('--sea') || '#1D6A85', mute: g('--mute') || '#5E564B', line: g('--line') || '#CBC1AD' };
+    return { ink: g('--ink') || '#1A1714', paper: g('--paper-1') || '#FBF8F1', red: g('--brand') || '#C9361E', sea: g('--data') || '#1D6A85', hr: g('--hr') || '#A34400', mute: g('--ink-2') || '#5E564B', line: g('--rule') || '#CBC1AD' };
   }
   let grain = null;
   function grainTex(c) {
@@ -96,24 +162,32 @@
     x.fillStyle = c.ink; for (let i = 0; i < 900; i++) { x.globalAlpha = .04 + r() * .07; x.fillRect(r() * 160, r() * 160, r() < .85 ? 1 : 2, 1); }
     return g;
   }
+  // ayakkabı: motorun topuk, tarak ve parmak noktalarından (taban motorun tabanıyla aynı çizgide: basan ayak yerde kaymaz)
+  function shoe(L, S, u) {
+    const a = S(L.ankle), h = S(L.heel), b = S(L.ball), t = S(L.toe), q = (p, d, s, n, k) => [p[0] + d[0] * s * u + n[0] * k * u, p[1] + d[1] * s * u + n[1] * k * u];
+    const sl = Math.hypot(b[0] - h[0], b[1] - h[1]) || 1, sd = [(b[0] - h[0]) / sl, (b[1] - h[1]) / sl], sn = [sd[1], -sd[0]];
+    const tl = Math.hypot(t[0] - b[0], t[1] - b[1]) || 1, td = [(t[0] - b[0]) / tl, (t[1] - b[1]) / tl], tn = [td[1], -td[0]];
+    const heelTop = q(h, sd, -.03, sn, .09), heelBot = q(h, sd, -.022, sn, 0), arch = [h[0] + sd[0] * sl * .48 + sn[0] * .006 * u, h[1] + sd[1] * sl * .48 + sn[1] * .006 * u];
+    const toeBot = q(t, td, .026, tn, .008), toeTop = q(t, td, .006, tn, .058), vamp = q(b, sd, -.03, sn, .085), instep = q(a, sd, .04, sn, .03), collar = q(a, sd, -.042, sn, .034);
+    const p = new Path2D(); p.moveTo(...collar); p.quadraticCurveTo(...heelTop, ...heelBot); p.quadraticCurveTo(...arch, ...b); p.lineTo(...toeBot);
+    p.quadraticCurveTo(toeTop[0] + td[0] * .024 * u, toeTop[1] + td[1] * .024 * u, ...toeTop); p.quadraticCurveTo(...vamp, ...instep); p.closePath();
+    const sole = new Path2D(), lift = .006 * u; sole.moveTo(heelBot[0] + sn[0] * lift, heelBot[1] + sn[1] * lift); sole.quadraticCurveTo(arch[0] + sn[0] * lift, arch[1] + sn[1] * lift, b[0] + sn[0] * lift, b[1] + sn[1] * lift); sole.lineTo(toeBot[0] + tn[0] * lift, toeBot[1] + tn[1] * lift);
+    return { p, sole, toe: toeBot };
+  }
 
-  // Tek kare
+  // Tek kare. tSec: geçen süre (ağır çekimde yavaşlar); yer çizgileri koşu hızıyla akar.
   function draw(ctx, W, Hc, ph, look, C, labels, tSec) {
-    const H = Hc * .8, gy = Hc * .94, cx = W * .33, m = look.mus ?? .5, fade = look.fade || 0, P = pose(ph, look, H);
+    const H = Hc * .8, gy = Hc * .94, cx = W * .33, u = H / AN.h, m = look.mus ?? .5, fade = look.fade || 0, M = met(look), P = evalPose(ph, M);
+    const S = p => [cx + p.x * u, gy - p.y * u];
     ctx.clearRect(0, 0, W, Hc);
-    // yer: hareket eden pist çizgileri (adım uzunluğu × kadans hızında)
-    const v = (look.cad || 165) / 60 * (look.stride || 1) / 1.75 * H * .62, off = (tSec * v) % 34;
+    // yer: pist çizgileri koşu hızında akar; basan ayak da aynı hızda geri gider, böylece yerde kaymaz
+    const off = ((tSec || 0) * M.v * u) % 34;
     ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(8, gy); ctx.lineTo(W - 8, gy); ctx.stroke();
     ctx.lineWidth = 1; for (let x = W - off; x > 6; x -= 34) { ctx.beginPath(); ctx.moveTo(x, gy + 4); ctx.lineTo(x - 7, gy + 9); ctx.stroke(); }
-    // kalça yüksekliği: yere en yakın ayak yere değer, uçuş fazında yükselir
-    const hip0 = [cx, 0], legPts = L => { const K = add(hip0, L.th, LEN.th * H), A = add(K, L.sh, LEN.sh * H); return { K, A, sp: shoePts(A, L.foot, H) }; };
-    const lr = legPts(P.R), ll = legPts(P.L), low = Math.max(...lr.sp.map(p => p[1]), ...ll.sp.map(p => p[1]));
-    const hy = gy - low - P.flight * H, hip = [cx, hy];
-    const mv = p => [p[0], p[1] + hy];
-    const S = add(hip, dirA(Math.PI - P.lean), LEN.tr * H); // omuz (gövde öne eğik)
-    // gölge: kırmızı yarım ton elips
-    const shR = H * .2 * (1 - P.flight * 6), dotsIn = (fn, col, g, rmax) => { ctx.fillStyle = col; ctx.beginPath(); for (let y = 0; y < Hc; y += g) for (let x = 0; x < W; x += g) { const xx = x + ((y / g) % 2 ? g / 2 : 0), r = fn(xx, y) * rmax; if (r > .3) { ctx.moveTo(xx + r, y); ctx.arc(xx, y, r, 0, TAU); } } ctx.fill(); };
-    ctx.globalAlpha = .9 * (1 - fade * .5); dotsIn((x, y) => { const q = ((x - cx - H * .03) / shR) ** 2 + ((y - gy - 2) / (H * .028)) ** 2; return q < 1 ? Math.sqrt(1 - q) : 0; }, C.red, 3.4, 1.5); ctx.globalAlpha = 1;
+    const hip = S(P.pelvis), Sh = S(P.sc), lean = P.lean;
+    // gölge: kırmızı yarım ton elips; uçuşta küçülür
+    const lift = clamp((P.pelvis.y - .88) / .1, 0, 1), shR = H * .2 * (1 - .3 * lift), sx = S(P.com)[0], dotsIn = (fn, col, g, rmax) => { ctx.fillStyle = col; ctx.beginPath(); for (let y = 0; y < Hc; y += g) for (let x = 0; x < W; x += g) { const xx = x + ((y / g) % 2 ? g / 2 : 0), r = fn(xx, y) * rmax; if (r > .3) { ctx.moveTo(xx + r, y); ctx.arc(xx, y, r, 0, TAU); } } ctx.fill(); };
+    ctx.globalAlpha = .9 * (1 - fade * .5); dotsIn((x, y) => { const q = ((x - sx) / shR) ** 2 + ((y - gy - 2) / (H * .028)) ** 2; return q < 1 ? Math.sqrt(1 - q) : 0; }, C.red, 3.4, 1.5); ctx.globalAlpha = 1;
 
     const lw = Math.max(1.3, H * .0075), g = Math.max(2.6, H * .014), ang = 30 * D2R, ca = Math.cos(ang), sa = Math.sin(ang), ox = H * .006, oy = -H * .004;
     const inkA = 1 - .55 * fade, colA = 1 - .6 * fade;
@@ -137,9 +211,9 @@
         const x = i * g * ca - j * g * sa, y = i * g * sa + j * g * ca;
         for (const s of segs) {
           const rx = x - s.P[0], ry = y - s.P[1], t = (rx * s.d[0] + ry * s.d[1]) / s.L; if (t < s.t0 || t > s.t1) continue;
-          const u = (rx * s.n[0] + ry * s.n[1]) / H, fr = prof(s.k, t, 1, s.m), bk = prof(s.k, t, 0, s.m); if (u > fr || u < -bk) continue;
+          const uu = (rx * s.n[0] + ry * s.n[1]) / H, fr = prof(s.k, t, 1, s.m), bk = prof(s.k, t, 0, s.m); if (uu > fr || uu < -bk) continue;
           const reg = (s.reg || []).find(r => t >= r[0] && t < r[1]); if (reg && reg[2] === C.ink) break;
-          const back = (fr - u) / (fr + bk); let sh = (s.base ?? .06) + .5 * back ** 1.6 + (opt.far ? .38 : 0) + (s.shade ? s.shade(t) : 0);
+          const back = (fr - uu) / (fr + bk); let sh = (s.base ?? .06) + .5 * back ** 1.6 + (opt.far ? .38 : 0) + (s.shade ? s.shade(t) : 0);
           if (reg) sh *= .75;
           const r = g * .52 * Math.sqrt(Math.min(1, Math.max(0, sh))); if (r > .35) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
           break;
@@ -149,43 +223,43 @@
       if (opt.lines) opt.lines();
       ctx.restore(); ctx.globalAlpha = 1;
     }
-    const curve = (s, a, b, ua, ub, bend) => { const pt = (t, u) => add(add(s.P, s.d, t * s.L), s.n, u * H), p0 = pt(a, ua), p2 = pt(b, ub), c = pt((a + b) / 2, (ua + ub) / 2 + bend); ctx.moveTo(...p0); ctx.quadraticCurveTo(...c, ...p2); };
+    const curve = (s, a, b, ua, ub, bend) => { const pt = (t, v) => add(add(s.P, s.d, t * s.L), s.n, v * H), p0 = pt(a, ua), p2 = pt(b, ub), c = pt((a + b) / 2, (ua + ub) / 2 + bend); ctx.moveTo(...p0); ctx.quadraticCurveTo(...c, ...p2); };
     function leg(L, far) {
-      const K = add(hip, L.th, LEN.th * H), A = add(K, L.sh, LEN.sh * H);
-      const th = seg('th', hip, K, H, m), sh = seg('sh', K, A, H, m);
+      const Hp = S(L.hip), K = S(L.knee), A = S(L.ankle);
+      const th = seg('th', Hp, K, H, m), sh = seg('sh', K, A, H, m);
       th.reg = [[-1, .36, C.ink]]; // şort
-      const sp = shoePts(A, L.foot, H), shoe = smooth(sp);
+      const sp = shoe(L, S, u);
       // kalça (şort) yalnız yakın bacakla çizilir: leğen + arkada kalça kası tek bir dış çizgiyle; uzak uyluğun üstünü örter,
       // gövde (tişört) bunun üstüne biner. Böylece bacak dönerken ne kopma ne de basamak görünür.
-      const up = dirA(Math.PI - P.lean), bk = [-Math.cos(P.lean), Math.sin(P.lean)], pel = far ? null : new Path2D();
+      const up = dirA(Math.PI - lean), bk = [-Math.cos(lean), Math.sin(lean)], pel = far ? null : new Path2D();
       if (pel) {
-        const c1 = add(add(hip, up, H * .018), bk, H * .008), c2 = add(add(hip, bk, H * .036), up, -H * .004);
-        pel.ellipse(c1[0], c1[1], H * .074 * (.94 + .08 * m), H * .066, -P.lean, 0, TAU);
-        pel.moveTo(c2[0] + H * .052, c2[1]); pel.ellipse(c2[0], c2[1], H * .052 * (.95 + .1 * m), H * .056, -P.lean, 0, TAU);
+        const c1 = add(add(Hp, up, H * .018), bk, H * .008), c2 = add(add(Hp, bk, H * .036), up, -H * .004);
+        pel.ellipse(c1[0], c1[1], H * .074 * (.94 + .08 * m), H * .066, -lean, 0, TAU);
+        pel.moveTo(c2[0] + H * .052, c2[1]); pel.ellipse(c2[0], c2[1], H * .052 * (.95 + .1 * m), H * .056, -lean, 0, TAU);
       }
       group([th, sh], { far, extra: pel, inner: () => { if (!pel) return; ctx.save(); ctx.translate(ox, oy); ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.fill(pel); ctx.restore(); }, lines: () => { if (m < .15) return; ctx.globalAlpha = inkA * Math.min(1, m * 1.3); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.beginPath(); curve(th, .4, .88, .03, .012, .012); curve(sh, .08, .5, -.024, -.012, -.01); ctx.stroke(); } });
       // ayakkabı: kırmızı kalıp + mürekkep çizgi + taban
-      ctx.save(); ctx.globalAlpha = colA; ctx.fillStyle = C.red; ctx.translate(ox, oy); ctx.fill(shoe); ctx.restore();
-      ctx.globalAlpha = inkA; ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(shoe);
-      if (far) { ctx.globalAlpha = .3 * inkA; ctx.fillStyle = C.ink; ctx.fill(shoe); ctx.globalAlpha = inkA; }
-      ctx.lineWidth = lw * 1.8; ctx.beginPath(); ctx.moveTo(...sp[2]); ctx.lineTo(...sp[3]); ctx.stroke(); ctx.globalAlpha = 1;
-      return { K, A, toe: sp[4], thMid: add(add(hip, L.th, LEN.th * H * .5), th.n, .05 * H) };
+      ctx.save(); ctx.globalAlpha = colA; ctx.fillStyle = C.red; ctx.translate(ox, oy); ctx.fill(sp.p); ctx.restore();
+      ctx.globalAlpha = inkA; ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(sp.p);
+      if (far) { ctx.globalAlpha = .3 * inkA; ctx.fillStyle = C.ink; ctx.fill(sp.p); ctx.globalAlpha = inkA; }
+      ctx.lineWidth = lw * 1.8; ctx.lineCap = 'round'; ctx.stroke(sp.sole); ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+      return { toe: sp.toe, thMid: add(add(Hp, th.d, th.L * .5), th.n, .05 * H) };
     }
     function arm(a, far) {
-      const E = add(S, a.ua, LEN.ua * H), Wr = add(E, a.fa, LEN.fa * H);
-      const ua = seg('ua', S, E, H, m), fa = seg('fa', E, Wr, H, m);
+      const Sa = S(a.shoulder), E = S(a.elbow), Wr = S(a.wrist), Hd = S(a.hand);
+      const ua = seg('ua', Sa, E, H, m), fa = seg('fa', E, Wr, H, m);
       ua.reg = [[-1, .22, C.sea]];
-      const fist = new Path2D(); fist.arc(...add(Wr, a.fa, H * .018), H * .024, 0, TAU);
+      const fist = new Path2D(); fist.arc((Wr[0] + Hd[0]) / 2, (Wr[1] + Hd[1]) / 2, H * .024, 0, TAU);
       group([ua, fa], { far, extra: fist });
     }
     // çizim sırası: uzak kol, uzak bacak, yakın bacak + kalça, gövde+baş, yakın kol
     arm(P.aL, true); leg(P.L, true); const nl = leg(P.R, false);
     // gövde, boyun, baş
-    const tr = seg('tr', hip, S, H, m, true, .1); tr.reg = [[-1, .2, C.ink], [.2, 2, C.sea]]; tr.shade = t => t > .2 ? -.04 : 0;
-    const headTilt = (8 + 14 * P.fat) * D2R, nb = add(S, rot(tr.d, 0), H * .07), hc = add(add(nb, rot([0, -1], headTilt), H * .075), [1, 0], H * .018);
+    const tr = seg('tr', hip, Sh, H, m, true, .1); tr.reg = [[-1, .2, C.ink], [.2, 2, C.sea]]; tr.shade = t => t > .2 ? -.04 : 0;
+    const fat = look.fat || 0, headTilt = (8 + 14 * fat) * D2R, nb = add(Sh, rot(tr.d, 0), H * .07), hc = add(add(nb, rot([0, -1], headTilt), H * .075), [1, 0], H * .018);
     // 5.5 boyun başın alt kenarında biter (önce başın içine 0,03 H uzanıyor, gölge noktaları çenenin üstüne çıkıyordu)
     const hv = [nb[0] - hc[0], nb[1] - hc[1]], hl = Math.hypot(...hv) || 1, nkEnd = add(hc, [hv[0] / hl, hv[1] / hl], H * .052);
-    const nk = seg('nk', add(S, tr.d, H * .03), nkEnd, H, m, true);
+    const nk = seg('nk', add(Sh, tr.d, H * .03), nkEnd, H, m, true);
     const head = new Path2D(); head.ellipse(hc[0], hc[1], H * .057, H * .066, headTilt * .6, 0, TAU);
     const nose = new Path2D(); nose.ellipse(...add(hc, rot([1, .15], headTilt), H * .056), H * .012, H * .01, 0, 0, TAU);
     const hp = new Path2D(); hp.addPath(head); hp.addPath(nose);
@@ -202,10 +276,10 @@
       ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(...Q(-.012, -.008), H * .012, 0, TAU); ctx.fill(); ctx.lineWidth = lw * .8; ctx.stroke();
     } });
     arm(P.aR, false);
-    // kalp (röntgen gibi en üstte): göğüste, nabız hızıyla atar; nabız kayması büyükse atım düzensizleşir
-    const hb = add(add(hip, tr.d, LEN.tr * H * .74), tr.n, .042 * H), bpm = look.bpm || 150, beatPh = (tSec * bpm / 60) % 1, jit = (look.drift || 0) > .05 ? .18 * Math.sin(tSec * 7.3) : 0;
+    // kalp (röntgen gibi en üstte, nabız rengi): göğüste, nabız hızıyla atar; nabız kayması büyükse atım düzensizleşir
+    const hb = add(add(hip, tr.d, tr.L * .74), tr.n, .042 * H), bpm = look.bpm || 150, beatPh = ((tSec || 0) * bpm / 60) % 1, jit = (look.drift || 0) > .05 ? .18 * Math.sin((tSec || 0) * 7.3) : 0;
     const pulse = 1 + .28 * Math.exp(-(((beatPh + jit) % 1 + 1) % 1) * 9), hs = H * .02 * pulse; // jit eksiyken mod eksi çıkıp kalp şişiyordu
-    ctx.fillStyle = C.red; ctx.beginPath(); ctx.moveTo(hb[0], hb[1] + hs * .9);
+    ctx.fillStyle = C.hr || C.red; ctx.beginPath(); ctx.moveTo(hb[0], hb[1] + hs * .9);
     ctx.bezierCurveTo(hb[0] - hs * 1.6, hb[1] - hs * .2, hb[0] - hs * .7, hb[1] - hs * 1.3, hb[0], hb[1] - hs * .5);
     ctx.bezierCurveTo(hb[0] + hs * .7, hb[1] - hs * 1.3, hb[0] + hs * 1.6, hb[1] - hs * .2, hb[0], hb[1] + hs * .9); ctx.fill();
     ctx.strokeStyle = C.paper; ctx.lineWidth = lw * 2.2; ctx.stroke(); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.stroke();
@@ -232,7 +306,7 @@
     let W = 0, Hc = 0, dpr = 1;
     const size = () => { const w = cv.clientWidth; if (!w) return false; dpr = Math.min(2.5, devicePixelRatio || 1); W = w; Hc = Math.round(Math.min(340, w * .9)); cv.style.height = Hc + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(Hc * dpr); return true; };
     let ph = .18, last = performance.now(), slow = 1, tS = 0;
-    const cyc = (look.cad || 165) / 120; // döngü/sn: kadans (adım/dk) ÷ 2 ÷ 60
+    const cyc = met(look).cycFreq; // döngü/sn: kadans (adım/dk) ÷ 2 ÷ 60
     cv.onclick = () => { slow = slow === 1 ? .25 : 1; };
     // 5.8 ekran dışındayken (kaydırılmış) çizme
     let inView = typeof IntersectionObserver !== 'function'; if (!inView) new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; }).observe(cv);
@@ -248,5 +322,5 @@
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { size(); C = colors(); requestAnimationFrame(frame); });
     cur = me; return me;
   }
-  root.RUNNER = { mount, draw, pose, colors };
+  root.RUNNER = { mount, draw, pose, metrics, colors };
 })(this);

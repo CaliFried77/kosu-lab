@@ -476,6 +476,9 @@ function renderChar() {
   const fib = P.ft == null ? '–' : P.ft < 0.35 ? 'Dayanıklılık' : P.ft > 0.6 ? 'Güç' : 'Dengeli';
   RUNNER.mount($('runner'), P.look, [{a: 'head', k: 'FORM', v: sgnN(P.tsb)}, {a: 'heart', k: 'NABIZ KAYMASI', v: P.drift ? dTxt(P.drift.med) : P.decN ? 'sabit koşu yok' : 'ölçülüyor'}, {a: 'thigh', k: 'LİF EĞİLİMİ', v: fib}, {a: 'shoe', k: 'KADANS', v: P.cad ? Math.round(P.cad) + ' /dk' : '–'}]);
   $('clsWhy').textContent = P.cls.why;
+  // figür gerçek koşularla koşar: tempo = adım boyu × kadans (COACH.profile, adım verisi olan son 20 koşunun ortancası)
+  const nCad = A.runs.filter(r => r.cad > 120).slice(-20).length;
+  $('runLook').textContent = P.cad && P.stride ? 'Figür, adım verisi olan son ' + nCad + ' koşunun ortanca adım boyu ve kadansıyla koşuyor; bu ' + F(1000 / (P.stride * P.cad / 60)) + '/km tempo eder.' : 'Adım verisi olan koşu yok; figür varsayılan tempoyla koşuyor.';
   const mx = P.mix ? P.mix.map(x => Math.round(x * 100)) : null;
   $('fiber').innerHTML = '<div class="fr"><span>Dayanıklılık · tip I</span>' + inf('fiber') + '<span>Güç · tip II</span></div><div class="ftr"><i style="left:50%" data-l="' + ((P.ft ?? 0.5) * 100).toFixed(1) + '"></i></div><p class="sub">' + (mx ? 'Son ' + COACH.WIN.prof / 7 + ' hafta: %' + mx[0] + ' kolay, %' + mx[1] + ' orta, %' + mx[2] + ' sert' : 'Nabızlı koşu yok') + (P.loss != null ? ' · mesafe ×2 olunca −' + num(P.loss, 1) + ' VDOT' : '') + '</p>';
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('fiber').querySelector('i'); if (i) i.style.left = i.dataset.l + '%'; }));
