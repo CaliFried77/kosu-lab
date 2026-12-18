@@ -156,18 +156,6 @@ document.addEventListener('click', e => {
 const empty = (t, n, need) => '<p class="empty">' + esc(t) + (need ? ' <b>' + Math.min(n, need) + '/' + need + '</b>' : '') + '</p>';
 const nHr = () => st.runs.filter(r => st.perf[r.id] && st.perf[r.id].hr).length;
 const inf = k => '<button type="button" class="info" data-info="' + k + '" aria-label="' + esc(GLOSS[k][0]) + ' nedir?">?</button>';
-Object.assign(GLOSS,{
-    note:['Antrenörün notu','Son kaydın, daha önce kaydedilen plan, nabız ve kendi efor puanların birlikte değerlendirilir.','Benzer gün eşlemesi son 120 günde aynı türde, süre farkı %20 ve hız farkı %6 içinde olan koşuları kullanır. Kararlar yerel kurallardan gelir.'],
-    lthr:['Eşik nabzı','Elle girdiğin geçerli eşik önceliklidir. Otomatik Friel adayı, son yıldaki 30 dakikalık koşuların 10–30. dakika penceresinden gelir. İşaretlediğin en son deneme önceliklidir.','Uygun model ve akış değeri ortalanır. Akış yoksa 25–70 dakikalık uygun kayıtlar kullanılır. Tahmin maksimumun üç atım altında sınırlanır.'],
-    form:['Form','Gün başında uzun ve kısa vadeli yüklerin farkı. Pozitif ya da negatif değer tek başına hazır olduğunu göstermez.','Gün başı TSB = önceki günün CTL değeri − önceki günün ATL değeri.'],
-    eco:['Verimlilik','Kolay aralığın alt sınırındaki model hızı. Hız örneklerin dışında kalırsa değer gösterilmez.','Sıcaklık modeli önceki günlere karşı sınanır. Uygun olduğunda sıcaklığın referans değeri hesaba girer.'],
-    drift:['Nabız kayması','En az 40 dakikalık sabit koşuda iki yarıdaki hız ve nabız oranının değişimi.','Duruşlar ve ani sapmalar sonucu etkileyebilir. Tek başına neden göstermez.']
-  });
-Object.assign(GLOSS,{
-   vdot:['VDOT','Daniels yönteminde koşu mesafesi ve süresinden hesaplanan performans puanın. Laboratuvarda oksijen tüketimini ölçmedik.','Son 120 günde en az üç uygun efor aranır. Veri sınırlıysa 365 güne genişletilir. '+GLOSS.vdot[2]],
-   effv:['Koşu performans tahmini','Bu seri hız ve nabız ilişkinden türetilir. Yarış eforundan hesaplanan VDOT ile doğrudan karşılaştırma.','Nabız kaydı, hava ve modelin kapsadığı hız aralığı sonucu etkiler.'],
-   lvl:['Seviye ve XP','Banister TRIMP hesabında kayıt varsa ham ortalama nabız kullanılır. Eksik nabızda model destekliyorsa tahmin edilir. Bir günlük puan hedefin yok.','Toplam ham TRIMP, eşik dakikalarına bölünmeden XP olur. Yeni seviye sınırı 300 × mevcut seviyenin karesi.']
- });
 // Büyük harfe çevrilen başlıklarda yabancı adlar Türkçe İ almasın (DANİELS değil DANIELS)
 const LAT = s => s.replace(/\b(Daniels|Friel|Huawei|Intervals\.icu|Runalyze)\b/g, '<span lang="en">$1</span>');
 // 13 her "?" aynı alt sayfa: Ne ölçer · Sende şu an (hesaplanabiliyorsa) · Hesap (formül varsa) · Kaynak (metinde adı geçen yöntem ve çalışmalar)
@@ -248,14 +236,14 @@ async function sync(force) {
       if (p) st.profile = p; if (b) st.allBest = b; st.profAt = Date.now(); DATA.save(st);
     }
     DATA.syncPolys(src, PS, st, force).then(() => { polyDone = true; polyCache.clear(); buildRoutes(); if (!$('ruzgar').hidden) renderRoute(); wxFresh(); }).catch(() => {});
-    const res = await DATA.syncPerf(src, st, (d, n) => syncUI('busy', 'Nabız verisi işleniyor ' + d + '/' + n), 40);
+    const res = await DATA.syncPerf(src, st, (d, n) => syncUI('busy', 'İşleniyor, ' + (n - d) + ' koşu kaldı'), 40);
     recompute();
     const ltCount=A&&!res.stop?await DATA.syncLT(src,st,A.lthr):0;
     const decCount=A&&!res.stop?await DATA.syncDec(src,st,A.reg?.b).catch(()=>0):0;if(ltCount||decCount)recompute();
     ensureWxHist();
     if (!HC.d || Date.now() - HC.d.at > 3 * 36e5) hcSync();
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time > 0).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
-    syncUI(res.stop ? 'err' : 'on', (res.left ? 'Nabız verisi işleniyor, ' + (tot - res.left) + '/' + tot : 'Liste güncel, ' + st.runs.length + ' koşu'));
+    syncUI(res.stop ? 'err' : 'on', (res.left ? 'İşleniyor, ' + res.left + ' koşu kaldı' : 'Güncel, ' + st.runs.length + ' koşu'));
     if(!st.runs.length)syncUI('','Koşu bulunamadı');
     if (res.stop) banner(errText({code: res.stop}));
     if(src.budget?.resume>Date.now())banner('İstek sınırı. En erken '+new Date(src.budget.resume).toLocaleString('tr-TR')+' sonrasında yeniden denenecek.');
@@ -327,8 +315,6 @@ function renderKarakter() {
   const easy45 = A.reg ? RM.trimp(45, 0.875 * A.lthr, A.rest, A.hrmax, !S.female) : 60;
   $('lvl').textContent = 'Seviye ' + L; $('km').textContent = num(xp) + ' XP, ' + num(km) + ' km';
   $('xpTxt').textContent = 'Sonraki seviyeye ' + num(k1 - xp) + ' XP ≈ 45 dakikalık ' + Math.max(1, Math.ceil((k1 - xp) / easy45)) + ' kolay koşu';
-  const estimated=A.runs.filter(r=>!st.perf[r.id]?.hr&&A.hrOf(r)).length, absent=A.runs.filter(r=>!A.hrOf(r)).length;
-  if(estimated||absent)$('xpTxt').textContent+='. '+(estimated?estimated+' koşunun yükü nabız modelinden tahmin edildi'+(absent?', ':'.'):'')+(absent?absent+' koşununki bilinmiyor.':'');
   $('xp').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => $('xp').style.width = ((xp - k0) / (k1 - k0) * 100).toFixed(1) + '%'));
   radar();
   $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VDOT', 'vdot'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr'], [Math.round(A.hrmax), 'Maks. nabız', 'hrmax']].map(([v, l, k, u]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span>' + l + '</span></div>').join('');
@@ -448,9 +434,9 @@ function kRecord() {
 function kJournal(r) {
   const k=r?'run'+r.id:'day'+COACH.lday(A.now), o=S.journal?.[k]||{};
   const pick=(label,name,opts)=>'<label>'+label+'<select data-j="'+name+'">'+opts.map(([value,text])=>'<option value="'+value+'"'+(String(o[name]||'')===String(value)?' selected':'')+'>'+text+'</option>').join('')+'</select></label>';
-  const html=r?pick('Eforun', 'effort',[['','Kayıt yok'],...Array.from({length:10},(_,i)=>[i+1,(i+1)+' / 10'])])+pick('Koşuda ne dikkatini çekti?','reason',[['','Seçmedim'],['hill','Yokuş'],['wind','Rüzgâr'],['heat','Sıcak'],['sleep','Uykusuzluk'],['stop','Mola'],['race','Yarış']]):
-    pick('Bugün nasıl hissediyorsun?','state',[['','Henüz söylemedim'],['normal','Her zamanki gibi'],['tired','Yorgun hissediyorum'],['stop','Dinlenmek istiyorum']])+pick('Bugün ayırabileceğin süre','minutes',[['','Sınır koyma'],...[10,15,20,25,30,40,45,60,75,90].map(v=>[v,v+' dakika'])]);
-  return '<div data-journal="'+esc(k)+'">'+more(r?'Koşudan sonra · efor ve koşullar':'Bugünkü planı bana uyarla',html+(r&&st.lt?.[r.id]>0?pick('10–30. dakika için eşik denemesi yaptın mı?','field',[['','Doğrulamadım'],['yes','Evet, planlı denemeydi'],['no','Hayır, bu kaydı dışla']]):'')+'<button type="button" data-save-j>Kaydet ve güncelle</button><p class="sub">Bu kayıt cihazında kalır. Boş seçimle kaydı kaldırabilirsin.</p>')+'</div>';
+  const html=r?pick('Ne kadar zorlandın?', 'effort',[['','Seçmedim'],...Array.from({length:10},(_,i)=>[i+1,(i+1)+({1:' (çok kolay)',5:' (orta)',10:' (en zor)'}[i+1]||'')])])+pick('Koşuda ne dikkatini çekti?','reason',[['','Seçmedim'],['hill','Yokuş'],['wind','Rüzgâr'],['heat','Sıcak'],['sleep','Uykusuzluk'],['stop','Mola'],['race','Yarış']]):
+    pick('Bugün nasıl hissediyorsun?','state',[['','Seçmedim'],['normal','Her zamanki gibi'],['tired','Yorgun hissediyorum'],['stop','Dinlenmek istiyorum']])+pick('Bugün ayırabileceğin süre','minutes',[['','Fark etmez'],...[10,15,20,25,30,40,45,60,75,90].map(v=>[v,v+' dakika'])]);
+  return '<div data-journal="'+esc(k)+'">'+more(r?'Efor ve koşullar':'Bugünkü planı bana uyarla',html+(r&&st.lt?.[r.id]>0?pick('Bu koşu planlı bir eşik testi miydi?','field',[['','Seçmedim'],['yes','Evet'],['no','Hayır, eşik hesabına katma']]):'')+'<button type="button" data-save-j>Kaydet</button>')+'</div>';
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-save-j]')?.closest('[data-journal]');if(!el)return;
@@ -461,22 +447,6 @@ document.addEventListener('click',e=>{
   if(key.startsWith('run'))renderRun(key.slice(3));
   else $('today').scrollIntoView({block:'center'});
 });
-function kDataInfo(){
-  const all=st.runs, count=f=>all.filter(f).length, fmt=t=>t?new Date(t).toLocaleString('tr-TR'):'yok';
-  const val=A.validation, g=COACH.gapEff(A,A.now), weather=val.weather;
-  const candidate=A.frielRun;
-  const info=['Liste '+all.length+' koşu · son eşitleme '+fmt(st.lastSync),
-    'Nabız okunan '+count(r=>st.perf[r.id]?.hr)+' · ölçümsüz '+count(r=>st.perf[r.id]&&!st.perf[r.id].hr&&!st.perf[r.id].err)+' · hatalı '+count(r=>st.perf[r.id]?.err)+' · bekleyen '+count(r=>!st.perf[r.id]),
-    'Akış özeti '+count(r=>st.dec[r.id])+' · yetersiz '+count(r=>st.dec[r.id]===0)+' · henüz yok '+count(r=>st.dec[r.id]==null)+' · hava '+count(r=>Number.isFinite(r.wx?.temperature))+' · toparlanma kaydı '+fmt(HC.d?.at),
-    'Strava dışı ayrılan '+(st.inactiveIcu?.length||0)+' · süresiz eski kayıt '+(st.incompleteRuns?.length||0),
-    'Nabız modeli · '+(S.modelSport||'yol')+'. '+(val.v?'Örnek hızları '+num(val.v[0],2)+'–'+num(val.v[1],2)+' m/sn. ':'')+(A.regT?'Hız ve sıcaklık.':'Basit hız modeli veya veri yetersiz.'),
-    weather?'İleri sınama: her koşuyu yalnız ondan önceki koşularla tahmin ettim ('+val.n+' koşu). Ortalama hata basit modelde '+num(val.simple.mae,1)+' atım, sıcaklıklı modelde '+num(weather.mae,1)+' atım. '+(A.regT?'Sıcaklıklı model daha iyi çıktığı için kullanılıyor.':'Sıcaklıklı model belirgin şekilde daha iyi olmadığı için basit model kullanılıyor.'):'İleri sınama için yeterli tarihli sıcaklık kaydı yok.',
-    (A.frielConfirmed?'Planlı deneme olarak işaretlediğin pencere. ':'Friel penceresi otomatik bir adaydır. Planlı saha testi onayı yok. ')+(candidate?'Seçilen kayıt '+fmt(candidate.t)+' · '+num(st.lt[candidate.id],1)+' atım/dk.':'Geçerli ölçüm yok.'),
-    'Form sabah yük farkıdır. Bugünün koşusu yarınki forma girer. Kronik ve akut yükün zaman sabitleri 42 ve 7 gün. Haftalık grafikte günlük değerlerin ortalaması gösterilir.',
-    'Ara değerlendirmesi · '+(g.DT?.fit?'En uzun kişisel örnek '+g.DT.maxGap+' gün. Belirsizlik nedeniyle kişisel tahminin %'+num(g.k*100)+' kadarı kullanıldı.':'Kişisel karşılaştırma yok. Eğriler genel varsayımları gösteriyor.'),
-    'VDOT eforlardan türetilir. Koşu başına tahmin, doğrudan ölçülen VO₂max değildir. Karakter puanı bir oyun ölçeğidir.'];
-  $('valid').insertAdjacentHTML('afterbegin',more('Veri kaynakları ve ileri sınama',info.map(t=>'<p>'+esc(t)+'</p>').join('')));
-}
 function kLedger(rows){
   const saved=LS.get('kl.ledger',{}), key=String(st.owner||'local'), by=saved[key]||={};
   for(const x of rows){
@@ -487,7 +457,6 @@ function kLedger(rows){
     x.lvl=Math.max(x.lvl||0,old?.lvl||0);
     if(!x.oppBy)x.state=A.now-x.lastSuccess>56*DAY?'sleep':'open';
     by[x.key]={at:x.at,lastSuccess:x.lastSuccess,lvl:x.lvl,rule:2,goal:old?.goal||A.wkN};
-    x.what+=' İlk kayıt '+new Date(x.at).toLocaleDateString('tr-TR')+' · son başarı '+new Date(x.lastSuccess).toLocaleDateString('tr-TR')+(x.key==='chain'?' · kayıtlı hedef '+by[x.key].goal+'/hafta':'')+'.';
   }
   LS.set('kl.ledger',saved);return rows;
 }
@@ -538,8 +507,7 @@ function nextCls(P) {
 // 4.1 Ayarlar > Depolama: telefonda ne var, ne kadar yer tutuyor
 async function dbState() {
   const el = $('dbState'); if (!el) return; const nH = Object.values(st.perf).filter(p => p && p.hr).length, nW = HC.d && HC.d.days ? HC.d.days.length : 0;
-  if($('exportScope')){
-    $('exportScope').textContent=st.runs.length+' koşu, '+Object.keys(PS.p).length+' rota girdisi, '+nW+' sağlık günü, kişisel not ve tercihler şifrelenmeden dışa aktarılır. Dosyayı güvenli bir yerde tut.';
+  if($('bkPrevious')){
     try{$('bkPrevious').hidden=!(await DATA.checkpoint())}catch{$('bkPrevious').hidden=true}
   }
   let t = 'Telefonda ' + st.runs.length + ' koşu (' + nH + ' tanesi nabızlı), ' + Object.keys(st.dec || {}).length + ' koşu akışı özeti, ' + Object.values(PS.p).filter(Boolean).length + ' rota çizgisi, ' + nW + ' günlük sağlık kaydı.';
@@ -573,7 +541,6 @@ async function aynaOku() {
     await DATA.save(st); await DATA.put('polys', PS); if (HC.d) await DATA.put('well', HC.d); return R.n.runs; } catch (e) { return 0; } // dosya yoksa (ilk kurulum) sessizce geç
 }
 // 4.2 Yedek: APK'da Filesystem + Share eklentileriyle (yeni APK), yoksa Web Share ile dosya, tarayıcıda indirme
-$('bkOut').insertAdjacentHTML('beforebegin','<div id="exportScope" class="sub"></div>');
  $('bkOut').insertAdjacentHTML('afterend','<button type="button" id="bkPrevious" class="ghost" hidden>Birleştirme öncesi yedeği indir</button>');
  $('bkOut').addEventListener('click',()=>exportRecords());
  $('bkPrevious').addEventListener('click',async()=>{try{const copy=await DATA.checkpoint();if(copy)await exportRecords(copy)}catch(e){$('bkState').textContent='Önceki kopya okunamadı.'}});
@@ -821,7 +788,7 @@ function renderAntrenor() {
   if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
   // haftalık plan
   const WP = COACH.weekPlan(A);
-  $('plan').innerHTML = WP.ses.map((s, i) => '<div class="plan' + (s.done || s.opt ? ' done' : '') + '"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + '</div><div>' + (s.done ? '✓ Yapıldı, ' + esc(new Date(COACH.dayStart(s.done.t)).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr')) + ': ' + num(s.done.dist / 1000, 1) + ' km' : esc(s.text)) + '</div></div>').join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + num(WP.targetKm,1) + ' km (son 4 hafta ortalaması ' + num(WP.k4,1) + ' km). ' + (WP.k4 ? 'Artış üst sınırı %10. Gösterilen seanslar gerçek hedeften dağıtıldı' : 'Yakın geçmiş olmadığı için bu bir başlangıç önerisi') + (WP.doneKm ? '; bu hafta ' + num(WP.doneKm, 1) + ' km koştun, kalanlar buna göre' : '') + '. Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
+  $('plan').innerHTML = WP.ses.map((s, i) => '<div class="plan' + (s.done || s.opt ? ' done' : '') + '"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + '</div><div>' + (s.done ? '✓ Yapıldı, ' + esc(new Date(COACH.dayStart(s.done.t)).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr')) + ': ' + num(s.done.dist / 1000, 1) + ' km' : esc(s.text)) + '</div></div>').join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + num(WP.targetKm) + ' km' + (WP.k4 ? ' (son 4 haftanın ortalaması ' + num(WP.k4, 1) + ' km + %10)' : ', başlangıç önerisi') + (WP.doneKm ? '; bu hafta ' + num(WP.doneKm, 1) + ' km koştun, kalanlar buna göre' : '') + '. Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
   safe(renderGoal, renderDetr, renderWeek);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VDOT'}, told = nt.said.map(k => NK[k] || k);
@@ -1088,7 +1055,6 @@ function renderAnaliz() {
   chart('chEff', E ? E.series.filter(x => x.t > Date.now() - 365 * DAY).map(x => ({x: x.t, y: x.v})) : [], {dots: true, smooth: true, yf: v => num(v), vf: v => 'Koşu performans tahmini ' + num(v, 1)});
   chart('chEf', efSeries(), {dots: true, smooth: true, yf: v => num(v, 2), vf: v => num(v, 2) + ' m/atım'});
   safe(renderHrTrend);
-  kDataInfo();
   const wk = [], w0 = new Date(COACH.weekStart(Date.now())); // antrenman günü 04:00'te değişir
   for (let i = 15; i >= 0; i--) { const s = w0.getTime() - i * 7 * DAY; wk.push({x: s, y: st.runs.filter(r => { const d = COACH.dayStart(r.t); return d >= s && d < s + 7 * DAY; }).reduce((t, r) => t + r.dist / 1000, 0)}); }
   chart('chWeek', wk, {type: 'bar', y0: 0, xf: t => dshort(t) + '–' + dshort(t + 6 * DAY), vf: v => num(v, 1), unit: 'km'});
@@ -1426,7 +1392,7 @@ function renderRoute() {
   const rt = ROUTES.find(r => r.key === $('rRoute').value) || ROUTES[0];
   if (!rt) { $('wBest').innerHTML = polyDone ? empty('GPS kayıtlı koşu bulunamadı; rüzgâr hesabı için rota gerekiyor.') : '<p class="mute">Rotaların Strava\'dan yükleniyor…</p>'; return; }
   const pace = typePace(wType), base = {pace, mass: kgOf(), z0: 0.1}, pts0 = decoded(rt.id);
-  $('wPace').textContent = (W_TYPES.find(t => t[0] === wType) || [, ''])[1] + ' koşu temposu ' + F(pace) + '/km' + (!A || !(wType === 'thr' && A.mlss) && !COACH.easyZone(A) ? ' (varsayılan)' : wType === 'thr' && A.mlss ? ' (kritik hızdan)' : COACH.easyZone(A).src==='model' ? ' (nabız modelinden)' : ' (VDOT tahmininden)');
+  $('wPace').textContent = (W_TYPES.find(t => t[0] === wType) || [, ''])[1] + ' koşu temposu ' + F(pace) + '/km' + (!A || !(wType === 'thr' && A.mlss) && !COACH.easyZone(A) ? ' (varsayılan)' : wType === 'thr' && A.mlss ? ' (kritik hızdan)' : COACH.easyZone(A).src==='model' ? ' (kişisel modelinden)' : ' (VDOT tahmininden)');
   if (!WX.slots.length) { $('wBest').innerHTML = '<div class="k">En iyi zaman</div><p>' + esc($('fMsg').textContent || 'Hava tahmini bekleniyor…') + '</p>'; RW = {pts: pts0, res: null}; renderMap(); $('rOut').innerHTML = ''; $('rKm').innerHTML = ''; $('fSlots').innerHTML = ''; return; }
   const ev = slotEval(pts0, base, rt.dist), ch = chooseSlot(ev), i = WX.slots[WX.sel] ? WX.sel : Math.max(0,ch.pick), s = WX.slots[i], e = ev[i];
   const dir = wDir || e.best, res = dir === 'rev' ? e.b : e.a, pts = dir === 'rev' ? pts0.slice().reverse() : pts0;
@@ -1529,10 +1495,7 @@ async function renderRun(id) {
   const rep = COACH.runReport(r, s || {}, A, {wind});
   $('rdTitle').textContent = COACH.KRUN[rep.kind.k] || rep.kind.name + ' koşu';
   $('rdRep').innerHTML = (s ? '' : '<p class="mute">Akış verisi alınamadı; yorum özet veriden.</p>') + (lead => rep.lead.length >= 3 ? '<ul class="lead">' + rep.lead.map(x => '<li>' + esc(x.t) + '</li>').join('') + '</ul>' : '<p class="lead">' + esc(lead) + '</p>')(COACH.runNote(rep, r)) + (rest => rest.length ? more('Diğer bulgular (' + rest.length + ')', rest.map(insRow).join('')) : '')(rep.items.filter(i => !rep.lead.includes(i)).slice(0, 8));
-  const q=st.dec[id], pp=st.perf[id], measured=pp?.hr, clean=A.perf[id]?.hr, splits=rep.splits||[];
-  const streams=[pts?'Rota var':'Rota yok',s?.heart_rate?.length?'Nabız akışı var':'Nabız akışı yok',s?.velocity_smooth?.length?'Hız var':'Hız yok'];
-  const detail=(measured?'Ham ortalama '+num(measured,1)+' · modelde '+num(clean,1)+' atım/dk. ':'Ölçülmüş nabız yok. ')+(q?'Olay özeti v'+(q.algo||1)+' · hız eğimi '+(q.slope!=null?num(q.slope,1):'belirsiz')+' · '+(q.e?.length||0)+' olay. ':'')+streams.join(' · ');
-  $('rdRep').insertAdjacentHTML('beforeend',kJournal(r)+more('Ham veri ve hesap', '<p>'+esc(detail)+'</p>'+splits.map(x=>'<p>'+x.km+'. km · geçen '+fmtT(x.dt)+' · hareket '+fmtT(x.moving)+' · duruş '+num(x.stop,1)+' sn</p>').join('')+'<p>Hareketsiz aralıklar ayrıldı. Sinyal sapması ve hızlanma kuyruğu tahminidir. Antrenman yükünde ölçülmüş ortalama korunur.</p>')+(!s&&src?'<button type="button" id="retryStream">Akışı yeniden dene</button>':''));
+  $('rdRep').insertAdjacentHTML('beforeend',kJournal(r)+(!s&&src?'<button type="button" id="retryStream">Akışı yeniden dene</button>':''));
   if($('retryStream'))$('retryStream').onclick=()=>{SCACHE.delete(id);renderRun(id)};
   RD = {s, pts, rep, r}; drawRun(); sameRoute(r); runReview(r, s, rep);
 }
@@ -1545,7 +1508,7 @@ function runReview(r, s, rep) {
   if (V.plan) h.push('<p><b>Plana uyum:</b> o gün önerim ' + esc(V.plan.said) + ' idi; ' + (V.plan.ok == null ? 'nabız kaydı olmadığı için uyumun belirsiz.' : V.plan.ok ? 'öyle yaptın.' : 'sen ' + esc(V.plan.did) + ' yaptın.') + '</p>');
   if (V.drift) h.push('<p><b>Nabız kayması:</b> ' + (V.drift.steady ? 'ikinci yarıda hız ÷ nabız oranı ilk yarıya göre %' + num(Math.abs(V.drift.pct), 1) + (V.drift.pct > 0 ? ' düştü' : ' arttı') + (V.drift.pct < 5 ? '; %5\'in altında, aerobik taban bu süreyi rahat taşıyor.' : '; %5\'in üstü, bu süre aerobik tabanının biraz üstünde.') : 'tempo yarılar arasında %5\'ten fazla değiştiği için kayma ölçülemedi (sabit tempolu koşu gerekir).') + '</p>');
   if (V.km.length >= 2) h.push('<p class="sub">Grafik: her km\'de hız ÷ nabız (m/atım); yükseliyorsa o km\'de aynı nabızla daha hızlıydın.</p>');
-  if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). ' + (V.similar.adjusted?'Tempona uyarlanmış':'Ham') + ' nabız farkın, geçmiş ortancaya göre ' + num(V.similar.d,1) + ' atım. ' + V.similar.from + ' – ' + V.similar.to + '. Aynı türden, ayrı günlerdeki son 180 gün. </p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dyear(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div><svg class="ch" id="rdSim"></svg><p class="sub">Grafik: her benzer koşunda karşılaştırma nabzı; büyük kırmızı nokta bu koşu. Sıcaklık ve eğim her kayıtta bilinmeyebilir.</p>');
+  if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). ' + (V.similar.adjusted ? 'Bu tempoya göre düzeltilmiş nabzın' : 'Nabzın') + ' bu koşulardaki her zamanki değerinden ' + (Math.abs(V.similar.d) < 1 ? 'farksız.' : Math.round(Math.abs(V.similar.d)) + ' atım ' + (V.similar.d < 0 ? 'düşük: aynı tempo daha kolay geldi.' : 'yüksek.')) + '</p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dyear(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div><svg class="ch" id="rdSim"></svg><p class="sub">Grafik: her benzer koşunda bu tempoya düzeltilmiş nabız; büyük kırmızı nokta bu koşu. Düşüyorsa aynı tempo daha az nabızla koşuluyor.</p>');
   if (V.gain) c.push('<h4 class="mh">Bu koşu neyi çalıştırdı?</h4>' + ['Aerobik taban (Z1–Z3)', 'Eşik (Z4–Z5a)', 'Anaerobik kapasite (Z5b–Z5c)'].map((n, i) => '<div class="dbar"><span>' + n + '</span><b>' + Math.round(V.gain.min[i]) + ' dk</b><div class="zb"><i style="left:0;width:0;background:' + [ZCOL[1], ZCOL[3], ZCOL[5]][i] + '" data-w="' + Math.min(100, V.gain.min[i] / Math.max(...V.gain.min) * 100).toFixed(1) + '"></i></div></div>').join('') + '<p class="sub">Asıl uyaran: ' + ['aerobik taban (kılcal damar, mitokondri, kalbin atım hacmi)', 'eşik (laktatı temizleme, eşik temposunu uzun taşıma)', 'anaerobik kapasite ve VO2max'][V.gain.main] + '. Nabız bölgesinde geçen süreden; kısa hızlanmalar dahil.</p>');
   if (V.next) c.push('<p><b>Sonraki koşu:</b> ' + esc(V.next.type) + '. ' + esc(V.next.text) + '</p>');
   const box = $('rdRev'); if (!box) return; box.hidden = !(h.length || c.length); $('rdRevB').innerHTML = h.join(''); $('rdRevC').innerHTML = c.join(''); bars(box);
@@ -1692,11 +1655,6 @@ function renderHeader() {
 function render() {
   renderHeader();
   const id = [...TABS, 'ayarlar'].find(t => !$(t).hidden) || 'karakter';
-  if(id==='ayarlar'){
-    const last=HC.d?.days?.filter(x=>x.kg>30&&x.kg<200).at(-1);
-    $('massSource').textContent='Ağırlık '+num(kgOf(),1)+' kg · '+(+S.kg?'elle girildi':last?'tartı '+last.d:st.profile?.weight?'Strava profili':'varsayılan')+'. Ayakkabı mesafesi yalnızca kontrol hatırlatmasıdır.';
-    $('deviceInfo').textContent=(BASE.d?.at?'Harita '+new Date(BASE.d.at).toLocaleDateString('tr-TR'):'Yerel altlık yok')+' · '+(LS.get('kl.notifyState','Henüz bildirim planlanmadı'));
-  }
   if (shown[id]) return;
   if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute();
   shown[id] = true;
