@@ -1046,6 +1046,15 @@
         else T('Son koşu', 0.3, 'info', 0.8, W + V('Son.o', [' nabzın tam beklediğim yerdeydi.', ' nabzın, kişisel modelinin o tempo için beklediği düzeydeydi.']), V('Son.w', ['Sürpriz yok, form yerinde.', 'Yorgunluk izi yok.']), null);
       }
     }
+    // his: son koşuya verdiğin efor puanı (1–10, Borg CR-10) nabızla birlikte okunur (Foster 2001 seans eforu)
+    const J = A.prefs && A.prefs.journal || {}, jn = last && J['run' + last.id], ef = jn && +jn.effort;
+    if (ef && cd <= 3) {
+      const c = classify(last, A), W = whenTxt(last.t, now) + ' koşuna', hard = c.f >= 0.95 || isQ(c) || c.k === 'int', why = WHY[jn.reason];
+      if (ef >= 7 && c.measured && !hard) T('His', 0.72, 'warn', 0.8, W + ' ' + ef + ' puan verdin; nabız ortalaman ise ' + r0(c.hr) + ', yani kolay bölgedeydi' + (why ? '. Sebep olarak ' + why[0] + ' yazdın.' : '.'), why ? why[1] : 'Nabız düşükken koşunun zor gelmesi genelde birikmiş yorgunluk, az uyku ya da sıcaktandır. His çoğu zaman nabızdan önce haber verir.', 'Bir sonraki koşuda saate değil hisse göre koş; yine zor gelirse kısa tut.', last.id);
+      else if (ef >= 8 && hard) T('His', 0.4, 'info', 0.8, W + ' ' + ef + ' puan verdin; nabız da sert bir koşu olduğunu söylüyor.', 'Sert günü sert hissetmen normal. Önemli olan ertesindeki kolay günün gerçekten kolay geçmesi.', why ? why[1] : null, last.id);
+      else if (ef <= 4 && c.measured && hard) T('His', 0.55, 'good', 0.7, W + ' yalnız ' + ef + ' puan verdin ama nabız ortalaman ' + r0(c.hr) + ', eşiğe yakın.', 'Sert bir tempoyu rahat hissetmek formun yükseldiğini gösterebilir. Bu sık tekrarlanırsa eşik nabzını yeniden ölçmek gerekir.', null, last.id);
+      else if (ef <= 4 && c.measured && !hard) T('His', 0.38, 'good', 0.8, W + ' ' + ef + ' puan verdin, nabız da kolay bölgedeydi. His ve nabız aynı şeyi söylüyor.', 'Kolay gün tam olması gerektiği gibi geçmiş.', null, last.id);
+    }
     // ara
     if (cd >= 4 && cd < 99) {
       // nabız etkisi kişisel veriden (gapEff, model beklentisiyle aynı); verindeki en uzun aradan uzunsa literatür
