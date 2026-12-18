@@ -544,7 +544,9 @@
     const st = { cd: last ? calDays(now, last.r.t) : 99, last, sinceQ: lastQ ? calDays(now, lastQ.r.t) : 99, sinceL: lastL ? calDays(now, lastL.r.t) : 99, lastL, tsb: A.L.tsb, weak, ret, wp: WP };
     let w = decide(st, A, P, seed);
     // ara uzadıkça: plazma hacmi kaybı (Coyle 1986) ve nabız uyarısı öneriye eklenir
-    if (st.cd >= 4 && st.cd < 99) w = { ...w, why: w.why + ' ' + st.cd + ' günlük arada plazma hacmin tahminen ~%' + r0(-LIT.pv(st.cd) * 100) + ' azaldı; ilk km\'lerde nabız aynı tempoda ~' + r0(LIT.hr(st.cd) * 0.875 * A.lthr) + ' atım yüksek çıkabilir.' + (st.cd >= 14 ? ' İki haftayı geçen arada VO2max da düşmeye başlar; bu hafta yalnız kolay koşu.' : ' Ara uzadıkça bu etki büyür.') };
+    // nabız payı Ara konusuyla aynı kaynaktan (gapEff): kişisel etki küçükse literatürün ~9 atımını söyleme
+    const G = gapEff(A, now), me = G.k > 0 && G.DT && st.cd <= G.DT.maxGap ? G.off : null;
+    if (st.cd >= 4 && st.cd < 99) w = { ...w, why: w.why + ' ' + st.cd + ' günlük arada plazma hacmin tahminen ~%' + r0(-LIT.pv(st.cd) * 100) + ' azaldı' + (me == null ? '; ilk km\'lerde nabız aynı tempoda ~' + r0(LIT.hr(st.cd) * 0.875 * A.lthr) + ' atım yüksek çıkabilir.' : me < 1 ? '. Senin verinde bunun nabza etkisi küçük; yine de ilk kilometreleri sakin başla.' : '; senin verine göre ilk km\'lerde nabız aynı tempoda ' + r0(me) + ' atım kadar yüksek çıkabilir.') + (st.cd >= 14 ? ' İki haftayı geçen arada VO2max da düşmeye başlar; bu hafta yalnız kolay koşu.' : me != null && me < 1 ? '' : ' Ara uzadıkça bu etki büyür.') };
     // toparlanma: iki gösterge kötüyse kalite/uzun koşu kolaya çevrilir, biri kötüyse not düşülür
     const R = A.rec;
     if (R && R.level >= 2 && ['thr', 'int', 'spd', 'long'].includes(w.kind)) w = { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında. ' + w.type + ' yarına kalsın.', why: 'Toparlanma göstergelerin düşük: ' + R.flags.slice(0, -1).join(', ') + (R.flags.length > 1 ? ' ve ' : '') + R.flags[R.flags.length - 1] + '. ' + (R.hrv && R.hrv.z <= -1 ? 'HRV düşükken kolay, normalken planlı antrenman yapan koşucular aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007).' : 'Vücut toparlanmamışken sert antrenman hem daha ağır gelir hem de karşılığını tam vermez; bugün kolay koşmak bir şey kaybettirmez.'), rec: true };
@@ -1388,6 +1390,23 @@
       v:pool.length?[Math.min(...pool.map(r=>r.v)),Math.max(...pool.map(r=>r.v))]:null,
       temp:samples.length?[Math.min(...samples.map(r=>r.wx.temperature)),Math.max(...samples.map(r=>r.wx.temperature))]:null};
   }
+  // Kolay tempo ileri sınaması: kolay nabızla (Z2 üst sınırı ve altı) koşulmuş her koşuda, yalnız ondan önceki 180 günün
+  // nabız–hız modeliyle o nabızdaki tempo tahmin edilir. bias > 0: model gerçeğinden yavaş (sn/km).
+  // shortcut: sıcaklıksız basit model (vAtHr'nin çoğu zaman kullandığı); regT seçiliyse onu da sınamak gerekir.
+  function easyCheck(A) {
+    const hi = RM.hrZones(A.lthr)[1].hi, sp = A.prefs && A.prefs.modelSport, H = r => A.perf[r.id].hr;
+    const ok = r => sp ? r.sport === sp : r.sport !== 'VirtualRun' && r.sport !== 'TrailRun', W = (A.withHr || []).filter(ok), out = [];
+    for (const r of W) {
+      if (H(r) > hi) continue;
+      const past = W.filter(q => q.t > r.t - WIN.model * DAY && lday(q.t) < lday(r.t));
+      if (past.length < 8) continue;
+      const f = RM.linreg(past.map(q => q.v), past.map(q => H(q)));
+      if (!f || !(f.b > 5) || !(f.r2 > 0.3)) continue;
+      const v = Math.max(1.2, (H(r) - f.a) / f.b);
+      out.push({ id: r.id, t: r.t, hr: H(r), pace: 1000 / r.v, pred: 1000 / v, err: 1000 / v - 1000 / r.v });
+    }
+    return out.length ? { n: out.length, bias: mean(out.map(x => x.err)), mae: mean(out.map(x => Math.abs(x.err))), list: out } : { n: 0 };
+  }
   const inBand=(x,b)=>Number.isFinite(x)&&(!b||(x>=b[0]&&x<=b[1]));
   function pulseAt(A,v,t) {
     if(!inBand(v,A.validation?.v))return null;
@@ -1597,6 +1616,6 @@
       ['thr','int','spd'].includes(next.kind)?'Son tekrardaki eforunu kaydet. Isınma ve soğumayı koru, süre daralırsa bir tekrarı çıkar.':'Bir sonraki rahat koşuda saati kovalamadan eforunu not et. Benzer tempoda nabız ve his birlikte değişiyor mu bakalım.');
     return {lead,points,follow,signal,matched,planned};
   }
-  const api = { statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { easyCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
