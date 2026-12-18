@@ -32,7 +32,10 @@
     const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy) || 1, d = [dx / L, dy / L], n = up ? [-d[1], d[0]] : [d[1], -d[0]];
     const t0 = from ?? PR[k][0][0] - .07, t1 = PR[k][PR[k].length - 1][0] + .07, F = [], B = [];
     for (let i = 0; i <= 14; i++) { const t = t0 + (t1 - t0) * i / 14, x = P[0] + d[0] * t * L, y = P[1] + d[1] * t * L, wf = prof(k, t, 1, m) * H, wb = prof(k, t, 0, m) * H; F.push([x + n[0] * wf, y + n[1] * wf]); B.push([x - n[0] * wb, y - n[1] * wb]); }
-    const pts = F.concat(B.reverse());
+    let pts = F.concat(B.reverse());
+    // hepsi aynı dönüş yönünde (elipslerle aynı): birleşik yol doldurulurken üst üste binen yerler boş kalmasın (boyun başın içinden, kalçada beyaz çizgi görünüyordu)
+    let ar = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; ar += a[0] * b[1] - b[0] * a[1]; }
+    if (ar < 0) pts = pts.reverse();
     return { k, P, d, n, L, H, m, t0, t1, path: smooth(pts), pts };
   }
   function smooth(pts) {
@@ -209,6 +212,7 @@
       ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.beginPath();
       for (let i = Math.floor(Math.min(...us) / g); i <= Math.ceil(Math.max(...us) / g); i++) for (let j = Math.floor(Math.min(...vs) / g); j <= Math.ceil(Math.max(...vs) / g); j++) {
         const x = i * g * ca - j * g * sa, y = i * g * sa + j * g * ca;
+        if (opt.skip && opt.skip(x, y)) continue;
         for (const s of segs) {
           const rx = x - s.P[0], ry = y - s.P[1], t = (rx * s.d[0] + ry * s.d[1]) / s.L; if (t < s.t0 || t > s.t1) continue;
           const uu = (rx * s.n[0] + ry * s.n[1]) / H, fr = prof(s.k, t, 1, s.m), bk = prof(s.k, t, 0, s.m); if (uu > fr || uu < -bk) continue;
@@ -233,9 +237,10 @@
       // gövde (tişört) bunun üstüne biner. Böylece bacak dönerken ne kopma ne de basamak görünür.
       const up = dirA(Math.PI - lean), bk = [-Math.cos(lean), Math.sin(lean)], pel = far ? null : new Path2D();
       if (pel) {
-        const c1 = add(add(Hp, up, H * .018), bk, H * .008), c2 = add(add(Hp, bk, H * .036), up, -H * .004);
-        pel.ellipse(c1[0], c1[1], H * .074 * (.94 + .08 * m), H * .066, -lean, 0, TAU);
-        pel.moveTo(c2[0] + H * .052, c2[1]); pel.ellipse(c2[0], c2[1], H * .052 * (.95 + .1 * m), H * .056, -lean, 0, TAU);
+        // kalça kası gövdenin arka çizgisini aşmaz (önce ayrı bir top gibi dışarı taşıyordu)
+        const c1 = add(add(Hp, up, H * .02), bk, H * .01), c2 = add(add(Hp, bk, H * .022), up, -H * .006);
+        pel.ellipse(c1[0], c1[1], H * .07 * (.95 + .06 * m), H * .064, -lean, 0, TAU);
+        pel.moveTo(c2[0] + H * .05, c2[1]); pel.ellipse(c2[0], c2[1], H * .05 * (.95 + .08 * m), H * .054, -lean, 0, TAU);
       }
       group([th, sh], { far, extra: pel, inner: () => { if (!pel) return; ctx.save(); ctx.translate(ox, oy); ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.fill(pel); ctx.restore(); }, lines: () => { if (m < .15) return; ctx.globalAlpha = inkA * Math.min(1, m * 1.3); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.beginPath(); curve(th, .4, .88, .03, .012, .012); curve(sh, .08, .5, -.024, -.012, -.01); ctx.stroke(); } });
       // ayakkabı: kırmızı kalıp + mürekkep çizgi + taban
@@ -263,7 +268,8 @@
     const head = new Path2D(); head.ellipse(hc[0], hc[1], H * .057, H * .066, headTilt * .6, 0, TAU);
     const nose = new Path2D(); nose.ellipse(...add(hc, rot([1, .15], headTilt), H * .056), H * .012, H * .01, 0, 0, TAU);
     const hp = new Path2D(); hp.addPath(head); hp.addPath(nose);
-    group([tr, nk], { extra: hp, inner: () => {
+    const hcs = Math.cos(headTilt * .6), hsn = Math.sin(headTilt * .6), inHead = (x, y) => { const dx = x - hc[0], dy = y - hc[1], a = (dx * hcs + dy * hsn) / (H * .057), b = (-dx * hsn + dy * hcs) / (H * .066); return a * a + b * b < 1; }; // boyun noktaları başın üstüne taşmasın
+    group([tr, nk], { extra: hp, skip: inHead, inner: () => {
       // saç (mürekkep, üst ve arka) + kırmızı saç bandı; baş koordinatı: x öne, y yukarı (boy oranı)
       const hd = rot([0, -1], headTilt), hr = rot([1, 0], headTilt), Q = (x, y) => add(add(hc, hr, x * H), hd, y * H);
       const poly = (pts, col, a) => { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(...Q(...pts[0])); for (const q of pts.slice(1)) ctx.lineTo(...Q(...q)); ctx.closePath(); ctx.fill(); };
