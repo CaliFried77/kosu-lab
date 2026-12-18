@@ -1046,12 +1046,14 @@
         else T('Son koşu', 0.3, 'info', 0.8, W + V('Son.o', [' nabzın tam beklediğim yerdeydi.', ' nabzın, kişisel modelinin o tempo için beklediği düzeydeydi.']), V('Son.w', ['Sürpriz yok, form yerinde.', 'Yorgunluk izi yok.']), null);
       }
     }
+    // hafta: pazartesi–çarşamba, geçen haftanın planı (hedef km ve koşu sayısı, aynı weekKm kuralı) ile yapılan
+    const WR = weekReview(A); if (WR) T('Hafta', WR.s, WR.tone, 0.9, WR.obs, WR.why, WR.act);
     // his: son koşuya verdiğin efor puanı (1–10, Borg CR-10) nabızla birlikte okunur (Foster 2001 seans eforu)
     const J = A.prefs && A.prefs.journal || {}, jn = last && J['run' + last.id], ef = jn && +jn.effort;
     if (ef && cd <= 3) {
       const c = classify(last, A), W = whenTxt(last.t, now) + ' koşuna', hard = c.f >= 0.95 || isQ(c) || c.k === 'int', why = WHY[jn.reason];
       if (ef >= 7 && c.measured && !hard) T('His', 0.72, 'warn', 0.8, W + ' ' + ef + ' puan verdin; nabız ortalaman ise ' + r0(c.hr) + ', yani kolay bölgedeydi' + (why ? '. Sebep olarak ' + why[0] + ' yazdın.' : '.'), why ? why[1] : 'Nabız düşükken koşunun zor gelmesi genelde birikmiş yorgunluk, az uyku ya da sıcaktandır. His çoğu zaman nabızdan önce haber verir.', 'Bir sonraki koşuda saate değil hisse göre koş; yine zor gelirse kısa tut.', last.id);
-      else if (ef >= 8 && hard) T('His', 0.4, 'info', 0.8, W + ' ' + ef + ' puan verdin; nabız da sert bir koşu olduğunu söylüyor.', 'Sert günü sert hissetmen normal. Önemli olan ertesindeki kolay günün gerçekten kolay geçmesi.', why ? why[1] : null, last.id);
+      else if (ef >= 8 && hard) T('His', why ? 0.62 : 0.4, 'info', 0.8, W + ' ' + ef + ' puan verdin; nabız da sert bir koşu olduğunu söylüyor' + (why ? '. Sebep olarak ' + why[0] + ' yazdın.' : '.'), 'Sert günü sert hissetmen normal. Önemli olan ertesindeki kolay günün gerçekten kolay geçmesi.', why ? why[1] : null, last.id);
       else if (ef <= 4 && c.measured && hard) T('His', 0.55, 'good', 0.7, W + ' yalnız ' + ef + ' puan verdin ama nabız ortalaman ' + r0(c.hr) + ', eşiğe yakın.', 'Sert bir tempoyu rahat hissetmek formun yükseldiğini gösterebilir. Bu sık tekrarlanırsa eşik nabzını yeniden ölçmek gerekir.', null, last.id);
       else if (ef <= 4 && c.measured && !hard) T('His', 0.38, 'good', 0.8, W + ' ' + ef + ' puan verdin, nabız da kolay bölgedeydi. His ve nabız aynı şeyi söylüyor.', 'Kolay gün tam olması gerektiği gibi geçmiş.', null, last.id);
     }
@@ -1150,6 +1152,21 @@
     }
     if (made) { const t = MK[made.k](made); return { k: 'Takip', fk: made.k, s: calDays(A.now, r.t) <= 1 ? 0.74 : 0.62, tone: 'warn', conf: 0.85, ...t, id: r.id }; }
     return null;
+  }
+  // Geçen haftanın değerlendirmesi (yalnız yeni haftanın ilk üç günü). Hedef o haftanın kuralıyla yeniden hesaplanır (weekKm geçmiş koşulardan).
+  function weekReview(A) {
+    const ws = weekStart(A.now), dIn = lday(A.now) - lday(ws + 36e5 * 4); if (dIn < 0 || dIn > 2) return null;
+    const pw = ws - 7 * DAY, P = weekKm({ ...A, now: pw + 12 * 36e5 }), n = Math.min(A.wkN, Math.max(1, Math.floor(P.km / 3)));
+    const rs = A.runs.filter(r => dayStart(r.t) >= pw && dayStart(r.t) < ws), km = rs.reduce((a, r) => a + r.dist, 0) / 1000;
+    if (!rs.length && !A.runs.some(r => r.t < pw && r.t > pw - 28 * DAY)) return null; // uzun süredir koşu yoksa Ara konusu konuşur
+    const cs = rs.map(r => classify(r, A)), q = cs.filter(c => isQ(c) || c.k === 'int').length, l = cs.filter(isL).length, f = km / (P.km || 1);
+    const obs = 'Geçen hafta ' + n + ' koşu ve ' + num1(P.km) + ' km planlamıştık; ' + (rs.length ? rs.length + ' koşuda ' + num1(Math.round(km * 10) / 10) + ' km yaptın.' : 'hiç koşamadın.');
+    const det = rs.length && n >= 2 ? (q && l ? ' Kalite antrenmanı da uzun koşu da yapıldı.' : q ? ' Kalite antrenmanı yapıldı, uzun koşu kaldı.' : l ? ' Uzun koşu yapıldı, kalite antrenmanı kaldı.' : '') : '';
+    const s = 0.7 - dIn * 0.1; // pazartesi önde: haftalık değerlendirme antrenörün hafta başı konuşması
+    if (!rs.length) return { s, tone: 'warn', obs, why: 'Bir hafta arada kondisyon pek değişmez, ama ikinci hafta kayıp başlar.', act: 'Bu hafta ilk koşuyu kolay tut; eksik kalan km\'yi bu haftaya eklemiyorum.' };
+    if (f > 1.15) return { s, tone: 'info', obs: obs + det, why: 'Hedefi %' + r0((f - 1) * 100) + ' aştın. Fazlası iyi niyetli ama tendon ve kemik yükü kaslardan yavaş kaldırır.', act: 'Bu hafta da artış en çok %10; fazladan yapılan km bir sonraki hedefi büyütmesin diye planı ona göre kurdum.' };
+    if (f >= 0.9) return { s, tone: 'good', obs: obs + det, why: 'Planı tutturmak, yükü kontrollü artırmanın en güvenli yolu.', act: null };
+    return { s, tone: 'info', obs: obs + det, why: f < 0.4 ? 'Hedefin epey gerisinde kaldın; tek bir hafta için sorun değil, iki hafta üst üste olursa kondisyon geriler.' : f < 0.6 ? 'Hedefin yarısı civarında kaldın; tek bir hafta için sorun değil.' : f < 0.8 ? 'Hedefin biraz gerisinde kaldın; tek bir hafta için sorun değil.' : 'Hedefe yakın kaldın.', act: 'Eksik kalan km\'yi bu haftaya eklemiyorum; plan son dört haftanın ortalamasından kuruluyor.' };
   }
   // konuşma planı: önce asıl konu (gözlem + neden), sonra ne yapmalı ve bugünün planı; ikinci konu "Başka neler var?" altında
   // ayrı durduğu için bağlaçla başlamaz (yalnız asıl konuya bağlıysa "Son koşun da bunun bir örneği").
@@ -1539,6 +1556,6 @@
       ['thr','int','spd'].includes(next.kind)?'Son tekrardaki eforunu kaydet. Isınma ve soğumayı koru, süre daralırsa bir tekrarı çıkar.':'Bir sonraki rahat koşuda saati kovalamadan eforunu not et. Benzer tempoda nabız ve his birlikte değişiyor mu bakalım.');
     return {lead,points,follow,signal,matched,planned};
   }
-  const api = { follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

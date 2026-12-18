@@ -46,6 +46,14 @@ for (const [tag, now, o] of SC) {
 { const now = BASE, A = C.analyze(hist(now), S, now), d = k => new Date(now - k * DAY).toLocaleDateString('sv-SE');
   const H = { at: now, days: Array.from({ length: 70 }, (_, k) => ({ d: d(69 - k), rhr: k === 69 ? 47 : 52 + (k % 3), sl: k > 63 ? 5.6 : 7.2, ss: 70 })) };
   add('toparlanma', C.wellness(H, A)); { const w = C.coach({ ...A, rec: C.wellness(H, A) }); add('toparlanma öneri', [w.type, w.text, w.why]); } }
+// hafta değerlendirmesi: pazartesi–çarşamba var, perşembe yok
+{ for (const [d, h, every] of [[14, 9, 3], [15, 9, 7], [16, 9, 2], [17, 9, 3]]) { const now = new Date(2026, 11, d, h, 0).getTime(), A = C.analyze(hist(now, { every }), S, now), w = C.weekReview(A);
+    if ((d <= 16) !== !!w) fails.push('hafta değerlendirmesi günü yanlış: ' + d + ' Aralık'); if (w) add('hafta ' + d, [w.obs, w.why, w.act]); } }
+// his: efor puanı ve sebep, kolay ve sert koşuda
+{ const now = BASE, D = hist(now), last = D.runs.at(-1);
+  for (const [e, why, hr] of [[8, '', 140], [8, 'sleep', 140], [9, 'wind', 180], [3, '', 180], [3, '', 140]]) { const P = { ...D.perf, [last.id]: { ...D.perf[last.id], hr } };
+    const A = C.analyze({ ...D, perf: P }, { ...S, journal: { ['run' + last.id]: { effort: String(e), ...(why ? { reason: why } : {}) } } }, now), t = C.note(A, A, {}).topics.find(x => x.k === 'His');
+    if (t) add('his ' + e + ' ' + (why || 'sebepsiz'), [t.obs, t.why, t.act]); else fails.push('his konusu çıkmadı: ' + e + ' ' + why + ' ' + hr); } }
 // takip (önerinin sonucu ve yeni öneri): her tür ve sonuç
 { const now = BASE, A = C.analyze(hist(now), S, now), last = A.runs.at(-1);
   for (const k of ['fade', 'drift', 'hot']) for (const ok of [null, 'yes', 'better', 'no']) {
