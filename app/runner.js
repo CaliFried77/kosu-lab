@@ -6,7 +6,7 @@
   const PR = {
     th: [[0, .052, .06], [.18, .06, .056], [.5, .055, .042], [.82, .04, .032], [1, .031, .03]],
     sh: [[0, .03, .031], [.22, .03, .045], [.45, .026, .037], [.78, .019, .021], [1, .017, .019]],
-    tr: [[0, .056, .066], [.12, .053, .064], [.34, .05, .05], [.54, .057, .05], [.74, .072, .058], [.9, .068, .062], [1, .054, .056], [1.1, .03, .04]],
+    tr: [[0, .056, .062], [.12, .053, .064], [.34, .05, .05], [.54, .057, .05], [.74, .072, .058], [.9, .068, .062], [1, .054, .056], [1.1, .03, .04]],
     ua: [[0, .026, .027], [.3, .025, .023], [.75, .019, .018], [1, .017, .016]],
     fa: [[0, .018, .018], [.35, .02, .018], [1, .014, .014]],
     nk: [[0, .028, .032], [1, .025, .027]]
@@ -201,7 +201,7 @@
       ctx.save(); ctx.clip(p);
       // renk bölgeleri (riso kayması: renk kalıbı çizgiden biraz kaymış)
       for (const s of segs) for (const [a, b, col] of s.reg || []) {
-        ctx.save(); ctx.translate(ox, oy); ctx.clip(s.path); ctx.globalAlpha = col === C.ink ? inkA : colA * .92; ctx.fillStyle = col;
+        ctx.save(); if (col !== C.ink) ctx.translate(ox, oy); ctx.clip(s.path); ctx.globalAlpha = col === C.ink ? inkA : colA * .92; ctx.fillStyle = col;
         const q = [add(add(s.P, s.d, a * s.L), s.n, H), add(add(s.P, s.d, b * s.L), s.n, H), add(add(s.P, s.d, b * s.L), s.n, -H), add(add(s.P, s.d, a * s.L), s.n, -H)];
         ctx.beginPath(); ctx.moveTo(...q[0]); for (const x of q.slice(1)) ctx.lineTo(...x); ctx.fill(); ctx.restore();
       }
@@ -230,25 +230,20 @@
     const curve = (s, a, b, ua, ub, bend) => { const pt = (t, v) => add(add(s.P, s.d, t * s.L), s.n, v * H), p0 = pt(a, ua), p2 = pt(b, ub), c = pt((a + b) / 2, (ua + ub) / 2 + bend); ctx.moveTo(...p0); ctx.quadraticCurveTo(...c, ...p2); };
     function leg(L, far) {
       const Hp = S(L.hip), K = S(L.knee), A = S(L.ankle);
-      const th = seg('th', Hp, K, H, m), sh = seg('sh', K, A, H, m);
+      const th = seg('th', Hp, K, H, m, false, .02), sh = seg('sh', K, A, H, m); // uyluğun üst ucu kalça eklemini aşmaz (gövdenin arkasında tümsek çıkarmasın); kalçayı aşağıdaki eğriler kapatır
       th.reg = [[-1, .36, C.ink]]; // şort
-      const sp = shoe(L, S, u);
-      // kalça (şort) yalnız yakın bacakla çizilir: leğen + arkada kalça kası tek bir dış çizgiyle; uzak uyluğun üstünü örter,
-      // gövde (tişört) bunun üstüne biner. Böylece bacak dönerken ne kopma ne de basamak görünür.
-      const up = dirA(Math.PI - lean), bk = [-Math.cos(lean), Math.sin(lean)], pel = far ? null : new Path2D();
-      if (pel) {
-        // kalça kası gövdenin arka çizgisini aşmaz (önce ayrı bir top gibi dışarı taşıyordu)
-        const c1 = add(add(Hp, up, H * .02), bk, H * .01), c2 = add(add(Hp, bk, H * .022), up, -H * .006);
-        pel.ellipse(c1[0], c1[1], H * .07 * (.95 + .06 * m), H * .064, -lean, 0, TAU);
-        pel.moveTo(c2[0] + H * .05, c2[1]); pel.ellipse(c2[0], c2[1], H * .05 * (.95 + .08 * m), H * .054, -lean, 0, TAU);
-      }
-      group([th, sh], { far, extra: pel, inner: () => { if (!pel) return; ctx.save(); ctx.translate(ox, oy); ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.fill(pel); ctx.restore(); }, lines: () => { if (m < .15) return; ctx.globalAlpha = inkA * Math.min(1, m * 1.3); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.beginPath(); curve(th, .4, .88, .03, .012, .012); curve(sh, .08, .5, -.024, -.012, -.01); ctx.stroke(); } });
-      // ayakkabı: kırmızı kalıp + mürekkep çizgi + taban
-      ctx.save(); ctx.globalAlpha = colA; ctx.fillStyle = C.red; ctx.translate(ox, oy); ctx.fill(sp.p); ctx.restore();
-      ctx.globalAlpha = inkA; ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(sp.p);
-      if (far) { ctx.globalAlpha = .3 * inkA; ctx.fillStyle = C.ink; ctx.fill(sp.p); ctx.globalAlpha = inkA; }
-      ctx.lineWidth = lw * 1.8; ctx.lineCap = 'round'; ctx.stroke(sp.sole); ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
-      return { toe: sp.toe, thMid: add(add(Hp, th.d, th.L * .5), th.n, .05 * H) };
+      const sp = shoe(L, S, u), lines = () => { if (m < .15) return; ctx.globalAlpha = inkA * Math.min(1, m * 1.3); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.beginPath(); curve(th, .4, .88, .03, .012, .012); curve(sh, .08, .5, -.024, -.012, -.01); ctx.stroke(); };
+      // yakın bacak gövdeyle tek parça çizilir (aşağıda): kalça, gövdenin altı ile uyluğun üstünün birleşimi; uyluk dönünce kalça kası da onunla döner
+      if (far) { const st = seatOf(th, Hp); group([th, sh], { far, lines, extra: st, inner: () => { ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.fill(st); } }); }
+      const drawShoe = () => {
+        // ayakkabı: kırmızı kalıp + mürekkep çizgi + taban
+        ctx.save(); ctx.globalAlpha = colA; ctx.fillStyle = C.red; ctx.translate(ox, oy); ctx.fill(sp.p); ctx.restore();
+        ctx.globalAlpha = inkA; ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(sp.p);
+        if (far) { ctx.globalAlpha = .3 * inkA; ctx.fillStyle = C.ink; ctx.fill(sp.p); ctx.globalAlpha = inkA; }
+        ctx.lineWidth = lw * 1.8; ctx.lineCap = 'round'; ctx.stroke(sp.sole); ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+      };
+      if (far) drawShoe();
+      return { th, sh, lines, drawShoe, toe: sp.toe, thMid: add(add(Hp, th.d, th.L * .5), th.n, .05 * H) };
     }
     function arm(a, far) {
       const Sa = S(a.shoulder), E = S(a.elbow), Wr = S(a.wrist), Hd = S(a.hand);
@@ -257,19 +252,32 @@
       const fist = new Path2D(); fist.arc((Wr[0] + Hd[0]) / 2, (Wr[1] + Hd[1]) / 2, H * .024, 0, TAU);
       group([ua, fa], { far, extra: fist });
     }
-    // çizim sırası: uzak kol, uzak bacak, yakın bacak + kalça, gövde+baş, yakın kol
-    arm(P.aL, true); leg(P.L, true); const nl = leg(P.R, false);
     // gövde, boyun, baş
-    const tr = seg('tr', hip, Sh, H, m, true, .1); tr.reg = [[-1, .2, C.ink], [.2, 2, C.sea]]; tr.shade = t => t > .2 ? -.04 : 0;
+    const tr = seg('tr', hip, Sh, H, m, true, 0); tr.reg = [[-1, .2, C.ink], [.2, 2, C.sea]]; tr.shade = t => t > .2 ? -.04 : 0;
+    // kalça: gövdenin altıyla uyluğun arasını arkada (kalça kası) ve önde (kasık) birer yumuşak eğri kapatır.
+    // Eğri iki ucunda gövdenin ve uyluğun kenarına teğet: uyluk öne gidince kalça kası gerilip aşağı döner, geriye gidince toplanır; ayrı top ya da basamak çıkmaz.
+    const edge = (s, t, front) => add(add(s.P, s.d, t * s.L), s.n, (front ? 1 : -1) * prof(s.k, t, front, s.m) * H);
+    const hull = (th, hp0, front, tT, tH, k, out) => {
+      const a = edge(tr, tT, front), b = edge(th, tH, front), sg = front ? 1 : -1;
+      const c1 = add(add(a, tr.d, -k * H), tr.n, sg * out * H), c2 = add(add(b, th.d, -k * H), th.n, sg * out * H), q = [hp0];
+      for (let i = 0; i <= 16; i++) { const t = i / 16, w = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3]; q.push([w[0] * a[0] + w[1] * c1[0] + w[2] * c2[0] + w[3] * b[0], w[0] * a[1] + w[1] * c1[1] + w[2] * c2[1] + w[3] * b[1]]); }
+      let ar = 0; for (let i = 0; i < q.length; i++) { const u0 = q[i], u1 = q[(i + 1) % q.length]; ar += u0[0] * u1[1] - u1[0] * u0[1]; }
+      if (ar < 0) q.reverse(); const h = new Path2D(); h.moveTo(...q[0]); for (const x of q.slice(1)) h.lineTo(...x); h.closePath(); return h;
+    };
+    const seatOf = (th, hp0) => { const p = new Path2D(); p.addPath(hull(th, hp0, false, .18, .32, .05, .014 + .006 * m)); p.addPath(hull(th, hp0, true, .14, .28, .04, 0)); p.moveTo(hp0[0] + H * .05, hp0[1]); p.arc(hp0[0], hp0[1], H * .05, 0, TAU); return p; };
+    // çizim sırası: uzak kol, uzak bacak (kendi kalçasıyla), yakın bacak + gövde + baş (tek parça), yakın ayakkabı, yakın kol
+    arm(P.aL, true); leg(P.L, true); const nl = leg(P.R, false);
+    const seat = seatOf(nl.th, S(P.R.hip));
     const fat = look.fat || 0, headTilt = (8 + 14 * fat) * D2R, nb = add(Sh, rot(tr.d, 0), H * .045), hc = add(add(nb, rot([0, -1], headTilt), H * .07), [1, 0], H * .02);
     // 5.5 boyun başın alt kenarında biter (önce başın içine 0,03 H uzanıyor, gölge noktaları çenenin üstüne çıkıyordu)
     const hv = [nb[0] - hc[0], nb[1] - hc[1]], hl = Math.hypot(...hv) || 1, nkEnd = add(hc, [hv[0] / hl, hv[1] / hl], H * .052);
     const nk = seg('nk', add(Sh, tr.d, H * .03), nkEnd, H, m, true);
     const head = new Path2D(); head.ellipse(hc[0], hc[1], H * .057, H * .066, headTilt * .6, 0, TAU);
     const nose = new Path2D(); nose.ellipse(...add(hc, rot([1, .15], headTilt), H * .056), H * .012, H * .01, 0, 0, TAU);
-    const hp = new Path2D(); hp.addPath(head); hp.addPath(nose);
+    const hp = new Path2D(); hp.addPath(head); hp.addPath(nose); hp.addPath(seat);
     const hcs = Math.cos(headTilt * .6), hsn = Math.sin(headTilt * .6), inHead = (x, y) => { const dx = x - hc[0], dy = y - hc[1], a = (dx * hcs + dy * hsn) / (H * .057), b = (-dx * hsn + dy * hcs) / (H * .066); return a * a + b * b < 1; }; // boyun noktaları başın üstüne taşmasın
-    group([tr, nk], { extra: hp, skip: inHead, inner: () => {
+    group([tr, nk, nl.th, nl.sh], { extra: hp, skip: inHead, lines: nl.lines, inner: () => {
+      ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.fill(seat); // şort
       // saç (mürekkep, üst ve arka) + kırmızı saç bandı; baş koordinatı: x öne, y yukarı (boy oranı)
       const hd = rot([0, -1], headTilt), hr = rot([1, 0], headTilt), Q = (x, y) => add(add(hc, hr, x * H), hd, y * H);
       const poly = (pts, col, a) => { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(...Q(...pts[0])); for (const q of pts.slice(1)) ctx.lineTo(...Q(...q)); ctx.closePath(); ctx.fill(); };
@@ -281,6 +289,7 @@
       ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.beginPath(); ctx.moveTo(...Q(.036, -.032)); ctx.lineTo(...Q(.05, -.03)); ctx.stroke();
       ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(...Q(-.012, -.008), H * .012, 0, TAU); ctx.fill(); ctx.lineWidth = lw * .8; ctx.stroke();
     } });
+    nl.drawShoe();
     arm(P.aR, false);
     // kalp (röntgen gibi en üstte, nabız rengi): göğüste, nabız hızıyla atar; nabız kayması büyükse atım düzensizleşir
     const hb = add(add(hip, tr.d, tr.L * .74), tr.n, .042 * H), bpm = look.bpm || 150, beatPh = ((tSec || 0) * bpm / 60) % 1, jit = (look.drift || 0) > .05 ? .18 * Math.sin((tSec || 0) * 7.3) : 0;
