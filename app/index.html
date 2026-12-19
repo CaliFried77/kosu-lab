@@ -33,7 +33,7 @@ button:active{transform:translate(2px,2px)}
 /* 10.7 düğme üç tür: birincil (dolu mürekkep), ikincil .ghost (çerçeve), tehlikeli .danger (kötü rengi) */
 button.ghost{background:transparent;color:var(--ink)}button.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}input:focus-visible,select:focus-visible{outline:0;border-color:var(--brand)}
-input,select{min-height:44px;border:2px solid var(--edge);border-radius:0;background:var(--surface);padding:0 10px;width:100%}
+input,select,textarea{min-height:44px;border:2px solid var(--edge);border-radius:0;background:var(--surface);padding:0 10px;width:100%}textarea{padding:8px 10px;font:inherit;resize:vertical}
 label{display:grid;gap:4px;font:500 12px var(--mono);letter-spacing:.04em;color:var(--mute);text-transform:uppercase}
 /* kart: kalın mürekkep çerçeve + ofset gölge, oyuncu kartı gibi */
 .card{background:var(--surface);border:2px solid var(--edge);box-shadow:4px 4px 0 var(--edge);padding:14px 14px 12px;margin:16px 4px 20px 0}
@@ -355,6 +355,9 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
       <div class="nat" hidden><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase"><span lang="en">Huawei</span> verisi (<span lang="en">Intervals.icu</span>)</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Uyku ve dinlenik nabız için. intervals.icu → Settings → Developer Settings'teki API key'i gir.</p><div class="form"><label>Sporcu kimliği (boş olabilir)<input id="icuId" autocomplete="off" placeholder="i123456"></label><label>API key<input id="icuKey" type="password" autocomplete="off"></label></div><button type="button" id="hcGo" class="ghost" style="margin-top:8px">Bağla</button><button type="button" id="icuAudit" class="ghost" style="margin:8px 0 0 8px">Koşu kaynağını denetle</button><p id="icuAuditTxt" class="mute" style="font-size:12px;margin:6px 0 0"></p><p id="hcState" class="mute" style="font-size:12px;margin:6px 0 10px"></p><div id="icuInv" hidden></div></div>
       <div><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Renk sözlüğü</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Her renk her yerde aynı şeyi anlatır.</p><button type="button" class="ghost" data-renk>Sözlüğü aç</button></div>
       <div id="medalBox" hidden><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Ana ekran madalyası</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Uygulama simgesiyle aynı madalya, ortasında güncel genel puanın. Simgenin yanına ya da yerine koyabilirsin; dokununca uygulama açılır.</p><button type="button" id="medalGo" class="ghost">Ana ekrana ekle</button><p id="medalSt" class="mute" style="font-size:12px;margin-top:8px"></p></div>
+      <h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Koşu raporu</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Antrenörüne ya da bir yapay zekâya vermek için PDF: bütün koşuların, eşik ve bölgelerin, rekorların, haftalık ve aylık hacmin, yük, yoğunluk, toparlanma, bu haftanın planı ve kullanılan yöntemler.</p>
+      <label>Rapora eklenecek not<textarea id="rpMemo" rows="3" placeholder="İsteğe bağlı: hedefin, sakatlık geçmişin, haftada kaç gün koşabildiğin"></textarea></label>
+      <button type="button" id="rpOut" class="ghost" style="margin-top:8px">Raporu oluştur</button><p class="mute" id="rpState" style="font-size:14px;margin:6px 0 8px"></p>
       <h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Depolama</h4><p class="mute" id="dbState" style="font-size:14px;margin:0 0 8px"></p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" id="bkOut" class="ghost">Verimi dışa aktar</button><button type="button" id="bkIn" class="ghost">İçe aktar</button><input type="file" id="bkFile" accept="application/json,.json" hidden></div><p class="mute" id="bkState" style="font-size:14px;margin:6px 0 8px">Yedek tek bir JSON dosyasıdır: koşular, nabız ve akış özetleri, rotalar, sağlık verisi ve ayarlar. Strava ve Intervals.icu anahtarları yedeğe girmez. İçe aktarma birleştirir, telefondaki hiçbir kaydı silmez.</p>
       <button type="button" id="perfRetry" class="ghost">Nabız verisini yeniden indir</button>
@@ -373,6 +376,7 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
 
 <script src="model.js"></script>
 <script src="coach.js"></script>
+<script src="report.js"></script>
 <script src="data.js"></script>
 <script src="runner.js"></script>
 <script src="app.js"></script>

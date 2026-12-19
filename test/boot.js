@@ -13,7 +13,7 @@ const KNOWN = {};
 // APK paketini taklit et: app/ + update.js (build-www.mjs ile aynı ekleme); bozuk: ilk hesap çöker
 function bundle(broken) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'kau-'));
-  for (const f of fs.readdirSync(SRC)) fs.copyFileSync(path.join(SRC, f), path.join(d, f));
+  fs.cpSync(SRC, d, { recursive: true });
   fs.writeFileSync(d + '/update.js', fs.readFileSync(SHELL + '/update.js', 'utf8').replace('__VER__', 'test'));
   fs.writeFileSync(d + '/index.html', fs.readFileSync(d + '/index.html', 'utf8').replace('<script src="model.js">', '<script src="update.js"></script>\n<script src="model.js">'));
   if (broken) fs.writeFileSync(d + '/coach.js', fs.readFileSync(d + '/coach.js', 'utf8').replace('function analyze(D, S, asOf) {', "function analyze(D, S, asOf) { throw new Error('bilerek bozuk');"));

@@ -1,0 +1,5 @@
+Rapor (report.js) için yerel dosyalar, ilk raporda yüklenir:
+- jspdf.umd.min.js: jsPDF 4.2.1, MIT lisansı (https://github.com/parallax/jsPDF)
+- plex.ttf, plexB.ttf: IBM Plex Sans Condensed Regular ve SemiBold; anton.ttf: Anton Regular.
+  SIL Open Font License 1.1 (https://openfontlicense.org). Kaynak github.com/google/fonts (ofl/ibmplexsanscondensed, ofl/anton),
+  pyftsubset ile Latin, Latin-1, Latin Genişletilmiş-A (Türkçe harfler) ve noktalama alt kümesine indirildi.

@@ -2,7 +2,7 @@
 // benzer koşular grafiği çizilir. Sahte claude.ai MCP ile, sentetik koşular ve akışlar. Çalıştır: node test/rundet.js
 const fs = require('fs'), path = require('path'), os = require('os'), { chromium } = require('playwright'), { run } = require('./events.js');
 const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')); for (const f of fs.readdirSync(SRC)) fs.copyFileSync(path.join(SRC, f), path.join(dir, f));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')); fs.cpSync(SRC, dir, { recursive: true });
 const NOW = Date.now(), iso = t => new Date(t).toISOString().slice(0, 19), acts = [], perf = {};
 // 40 benzer kolay koşu (45 dk) + son iki koşu: uzun sabit (a1) ve 25 dk yarış eforu (a2, nabız kayması hesaplanamaz)
 for (let k = 0; k < 40; k++) { const v = 2.6 + (k % 4) * 0.03, t = NOW - (k + 3) * 4 * 864e5; acts.push({ id: 9000 + k, name: 'Run', sport_type: 'Run', start_local: iso(t), summary: { distance: v * 2700, moving_time: 2700, elapsed_time: 2700, avg_speed: v } }); perf[9000 + k] = 60 + 38 * v + (k % 3); }

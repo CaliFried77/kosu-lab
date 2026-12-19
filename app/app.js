@@ -562,6 +562,27 @@ async function aynaOku() {
     msg(name + ' (' + mb + ') indirildi.');
   } catch (e) { if (e && e.name === 'AbortError') return; msg('Dışa aktarılamadı: ' + ((e && e.message) || e)); }
 }
+/* ---------- Koşu raporu (PDF, report.js): jsPDF ve yazı tipleri ilk raporda yüklenir ---------- */
+$('rpMemo').value = LS.get('kl.rpMemo', '');
+$('rpMemo').addEventListener('change', () => LS.set('kl.rpMemo', $('rpMemo').value));
+$('rpOut').addEventListener('click', async () => {
+  const msg = t => { $('rpState').textContent = t; }, btn = $('rpOut');
+  if (!A) return msg('Rapor için önce koşuların işlenmeli.');
+  btn.disabled = true; msg('Rapor hazırlanıyor…');
+  try {
+    if (!window.jspdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'pdf/jspdf.umd.min.js'; s.onload = ok; s.onerror = () => no(Error('PDF kütüphanesi yüklenemedi')); document.head.appendChild(s); });
+    const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768)); return btoa(s); };
+    const [plex, plexB, anton] = await Promise.all(['plex', 'plexB', 'anton'].map(async f => b64(new Uint8Array(await (await fetch('pdf/' + f + '.ttf')).arrayBuffer()))));
+    const pdf = REPORT.pdf(REPORT.build({A, A30, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, memo: $('rpMemo').value, note: coachNote()}), window.jspdf.jsPDF, {plex, plexB, anton});
+    const name = 'kau-kosu-raporu-' + new Date().toLocaleDateString('sv-SE') + '.pdf', P = window.Capacitor && Capacitor.Plugins, kb = Math.round(pdf.length / 1024) + ' KB';
+    if (NATIVE && P.Filesystem && P.Share) { const {uri} = await P.Filesystem.writeFile({path: name, data: b64(pdf), directory: 'CACHE'}); await P.Share.share({title: 'Koşu raporu', files: [uri], dialogTitle: 'Raporu nereye göndereyim?'}); return msg(name + ' (' + kb + ') hazırlandı.'); }
+    const f = typeof File === 'function' ? new File([pdf], name, {type: 'application/pdf'}) : null;
+    if (NATIVE && f && navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: 'Koşu raporu'}); return msg(name + ' (' + kb + ') paylaşıldı.'); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pdf], {type: 'application/pdf'})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+    msg(name + ' (' + kb + ') indirildi.');
+  } catch (e) { if (e && e.name === 'AbortError') return msg(''); msg('Rapor oluşturulamadı: ' + ((e && e.message) || e)); }
+  finally { btn.disabled = false; }
+});
 $('bkIn').addEventListener('click', () => $('bkFile').click());
 $('bkFile').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;

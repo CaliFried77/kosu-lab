@@ -2,7 +2,8 @@
 import fs from 'node:fs'; import path from 'node:path';
 const SRC = process.env.KOSU_SRC || '../app', OUT = 'www';
 fs.rmSync(OUT, {recursive: true, force: true}); fs.mkdirSync(OUT + '/fonts', {recursive: true});
-for (const f of ['app.js', 'model.js', 'coach.js', 'data.js', 'runner.js']) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
+for (const f of ['app.js', 'model.js', 'coach.js', 'data.js', 'runner.js', 'report.js']) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
+fs.cpSync(path.join(SRC, 'pdf'), OUT + '/pdf', {recursive: true}); // rapor: jsPDF ve Türkçe harfli alt kümelenmiş yazı tipleri, ilk raporda yüklenir
 let css = '';
 for (const [pkg, ws] of [['anton', [400]], ['ibm-plex-sans-condensed', [400, 600]], ['ibm-plex-mono', [500, 600]]]) for (const w of ws) {
   const src = fs.readFileSync(`node_modules/@fontsource/${pkg}/${w}.css`, 'utf8');
