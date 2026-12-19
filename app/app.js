@@ -11,6 +11,22 @@ const fmtT = s => { if (s == null || !isFinite(s)) return '–'; s = Math.round(
 const dshort = t => new Date(t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'short'});
 const dyear = t => dshort(t) + (new Date(t).getFullYear() !== new Date().getFullYear() ? ' ' + new Date(t).getFullYear() : ''); // geçmiş yıllarda yıl da yazılır
 const num = (x, d = 0) => x == null || !isFinite(x) ? '–' : (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toLocaleString('tr-TR', {minimumFractionDigits: d, maximumFractionDigits: d}).replace('-', '−'); // "-0,0" yazmasın; eksi işareti tipografik
+function advCheckP({ n, inHr, above, paceErr }) {
+  if (n < 3) return '<p><b>Önerdiğim kolay aralık:</b> sınamak için önerdiğim kolay günlerde koşulmuş en az 3 koşu gerekiyor.</p>';
+  const parts = [], below = n - inHr - above, q = c => c === n ? 'hepsinde' : c + ' koşuda';
+  if (inHr) parts.push(q(inHr) + ' aralıkta kaldı');
+  if (above) parts.push(q(above) + ' üst sınırı geçti');
+  if (below) parts.push(q(below) + ' alt sınırın altında kaldı');
+  const last = parts.pop();
+  let text = 'kolay dediğim günlerdeki ' + n + ' koşuna baktım. Ortalama nabzın ' +
+    (parts.length ? parts.join(', ') + ' ve ' : '') + last + '.';
+  if (paceErr.n) {
+    const delta = Math.round(paceErr.mae);
+    text += ' Nabzının aralıkta kaldığı ' + paceErr.n + ' koşuda tempon, önerdiğim aralığın ortasından kilometrede ortalama ' +
+      (delta ? delta + ' saniye saptı.' : 'bir saniyeden az saptı.');
+  }
+  return '<p><b>Önerdiğim kolay aralık:</b> ' + text + '</p>';
+}
 // Analiz > Nasıl doğrulandı: kolay tempo ileri sınaması (COACH.easyCheck)
 const easyCheckP = E => '<p><b>Kolay tempo tahmini:</b> ' + (E.n >= 3 ? 'kolay nabızla koştuğun ' + E.n + ' koşunun her birinde, yalnız o güne kadarki ' + COACH.WIN.model + ' günün verisiyle o nabızdaki tempoyu tahmin edip gerçeğiyle karşılaştırdım. Tahmin gerçeğinden ortalama kilometrede ' + Math.round(E.mae) + ' saniye saptı' + (Math.abs(E.bias) < 5 ? ' ve belli bir yöne kaymıyor.' : E.bias > 0 ? '; genelde gerçeğinden ' + Math.round(E.bias) + ' saniye yavaş çıkıyor, yani aynı nabızla biraz daha hızlı koşabiliyorsun.' : '; genelde gerçeğinden ' + Math.round(-E.bias) + ' saniye hızlı çıkıyor, yani kolay tempoyu biraz daha yavaş tutman gerekebilir.') : 'sınamak için kolay nabızla koşulmuş en az 3 koşu gerekiyor' + (E.n ? '; şimdilik ' + E.n + ' tane var.' : '; şimdilik hiç yok.')) + '</p>';
 const COMPASS = ['K','KKD','KD','DKD','D','DGD','GD','GGD','G','GGB','GB','BGB','B','BKB','KB','KKB'];
@@ -419,11 +435,18 @@ const noteSlot = () => { const h4 = (new Date().getHours() + 20) % 24; return h4
 
 function kRecord() {
   const m=LS.get('kl.cm',{}),w=COACH.coach(A),d=COACH.dayStart(A.now),p=COACH.weekPlan(A);
-  const adv=(m.adv||[]).filter(x=>d-x.d<90*DAY);
+  const adv=(m.adv||[]).filter(x=>d-x.d<180*DAY);
   if(w.kind!=='done'){
     const q=p.ses.find(s=>!s.done&&!s.opt&&s.k===w.kind);
-    const row={d,at:A.now,kind:w.kind,type:w.type,text:w.text,e2:RM.hrZones(A.lthr)[1].hi,km:q&&w.text.includes(' km')?q.km:null};
-    if(adv.at(-1)?.d!==d||adv.at(-1)?.text!==row.text)adv.push(row);
+    const zones = RM.hrZones(A.lthr), at = Date.now();
+    const row={d,at,kind:w.kind,type:w.type,text:w.text,e2:zones[1].hi,km:q&&w.text.includes(' km')?q.km:null};
+    if (['easy', 'rec', 'long'].includes(w.kind)) {
+      const easy = COACH.easyZone(A), hr = w.kind === 'rec' ? zones[0] : easy || zones[1];
+      Object.assign(row, { hrLo: hr.lo, hrHi: hr.hi, vLo: easy?.vLo ?? null, vHi: easy?.vHi ?? null, src: easy?.src ?? null });
+    }
+    // Aynı metinle sınırlar değişebilir. Önceki önerinin saatini ve değerlerini koru.
+    const prev = adv.at(-1);
+    if (COACH.dayStart(at) === d && ['d', 'kind', 'text', 'hrLo', 'hrHi', 'vLo', 'vHi', 'src'].some(k => prev?.[k] !== row[k])) adv.push(row);
   }
   m.adv=adv.slice(-150);
   const id=S.goalT&&S.goalD?S.goalT+'/'+S.goalD:'';
@@ -1081,6 +1104,7 @@ function renderAnaliz() {
     '<p><b>Veri kapsamı:</b> ' + st.runs.length + ' koşu, nabızlı olan ' + hrN + '. Son 1 yılda ' + y1.length + ' koşu, hava kaydı olan ' + y1.filter(r => r.wx && Number.isFinite(r.wx.temperature)).length + '; sıcaklık ve rüzgâr analizleri yalnız bunları kullanır.</p>' +
     '<p><b>Nabız modeli:</b> yeni bir koşunun ortalama nabzını, onu görmeden (birini dışarıda bırak çapraz doğrulama; son ' + A.poolWin + ' günün ' + (A.pool ? A.pool.length : 0) + ' nabızlı koşusu, 15 dk altı hariç) tahmin edip gerçeğiyle karşılaştırdım.</p>' +
     easyCheckP(COACH.easyCheck(A)) +
+    advCheckP(COACH.advCheck(A, LS.get('kl.cm', {}).adv || [])) +
     '<p><b>Yarış tahmini geri testi:</b> son bir yılın her yarış benzeri eforu, yalnızca o tarihten önceki verinle tahmin edildi.</p>' +
     (BT.length ? '<div class="scroll"><table><tr><th>Efor</th><th>Tarih</th><th class="r">Gerçek</th><th class="r">Tahmin</th><th class="r">Sapma</th></tr>' + BT.map(b => '<tr><td>' + esc({Fastest3k: '3K', Fastest2Mile: '2 mil', Fastest5k: '5K', Fastest10k: '10K', Fastest15k: '15K', Fastest10Mile: '10 mil', Fastest20k: '20K', FastestHalfMarathon: 'Yarı maraton', Fastest30k: '30K', FastestMarathon: 'Maraton'}[b.k] || b.k.replace('Fastest', '')) + '</td><td>' + dshort(b.t) + '</td><td class="r">' + fmtT(b.actual) + '</td><td class="r">' + fmtT(b.pred) + '</td><td class="r ' + (Math.abs(b.err) < 0.03 ? 'ok' : 'warn') + '">' + (b.err > 0 ? '+' : '−') + '%' + num(Math.abs(b.err) * 100, 1) + '</td></tr>').join('') + '</table></div>' : '') +
     '<p><b>Rüzgâr modeli:</b> ' + (WC.sd ? 'Son 1 yılın rüzgâr kaydı olan ' + WC.n + ' koşusunda o saatin hava kaydıyla rüzgârın etkisini hesaplayıp, koşu süresinin nabzına göre beklenen süreden sapmasıyla karşılaştırdım. Rüzgâr etkisi ortalama ' + Math.round(WC.eff) + ' sn, ama aynı nabızla koşu süren doğal olarak ±' + fmtT(WC.sd) + ' oynuyor. ' + (Number.isFinite(WC.gain) ? 'Rüzgâr düzeltmesi aynı koşulardaki ortalama mutlak hatayı %' + num(Math.abs(WC.gain)*100,1) + (WC.gain>0?' azalttı.':WC.gain<0?' artırdı.':' değiştirdi.') : 'Karşılaştırma oranı hesaplanamadı.') + ' Sonuç bu örneklerle sınırlıdır. Yeni parkurdaki doğruluğu göstermez.' : 'Rota çizgisi, hava kaydı ve nabzı olan en az 8 koşu gerekiyor.') + '</p>' +
