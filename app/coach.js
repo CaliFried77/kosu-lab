@@ -380,9 +380,14 @@
         s.km = Math.min(k, s.km); s.text = T[s.k](s.km); // eksik kalan km sonraki koşuya eklenmez
       }
     }
+    // kalan uzun koşu kısaldıysa ilk dağıtımdaki ölçütle yeniden adlandır (ChatGPT incelemesi 2, 19 Ara)
+    for (const s of R) if (s.k === 'long' && !s.opt && (ses.some(q => Qs.includes(q.k) && q.km > s.km) || dists.length >= 3 && s.km < median(dists))) Object.assign(s, { k: 'easy', name: NM.easy, text: T.easy(s.km) });
     for(const s of R) if(!s.opt)fitSession(A,s,minutes);
     return { targetKm:km, minutes:minutes, n, km: Math.round(km)||km, k4, ws, doneKm, lim: LM, q: Q, ses };
   }
+  // Planın gösterilen hâli: bugün kısaltıldıysa (decision cut) bugünkü satırın türü, adı ve metni günlük karardan gelir.
+  // Plan kartı ve PDF raporu aynı satırı gösterir; haftalık taslak (WP.ses) değişmez.
+  const planView = (WP, w) => WP.ses.map((s, i) => !s.done && w && w.cut && i === w.ses ? { ...s, k: w.kind, name: { easy: 'Kolay', rec: 'Toparlanma' }[w.kind] || w.type, text: 'Bugün kısa tutuyoruz: ' + w.text[0].toLocaleLowerCase('tr') + w.text.slice(1), was: s.k } : s);
   // Son 8 günde son sert günün anahtarı (lday): yükü kişisel eşiği (cut) geçen ya da kalite türünde koşu olan gün.
   // Yalnız yüke bakınca kısa ve çok sert bir koşu (ör. 25 dk yarış eforu) uzun kolay koşudan az yük topladığı için görünmüyordu.
   function lastHard(A, cut, now = A.now) { const kN = lday(now); for (let k = kN; k > kN - 8; k--) if ((A.byDay.get(k) || 0) >= cut || A.runs.some(r => lday(r.t) === k && isQ(classify(r, A)))) return k; return null; }
@@ -1126,7 +1131,9 @@
     const out = fu.map(x => ({ ...x })), last = A.runs.at(-1);
     for (const it of out) {
       if (it.res) continue;
-      const nx = A.runs.filter(r => r.t > it.t && r.t <= A.now).map(r => ({ r, c: fuCheck(A, it, r, adv) })).find(x => x.c);
+      // yalnız süresi içinde (açık madde ve hatırlatmayla aynı sınır) ve aynı türde koşu (yol ↔ patika ↔ sanal kıyaslanmaz)
+      const sp = (A.runs.find(r => r.id === it.id) || {}).sport;
+      const nx = A.runs.filter(r => r.t > it.t && r.t - it.t < FU_DAYS * DAY && r.t <= A.now && (!sp || r.sport === sp)).map(r => ({ r, c: fuCheck(A, it, r, adv) })).find(x => x.c);
       if (nx) it.res = { id: nx.r.id, t: nx.r.t, ...nx.c };
     }
     // açık madde: sonucu yok ve süresi dolmamış
@@ -1169,7 +1176,7 @@
       const e0 = s.key === 'aero' ? A30.V.e : null, e1 = s.key === 'aero' ? A.V.e : null;
       if (s.key === 'aero' && e0 && e1 && e0.id !== e1.id) {
         if (!up && e0.t < A.now - A.effWin * DAY && e0.t > A.now - (A.effWin + 10) * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(e0.t) + ' tarihli en iyi eforun (' + (KNAME[e0.k] || km(e0.d) + ' km') + ') ' + A.effWin + ' günlük değerlendirme penceresinden çıktı.', why: 'Bu bir form kaybı değil, takvim etkisi: puan son dönemde koştuğun en iyi eforlardan hesaplanıyor.', act: 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.' };
-        if (up && e1.t > A30.now && e1.t > A.now - 10 * DAY) return { k: 'Stat', s: 0.62, tone: 'good', conf: 0.9, obs: H + dd(e1.t) + ' koşun yeni en iyi eforun oldu (' + (KNAME[e1.k] || km(e1.d) + ' km') + ').', why: 'Bu gerçek bir gelişme: aynı mesafeyi bir ay öncekinden hızlı koştun. Tempo bölgelerini buna göre hızlandırdım.', act: null };
+        if (up && e1.t > A30.now && e1.t > A.now - 10 * DAY) return { k: 'Stat', s: 0.62, tone: 'good', conf: 0.9, obs: H + dd(e1.t) + ' koşun yeni en iyi eforun oldu (' + (KNAME[e1.k] || km(e1.d) + ' km') + ').', why: (Math.abs(e0.d - e1.d) <= e0.d * 0.02 ? 'Bu gerçek bir gelişme: aynı mesafede önceki en iyin ' + fmtT(e0.s) + ', bu koşu ' + fmtT(e1.s) + '.' : 'Bu gerçek bir gelişme: yeni eforun (' + (KNAME[e1.k] || km(e1.d) + ' km') + ', ' + fmtT(e1.s) + '), önceki en iyi eforundan (' + (KNAME[e0.k] || km(e0.d) + ' km') + ', ' + fmtT(e0.s) + ') daha yüksek bir VDOT veriyor.') + ' Tempo bölgelerini buna göre hızlandırdım.', act: null };
       }
       return null;
     }
@@ -1616,6 +1623,6 @@
       ['thr','int','spd'].includes(next.kind)?'Son tekrardaki eforunu kaydet. Isınma ve soğumayı koru, süre daralırsa bir tekrarı çıkar.':'Bir sonraki rahat koşuda saati kovalamadan eforunu not et. Benzer tempoda nabız ve his birlikte değişiyor mu bakalım.');
     return {lead,points,follow,signal,matched,planned};
   }
-  const api = { easyCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { planView, easyCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
