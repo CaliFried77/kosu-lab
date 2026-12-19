@@ -63,9 +63,11 @@
     return z.v;
   }
   // look → hareket ölçüleri. Hız = adım boyu × kadans (ikisi de adım verisi olan son koşuların ortancası), fat = yorgunluk (form)
+  // sn: duruş/salınım genliği için hız ölçeği. Prototip 2,1–7,8 m/sn (koşudan depara) aralığını eşit böler; 6:00/km
+  // çevresinde 2 kat dikleştirildi ki 6:00 ile 5:00 arasındaki fark gözle seçilsin (6:00'da görünüş değişmez).
   function metrics(look) {
     const cad = clamp(look.cad || 165, 138, 230), v = clamp(look.v || (look.stride || 1) * cad / 60, 1.96, 8.7), fat = clamp(look.fat || 0, 0, 1);
-    const stepDur = 60 / cad, cycDur = 120 / cad, sn = clamp((v - 2.1) / 5.7, 0, 1), dCad = cad - clamp(166 + sn * 46, 164, 218);
+    const stepDur = 60 / cad, cycDur = 120 / cad, sn = clamp(.12 + ((v - 2.1) / 5.7 - .12) * 2, 0, 1), dCad = cad - clamp(166 + sn * 46, 164, 218);
     const gct = clamp((.04 + .66 / (v + .55)) * Math.pow(176 / cad, .28), .092, Math.min(stepDur * .86, .78 / v)), flight = Math.max(.018, stepDur - gct);
     const over = clamp((-dCad - 7) / 26, 0, 1);
     return {
