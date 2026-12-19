@@ -333,6 +333,7 @@
     if (A.L.tsb < -10) why.push('form ' + num1(Math.round(A.L.tsb)) + ', yorgunsun');
     if (acwr > 1.3) why.push('akut/kronik yük oranın ' + num1(acwr) + ' (son 7 günün yükü 6 haftalık ortalamaya göre)');
     if (R && R.level >= 2) why.push('toparlanma göstergelerin düşük');
+    else if (R && R.hrv && R.hrv.low7) why.push('HRV\'nin haftalık ortalaması normal aralığının altında');
     if (ret) why.push(ret.g + ' günlük aradan dönüyorsun');
     if (RP && RP.rt >= 2 && RP.hard.n >= 5) { const kh = lastHard(A, RP.cut); if (kh != null && lday(now) - kh < RP.rt && !(R.rhr && R.rhr.fresh && R.rhr.d != null && R.rhr.d < 2)) why.push('son sert koşundan sonra toparlanma süren dolmadı'); }
     return { hard: !why.length, rest: A.L.tsb < -25, why, ret };
@@ -445,6 +446,37 @@
   }
   const SLEEP_NEED = 7;
   const hm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' sa' + (m % 60 ? ' ' + m % 60 + ' dk' : ''); }; // 5,37 → "5 sa 22 dk"
+  // ---- HRV (gece ortalaması). Hesaplar ln(HRV) ile: dağılım sağa çarpık, logaritma bunu düzeltir (Plews 2012; AIS HRV rehberi 2023).
+  // Normal: önceki 8–60 günün ortalaması ve SD'si, en az 14 gece (son 7 gece hariç: haftalık ortalama kendi kendisiyle karşılaştırılmasın).
+  // Haftalık: son 7 gecenin ortalaması, en az 3 gece (Plews 2014: haftada 3 ölçüm 7 günlük ortalamayla aynı sonucu verdi).
+  // Bant: normal ± 0,5 SD, en küçük anlamlı değişim (Plews 2012; Vesterinen 2016; Javaloyes 2019). Haftalık ortalama bandın altındaysa sert
+  // antrenman yapılmaz (HRV'ye göre antrenman: Javaloyes 2019, Nuuttila 2022). Tek gece: normalin 1 SD altı (Kiviniemi 2007).
+  // Dalgalanma: son 7 gecenin değişim katsayısı (CV, ln değerlerde); normali önceki günlerin 7 gecelik CV'lerinin ortalaması + 1 SD.
+  // Ortalama düşerken dalgalanmanın artması olumsuz uyum işareti (Plews 2012; Flatt ve Esco 2016).
+  const HRV_MIN = 14, HRV_SWC = 0.5;
+  const hrvWin = (V, k) => { const a = V.filter(x => x.k > k - 7 && x.k <= k).map(x => x.v); return a.length >= 3 ? { m: mean(a), n: a.length, cv: msd(a).s / mean(a) * 100 } : null; };
+  function hrvState(V, VM, kNow) {
+    const cur = V[V.length - 1], bs = V.filter(x => x.k < kNow - 6 && x.k >= kNow - 60).map(x => x.v), b = bs.length >= HRV_MIN ? msd(bs) : null, w = hrvWin(V, kNow), today = VM.has(kNow);
+    const o = { now: cur.ms, t: cur.t, d: cur.d, today, fresh: cur.k >= kNow - 1, n: V.length, nB: bs.length, need: HRV_MIN };
+    if (w) Object.assign(o, { r7: Math.exp(w.m), n7: w.n, cv7: w.cv });
+    if (b) {
+      const s = Math.max(b.s, 0.02); // en az %2: tam sayı girilen değerlerde SD sıfıra çok yakın çıkabilir
+      Object.assign(o, { base: Math.exp(b.m), sd: s, lo: Math.exp(b.m - HRV_SWC * s), hi: Math.exp(b.m + HRV_SWC * s), low1: Math.exp(b.m - s) });
+      if (today) o.z = (VM.get(kNow) - b.m) / s;
+      if (w) { o.z7 = (w.m - b.m) / s; o.st7 = w.m < b.m - HRV_SWC * s ? -1 : w.m > b.m + HRV_SWC * s ? 1 : 0; o.pct7 = (Math.exp(w.m - b.m) - 1) * 100; }
+      const cvs = []; for (let k = kNow - 60; k < kNow - 6; k++) { const q = hrvWin(V, k); if (q) cvs.push(q.cv); }
+      if (cvs.length >= HRV_MIN && o.cv7 != null) { const c = msd(cvs); o.cvN = c.m; o.cvHi = c.m + c.s; o.cvUp = o.cv7 > o.cvHi; }
+    }
+    const w14 = hrvWin(V, kNow - 14); if (w && w14) o.d14 = (Math.exp(w.m - w14.m) - 1) * 100; // 7 günlük ortalamanın iki hafta önceki hâline göre (%)
+    o.series = V.filter(x => x.k > kNow - 90).map(x => { const q = hrvWin(V, x.k); return { t: x.t, k: x.k, v: x.ms, r7: q ? Math.exp(q.m) : null }; });
+    // tablolar: haftalık (Pzt–Paz) son 12 hafta, aylık son 12 ay. Ortalama = ln ortalamasının üssü (geometrik ortalama)
+    const wk = k => k - ((k + 3) % 7 + 7) % 7, agg = a => { const l = a.map(x => x.v); return { n: a.length, avg: Math.exp(mean(l)), min: Math.min(...a.map(x => x.ms)), max: Math.max(...a.map(x => x.ms)), cv: a.length >= 3 ? msd(l).s / mean(l) * 100 : null }; };
+    const W0 = wk(kNow); o.weeks = [];
+    for (let i = 0; i < 12; i++) { const k0 = W0 - 7 * i, a = V.filter(x => x.k >= k0 && x.k < k0 + 7); if (a.length) o.weeks.push({ k0, t0: ldayT(k0), ...agg(a) }); }
+    const mon = new Map(); for (const x of V) { const m = x.d.slice(0, 7); if (!mon.has(m)) mon.set(m, []); mon.get(m).push(x); }
+    o.months = [...mon.entries()].sort((a, c) => a[0] < c[0] ? 1 : -1).slice(0, 12).map(([m, a]) => ({ m, ...agg(a) }));
+    return o;
+  }
   function wellness(H, A, now = (A && A.now) || Date.now()) {
     if (!H || !H.days || !H.days.length) return null;
     const kNow = lday(now), W = H.days.map(x => { const t = new Date(x.d + 'T08:00:00+03:00').getTime(); return { ...x, t, k: lday(t) }; }).filter(x => x.k <= kNow).sort((a, b) => a.k - b.k);
@@ -475,14 +507,17 @@
       const SH = W.filter(x => x.shr > 25 && x.shr < 130);
       if (SH.length >= 14) { const c = SH[SH.length - 1], a = SH.filter(x => x.k < c.k - 7 && x.k >= c.k - 60).map(x => x.shr); o.shr = { now: c.shr, base: a.length >= 10 ? mean(a) : null, series: SH.filter(x => x.k > kNow - 90).map(x => ({ t: x.t, v: x.shr })) }; }
     }
-    // HRV (varsa)
-    const V = W.filter(x => x.hrv > 3 && x.hrv < 300).map(x => ({ k: x.k, t: x.t, v: Math.log(x.hrv) }));
+    // HRV: saatin gece boyunca ölçtüğü ortalama (ms). Huawei bunu Intervals.icu'ya göndermiyor; sabah elle girilir (Ayarlar > Sabah HRV). Bkz. hrvState.
+    const V = W.filter(x => x.hrv >= 10 && x.hrv <= 250).map(x => ({ k: x.k, t: x.t, d: x.d, ms: x.hrv, v: Math.log(x.hrv) })), VM = new Map(V.map(x => [x.k, x.v]));
     if (V.length) {
-      const cur = V[V.length - 1], bs = V.filter(x => x.k < cur.k - 6 && x.k >= cur.k - 60).map(x => x.v), r7 = V.filter(x => x.k > cur.k - 7).map(x => x.v);
-      out.hrv = { now: Math.exp(cur.v), t: cur.t, fresh: cur.k >= kNow - 1, n: bs.length };
-      if (bs.length >= 10) {
-        const b = msd(bs), s = b.s || 0.05; Object.assign(out.hrv, { base: Math.exp(b.m), z: (cur.v - b.m) / s, roll: Math.exp(mean(r7)), rollZ: (mean(r7) - b.m) / s });
-        if (out.hrv.fresh && out.hrv.z <= -1) out.flags.push('HRV\'n normalin altında'); else if (out.hrv.fresh && out.hrv.z >= 0) out.good.push('HRV normal');
+      const Hv = out.hrv = hrvState(V, VM, kNow);
+      if (Hv.base != null) {
+        if (Hv.st7 === -1) { Hv.low7 = true; out.flags.push('HRV\'nin son ' + Hv.n7 + ' gecelik ortalaması normal aralığının altında'); }
+        else if (Hv.z != null && Hv.z <= -1) out.flags.push('bu sabahki HRV\'n normalinin belirgin altında');
+        else if (Hv.st7 === 1 || (Hv.z != null && Hv.z >= 0)) out.good.push('HRV normal');
+        // Buchheit 2014: HRV düşükken dinlenik nabız da yüksekse iki gösterge aynı yönde, sinyal daha güçlü
+        const h = out.rhr, rUp = h && h.base != null && ((h.fresh && h.d >= h.thr1) || h.trend === 1);
+        Hv.both = !!(rUp && (Hv.low7 || (Hv.z != null && Hv.z <= -1)));
       }
     }
     // uyku: son gece = bugünün kaydı (uyanılan gün)
@@ -501,6 +536,9 @@
     // ---- kişisel analizler ----
     if (A && A.byDay) {
       const active=new Set(A.runs.map(r=>lday(r.t))), L = A.byDay, first = W[0].k;
+      // HRV'nin yerel normali: önceki 4 haftanın dinlenmiş gecelerinin ln ortalaması (en az 5 gece), yüzde farkı buna göre
+      const hloc = k => { const all = V.filter(x => x.k < k && x.k >= k - 28), c = all.filter(calm), a = (c.length >= 5 ? c : all).map(x => x.v); return a.length >= 5 ? mean(a) : null; };
+      const hpct = (k, b) => (Math.exp(VM.get(k) - b) - 1) * 100;
       // 1) koşudan sonra: koşu günü k (04:00 kuralı), sabah j = k+j günü kaydı; sonraki 2 gün başka koşu yoksa
       const ev = [];
       for (const [k, ld] of L) {
@@ -533,7 +571,8 @@
           total.parts=a&&b?[a.b,b.b]:null;
           return total;
         }
-        out.perf={sleep:association(sp,x=>SM.get(x.k).sl),rhr:association(rp,x=>RM_.get(x.k)-x.b),nS:sp.length,nR:rp.length};
+        const hp = pts.map(x => ({ ...x, hb: hloc(x.k) })).filter(x => VM.has(x.k) && x.hb != null);
+        out.perf={sleep:association(sp,x=>SM.get(x.k).sl),rhr:association(rp,x=>RM_.get(x.k)-x.b),hrv:association(hp,x=>hpct(x.k,x.hb)),nS:sp.length,nR:rp.length,nH:hp.length};
       }
       // 3) koşu gecesi uykusu: koşu gününden sonraki gece (k+1 kaydı) ile koşusuz günlerin gecesi
       const sl = S.filter(x => x.k > kNow - 365), ran = sl.filter(x => active.has(x.k - 1)), rest = sl.filter(x => !(active.has(x.k - 1)));
@@ -542,8 +581,28 @@
         const sc = [ran, rest].map(g => g.filter(x => x.ss > 0).map(x => x.ss)), scd = sc[0].length >= 6 && sc[1].length >= 6 ? mean(sc[0]) - mean(sc[1]) : null;
         out.night = { nRun: a.n, nRest: b.n, run: a.m, rest: b.m, d: a.m - b.m, ci: 1.96 * se, score: scd };
       }
+      // 4) HRV koşudan sonra: dinlenik nabızdaki yöntemin aynısı, fark yüzde (koşu sabahı = koşudan önceki ölçüm, karşılaştırma için)
+      if (V.length >= HRV_MIN) {
+        const ev = [];
+        for (const [k, ld] of L) {
+          if (!(ld > 0) || k < V[0].k || k > kNow - 1 || active.has(k + 1) || active.has(k + 2)) continue;
+          const b = hloc(k); if (b == null) continue;
+          const dv = [0, 1, 2, 3].map(j => VM.has(k + j) ? hpct(k + j, b) : null);
+          if (dv[1] != null) ev.push({ k, L: ld, dv });
+        }
+        if (ev.length >= 8) {
+          const cut = median(ev.map(e => e.L)), grp = f => { const g = ev.filter(f); return { n: g.length, L: g.length ? mean(g.map(e => e.L)) : 0, j: [0, 1, 2, 3].map(j => msd(g.map(e => e.dv[j]).filter(x => x != null))) }; };
+          const hard = grp(e => e.L >= cut), easy = grp(e => e.L < cut);
+          let rt = 1; while (rt <= 3 && hard.j[rt].n >= 3 && hard.j[rt].m + hard.j[rt].ci < 0) rt++; // ilk "normalden ayırt edilemeyen" sabah
+          const missing = rt <= 3 && hard.j[rt].n < 3;
+          out.hrvResp = { missing, n: ev.length, cut, hard, easy, rt: missing ? null : rt, fit: corr(ev.map(e => e.L), ev.map(e => e.dv[1])) };
+        }
+        // 5) uyku süresi → o gecenin HRV'si (yüzde fark). Beklenen yön: çok uyku, yüksek HRV
+        const sh = V.filter(x => SM.has(x.k)).map(x => ({ x: SM.get(x.k).sl, b: hloc(x.k), k: x.k })).filter(q => q.b != null);
+        if (sh.length >= HRV_MIN) out.hrvSleep = corr(sh.map(q => q.x), sh.map(q => hpct(q.k, q.b)));
+      }
       // önceki gece ve o sabah, koşu raporu için
-      out.at = k => ({ sl: SM.has(k) ? SM.get(k).sl : null, rdev: RM_.has(k) && loc(k) != null ? RM_.get(k) - loc(k) : null });
+      out.at = k => ({ sl: SM.has(k) ? SM.get(k).sl : null, rdev: RM_.has(k) && loc(k) != null ? RM_.get(k) - loc(k) : null, hrv: VM.has(k) ? Math.exp(VM.get(k)) : null, hdev: VM.has(k) && hloc(k) != null ? hpct(k, hloc(k)) : null });
     }
     return out.rhr || out.hrv || out.sleep ? out : null;
   }
@@ -572,7 +631,9 @@
     if (st.cd >= 4 && st.cd < 99) w = { ...w, why: w.why + ' ' + st.cd + ' günlük arada plazma hacmin tahminen ~%' + r0(-LIT.pv(st.cd) * 100) + ' azaldı' + (me == null ? '; ilk km\'lerde nabız aynı tempoda ~' + r0(LIT.hr(st.cd) * 0.875 * A.lthr) + ' atım yüksek çıkabilir.' : me < 1 ? '. Senin verinde bunun nabza etkisi küçük; yine de ilk kilometreleri sakin başla.' : '; senin verine göre ilk km\'lerde nabız aynı tempoda ' + r0(me) + ' atım kadar yüksek çıkabilir.') + (st.cd >= 14 ? ' İki haftayı geçen arada VO2max da düşmeye başlar; bu hafta yalnız kolay koşu.' : me != null && me < 1 ? '' : ' Ara uzadıkça bu etki büyür.') };
     // toparlanma: iki gösterge kötüyse kalite/uzun koşu kolaya çevrilir, biri kötüyse not düşülür
     const R = A.rec;
-    if (R && R.level >= 2 && ['thr', 'int', 'spd', 'long'].includes(w.kind)) w = { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında. ' + w.type + ' yarına kalsın.', why: 'Toparlanma göstergelerin düşük: ' + R.flags.slice(0, -1).join(', ') + (R.flags.length > 1 ? ' ve ' : '') + R.flags[R.flags.length - 1] + '. ' + (R.hrv && R.hrv.z <= -1 ? 'HRV düşükken kolay, normalken planlı antrenman yapan koşucular aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007).' : 'Vücut toparlanmamışken sert antrenman hem daha ağır gelir hem de karşılığını tam vermez; bugün kolay koşmak bir şey kaybettirmez.'), rec: true };
+    if (R && R.level >= 2 && ['thr', 'int', 'spd', 'long'].includes(w.kind)) w = { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında. ' + w.type + ' yarına kalsın.', why: 'Toparlanma göstergelerin düşük: ' + R.flags.slice(0, -1).join(', ') + (R.flags.length > 1 ? ' ve ' : '') + R.flags[R.flags.length - 1] + '. ' + (R.hrv && (R.hrv.low7 || R.hrv.z <= -1) ? 'HRV düşükken kolay, normalken planlı antrenman yapan koşucular aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007).' : 'Vücut toparlanmamışken sert antrenman hem daha ağır gelir hem de karşılığını tam vermez; bugün kolay koşmak bir şey kaybettirmez.'), rec: true };
+    // HRV'ye göre antrenman: son 7 gecenin ortalaması normal aralığın (en küçük anlamlı değişim) altındaysa sert antrenman yok (Javaloyes 2019)
+    else if (R && R.hrv && R.hrv.low7 && ['thr', 'int', 'spd', 'long'].includes(w.kind)) w = { type: 'Kolay koşu', kind: 'easy', text: '30–40 dk kolay koşu, nabız ' + P.e2 + ' altında. ' + w.type + ', HRV normal aralığına dönünce.', why: 'Son ' + R.hrv.n7 + ' gecenin HRV ortalaması ' + r0(R.hrv.r7) + ' ms, normal aralığın ' + r0(R.hrv.lo) + '–' + r0(R.hrv.hi) + ' ms. Haftalık HRV normalin altına inince sert antrenmanı erteleyip kolay koşan koşucular, plana bağlı kalanlardan daha çok gelişti (Javaloyes ve ark. 2019).', rec: true };
     else if (R && R.level === 1 && w.kind !== 'rest') w = { ...w, why: w.why + ' Yalnız ' + R.flags[0] + '; ısınmada kendini dinle, ağır gelirse kolaya çevir.' };
     // kişisel toparlanma süresi: sert koşudan sonra dinlenik nabzın kaç gün yüksek kaldığı (kendi verinden). Bugün ölçülen nabız normale döndüyse uygulanmaz.
     const RP = R && R.resp;
@@ -1048,6 +1109,21 @@
     }
     if (PF && PF.sleep && PF.sleep.sig && PF.sleep.b < 0) T('Uyku etkisi', 0.5, 'info', 0.75, 'Verine göre bir saat az uyuduğun gecenin ertesinde aynı tempoda nabzın ~' + num1(-PF.sleep.b) + ' atım yüksek çıkıyor (' + PF.sleep.n + ' koşu).', 'Uykusuzluktan sonra aynı tempo daha ağır gelir (Fullagar 2015); bunu artık kendi verinde de görüyoruz.', 'Kısa uykudan sonra tempo hedefi yerine nabız hedefiyle koş.');
     if (PF && PF.rhr && PF.rhr.sig && PF.rhr.b > 0) T('Dinlenik nabız etkisi', 0.45, 'info', 0.75, 'Dinlenik nabzın normalinden yüksek olduğu günlerde koşu nabzın da yüksek: sabahki her 1 atım, koşuda ~' + num1(PF.rhr.b) + ' atım (' + PF.rhr.n + ' koşu).', 'Yani dinlenik nabzın o günün formunu önceden haber veriyor.', null);
+    // HRV konuları (gece ortalaması, elle girilen). Yöntem hrvState'te.
+    const Hv = R.hrv, HQ = R.hrvResp, HS = R.hrvSleep;
+    if (Hv && Hv.base != null && Hv.r7 != null) {
+      if (Hv.st7 === -1) T('HRV', Hv.both ? 0.86 : 0.78, 'warn', 0.8, 'Son ' + Hv.n7 + ' gecenin HRV ortalaması ' + r0(Hv.r7) + ' ms; normal aralığın ' + r0(Hv.lo) + '–' + r0(Hv.hi) + ' ms.' + (Hv.both ? ' Dinlenik nabzın da yüksek, iki gösterge aynı şeyi söylüyor.' : ''), 'Tek gecenin HRV\'si çok oynar, haftalık ortalaması ise güvenilirdir. Ortalama normal aralığın altına inince vücudun yükü henüz karşılayamıyor demektir; böyle haftalarda kolay koşanlar plana bağlı kalanlardan daha çok gelişti (Javaloyes 2019).' + (Hv.both ? ' HRV düşerken dinlenik nabzın yükselmesi yorgunluğun en net işaretidir (Buchheit 2014).' : ''), 'HRV normal aralığına dönene kadar yalnız kolay koş, uykuya öncelik ver.');
+      else if (Hv.cvUp && Hv.d14 != null && Hv.d14 <= -3) T('HRV dalgalanması', 0.56, 'warn', 0.7, 'HRV\'n son bir haftada her zamankinden çok oynuyor, ortalaması da iki hafta öncesine göre %' + r0(-Hv.d14) + ' düşük.', 'Ortalama düşerken geceden geceye oynamanın artması, yorgunluğun birikmeye başladığının erken işaretidir (Plews 2012).', 'Bu hafta yükü artırma; birkaç gün kolay koş ve HRV\'nin oturmasını bekle.');
+      else if (Hv.st7 === 1) T('HRV', 0.34, 'good', 0.7, 'HRV\'n bu hafta normalinin üstünde: son ' + Hv.n7 + ' gecenin ortalaması ' + r0(Hv.r7) + ' ms, normalde ' + r0(Hv.base) + ' ms.', 'Vücudun yükü rahat karşılıyor; sert antrenman için iyi bir hafta.', null);
+      else if (Hv.cvUp) T('HRV dalgalanması', 0.36, 'info', 0.65, 'HRV ortalaman normal ama geceden geceye her zamankinden çok oynuyor.', 'Kısa ya da geç uyku, alkol ve stres o gecenin HRV\'sini düşürür; ortalama yerinde kaldıkça sorun değil (Plews 2012).', null);
+    }
+    if (HQ && !HQ.missing && HQ.hard.n >= 5 && HQ.hard.j[1].n >= 5) {
+      const m1 = HQ.hard.j[1], dn = m1.m + m1.ci < 0, on = ['', 'ertesi sabah', 'ikinci sabah', 'üçüncü sabah'][HQ.rt];
+      T('HRV ve sert koşu', 0.34, 'info', 0.7, dn ? 'Senin verinde sert koşudan sonraki sabah HRV normalinin ortalama %' + r0(-m1.m) + ' altında ve ' + (HQ.rt > 3 ? 'üç sabah sonra bile normale dönmemiş' : on + ' normale dönüyor') + ' (' + HQ.hard.n + ' koşu).' : 'Sert koşulardan sonraki sabah bile HRV\'n normal düzeyde (' + HQ.hard.n + ' koşu).',
+        dn ? (HQ.rt <= 3 ? 'Sert antrenmandan sonra kalbi yavaşlatan sinir sisteminin toparlanması 24–48 saat sürer (Stanley 2013); seninki bu aralıkta.' : 'Bu, literatürdeki 24–48 saatten uzun (Stanley 2013).') : 'Koşuların seni bir gecede toparlanamayacak kadar yormuyor.', dn && HQ.rt >= 3 ? 'Kalite günlerini en az ' + HQ.rt + ' gün arayla koy.' : null);
+    }
+    if (PF && PF.hrv && PF.hrv.sig && PF.hrv.stable !== false && PF.hrv.b < 0) T('HRV etkisi', 0.48, 'info', 0.75, 'HRV\'nin normalinden %10 düşük olduğu sabahlardan sonra aynı tempoda koşu nabzın ~' + num1(-PF.hrv.b * 10) + ' atım yüksek çıkıyor (' + PF.hrv.n + ' koşu).', 'Yani sabahki HRV o günün formunu önceden haber veriyor.', 'HRV\'n düşük olduğu günlerde tempo hedefi yerine nabız hedefiyle koş.');
+    if (HS && HS.sig && HS.b > 0) T('Uyku ve HRV', 0.3, 'info', 0.65, 'Bir saat fazla uyuduğun gecelerde HRV\'n ortalama %' + num1(HS.b) + ' yüksek çıkıyor (' + HS.n + ' gece).', 'Uyku süresi gece HRV\'sini etkileyen başlıca şeylerden.', null);
     if (N && Math.abs(N.d) > N.ci && N.d < -0.25) T('Koşu gecesi', 0.42, 'warn', 0.7, 'Koştuğun gecelerde ortalama ' + r0(-N.d * 60) + ' dakika daha az uyuyorsun (' + N.nRun + ' koşu gecesi, ' + N.nRest + ' koşusuz gece).', 'Akşam egzersizi uykuyu genelde bozmaz; ama yatmaya bir saatten az kala biten sert antrenman uykuya dalmayı geciktirebilir (Stutz 2019).', 'Sert koşuları yatmadan en az bir saat önce bitir.');
     return out;
   }

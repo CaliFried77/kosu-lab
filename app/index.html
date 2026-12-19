@@ -33,6 +33,7 @@ button:active{transform:translate(2px,2px)}
 /* 10.7 düğme üç tür: birincil (dolu mürekkep), ikincil .ghost (çerçeve), tehlikeli .danger (kötü rengi) */
 button.ghost{background:transparent;color:var(--ink)}button.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}input:focus-visible,select:focus-visible{outline:0;border-color:var(--brand)}
+input.bad{border-color:var(--bad)}
 input,select,textarea{min-height:44px;border:2px solid var(--edge);border-radius:0;background:var(--surface);padding:0 10px;width:100%}textarea{padding:8px 10px;font:inherit;resize:vertical}
 label{display:grid;gap:4px;font:500 12px var(--mono);letter-spacing:.04em;color:var(--mute);text-transform:uppercase}
 /* kart: kalın mürekkep çerçeve + ofset gölge, oyuncu kartı gibi */
@@ -323,12 +324,15 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
     <div class="card"><h3 data-k-info="shoes">Ayakkabılar</h3><div id="shoes"></div></div>
     </div>
     <div id="anTop" class="anp" hidden>
-    <p class="card mute" id="wellNone">Uyku ve dinlenik nabız saatinden Intervals.icu üzerinden gelir. Bağlamak için: Ayarlar (sağ üstteki dişli) › Huawei verisi.</p>
+    <p class="card mute" id="wellNone">Uyku ve dinlenik nabız saatinden Intervals.icu üzerinden gelir. Bağlamak için: Ayarlar (sağ üstteki dişli) › Huawei verisi. HRV'yi Ayarlar › Sabah HRV'den girersin.</p>
     <div id="wellSec" hidden>
     <div class="card"><h3 data-k-info="w_rhr">Dinlenik nabız</h3><p class="sub">Son 90 gün; noktalar her sabah, çizgi 7 günlük ortalama, bant normal aralığın</p><svg class="ch" id="chRhr"></svg><div id="wRhr"></div></div>
+    <div class="card"><h3 data-k-info="w_hrv">HRV</h3><p class="sub">Son 90 gün, gece ortalaması (ms); noktalar her gece, çizgi 7 gecelik ortalama, bant normal aralığın</p><svg class="ch" id="chHrv"></svg><div id="wHrv"></div></div>
+    <div class="card" id="hrvTabCard" hidden><h3 data-k-info="w_hrvt">HRV haftalık ve aylık</h3><div id="wHrvT"></div></div>
+    <div class="card" id="hrvRespCard" hidden><h3 data-k-info="w_hrvr">HRV koşudan sonra</h3><p class="sub">HRV'nin normalinden farkı, yüzde</p><div id="wHrvResp"></div></div>
     <div class="card"><h3 data-k-info="w_resp">Koşudan sonra</h3><p class="sub">Dinlenik nabzının normalinden farkı, atım</p><div id="wResp"></div></div>
     <div class="card"><h3 data-k-info="w_sleep">Uyku</h3><p class="sub">Son 60 gece, saat; kesikli çizgi 7 saat</p><svg class="ch" id="chSleep"></svg><div id="wSleep"></div></div>
-    <div class="card"><h3 data-k-info="w_perf">Uyku ve dinlenik nabız koşuna yansıyor mu?</h3><div id="wPerf"></div></div>
+    <div class="card"><h3 data-k-info="w_perf">Uyku, dinlenik nabız ve HRV koşuna yansıyor mu?</h3><div id="wPerf"></div></div>
     </div>
     </div>
   </section>
@@ -354,6 +358,9 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
       </div>
       <p class="mute">Dinlenik nabız antrenman yükü (TRIMP) hesabında kullanılır. Boş bırakırsan saatinden (Intervals.icu) gelen son 14 sabahın medyanı kullanılır; elle girersen sabah yataktan kalkmadan ölç. Kilo rüzgâr hesabında kullanılır; boş bırakırsan tartının Huawei Health'e gönderdiği son ölçüm alınır.</p>
       <div class="nat" hidden><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase"><span lang="en">Huawei</span> verisi (<span lang="en">Intervals.icu</span>)</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Uyku ve dinlenik nabız için. intervals.icu → Settings → Developer Settings'teki API key'i gir.</p><div class="form"><label>Sporcu kimliği (boş olabilir)<input id="icuId" autocomplete="off" placeholder="i123456"></label><label>API key<input id="icuKey" type="password" autocomplete="off"></label></div><button type="button" id="hcGo" class="ghost" style="margin-top:8px">Bağla</button><button type="button" id="icuAudit" class="ghost" style="margin:8px 0 0 8px">Koşu kaynağını denetle</button><p id="icuAuditTxt" class="mute" style="font-size:12px;margin:6px 0 0"></p><p id="hcState" class="mute" style="font-size:12px;margin:6px 0 10px"></p><div id="icuInv" hidden></div></div>
+      <div><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Sabah HRV</h4><p class="mute" style="font-size:14px;margin:0 0 8px"><span lang="en">Huawei</span>, uykudaki HRV'yi Intervals.icu'ya göndermiyor; bu yüzden sabah sen girersin: <span lang="en">Huawei Health</span> › Uyku › Gün, gecenin HRV (KHD) değeri, ms. Bildirim açıksa her sabah seçtiğin saatte sorar; değeri bildirime yazıp gönderebilirsin. O sabahın değerini girdiysen sormaz.</p>
+        <div class="form"><label class="nat" hidden>Sabah HRV bildirimi<select id="sHrv"><option value="">Kapalı</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option></select></label></div>
+        <button type="button" class="ghost" id="hrvPast" style="margin-top:8px">Geçmiş değerleri gir</button><p id="hrvState" class="mute" style="font-size:12px;margin:6px 0 10px"></p></div>
       <div><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Renk sözlüğü</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Her renk her yerde aynı şeyi anlatır.</p><button type="button" class="ghost" data-renk>Sözlüğü aç</button></div>
       <div id="medalBox" hidden><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Ana ekran madalyası</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Uygulama simgesiyle aynı madalya, ortasında güncel genel puanın. Simgenin yanına ya da yerine koyabilirsin; dokununca uygulama açılır.</p><button type="button" id="medalGo" class="ghost">Ana ekrana ekle</button><p id="medalSt" class="mute" style="font-size:12px;margin-top:8px"></p></div>
       <h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Koşu raporu</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Antrenörüne ya da bir yapay zekâya vermek için PDF: bütün koşuların, eşik ve bölgelerin, rekorların, haftalık ve aylık hacmin, yük, yoğunluk, toparlanma, bu haftanın planı ve kullanılan yöntemler.</p>
