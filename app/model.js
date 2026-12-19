@@ -210,21 +210,24 @@
     const sg=segments(pts), n=sg.reduce((s,g)=>s+g.len,0);
     return sg.map(g=>({...g,len:n&&dist?g.len*dist/n:g.len}));
   }
-  // Tekrar (interval) tespiti: alt çeyrek hızın %15 üstünde ≥ 30 sn süren ve en az 3 kez tekrarlanan bölümler
-  function reps(time, v) {
+  // Tekrar (interval) tespiti: alt çeyrek hızın %15 üstünde ≥ 30 sn süren ve en az 3 kez tekrarlanan bölümler.
+  // o.hr + o.cap (kolay nabız sınırı) verilirse tekrar sayılması için nabız tekrar içinde ya da 30 sn sonrasında sınıra varmalı:
+  // yavaş biriyle koşarken araya giren yürüyüşler de alt çeyreği düşürüp sıradan koşuyu "tekrar" gösteriyordu (Kerem, 19 Ara).
+  function reps(time, v, o = {}) {
     const sorted = v.filter(x => x > 0.5).sort((a, b) => a - b), baseline = sorted[Math.floor(sorted.length / 4)] || 0;
-    const out = []; let st = null;
+    let out = []; let st = null;
     v.forEach((x, i) => { if (x > 1.15 * baseline) { if (st == null) st = i; } else if (st != null) { if (time[i] - time[st] >= 30) out.push([time[st], time[i]]); st = null; } });
     if (st != null && time.at(-1) - time[st] >= 30) out.push([time[st], time.at(-1)]);
+    if (o.hr && o.cap > 0) out = out.filter(([t0, t1]) => o.hr.some((h, i) => time[i] >= t0 && time[i] <= t1 + 30 && h >= o.cap));
     return out.length >= 3 ? out : [];
   }
 
   // Akıştan tür: hızlanarak biten (progresif) ya da tekrarlı (interval) koşu, değilse null. Koşu raporu ve kalıcı özet (DATA.decOf) aynı kuralı kullanır.
-  function streamKind(s) {
+  function streamKind(s, o = {}) {
     if (!s || !s.time || !s.velocity_smooth) return null;
     const full = kmSplits(s).filter(x => x.len >= 900);
     if (full.length >= 5) { const n = Math.max(2, Math.floor(full.length / 3)), p1 = full.slice(0, n).reduce((a, x) => a + x.pace, 0) / n, p2 = full.slice(-n).reduce((a, x) => a + x.pace, 0) / n; if (p2 <= 0.93 * p1) return { k: 'prog', prog: [p1, p2] }; }
-    return reps(s.time, s.velocity_smooth).length ? { k: 'int' } : null;
+    return reps(s.time, s.velocity_smooth, { hr: s.heart_rate, cap: o.cap }).length ? { k: 'int' } : null;
   }
 
   // Koşu içi olaylar (akış verisinden, saf):

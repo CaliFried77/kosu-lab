@@ -296,7 +296,7 @@
   // Koşu akışı özeti (kalıcı, koşu başına bir kez): koşu içi olaylar (RM.events: hızlanma, tempo sabitken nabız sapması),
   // temiz ortalama farkları (dh, dv) ve nabız kayması (Friel Pa:HR; olaylar ayıklanmış, yalnız ≥ 40 dk koşularda). Son 400 gün, tur başına ≤ 15.
   // st.dec[id] = { k, p, s, e: [olay], dh, dv } | 0 (akış yok); k: akıştan tür (prog/int/null). e ya da k alanı olmayan eski kayıtlar yeniden işlenir
-  function decOf(RM, s, r, b) {
+  function decOf(RM, s, r, b, cap) {
     if (!s || !s.velocity_smooth || !s.time) return 0;
     const E = s.heart_rate && RM.events(s.time, s.velocity_smooth, s.heart_rate, { b, dist: s.distance, alt: s.altitude });
     const v = E ? s.velocity_smooth.map((x, i) => E.mask[i] ? 0 : x) : s.velocity_smooth, d = s.heart_rate && r.time >= 2400 ? RM.decoupling(s.time, v, E ? E.hrC : s.heart_rate) : null;
@@ -307,21 +307,23 @@
 
     if(dd)for(let i=1;i<dd.length;i++)tm.push(tm.at(-1)+(dd[i]>dd[i-1]?Math.max(0,s.time[i]-s.time[i-1]):0));
 
-    const T = tm[tm.length - 1], sk = RM.streamKind(s), sp = dd ? RM.kmSplits({ ...s, time: tm }).filter(x => x.len >= 990).map(x => x.pace) : [], mp = sp.length >= 3 ? sp.reduce((a, b) => a + b, 0) / sp.length : null;
+    const T = tm[tm.length - 1], sk = RM.streamKind(s, { cap }), sp = dd ? RM.kmSplits({ ...s, time: tm }).filter(x => x.len >= 990).map(x => x.pace) : [], mp = sp.length >= 3 ? sp.reduce((a, b) => a + b, 0) / sp.length : null;
     // c: tam km bölümlerinin tempo değişkenlik katsayısı (7.5 Saat Gibi), en az 3 tam km
     // h: ikinci yarı süresi ÷ ilk yarı − 1 (7.6 Geç Açılan); l: son 1000 m temposu ÷ ortalama tempo − 1 (7.6 Son Sprint); m: hareket süresi sürümü
     const tAt = x => { const i = dd.findIndex(y => y >= x); return i <= 0 ? tm[Math.max(i, 0)] : tm[i - 1] + (tm[i] - tm[i - 1]) * (x - dd[i - 1]) / ((dd[i] - dd[i - 1]) || 1); };
     const h1 = D >= 2000 ? tAt(D / 2) : 0;
-    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 2, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
+    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 3, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' ? { k: 'stop', t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
   const decFull = q => !!(q && q.e && 'k' in q && 'c' in q && q.m === 1); // eksik alanlı eski kayıt yeniden işlenir
-  async function syncDec(src, st, b) {
+  // güncel özet: algo 3 tekrar tespitinde nabız şartını getirdi; algo 2'de yalnız interval sayılan koşular yeniden işlenir (kota)
+  const decCur = q => decFull(q) && (q.algo === 3 || q.algo === 2 && q.k !== 'int');
+  async function syncDec(src, st, b, cap) {
     const RM = root.RM; st.dec = st.dec || {};
-    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && !(st.dec[r.id] === 0 || (decFull(st.dec[r.id]) && st.dec[r.id].algo===2))).sort((a, b) => b.t - a.t).slice(0, 15);
+    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && !(st.dec[r.id] === 0 || decCur(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);
     let n = 0;
     for (const r of c) {
-      try { st.dec[r.id] = decOf(RM, await src.streams(r.id), r, b); n++; }
+      try { st.dec[r.id] = decOf(RM, await src.streams(r.id), r, b, cap); n++; }
       catch { break; }
     }
     if (n) save(st); return n;
@@ -411,5 +413,5 @@
     return { n, well: w };
   }
 
-  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, matchRuns, routed, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, errCode, polyStore, syncPolys };
+  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, matchRuns, routed, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, decCur, errCode, polyStore, syncPolys };
 })(this);

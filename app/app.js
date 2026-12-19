@@ -257,7 +257,7 @@ async function sync(force) {
     const res = await DATA.syncPerf(src, st, (d, n) => syncUI('busy', 'İşleniyor, ' + (n - d) + ' koşu kaldı'), 40);
     recompute();
     const ltCount=A&&!res.stop?await DATA.syncLT(src,st,A.lthr):0;
-    const decCount=A&&!res.stop?await DATA.syncDec(src,st,A.reg?.b).catch(()=>0):0;if(ltCount||decCount)recompute();
+    const decCount=A&&!res.stop?await DATA.syncDec(src,st,A.reg?.b,RM.hrZones(A.lthr)[1].hi).catch(()=>0):0;if(ltCount||decCount)recompute();
     ensureWxHist();
     if (!HC.d || Date.now() - HC.d.at > 3 * 36e5) hcSync();
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time > 0).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
@@ -846,13 +846,13 @@ function kSeparateSources() {
 function renderAntrenor() {
   if (!A) return;
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
-  const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), last = st.runs[0];
+  const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), S0 = st.runs[0] ? COACH.session(A, st.runs[0]) : null, last = S0 && S0.main; // bölünmüş koşu: ana kayıt ve toplam
   kRecord();
   safe(renderRec);
   $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'uyarı yok' : 'veri sınırlı') + '</span>' : '') + '<span>Kolay nabız ' + z[1].lo + '–' + z[1].hi + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more('Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3><p class="lead">' + esc(pp[0]) + '</p>' + (pp.length > 2 ? '<p class="lead">' + esc(pp[2]) + '</p>' + more('Başka neler var?', '<p>' + esc(pp[1]) + '</p>') : pp[1] ? '<p class="lead">' + esc(pp[1]) + '</p>' : '');
   $('today').insertAdjacentHTML('beforeend', kJournal(null) + (last ? '<a href="#kosu/' + esc(last.id) + '">Son koşuna efor ekle</a>' : ''));
-  if (last) { const c = COACH.classify(last, A), hr = st.perf[last.id] && st.perf[last.id].hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(last.dist / 1000, 2) + ' km</b><span class="mute">' + F(last.time / last.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
+  if (last) { const c = COACH.classify(last, A), hr = S0.hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun' + (S0.runs.length > 1 ? ', ' + S0.runs.length + ' kayıt birlikte' : '') + '</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(S0.dist / 1000, 2) + ' km</b><span class="mute">' + F(S0.time / S0.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
   // haftalık plan
   const WP = COACH.weekPlan(A);
   $('plan').innerHTML = COACH.planView(WP, w).map((s, i) => '<div class="plan' + (s.done || s.opt ? ' done' : '') + (!s.done && i === w.ses ? ' now' : '') + '"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + (!s.done && i === w.ses ? '<br><b>Bugün</b>' : '') + '</div><div>' + (s.done ? '✓ Yapıldı, ' + esc(new Date(COACH.dayStart(s.done.t)).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr')) + ': ' + num(s.done.dist / 1000, 1) + ' km' : esc(s.text)) + '</div></div>').join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + num(WP.targetKm, WP.targetKm % 1 ? 1 : 0) + ' km' + (WP.k4 ? ' (son 4 haftanın ortalaması ' + num(WP.k4, 1) + ' km' + (WP.targetKm > WP.k4 ? '; artış en fazla %10)' : ')') : ', başlangıç önerisi') + (WP.doneKm ? '; bu hafta ' + num(WP.doneKm, 1) + ' km koştun, kalanlar buna göre' : '') + '. Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
@@ -1553,7 +1553,7 @@ async function renderRun(id) {
   scrollTo(0, 0);
   let s = SCACHE.get(id);
   if (!s && src) { try { s = await src.streams(id); SCACHE.set(id, s); if(SCACHE.size>6)SCACHE.delete(SCACHE.keys().next().value); } catch (e) { s = null; } }
-  if (s && A && st.perf[id] && (!DATA.decFull(st.dec[id])||st.dec[id]?.algo!==2)) { st.dec[id] = DATA.decOf(RM, s, r, A.reg && A.reg.b); DATA.save(st); } // olay özeti: bir sonraki hesapta modele girer
+  if (s && A && st.perf[id] && !DATA.decCur(st.dec[id])) { st.dec[id] = DATA.decOf(RM, s, r, A.reg && A.reg.b, RM.hrZones(A.lthr)[1].hi); DATA.save(st); } // olay özeti: bir sonraki hesapta modele girer
   if (location.hash !== '#kosu/' + id) return;
   const pts = s && s.location && s.location.length > 2 ? s.location : decoded(id);
   let wind = null;
@@ -1562,7 +1562,7 @@ async function renderRun(id) {
     wind = {delta: w.delta, kmh: r.wx.wind_speed * 3.6, dirTr: COMPASS[EN.indexOf(r.wx.wind_direction)]};
   }
   const rep = COACH.runReport(r, s || {}, A, {wind});
-  $('rdTitle').textContent = COACH.KRUN[rep.kind.k] || rep.kind.name + ' koşu';
+  $('rdTitle').textContent = rep.part ? (rep.part.after ? 'Antrenmanın devamı' : 'Antrenmanın ilk kaydı') : COACH.KRUN[rep.kind.k] || rep.kind.name + ' koşu';
   $('rdRep').innerHTML = (s ? '' : '<p class="mute">Akış verisi alınamadı; yorum özet veriden.</p>') + (lead => rep.lead.length >= 3 ? '<ul class="lead">' + rep.lead.map(x => '<li>' + esc(x.t) + '</li>').join('') + '</ul>' : '<p class="lead">' + esc(lead) + '</p>')(COACH.runNote(rep, r)) + (rest => rest.length ? more('Diğer bulgular (' + rest.length + ')', rest.map(insRow).join('')) : '')(rep.items.filter(i => !rep.lead.includes(i)).slice(0, 8));
   $('rdRep').insertAdjacentHTML('beforeend',kJournal(r)+(!s&&src?'<button type="button" id="retryStream">Akışı yeniden dene</button>':''));
   if($('retryStream'))$('retryStream').onclick=()=>{SCACHE.delete(id);renderRun(id)};
@@ -1571,7 +1571,7 @@ async function renderRun(id) {
 let RD = null, polyDone = false;
 // 5.4 Koşu incelemesi kartı: tekrarlar, plana uyum, nabız kayması, benzer koşular, uyaran, sonraki koşu
 function runReview(r, s, rep) {
-  const w = st.runs[0] && st.runs[0].id === r.id ? COACH.coach(A) : null, nx = w ? (w.kind === 'done' ? w.tomorrow : w) : null;
+  const w = COACH.lastRun(A)?.id === r.id ? COACH.coach(A) : null, nx = w ? (w.kind === 'done' ? w.tomorrow : w) : null;
   const V = COACH.runReview(r, s || {}, rep, A, {adv: LS.get('kl.cm', {}).adv, next: nx && {type: nx.type, text: nx.text}}), h = [], c = [];
   if (V.reps) h.push('<h4 class="mh">Tekrarlar</h4><div class="scroll"><table class="nums"><tr><th>#</th><th class="r">Süre</th><th class="r">m</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Ara</th></tr>' + V.reps.map(x => '<tr><td>' + x.n + '</td><td class="r">' + fmtT(x.dur) + '</td><td class="r">' + Math.round(x.dist) + '</td><td class="r">' + (x.pace ? F(x.pace) : '–') + '</td><td class="r">' + (x.hr ? Math.round(x.hr) + ' / ' + x.hrMax : '–') + '</td><td class="r">' + (x.rec ? fmtT(x.rec.dur) + ', −' + Math.round(x.rec.drop) : '') + '</td></tr>').join('') + '</table></div><p class="sub">Nabız: ortalama / en yüksek. Ara: toparlanma süresi ve o sürede nabzın ne kadar düştüğü.</p>');
   if (V.plan) h.push('<p><b>Plana uyum:</b> o gün önerim ' + esc(V.plan.said) + ' idi; ' + (V.plan.ok == null ? 'nabız kaydı olmadığı için uyumun belirsiz.' : V.plan.ok ? 'öyle yaptın.' : 'sen ' + esc(V.plan.did) + ' yaptın.') + '</p>');
