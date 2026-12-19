@@ -32,6 +32,9 @@ let chromium; try { ({ chromium } = require('playwright')); } catch { chromium =
     await p2.evaluate(() => RUNNER.mount(document.getElementById('r'), { fat: .3, mus: .5, sp: .5, cad: 178, stride: 1, bpm: 150 }, [])); await p2.waitForTimeout(900);
     const off = await blank(); await p2.evaluate(() => document.getElementById('r').scrollIntoView()); await p2.waitForTimeout(900); const on = !(await blank());
     chk('5.8 ekran dışındayken çizilmiyor, görününce çiziliyor', off && on, 'dışarıda boş: ' + off + ', içeride çizili: ' + on);
+    // Ortalama / Son koşu seçimi figürü yeniden kurmaz; aynı figür yeni tempoya kayar
+    const same = await p2.evaluate(() => { const c = document.getElementById('r'), a = RUNNER.mount(c, { cad: 178, stride: .93 }, []), z = RUNNER.mount(c, { v: 3.45, cad: 184 }, []); return a === z && Math.abs(z.to.v - 3.45) < 1e-9; });
+    chk('seçim değişince figür yeniden kurulmuyor, hedef tempo değişiyor', same);
     await b.close();
   }
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }

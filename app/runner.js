@@ -184,7 +184,7 @@
     const S = p => [cx + p.x * u, gy - p.y * u];
     ctx.clearRect(0, 0, W, Hc);
     // yer: pist çizgileri koşu hızında akar; basan ayak da aynı hızda geri gider, böylece yerde kaymaz
-    const off = ((tSec || 0) * M.v * u) % 34;
+    const off = ((look.dist ?? (tSec || 0) * M.v) * u) % 34; // dist: hız değişince yer sıçramasın
     ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(8, gy); ctx.lineTo(W - 8, gy); ctx.stroke();
     ctx.lineWidth = 1; for (let x = W - off; x > 6; x -= 34) { ctx.beginPath(); ctx.moveTo(x, gy + 4); ctx.lineTo(x - 7, gy + 9); ctx.stroke(); }
     const hip = S(P.pelvis), Sh = S(P.sc), lean = P.lean;
@@ -295,7 +295,7 @@
     nl.drawShoe();
     arm(P.aR, false);
     // kalp (röntgen gibi en üstte, nabız rengi): göğüste, nabız hızıyla atar; nabız kayması büyükse atım düzensizleşir
-    const hb = add(add(hip, tr.d, tr.L * .74), tr.n, .042 * H), bpm = look.bpm || 150, beatPh = ((tSec || 0) * bpm / 60) % 1, jit = (look.drift || 0) > .05 ? .18 * Math.sin((tSec || 0) * 7.3) : 0;
+    const hb = add(add(hip, tr.d, tr.L * .74), tr.n, .042 * H), bpm = look.bpm || 150, beatPh = (look.beat ?? (tSec || 0) * bpm / 60) % 1, jit = (look.drift || 0) > .05 ? .18 * Math.sin((tSec || 0) * 7.3) : 0;
     const pulse = 1 + .28 * Math.exp(-(((beatPh + jit) % 1 + 1) % 1) * 9), hs = H * .02 * pulse; // jit eksiyken mod eksi çıkıp kalp şişiyordu
     ctx.fillStyle = C.hr || C.red; ctx.beginPath(); ctx.moveTo(hb[0], hb[1] + hs * .9);
     ctx.bezierCurveTo(hb[0] - hs * 1.6, hb[1] - hs * .2, hb[0] - hs * .7, hb[1] - hs * 1.3, hb[0], hb[1] - hs * .5);
@@ -317,14 +317,19 @@
 
   // Canvas'a bağla: görünürken ~60 fps, gizliyken durur. Dokununca ağır çekim.
   let cur = null;
+  // Sayısal görünüş alanları: seçim değişince bunlar hedefe yumuşakça kayar (figür hızlanır/yavaşlar, kadansı değişir).
+  const EASE = ['v', 'cad', 'stride', 'bpm', 'fat', 'mus', 'fade', 'drift'];
+  const target = l => ({ ...l, v: met(l).v });
+  const contact = P => { for (const s of ['R', 'L']) for (const k of ['heel', 'ball']) if (P[s] && P[s][k].y < 1e-6) return { k: s + k, x: P[s][k].x }; return null; };
   function mount(cv, look, labels) {
+    // Aynı tuvalde çalışan figür varsa yeniden kurma: yalnız hedefi değiştir.
+    if (cur && !cur.stop && cur.cv === cv && cv.isConnected) { cur.to = target(look); cur.labels = labels; cur.kick(); return cur; }
     if (cur) cur.stop = true;
-    const me = { stop: false }, ctx = cv.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const me = { stop: false, cv, to: target(look), labels }, ctx = cv.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let C = colors(); grain = grainTex(C);
     let W = 0, Hc = 0, dpr = 1;
     const size = () => { const w = cv.clientWidth; if (!w) return false; dpr = Math.min(2.5, devicePixelRatio || 1); W = w; Hc = Math.round(Math.min(340, w * .9)); cv.style.height = Hc + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(Hc * dpr); return true; };
-    let ph = .18, last = performance.now(), slow = 1, tS = 0;
-    const cyc = met(look).cycFreq; // döngü/sn: kadans (adım/dk) ÷ 2 ÷ 60
+    let ph = .18, last = performance.now(), slow = 1, tS = 0, dist = 0, beat = 0, L = { ...me.to }, foot = null;
     cv.onclick = () => { slow = slow === 1 ? .25 : 1; };
     // 5.8 ekran dışındayken (kaydırılmış) çizme
     let inView = typeof IntersectionObserver !== 'function'; if (!inView) new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; }).observe(cv);
@@ -332,11 +337,21 @@
       if (me.stop || !cv.isConnected) return;
       if (document.hidden || cv.offsetParent === null || !inView) { last = now; return setTimeout(() => requestAnimationFrame(frame), 400); }
       if (cv.clientWidth !== W && !size()) return requestAnimationFrame(frame);
-      const dt = Math.min(.05, (now - last) / 1000); last = now; ph += dt * cyc * slow; tS += dt * slow;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw(ctx, W, Hc, ph, look, C, labels, tS);
+      const dt = Math.min(.05, (now - last) / 1000) * slow; last = now;
+      if (reduce) L = { ...me.to };
+      else { const k = 1 - Math.exp(-dt / .45); L = { ...me.to }; for (const f of EASE) if (typeof me.to[f] === 'number' && typeof me.L[f] === 'number') L[f] = me.L[f] + (me.to[f] - me.L[f]) * k; }
+      me.L = L;
+      const M = met(L); // döngü/sn: kadans (adım/dk) ÷ 2 ÷ 60
+      ph += dt * M.cycFreq; tS += dt; beat += dt * (L.bpm || 150) / 60;
+      // Yer, basan ayağa bağlı akar: hız değişirken de ayak yerde kaymaz. Uçuşta hızla akar.
+      const c = contact(pose(ph, L));
+      if (c && foot && c.k === foot.k) dist = foot.at - c.x; else dist += dt * M.v;
+      foot = c && { k: c.k, at: c.x + dist };
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw(ctx, W, Hc, ph, { ...L, dist, beat }, C, me.labels, tS);
       if (slow < 1) { ctx.fillStyle = C.mute; ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.fillText('AĞIR ÇEKİM ×0,25', 10, 16); }
       if (!reduce) requestAnimationFrame(frame);
     };
+    me.L = L; me.kick = () => { if (reduce) requestAnimationFrame(frame); };
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { size(); C = colors(); requestAnimationFrame(frame); });
     cur = me; return me;
   }
