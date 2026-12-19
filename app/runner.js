@@ -157,8 +157,12 @@
   const pose = (ph, look) => evalPose(ph, met(look));
 
   function colors() {
-    const cs = getComputedStyle(document.body), g = k => cs.getPropertyValue(k).trim();
-    return { ink: g('--ink') || '#1A1714', paper: g('--paper-1') || '#FBF8F1', red: g('--brand') || '#C9361E', sea: g('--data') || '#1D6A85', hr: g('--hr') || '#A34400', mute: g('--ink-2') || '#5E564B', line: g('--rule') || '#CBC1AD' };
+    const cs = getComputedStyle(document.body), g = k => cs.getPropertyValue(k).trim(), b = document.body.classList;
+    const C = { ink: g('--ink') || '#1A1714', paper: g('--paper-1') || '#FBF8F1', red: g('--brand') || '#C9361E', sea: g('--data') || '#1D6A85', hr: g('--hr') || '#A34400', mute: g('--ink-2') || '#5E564B', line: g('--rule') || '#CBC1AD' };
+    C.fg = C.ink; // yer çizgisi ve etiketler temanın yazı rengiyle
+    // Karanlık temada figür negatife dönmesin: lacivert kâğıda basılmış baskı gibi açık ten, koyu kontur ve şort, simge mavisi tişört.
+    if (b.contains('t-dark') || (!b.contains('t-light') && matchMedia('(prefers-color-scheme: dark)').matches)) Object.assign(C, { ink: g('--paper-2') || '#0B1820', paper: C.ink, sea: '#1D6A85' });
+    return C;
   }
   let grain = null;
   function grainTex(c) {
@@ -187,7 +191,7 @@
     ctx.clearRect(0, 0, W, Hc);
     // yer: pist çizgileri koşu hızında akar; basan ayak da aynı hızda geri gider, böylece yerde kaymaz
     const off = ((look.dist ?? (tSec || 0) * M.v) * u) % 34; // dist: hız değişince yer sıçramasın
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(8, gy); ctx.lineTo(W - 8, gy); ctx.stroke();
+    ctx.strokeStyle = C.fg || C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(8, gy); ctx.lineTo(W - 8, gy); ctx.stroke();
     ctx.lineWidth = 1; for (let x = W - off; x > 6; x -= 34) { ctx.beginPath(); ctx.moveTo(x, gy + 4); ctx.lineTo(x - 7, gy + 9); ctx.stroke(); }
     const hip = S(P.pelvis), Sh = S(P.sc), lean = P.lean;
     // gölge: kırmızı yarım ton elips; uçuşta küçülür
@@ -308,7 +312,7 @@
       const anc = { head: hc, heart: hb, thigh: nl.thMid, shoe: nl.toe }, lx = W * .69, n = labels.length;
       labels.forEach((l, i) => {
         const p = anc[l.a]; if (!p) return; const ly = Hc * (.12 + .74 * i / Math.max(1, n - 1));
-        ctx.globalAlpha = .9; ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(lx - 10, ly); ctx.lineTo(lx - 3, ly); ctx.stroke();
+        ctx.globalAlpha = .9; ctx.strokeStyle = C.fg || C.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(lx - 10, ly); ctx.lineTo(lx - 3, ly); ctx.stroke();
         ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(...p, 2.2, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
         ctx.fillStyle = C.mute; ctx.font = '500 10px "IBM Plex Mono", monospace'; ctx.fillText(l.k, lx, ly - 3);
         ctx.fillStyle = C.red; ctx.font = '600 12px "IBM Plex Mono", monospace'; ctx.fillText(l.v, lx, ly + 11);
@@ -325,7 +329,7 @@
   const contact = P => { for (const s of ['R', 'L']) for (const k of ['heel', 'ball']) if (P[s] && P[s][k].y < 1e-6) return { k: s + k, x: P[s][k].x }; return null; };
   function mount(cv, look, labels) {
     // Aynı tuvalde çalışan figür varsa yeniden kurma: yalnız hedefi değiştir.
-    if (cur && !cur.stop && cur.cv === cv && cv.isConnected) { cur.to = target(look); cur.labels = labels; cur.kick(); return cur; }
+    if (cur && !cur.stop && cur.cv === cv && cv.isConnected) { cur.to = target(look); cur.labels = labels; cur.recolor(); cur.kick(); return cur; }
     if (cur) cur.stop = true;
     const me = { stop: false, cv, to: target(look), labels }, ctx = cv.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let C = colors(); grain = grainTex(C);
@@ -353,7 +357,7 @@
       if (slow < 1) { ctx.fillStyle = C.mute; ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.fillText('AĞIR ÇEKİM ×0,25', 10, 16); }
       if (!reduce) requestAnimationFrame(frame);
     };
-    me.L = L; me.kick = () => { if (reduce) requestAnimationFrame(frame); };
+    me.L = L; me.kick = () => { if (reduce) requestAnimationFrame(frame); }; me.recolor = () => { C = colors(); grain = grainTex(C); }; // tema değişmiş olabilir
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { size(); C = colors(); requestAnimationFrame(frame); });
     cur = me; return me;
   }
