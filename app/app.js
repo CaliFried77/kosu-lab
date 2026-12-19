@@ -440,6 +440,7 @@ function kJournal(r) {
     pick('Bugün nasıl hissediyorsun?','state',[['','Seçmedim'],['normal','Her zamanki gibi'],['tired','Yorgun hissediyorum'],['stop','Dinlenmek istiyorum']])+pick('Bugün ayırabileceğin süre','minutes',[['','Fark etmez'],...[10,15,20,25,30,40,45,60,75,90].map(v=>[v,v+' dakika'])]);
   return '<div data-journal="'+esc(k)+'">'+more(r?'Efor ve koşullar':'Bugünkü planı bana uyarla',html+(r&&st.lt?.[r.id]>0?pick('Bu koşu planlı bir eşik testi miydi?','field',[['','Seçmedim'],['yes','Evet'],['no','Hayır, eşik hesabına katma']]):'')+'<button type="button" data-save-j>Kaydet</button>')+'</div>';
 }
+document.addEventListener('click',e=>{const b=e.target.closest('#figSeg button');if(b){LS.set('kl.fig',b.dataset.k);renderChar();}});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-save-j]')?.closest('[data-journal]');if(!el)return;
   const key=el.dataset.journal,val=Object.fromEntries(Array.from(el.querySelectorAll('[data-j]')).filter(x=>x.value).map(x=>[x.dataset.j,x.value]));
@@ -477,11 +478,16 @@ const sgnN = x => { const q = Math.round(x); return (q > 0 ? '+' : q < 0 ? '−'
 function renderChar() {
   const P = PROF; if (!P || !window.RUNNER) return;
   const fib = P.ft == null ? '–' : P.ft < 0.35 ? 'Dayanıklılık' : P.ft > 0.6 ? 'Güç' : 'Dengeli';
-  RUNNER.mount($('runner'), P.look, [{a: 'head', k: 'FORM', v: sgnN(P.tsb)}, {a: 'heart', k: 'NABIZ KAYMASI', v: P.drift ? dTxt(P.drift.med) : P.decN ? 'sabit koşu yok' : 'ölçülüyor'}, {a: 'thigh', k: 'LİF EĞİLİMİ', v: fib}, {a: 'shoe', k: 'KADANS', v: P.cad ? Math.round(P.cad) + ' /dk' : '–'}]);
+  // figür gerçek koşularla koşar: Ortalama = adım verisi olan son 20 koşunun ortanca adım boyu × kadansı (COACH.profile);
+  // Son koşu = son koşunun ortalama hızı ve kadansı, kalbi o koşunun nabzıyla atar (motor duruşu hızdan kurar)
+  const fig = LS.get('kl.fig', 'avg'), last = A.runs[A.runs.length - 1], useLast = fig === 'last' && last && last.v > 0;
+  const lc = useLast && last.cad > 120 ? last.cad : null, look = useLast ? {...P.look, v: last.v, cad: lc || P.look.cad, bpm: Math.round(A.hrOf(last)) || P.look.bpm} : P.look;
+  for (const b of $('figSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === (useLast ? 'last' : 'avg'));
+  RUNNER.mount($('runner'), look, [{a: 'head', k: 'FORM', v: sgnN(P.tsb)}, {a: 'heart', k: 'NABIZ KAYMASI', v: P.drift ? dTxt(P.drift.med) : P.decN ? 'sabit koşu yok' : 'ölçülüyor'}, {a: 'thigh', k: 'LİF EĞİLİMİ', v: fib}, {a: 'shoe', k: 'KADANS', v: useLast ? (lc ? Math.round(lc) + ' /dk' : '–') : P.cad ? Math.round(P.cad) + ' /dk' : '–'}]);
   $('clsWhy').textContent = P.cls.why;
-  // figür gerçek koşularla koşar: tempo = adım boyu × kadans (COACH.profile, adım verisi olan son 20 koşunun ortancası)
   const nCad = A.runs.filter(r => r.cad > 120).slice(-20).length;
-  $('runLook').textContent = P.cad && P.stride ? 'Figür, adım verisi olan son ' + nCad + ' koşunun ortanca adım boyu ve kadansıyla koşuyor; bu ' + F(1000 / (P.stride * P.cad / 60)) + '/km tempo eder.' : 'Adım verisi olan koşu yok; figür varsayılan tempoyla koşuyor.';
+  $('runLook').textContent = useLast ? 'Figür son koşunun temposuyla (' + F(1000 / last.v) + '/km) ' + (lc ? 've kadansıyla koşuyor.' : 'koşuyor; o koşuda adım verisi olmadığı için kadans ortancadan.')
+    : P.cad && P.stride ? 'Figür, adım verisi olan son ' + nCad + ' koşunun ortanca adım boyu ve kadansıyla koşuyor; bu ' + F(1000 / (P.stride * P.cad / 60)) + '/km tempo eder.' : 'Adım verisi olan koşu yok; figür varsayılan tempoyla koşuyor.';
   const mx = P.mix ? P.mix.map(x => Math.round(x * 100)) : null;
   $('fiber').innerHTML = '<div class="fr"><span>Dayanıklılık · tip I</span>' + inf('fiber') + '<span>Güç · tip II</span></div><div class="ftr"><i style="left:50%" data-l="' + ((P.ft ?? 0.5) * 100).toFixed(1) + '"></i></div><p class="sub">' + (mx ? 'Son ' + COACH.WIN.prof / 7 + ' hafta: %' + mx[0] + ' kolay, %' + mx[1] + ' orta, %' + mx[2] + ' sert' : 'Nabızlı koşu yok') + (P.loss != null ? ' · mesafe ×2 olunca −' + num(P.loss, 1) + ' VDOT' : '') + '</p>';
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('fiber').querySelector('i'); if (i) i.style.left = i.dataset.l + '%'; }));

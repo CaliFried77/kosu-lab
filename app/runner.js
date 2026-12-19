@@ -194,6 +194,9 @@
 
     const lw = Math.max(1.3, H * .0075), g = Math.max(2.6, H * .014), ang = 30 * D2R, ca = Math.cos(ang), sa = Math.sin(ang), ox = H * .006, oy = -H * .004;
     const inkA = 1 - .55 * fade, colA = 1 - .6 * fade;
+    // şort gibi düz siyah alanlar: soluk hâlde yarı saydam değil, kâğıtla önceden karışmış opak renk (üst üste binince yamalı görünmesin)
+    const hex = c => { ctx.fillStyle = c; const v = ctx.fillStyle; return /^#[0-9a-f]{6}$/i.test(v) ? [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) : null; };
+    const ki = hex(C.ink), kp = hex(C.paper), INK = ki && kp ? 'rgb(' + ki.map((x, i) => Math.round(kp[i] + (x - kp[i]) * inkA)).join() + ')' : C.ink;
     function group(segs, opt = {}) {
       const p = new Path2D(); for (const s of segs) p.addPath(s.path); if (opt.extra) p.addPath(opt.extra);
       ctx.globalAlpha = inkA; ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink; ctx.lineWidth = lw * 2; ctx.stroke(p);
@@ -201,7 +204,7 @@
       ctx.save(); ctx.clip(p);
       // renk bölgeleri (riso kayması: renk kalıbı çizgiden biraz kaymış)
       for (const s of segs) for (const [a, b, col] of s.reg || []) {
-        ctx.save(); if (col !== C.ink) ctx.translate(ox, oy); ctx.clip(s.path); ctx.globalAlpha = col === C.ink ? inkA : colA * .92; ctx.fillStyle = col;
+        ctx.save(); if (col !== C.ink) ctx.translate(ox, oy); ctx.clip(s.path); ctx.globalAlpha = col === C.ink ? 1 : colA * .92; ctx.fillStyle = col === C.ink ? INK : col;
         const q = [add(add(s.P, s.d, a * s.L), s.n, H), add(add(s.P, s.d, b * s.L), s.n, H), add(add(s.P, s.d, b * s.L), s.n, -H), add(add(s.P, s.d, a * s.L), s.n, -H)];
         ctx.beginPath(); ctx.moveTo(...q[0]); for (const x of q.slice(1)) ctx.lineTo(...x); ctx.fill(); ctx.restore();
       }
@@ -234,7 +237,7 @@
       th.reg = [[-1, .36, C.ink]]; // şort
       const sp = shoe(L, S, u), lines = () => { if (m < .15) return; ctx.globalAlpha = inkA * Math.min(1, m * 1.3); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.beginPath(); curve(th, .4, .88, .03, .012, .012); curve(sh, .08, .5, -.024, -.012, -.01); ctx.stroke(); };
       // yakın bacak gövdeyle tek parça çizilir (aşağıda): kalça, gövdenin altı ile uyluğun üstünün birleşimi; uyluk dönünce kalça kası da onunla döner
-      if (far) { const st = seatOf(th, Hp); group([th, sh], { far, lines, extra: st, inner: () => { ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.fill(st); } }); }
+      if (far) { const st = seatOf(th, Hp); group([th, sh], { far, lines, extra: st, inner: () => { ctx.globalAlpha = 1; ctx.fillStyle = INK; ctx.fill(st); } }); }
       const drawShoe = () => {
         // ayakkabı: kırmızı kalıp + mürekkep çizgi + taban
         ctx.save(); ctx.globalAlpha = colA; ctx.fillStyle = C.red; ctx.translate(ox, oy); ctx.fill(sp.p); ctx.restore();
@@ -277,7 +280,7 @@
     const hp = new Path2D(); hp.addPath(head); hp.addPath(nose); hp.addPath(seat);
     const hcs = Math.cos(headTilt * .6), hsn = Math.sin(headTilt * .6), inHead = (x, y) => { const dx = x - hc[0], dy = y - hc[1], a = (dx * hcs + dy * hsn) / (H * .057), b = (-dx * hsn + dy * hcs) / (H * .066); return a * a + b * b < 1; }; // boyun noktaları başın üstüne taşmasın
     group([tr, nk, nl.th, nl.sh], { extra: hp, skip: inHead, lines: nl.lines, inner: () => {
-      ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.fill(seat); // şort
+      ctx.globalAlpha = 1; ctx.fillStyle = INK; ctx.fill(seat); // şort
       // saç (mürekkep, üst ve arka) + kırmızı saç bandı; baş koordinatı: x öne, y yukarı (boy oranı)
       const hd = rot([0, -1], headTilt), hr = rot([1, 0], headTilt), Q = (x, y) => add(add(hc, hr, x * H), hd, y * H);
       const poly = (pts, col, a) => { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(...Q(...pts[0])); for (const q of pts.slice(1)) ctx.lineTo(...Q(...q)); ctx.closePath(); ctx.fill(); };
