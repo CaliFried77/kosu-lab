@@ -54,7 +54,7 @@ const HARD = ['thr', 'int', 'spd', 'long'];
   const { D, H, rest } = athlete(12, { h1: -0.05, hr: 0, last7: Math.log(0.8) });
   const A = C.analyze(D, { rest, max: 192 }, NOW), W = C.wellness(H, A, NOW), h = W.hrv; A.rec = W;
   chk('düşük hafta: st7 = −1', h.st7 === -1 && h.low7, h.st7 + ' r7 ' + h.r7 + ' lo ' + h.lo);
-  chk('düşük hafta: bayrak', W.flags.some(f => /HRV/.test(f)), W.flags.join('; ')); console.log('düşük hafta bayrakları:', W.flags);
+  chk('düşük hafta: bayrak', W.flags.some(f => /HRV/.test(f)), W.flags.join('; ')); 
   const LM = C.limits(A); chk('düşük hafta: limits sert antrenmana izin vermiyor', !LM.hard && LM.why.some(x => /HRV|toparlanma/.test(x)), LM.why.join('; ') + ' / ' + W.flags.join('; '));
   { const W1 = { ...W, flags: W.flags.filter(f => /HRV/.test(f)), level: 1 }; A.rec = W1; const L1 = C.limits(A); chk('yalnız HRV bayrağıyla da sert yok', !L1.hard && L1.why.some(x => /HRV/.test(x)), L1.why.join('; ')); const w1 = C.coach(A); chk('yalnız HRV: antrenör gerekçesi HRV', !HARD.includes(w1.kind), w1.kind); A.rec = W; }
   const w = C.coach(A); chk('düşük hafta: antrenör sert antrenman önermiyor', !HARD.includes(w.kind), w.kind + ' ' + w.type);
@@ -86,6 +86,19 @@ const HARD = ['thr', 'int', 'spd', 'long'];
   const d2 = { days: H.days.map((x, i, a) => i === a.length - 1 ? { ...x, hrv: low } : x) }, A = C.analyze(D, { rest, max: 192 }, NOW), W = C.wellness(d2, A, NOW); A.rec = W;
   chk('tek gece düşük: bu sabah bayrağı', W.hrv.z <= -1 && W.flags.some(f => /bu sabahki HRV/.test(f)), W.hrv.z);
   chk('tek gece düşük: haftalık bant içinde, limits serbest', !W.hrv.low7 && C.limits(A).hard, W.hrv.st7);
+}
+// 5b) ani düşüş: son iki gece −1,5 SD → bayrak ve konu; dinlenik nabız da yüksekse dinlenme günü
+{
+  const { D, H, rest } = athlete(16, { h1: 0, hr: 0 });
+  const A0 = C.analyze(D, { rest, max: 192 }, NOW), W0 = C.wellness(H, A0, NOW), low = Math.round(W0.hrv.base * Math.exp(-1.6 * W0.hrv.sd));
+  const n = H.days.length, d2 = { days: H.days.map((x, i) => i >= n - 2 ? { ...x, hrv: low } : x) };
+  const A = C.analyze(D, { rest, max: 192 }, NOW), W = C.wellness(d2, A, NOW); A.rec = W;
+  chk('iki gece düşük: drop', W.hrv.drop === 'two' && W.flags.some(f => /son iki gecedir/.test(f)), W.hrv.drop + ' ' + W.flags.join('; '));
+  chk('iki gece düşük: HRV düşüşü konusu', C.topics(A, null, null, {}).some(x => x.k === 'HRV düşüşü'));
+  chk('iki gece düşük, nabız normal: dinlenme önerilmez', C.coach(A).kind !== 'rest' || A.L.tsb < -25, C.coach(A).kind);
+  const d3 = { days: d2.days.map((x, i) => i >= n - 7 ? { ...x, rhr: rest + 6 } : x) }, A3 = C.analyze(D, { rest, max: 192 }, NOW), W3 = C.wellness(d3, A3, NOW); A3.rec = W3;
+  chk('HRV düşük + nabız yüksek: both', W3.hrv.both, JSON.stringify(W3.flags));
+  const w3 = C.coach(A3); chk('HRV düşük + nabız yüksek: dinlenme ya da koşu tamam', w3.kind === 'rest' || w3.kind === 'done', w3.kind + ' ' + w3.type);
 }
 // 6) etkisiz koşucular: yalancı anlamlılık
 {

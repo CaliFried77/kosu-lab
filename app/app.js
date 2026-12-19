@@ -796,7 +796,7 @@ function renderRec() {
     const lowD = Hv.z != null && Hv.z <= -1, when = Hv.today ? 'Bu sabah' : recDay(Hv.t).replace(/^./, c => c.toLocaleUpperCase('tr'));
     rows += row('HRV', Math.round(Hv.now) + ' ms', Hv.low7 || lowD ? 'warn' : '', Hv.base == null ? 'Normal aralığını bulmak için en az ' + Hv.need + ' gece gerekiyor (şimdi ' + Hv.nB + '). Ayarlar › Sabah HRV › Geçmiş değerleri gir ile hemen doldurabilirsin.' :
       'Normal aralığın ' + Math.round(Hv.lo) + '–' + Math.round(Hv.hi) + ' ms. ' + when + ' ' + Math.round(Hv.now) + (lowD ? ', normalinin belirgin altında.' : Hv.today && Hv.z >= 0.5 ? ', normalinin üstünde.' : '.') +
-      (Hv.r7 != null ? ' Son ' + Hv.n7 + ' gecenin ortalaması ' + Math.round(Hv.r7) + ' ms: ' + (Hv.st7 === -1 ? 'aralığın altında.' : Hv.st7 === 1 ? 'aralığın üstünde.' : 'aralığın içinde.') : ' Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.') + (Hv.cvUp ? ' Geceden geceye her zamankinden çok oynuyor.' : '') + (Hv.both ? ' Dinlenik nabzın da yüksek: iki gösterge aynı yönde.' : ''));
+      (Hv.r7 != null ? ' Son ' + Hv.n7 + ' gecenin ortalaması ' + Math.round(Hv.r7) + ' ms: ' + (Hv.st7 === -1 ? 'aralığın altında.' : Hv.st7 === 1 ? 'aralığın üstünde.' : 'aralığın içinde.') : ' Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.') + (Hv.drop ? (Hv.drop === 'two' ? ' Son iki gecedir belirgin düşük.' : ' Bu sabah çok düşük.') : Hv.cvUp ? ' Geceden geceye her zamankinden çok oynuyor.' : '') + (Hv.both ? ' Dinlenik nabzın da yüksek: iki gösterge aynı yönde.' : ''));
   }
   if (RP && !RP.missing && A && A.byDay) {
     const kN = COACH.lday(Date.now()), kh = COACH.lastHard(A, RP.cut, Date.now());
@@ -807,16 +807,16 @@ function renderRec() {
   let strip = '';
   if (S7.size || H7.size) {
     // 5.7 ölçek 4–10 saat (önce 0–10 saat 50 piksele sıkışıyordu, farklar görünmüyordu); saat çubuğun içinde, kısa çubukta üstünde
-    const W = 320, cw = W / 7, Y = v => 84 - (Math.max(4, Math.min(10, v)) - 4) / 6 * 80;
+    const W = 320, L0 = 46, cw = (W - L0) / 7, Y = v => 84 - (Math.max(4, Math.min(10, v)) - 4) / 6 * 80;
     for (let i = 0; i < 7; i++) {
-      const k = kN - 6 + i, x = i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
+      const k = kN - 6 + i, x = L0 + i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
       if (v != null) { const y = Math.min(Y(v), 82), inb = 84 - y >= 18; strip += '<rect x="' + (x - 15) + '" y="' + y + '" width="30" height="' + (84 - y) + '" rx="0" fill="' + (v < COACH.SLEEP_LOW ? 'var(--bad)' : 'var(--good)') + '"/><text x="' + x + '" y="' + (inb ? y + 13 : y - 4) + '" text-anchor="middle" class="sv' + (inb ? ' in' : '') + '">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
-      if (V7.size) { const hv = V7.get(k); strip += '<text x="' + x + '" y="146" text-anchor="middle" class="rv' + (hv != null && Hv.low1 != null && hv < Hv.low1 ? ' warn' : '') + '">' + (hv != null ? hv : '–') + '</text>'; }
-      strip += '<text x="' + x + '" y="100" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="123" text-anchor="middle" class="rv' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
+      if (V7.size) { const hv = V7.get(k); strip += '<text x="' + x + '" y="146" text-anchor="middle" class="rv hv' + (hv != null && Hv.low1 != null && hv < Hv.low1 ? ' warn' : '') + '">' + (hv != null ? hv : '–') + '</text>'; }
+      strip += '<text x="' + x + '" y="100" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="123" text-anchor="middle" class="rv hr' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
     }
-    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' ' + (V7.size ? 150 : 127) + '"><line x1="0" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/>' + strip + '</svg><p class="sub">Son 7 gün: çubuk uyku süresi (ölçek 4–10 saat, kesikli çizgi 7 saat), ' + (V7.size ? 'alttaki sayılar dinlenik nabız ve HRV (ms)' : 'en alttaki sayı dinlenik nabız') + (h && h.prov != null ? ' (bugünkü soluk nabız: gün bitmeden kesin değil)' : '') + '</p>';
+    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' ' + (V7.size ? 150 : 127) + '"><line x1="' + L0 + '" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/><text x="0" y="60" class="rl">Uyku</text><text x="0" y="122" class="rl hr">Nabız</text>' + (V7.size ? '<text x="0" y="145" class="rl hv">HRV</text>' : '') + strip + '</svg><p class="sub">Son 7 gün. Uyku: çubuk, ölçek 4–10 saat, kesikli çizgi 7 saat. Nabız: dinlenik nabız, atım/dk' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '.' + (V7.size ? ' HRV: gece ortalaması, ms.' : '') + ' Kırmızı: normalinden belirgin kötü.</p>';
   }
-  const today = R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : Hv && Hv.low7 ? 'HRV\'nin haftalık ortalaması normalin altında: normal aralığına dönene kadar sert antrenman yok, kolay koş.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Dinlenik nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
+  const today = Hv && Hv.drop && Hv.both ? 'HRV düştü, dinlenik nabzın yükseldi: toparlanamamışsın ya da hastalık başlıyor olabilir. Bugün dinlen.' : R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : Hv && Hv.drop ? 'HRV\'n ani düştü: bugün kolay koş ya da dinlen, bu gece erken yat.' : Hv && Hv.low7 ? 'HRV\'nin haftalık ortalaması normalin altında: normal aralığına dönene kadar sert antrenman yok, kolay koş.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Dinlenik nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
   box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3><div class="zone"><span>Durum</span><b class="' + lv[1] + '">' + lv[0] + '</b></div>' + askBox + rows + strip + '<p class="verdict">' + esc(today) + '</p>'; hook();
 }
 // Analiz > Kilo: tartının ölçümleri (Huawei → Intervals.icu), 1/3/6/12 ay önceki en yakın ölçümle fark
@@ -1230,7 +1230,94 @@ function renderAnaliz() {
     ['Yük çeşitliliği', 'Foster (1998) monotonluk = günlük TRIMP ortalaması / standart sapması (7 gün); zorlanma = haftalık yük × monotonluk.'],
     ['Gözlemler ve koşu raporu', 'Her gözlem bir önem puanıyla üretilir (değişimin büyüklüğü, risk, rekor yakınlığı); en önemli dördü gösterilir. Koşu raporu: kişisel nabız modelinin beklentisi, aerobik ayrışma (Friel Pa:HR, ısınma sonrası iki yarı), tempo dağılımı, adım, bölge süresi, en iyi eforlar, o saatin hava kaydıyla geriye dönük rüzgâr hesabı. Koşu içi olaylar: tempo sabitken nabzın kişisel modelden 30 saniye boyunca belirgin sapıp kendiliğinden inmesi (en az 45 sn), medyan hızın %15 üstünde 30 sn ve daha uzun hızlanmalar ve duruşlar bulunur; nabız sapması tempoya uygun nabızla değiştirilir, hızlanma ve duruş nabız–hız modeline girmez, yük hesabı ham nabızla yapılır. Sebep tahmini o saatin yağışı ve sıcaklığı, sapmanın aniliği ve tempo düşüşüne dayanır.']
   ].map(([k, t]) => '<p><b>' + k + ':</b> ' + esc(t) + '</p>').join('') + '<p class="mute">En iyi eforlar antrenman koşularından gelir; gerçek bir yarış ya da test koşusu değerleri keskinleştirir.</p>';
+  safe(renderCn);
 }
+
+/* ---------- Antrenörün kısa notu: her grafik ve tablonun altında ne anlama geldiği ve antrenörün önerisini nasıl etkilediği ----------
+   Kerem (20 Ara): "antrenör tablolarda, grafiklerde alta küçük not düşsün; analizlerin antrenör yorumlarına etkisi de görünsün".
+   Not, karttaki bir öğenin id'sine bağlanır; [ne anlama geliyor, antrenöre etkisi]. Veri yoksa not yok. */
+function putCn(id, say, eff) {
+  const el = $(id), card = el && el.closest('.card'); if (!card) return; let n = card.querySelector(':scope > .cn');
+  if (!say && !eff) { if (n) n.remove(); return; }
+  if (!n) { n = document.createElement('div'); n.className = 'cn'; card.appendChild(n); }
+  n.innerHTML = '<b>Antrenör</b>' + (say ? '<p>' + esc(say) + '</p>' : '') + (eff ? '<p class="eff">' + esc(eff) + '</p>' : '');
+}
+const pcS = x => (x > 0.5 ? '+' : x < -0.5 ? '−' : '') + '%' + num(Math.abs(Math.round(x)));
+const CN = {
+  // Toparlanma
+  chRhr: () => { const R = REC, h = R && R.rhr; if (!h || h.base == null) return null; const up = (h.fresh && h.d >= h.thr1) || h.trend === 1;
+    return [h.trend === 1 ? 'Dinlenik nabzın bir haftadır normalinin üstünde. Bu genelde biriken yorgunluk, az uyku, sıcak, alkol ya da başlayan bir hastalık demektir (Buchheit 2014).'
+      : h.trend === -1 ? 'Dinlenik nabzın normalinin altında: iyi toparlanıyorsun. Aerobik gelişim de dinlenik nabzı zamanla düşürür.'
+      : h.fresh && h.d >= h.thr1 ? 'Bu sabah dinlenik nabzın normalinden ' + Math.round(h.d) + ' atım yüksek. Tek sabah önemsiz olabilir; yarın da yüksekse yorgunluk birikiyor demektir.'
+      : 'Dinlenik nabzın normal aralığında; yorgunluk işareti yok.',
+      up ? (R.level >= 2 ? 'Bugün zayıf gösterge saydım; başka bir gösterge de zayıf olduğu için sert antrenmanı kolaya çevirdim.' : 'Bugün zayıf gösterge saydım. Tek başına planı değiştirmez; uyku ya da HRV de zayıflarsa sert antrenmanı kolaya çeviririm.')
+        : 'Bugün plana etkisi yok. Bir sabah normalinden ' + Math.round(h.thr1) + ' atım yüksek çıkarsa ya da haftalık ortalaman bandın üstüne çıkarsa zayıf gösterge sayarım.']; },
+  chHrv: () => { const R = REC, H = R && R.hrv; if (!H) return null;
+    if (H.base == null) return ['Normal aralığın çıkınca (' + H.need + ' gece) burada HRV\'nin ne anlattığını yazacağım.', null];
+    const say = H.drop ? (H.drop === 'two' ? 'HRV\'n son iki gecedir normalinin belirgin altında.' : 'Bu sabah HRV\'n normalinin çok altında.') + ' Ani düşüş genelde toparlanamadığını gösterir: ağır yük, kısa uyku, alkol ya da stres. ' + (H.both ? 'Dinlenik nabzın da yükseldi; bu ikili başlayan bir hastalığın erken işareti olabilir (Mishra 2020; Hirten 2021). Kendini halsiz hissediyorsan dinlen.' : 'Birkaç gün sürer ve dinlenik nabzın da yükselirse hastalık başlıyor olabilir; bu gece erken yat.')
+      : H.low7 ? 'HRV\'nin haftalık ortalaması normalinin altında (' + pcS(H.pct7) + '). Vücudun yükü henüz karşılayamıyor; birkaç gün kolay koşu ve iyi uyku genelde yeter.'
+      : H.st7 === 1 ? 'HRV\'n normalinin üstünde (' + pcS(H.pct7) + '): toparlanman iyi, sert antrenman için uygun bir dönem.'
+      : H.z != null && H.z <= -1 ? 'Haftalık ortalaman normal ama bu sabahki değer belirgin düşük. Tek gece geç yemek, alkol, stres ya da kötü uykudan etkilenir; yarın da düşükse dikkat.'
+      : H.cvUp ? 'Ortalaman yerinde ama geceler her zamankinden çok oynuyor. Düzensiz uyku saati, alkol ya da stres buna yol açar; düzenli yatış HRV\'yi oturtur (Plews 2012).'
+      : H.r7 != null ? 'HRV\'n normal aralığında: toparlanma dengede.' : 'Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.';
+    const eff = H.drop && H.both ? 'Bu yüzden bugün dinlenme önerdim.' : H.low7 ? 'Bu yüzden normal aralığına dönene kadar sert antrenman ve uzun koşu önermiyorum.'
+      : H.drop || (H.z != null && H.z <= -1) ? 'Bugün zayıf gösterge saydım; dinlenik nabız ya da uyku da zayıflarsa sert antrenmanı kolaya çeviririm.'
+      : 'Bugün plana etkisi yok. Haftalık ortalama aralığın altına inerse sert antrenmanı ertelerim; iki gece art arda düşerse seni uyarırım.';
+    return [say, eff]; },
+  wHrvT: () => { const H = REC && REC.hrv; if (!H || !H.base || !A) return null;
+    const km = k0 => A.runs.filter(r => { const k = COACH.lday(r.t); return k >= k0 && k < k0 + 7; }).reduce((t, r) => t + r.dist, 0) / 1000;
+    const ws = H.weeks.filter(w => w.n >= 3).map(w => ({...w, km: km(w.k0), p: (w.avg / H.base - 1) * 100})); if (ws.length < 4) return null;
+    const hi = ws.reduce((a, b) => b.km > a.km ? b : a), lo = ws.reduce((a, b) => b.km < a.km ? b : a), dS = t => new Date(t + 4 * 36e5).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'});
+    const r4 = ws.slice(0, 4), p4 = ws.slice(4, 8), g = a => Math.exp(a.reduce((s, w) => s + Math.log(w.avg), 0) / a.length), tr = p4.length >= 2 ? (g(r4) / g(p4) - 1) * 100 : null;
+    const sens = hi.km - lo.km >= 3 && hi.p - lo.p <= -3;
+    return ['En çok koştuğun hafta (' + dS(hi.t0) + ', ' + num(hi.km, 1) + ' km) HRV ortalaman normaline göre ' + pcS(hi.p) + ', en az koştuğun hafta (' + num(lo.km, 1) + ' km) ' + pcS(lo.p) + ' idi. ' +
+      (hi.km - lo.km < 3 ? 'Haftalık km\'lerin birbirine yakın; yükün etkisini ayırt etmek için fark az.' : sens ? 'Yük artınca HRV\'nin düşmesi beklenen tepki; ertesi hafta toparlanıyorsa uyum iyi.' : 'Bu hacimde km\'nin HRV\'ne belirgin bir etkisi yok; yükü rahat taşıyorsun.') +
+      (tr != null && Math.abs(tr) >= 3 ? ' Son 4 haftanın ortalaması önceki haftalara göre ' + pcS(tr) + (tr > 0 ? ': aylar içinde yükselen HRV, antrenmana olumlu uyumun işaretidir (Plews 2012).' : ': aylar içinde düşen HRV yorgunluğun birikiyor olabileceğini gösterir.') : ''),
+      'Bu tablo planı doğrudan değiştirmez; günlük karar son 7 gecenin ortalamasıyla verilir.']; },
+  wHrvResp: () => { const Q = REC && REC.hrvResp; if (!Q || Q.missing) return null; const m1 = Q.hard.j[1], dn = m1.n >= 3 && m1.m + m1.ci < 0;
+    return [dn ? 'Sert koşudan sonraki sabah HRV\'n ortalama ' + pcS(m1.m) + '. ' + (Q.rt > 3 ? 'Üç sabah sonra bile toparlanmamış; sert günler arasına en az üç gün koy.' : 'Toparlanman ' + (Q.rt - 1 === 1 ? 'bir' : 'iki') + ' gün sürüyor; sert günleri en az ' + Q.rt + ' gün arayla koy.') : 'Sert koşulardan sonra bile HRV\'n düşmüyor: koşuların seni bir gecede toparlanamayacak kadar yormuyor.',
+      'Planı değiştirmez; notta kalite günlerinin arasını önerirken bunu kullanırım.']; },
+  wResp: () => { const R = REC, RP = R && R.resp; if (!RP || RP.missing || !A) return null; const kh = COACH.lastHard(A, RP.cut, Date.now()), g = kh != null ? COACH.lday(Date.now()) - kh : null;
+    return [RP.rt === 1 ? 'Sert koşulardan sonraki sabah bile dinlenik nabzın normal: hızlı toparlanıyorsun.' : RP.rt > 3 ? 'Sert koşulardan sonra dinlenik nabzın üç günden uzun yüksek kalıyor; sert günleri seyrek tut.' : 'Sert bir koşudan sonra dinlenik nabzın ' + (RP.rt === 2 ? 'bir' : 'iki') + ' gün yüksek kalıyor; bu, literatürdeki 24–48 saatlik toparlanmayla uyumlu (Stanley 2013).',
+      RP.rt >= 2 && RP.hard.n >= 5 ? 'Son sert koşundan sonra bu süre dolmadan kalite ya da uzun koşu önermiyorum' + (g == null ? '.' : g < RP.rt ? '; şu an dolmadı, ' + (RP.rt - g) + ' gün kaldı.' : '; şu an doldu.') : 'Toparlanman hızlı olduğu için plana ek kısıt koymuyorum.']; },
+  chSleep: () => { const sl = REC && REC.sleep, SL = COACH.SLEEP_LOW, N = REC && REC.night; if (!sl || sl.avg7 == null) return null; const low = sl.h < SL || sl.avg7 < SL;
+    return [(sl.avg7 < SL ? 'Bu hafta uykun kısa; toparlanmanın önündeki en büyük engel bu. Uyku eksiği fark edilmeden birikir (Van Dongen 2003).' : sl.avg7 < 7 ? 'Önerilen 7 saatin biraz altındasın; yarım saat erken yatmak yeter.' : 'Uykun yeterli; toparlanmanın en ucuz yolu bu.') + (N && Math.abs(N.d) > N.ci && N.d < -0.25 ? ' Koştuğun gecelerde ' + Math.round(-N.d * 60) + ' dakika daha az uyuyorsun; sert koşuları yatmadan en az bir saat önce bitir.' : ''),
+      low ? 'Bugün zayıf gösterge saydım' + (REC.level >= 2 ? ' ve başka bir gösterge de zayıf olduğu için sert antrenmanı kolaya çevirdim.' : '; tek başına planı değiştirmez, notta tempo yerine nabza göre koşmanı söylerim.') : 'Son gece ya da son 7 gecenin ortalaması 6 saatin altına düşerse zayıf gösterge sayarım.']; },
+  wPerf: () => { const PF = REC && REC.perf; if (!PF) return null; const ok = (c, sg) => c && c.sig && c.stable !== false && Math.sign(c.b) === sg;
+    const y = [ok(PF.sleep, -1) ? 'az uyuduğun gecenin ertesinde' : null, ok(PF.rhr, 1) ? 'dinlenik nabzın yüksekken' : null, ok(PF.hrv, -1) ? 'HRV\'n düşükken' : null].filter(Boolean);
+    return [y.length ? 'Senin verinde ' + y.join(', ').replace(/, ([^,]*)$/, ' ve $1') + ' aynı tempo daha ağır geliyor. Böyle günlerde tempo değil nabız hedefiyle koş; saatteki tempoya takılma.' : 'Şimdilik uyku, dinlenik nabız ya da HRV\'nin koşu nabzına belirgin bir etkisi görünmüyor; veri arttıkça değişebilir.',
+      y.length ? 'Bu etkiyi notta kullanırım: o gün nabız hedefiyle koşmanı söylerim. Sert antrenman kararını bu kart değiştirmez.' : 'Anlamlı bir etki çıkarsa notta o gün nabız hedefiyle koşmanı söylerim.']; },
+  chKg: () => { const K = kgTrend(HC.d && HC.d.days); if (!K) return null; return [null, 'Kilon yalnız rüzgâr hesabında kullanılır; antrenman önerisini değiştirmez.']; },
+  // Gelişim ve yük
+  chLoad: () => { if (!A) return null; const t = A.L.tsb, c = A.L.ctl, c4 = A.load.length > 28 ? A.load[A.load.length - 29].ctl : null;
+    return [(t < -25 ? 'Yorgunluğun kondisyonunun çok üstünde; sakatlık riski artar.' : t < -10 ? 'Yorgunsun: son günlerin yükü kondisyonunun üstünde. Birkaç gün hafif tut.' : t > 15 ? 'Çok dinlenmişsin; uzun sürerse kondisyon düşer, yükü artırabilirsin.' : t > 5 ? 'Tazesin: sert antrenman ya da yarış için iyi bir zaman.' : 'Yük ve toparlanma dengede.') +
+      (c4 != null && Math.abs(c - c4) >= 2 ? ' Kondisyonun 4 hafta önce ' + Math.round(c4) + ' idi, şimdi ' + Math.round(c) + '.' : ''),
+      t < -25 ? 'Form −25\'in altında olduğu için bugün dinlenme önerdim.' : t < -10 ? 'Form −10\'un altında olduğu için sert antrenman önermiyorum.' : 'Form −10\'un altına inerse sert antrenman önermem, −25\'in altında dinlenme öneririm.']; },
+  chMono: () => { if (!A) return null; const M = COACH.monotony(A), w = M[M.length - 1]; if (!w || w.mono == null) return null;
+    return [w.mono > 2 ? 'Günlerin birbirine çok benziyor. Aynı yükü her gün tekrarlamak yorgunluğu artırır (Foster 1998); bir kolay, bir sert gün yap.' : 'Kolay ve sert günlerin ayrışıyor; yük çeşitliliğin iyi.', 'Planı doğrudan değiştirmez; haftalık planı zaten kolay ve sert günleri ayıracak şekilde kuruyorum.']; },
+  split: () => { if (!A || A.easyShare == null) return null; const e = A.easyShare;
+    return [(e < 0.6 ? 'Koşu süren içinde kolay payı yalnız %' + Math.round(e * 100) + '. ' : 'Koşu süren içinde kolay payı %' + Math.round(e * 100) + '. ') + 'Dayanıklılık sporcuları zamanlarının yaklaşık %80\'ini kolay geçirir (Seiler 2010); kolay koşu aerobik tabanı, sert koşu hızı geliştirir.',
+      e < 0.6 ? 'Bu yüzden önerilerde kolay koşuyu öne alıyorum ve kolay nabız sınırını vurguluyorum.' : 'Dengen iyi olduğu için plana ek kısıt koymuyorum.']; },
+  ready: () => { if (!A) return null; const R = COACH.readiness(A), g = +S.goalD, r = R.rows.find(x => x.d === g), ok = R.rows.filter(x => x.p >= 0.9).pop(), best = R.rows.reduce((a, b) => b.p > a.p ? b : a);
+    return [r ? 'Hedefin için hazırlığın %' + Math.round(r.p * 100) + '. ' + (r.p >= 0.9 ? 'Hacmin ve uzun koşun yeterli; tempo çalışmasına ağırlık verebilirsin.' : r.a < r.b ? 'Eksik olan haftalık km; uzun koşu yerinde.' : 'Eksik olan uzun koşu; haftada bir uzun koşuyu yavaş yavaş uzat.') : ok ? 'Şu anki hacminle rahatça koşabileceğin en uzun mesafe ' + ok.n + '.' : 'Hacmin henüz hiçbir yarış mesafesi için tam yeterli değil; en yakını ' + best.n + ' (%' + Math.round(best.p * 100) + ').',
+      'Hedef yarış seçersen haftalık plan bu hazırlıktan başlar.']; },
+  chVdot: () => { if (!A || !A.V.v) return null; return ['VDOT\'un ' + num(A.V.v, 1) + '. En iyi eforlarından gelir; yalnız gerçekten zorladığın koşularda yükselir. Ara sıra bir 5K testi ya da yarış onu keskinleştirir.', 'Antrenman tempoların (kolay, eşik, interval) ve yarış tahminlerin bu sayıdan hesaplanır.']; },
+  chEff: () => { const E = A && COACH.effVO2(A); if (!E || !E.now) return null; const d = E.prev ? E.now - E.prev : null;
+    return [(A.V.v - E.now > 2 ? 'Son koşularında aynı nabızla daha yavaşsın. Yorgunluk, ara ya da hava etkisi olabilir.' : 'Son koşuların en iyi eforlarınla uyumlu.') + (d != null && Math.abs(d) >= 1 ? ' Önceki 30 güne göre ' + (d > 0 ? num(d, 1) + ' puan yukarıdasın.' : num(-d, 1) + ' puan aşağıdasın.') : ''), 'Planı değiştirmez; formunun gidişini VDOT\'tan daha çabuk gösterir.']; },
+  chEf: () => { const s = efSeries(); if (s.length < 8) return null; const m = a => a.reduce((t, p) => t + p.y, 0) / a.length, n = Math.min(5, Math.floor(s.length / 2)), d = (m(s.slice(-n)) / m(s.slice(0, n)) - 1) * 100;
+    return [Math.abs(d) < 2 ? 'Aerobik verimliliğin bir yıldır yerinde: aynı nabızla aynı hızdasın.' : d > 0 ? 'Aynı nabızla bir yıl öncesine göre %' + Math.round(d) + ' daha hızlısın: aerobik gelişimin en doğrudan işareti.' : 'Aynı nabızla bir yıl öncesine göre %' + Math.round(-d) + ' daha yavaşsın; kolay koşu payını artırmak bunu düzeltir.', 'Planı değiştirmez; gelişimini notta anlatırken kullanırım.']; },
+  hrTr: () => COACH.hrTrend(A) ? [null, 'Plana etkisi yok; aylar içindeki gelişimini notta anlatırken kullanırım.'] : null,
+  chWeek: () => { if (!A) return null; const P = COACH.weekPlan(A);
+    return ['Haftalık km\'yi her hafta en fazla %10 kadar artırmak sakatlık riskini düşürür; her 3–4 haftada bir hafif hafta iyi gelir.', 'Bu haftanın hedefi ' + P.targetKm + ' km: son 4 haftanın ortalamasından çıkıyor ve onu en fazla %10 aşıyor.']; },
+  // Model
+  valid: () => { if (!A) return null; const ez = COACH.easyZone(A);
+    return [A.regMAE != null ? (A.regMAE < 5 ? 'Nabız modelin bir koşunun nabzını ortalama ' + num(A.regMAE, 1) + ' atım hatayla tahmin ediyor; kişisel tempolarına güvenebilirsin.' : 'Nabız modelinin hatası ' + num(A.regMAE, 1) + ' atım; tempo önerilerini nabızla birlikte kullan.') : 'Nabız modeli için veri birikiyor.',
+      ez && ez.src === 'model' ? 'Kolay tempon bu modelden geliyor; model zayıflarsa Daniels tablosuna dönerim.' : 'Model yeterince sağlam olmadığı için kolay tempon Daniels tablosundan geliyor.']; },
+  zHr: () => { if (!A) return null; const z = RM.hrZones(A.lthr); return ['Kolay koşularında nabzı ' + z[1].hi + ' altında tut; eşik antrenmanı ' + z[3].lo + '–' + z[4].lo + ' aralığında.', 'Bütün önerilerdeki nabız sınırları bu bölgelerden.']; },
+  zPace: () => A && A.V.v ? [null, 'Tempo önerilerim bu tablodan; kolay tempo, model sağlamsa senin nabzından.'] : null,
+  tPred: () => { if (!A || !A.V.v) return null; const t = A.pred(10000); return ['Bugünkü formunla 10K\'yı yaklaşık ' + fmtT(t) + ' sürede koşarsın. Uzun mesafede tahmin, senin dayanıklılık eğimine göre ayarlandı.', 'Hedef yarış planı ve tempo antrenmanları bu tahmine dayanır.']; },
+};
+function renderCn() { for (const [id, f] of Object.entries(CN)) { let r = null; try { r = f(); } catch (e) { console.warn('antrenör notu', id, e); } putCn(id, ...(r || [])); } }
 
 /* ---------- HARİTA ----------
    Gerçek harita karoları (OSM) bu görünümde yüklenemiyor (claude.ai sayfaları dış görsele kapalı).
