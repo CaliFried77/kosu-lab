@@ -1218,6 +1218,10 @@
     if (!cand.length) return { lead: 'Konuşacak yeni bir şey yok, plan aynen devam.', paras: ['Konuşacak yeni bir şey yok, plan aynen devam. ' + plan], said: [], judged: null, topics: [], main: null };
     const m = cand[0], sec = cand.find(t => t !== m && t.k !== m.k), good = m.tone !== 'good' && (!sec || sec.tone !== 'good') ? cand.find(t => t.tone === 'good' && t !== m && t !== sec) : null;
     const P = (arr, k) => pick(arr, seed + (ctx.slot || 0) + k), hedge = (t, s) => t.conf < 0.55 ? s + P([' Yine de tek koşudan kesin konuşmak zor.', ' Bunu birkaç koşu daha izleyelim.'], t.k) : s;
+    // Bugünkü planı değiştiren etken (his, efor, ayırılan süre, toparlanma) notun başında: sporcu planın neden değiştiğini önce okur (ChatGPT incelemesi 2)
+    const o = w.cut && w.why ? weekPlan(A).ses[w.ses] : null, oph = o && { thr: 'eşik antrenmanını', int: 'interval antrenmanını', spd: '5K temposu antrenmanını', long: 'uzun koşuyu' }[o.k];
+    const wy = w.cut && w.why ? w.why.split(/(?<=\.) /) : [], lead = wy.length ? wy[0] + ' ' + (oph ? 'Bu yüzden planındaki ' + oph + ' bugün kaldırdım; yerine en fazla ' + w.cap + ' dakikalık rahat bir koşu koydum.' : 'Bu yüzden bugünkü koşuyu en fazla ' + w.cap + ' dakikalık rahat bir koşuya indirdim.') + (wy.length > 1 ? ' ' + wy.slice(1).join(' ') : '') + (/yorgun|zorlukta|zor buldun|efor puanı/.test(w.why) && !/bitir/.test(w.why) ? ' İlk birkaç dakika nasıl hissettiğine bak; ağır gelirse erken bitirmek de olur.' : '') : null;
+    if (lead) return { lead, paras: [lead, m.obs + ' ' + hedge(m, m.why) + (m.act ? ' ' + m.act : '')], said: [m.k], judged: m.k === 'Uyum' ? m.id || null : null, topics: cand, main: m, cut: true };
     const p1 = m.obs + ' ' + hedge(m, m.why);
     let p2 = '';
     // "Son koşun da bunun bir örneği" yalnız ikinci konu son koşunun kendisiyse (Hacim gibi konular koşu değil)
@@ -1507,7 +1511,7 @@
       const cap=Math.min(x.limit||35,x.pattern.active?x.pattern.cap:35,maxTime??30,x.goal?.left<=2?20:30);
       if(cap<10)return rest('Kalan mesafeye uzun bir seans sığmıyor.');
       // ses: haftalık planda bugünün yerine geçtiği seans; cut: o seans bugün kısaltıldı (plan kartı aynı kararı gösterir)
-      return {kind:'easy',type:'Kolay koşu',text:'En fazla '+cap+' dk rahat koş. Süreyi doldurmak zorunda değilsin.',ses:plan.ses.indexOf(current),cut:true,
+      return {kind:'easy',type:'Kolay koşu',text:'En fazla '+cap+' dk rahat koş. Süreyi doldurmak zorunda değilsin.',ses:plan.ses.indexOf(current),cut:true,cap,
         why:x.reason|| (x.goal?.left<=2?'Yarışa '+x.goal.left+' gün kaldı.':A.rec?.level>=2?'Toparlanma göstergelerinde birden fazla uyarı var.':'Bugün '+x.limit+' dakika ayırdın. Tam seansı bu süreye sıkıştırmıyorum.')};
     }
     if(['long','thr','int','spd'].includes(out.kind)){

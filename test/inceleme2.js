@@ -44,5 +44,13 @@ for (const [km, cov] of [[15, 10], [16, 11], [18, 12]]) {
   const b = C.analyze(t, S, now), src = t.runs.find(r => r.id === 'a2');
   const it = { k: 'fade', id: src.id, t: src.t, b: 0.077, time: 1638, dist: 4500 };
   chk('patika koşusu yol önerisini kapatmaz', !C.follow(b, [it], []).find(x => x.id === src.id).res); }
+// 5 not, bugünkü planı değiştiren etkenle başlar (yalnız o gün)
+{ const s = { ...S, journal: { ['day' + C.lday(now)]: { state: 'tired', minutes: '15' } } }, A = C.analyze(data(9), s, now), n = C.note(A, A, { mem: {} });
+  chk('not yorgunlukla başlar', /^Bugün yorgun hissettiğini söyledin\. Bu yüzden .*en fazla 15 dakikalık rahat bir koşu/.test(n.paras[0]), n.paras[0]);
+  chk('not kısa: iki paragraf', n.paras.length === 2, n.paras.length);
+  const B = C.analyze(data(9), S, now), n0 = C.note(B, B, { mem: {} });
+  chk('etken yoksa eski düzen', !/yorgun/.test(n0.paras[0]), n0.paras[0]);
+  const dw = data(9); dw.runs[0].t = now - 2 * D + 4 * 36e5; const W = C.analyze(dw, { ...S, journal: { runa0: { effort: '9', reason: 'wind' } } }, now), nw = C.note(W, W, { mem: {} });
+  chk('efor sebebi önce, ipucu sonra', /^İki gün önceki koşunu 10 üzerinden 9 zorlukta buldun.*Bu yüzden .*Rüzgârda/.test(nw.paras[0]), nw.paras[0]); }
 console.log(fails.length ? 'BAŞARISIZ:\n- ' + fails.join('\n- ') : 'inceleme2: tüm kontroller geçti');
 process.exit(fails.length ? 1 : 0);
