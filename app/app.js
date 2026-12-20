@@ -1308,7 +1308,7 @@ const CN = {
     return [Math.abs(d) < 2 ? 'Aerobik verimliliğin bir yıldır yerinde: aynı nabızla aynı hızdasın.' : d > 0 ? 'Aynı nabızla bir yıl öncesine göre %' + Math.round(d) + ' daha hızlısın: aerobik gelişimin en doğrudan işareti.' : 'Aynı nabızla bir yıl öncesine göre %' + Math.round(-d) + ' daha yavaşsın; kolay koşu payını artırmak bunu düzeltir.', 'Planı değiştirmez; gelişimini notta anlatırken kullanırım.']; },
   hrTr: () => COACH.hrTrend(A) ? [null, 'Plana etkisi yok; aylar içindeki gelişimini notta anlatırken kullanırım.'] : null,
   chWeek: () => { if (!A) return null; const P = COACH.weekPlan(A);
-    return ['Haftalık km\'yi her hafta en fazla %10 kadar artırmak sakatlık riskini düşürür; her 3–4 haftada bir hafif hafta iyi gelir.', 'Bu haftanın hedefi ' + P.targetKm + ' km: son 4 haftanın ortalamasından çıkıyor ve onu en fazla %10 aşıyor.']; },
+    return ['Sakatlık riskini en çok tek bir koşunun son 30 gündeki en uzun koşunu %10\'dan fazla aşması artırıyor (Frandsen ve ark. 2025); haftalık toplamın artışı o kadar belirleyici değil.', 'Bu haftanın hedefi ' + num(P.targetKm, 1) + ' km.' + (P.L30 >= 3 ? ' Uzun koşu son 30 günün en uzununa (' + num(P.L30, 1) + ' km) bağlı, hiçbir koşu onu %10\'dan fazla aşmıyor.' : '')]; },
   // Model
   valid: () => { if (!A) return null; const ez = COACH.easyZone(A);
     return [A.regMAE != null ? (A.regMAE < 5 ? 'Nabız modelin bir koşunun nabzını ortalama ' + num(A.regMAE, 1) + ' atım hatayla tahmin ediyor; kişisel tempolarına güvenebilirsin.' : 'Nabız modelinin hatası ' + num(A.regMAE, 1) + ' atım; tempo önerilerini nabızla birlikte kullan.') : 'Nabız modeli için veri birikiyor.',

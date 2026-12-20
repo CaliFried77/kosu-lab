@@ -51,7 +51,9 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
     if (n === 2) console.log('2 koşu planı:', P.km + ' km, son 4 hafta ort. ' + P.k4.toFixed(1), '|', P.ses.map(s => s.name + ' ' + s.km).join(', '));
     chk('1.11 ' + n + ' koşu ayarında ' + n + ' oturum', P.ses.length === n, P.ses.length);
     chk('1.11 ' + n + ' koşu: oturum km toplamı = hedef ±1', Math.abs(sum - P.km) <= 1, sum + ' / ' + P.km);
-    chk('1.11 ' + n + ' koşu: hedef ≤ son 4 hafta +%10', P.km <= Math.max(10, Math.round(P.k4 * 1.1)), P.km + ' / ' + P.k4);
+    // 2.x hedef son 4 hafta +%10'u ancak uzun koşu son 30 günün en uzununa (L30) çıkarılırken kolay oturumlar 3 km'ye indiyse aşar; hiçbir oturum L30'un %110'unu geçmez
+    chk('1.11 ' + n + ' koşu: hedef ≤ son 4 hafta +%10, aşıyorsa kolaylar en kısada', P.targetKm <= Math.max(10, P.k4 * 1.1) + 0.1 || P.ses.every(s => !['easy', 'rec'].includes(s.k) || s.km <= 3.05), P.targetKm + ' / ' + P.k4 + ' ' + P.ses.map(s => s.k + s.km));
+    chk('1.11 ' + n + ' koşu: oturum ≤ L30 × 1,1', !P.L30 || P.ses.every(s => s.km <= P.L30 * 1.1 + 0.05), P.L30 + ' ' + P.ses.map(s => s.km));
     chk('1.11 ' + n + ' koşu: metinde sayı bozuk değil', P.ses.every(s => !/NaN|undefined|null/.test(s.text)), P.ses.map(s => s.text).join(' ')); }
   const A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, NOW); chk('1.11 varsayılan 2 koşu', A.wkN === 2, A.wkN);
   const R = C.racePlan(A, 10000, NOW + 12 * 7 * DAY); console.log('10K planı ilk hafta:', R.weeks[0].km + ' km, ' + R.weeks[0].runs + ' koşu (son 4 hafta ort. ' + C.weekPlan(A).k4.toFixed(1) + ')');
@@ -95,8 +97,9 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
 { const S = { rest: 50, max: 192, lthr: 182, wkN: 2 }, mkD = list => { const runs = [], perf = {}; list.forEach(([t, km, f], k) => { const r = { id: 'w' + k, t, dist: km * 1000, time: km * 400, v: 2.5, name: 'Run', sport: 'Run' }; runs.push(r); perf[r.id] = { hr: f * 182, mx: 185, be: {} }; }); return { runs, perf, lt: {} }; };
   const at = new Date(2026, 11, 10, 19).getTime(), ws = C.weekStart(at), wk = i => ws - i * 7 * DAY + 2 * DAY + 20 * 36e5; // geçmiş haftaların çarşambası 20:00
   const P6 = C.weekPlan(C.analyze(mkD([1, 2, 3, 4].map(i => [wk(i), 6, 0.8])), S, at)); console.log('8.3 6 km/hafta geçmiş → plan', P6.km, 'km (önce 10)');
-  chk('8.3 6 km/hafta geçmişe hedef 7 km (≤ +2 km)', P6.km === 7 && P6.km - P6.k4 <= 2, P6.km + ' / ' + P6.k4);
-  const R6 = C.racePlan(C.analyze(mkD([1, 2, 3, 4].map(i => [wk(i), 6, 0.8])), S, at), 10000, at + 10 * 7 * DAY); chk('8.3 yarış planı ilk haftası da 7 km', R6 && R6.weeks[0].km === 7, R6 && R6.weeks[0].km);
+  // 2.x haftada 1 × 6 km koşana 2 koşulu plan: uzun koşu alışık 6 km'nin %5 fazlası, ikinci koşu kalite seansının asgarisi (Frandsen 2025: risk tek seans sıçramasında)
+  chk('8.3 6 km/hafta geçmişe uzun 6,3 km, oturumlar ≤ 6,6 km', Math.max(...P6.ses.map(s => s.km)) === 6.3 && P6.ses.every(s => s.km <= 6.6), P6.ses.map(s => s.k + s.km).join(' '));
+  const R6 = C.racePlan(C.analyze(mkD([1, 2, 3, 4].map(i => [wk(i), 6, 0.8])), S, at), 10000, at + 10 * 7 * DAY); chk('8.3 yarış planı ilk haftası da 7 km', R6 && R6.weeks[0].km === P6.km, R6 && R6.weeks[0].km);
   chk('8.3 son 4 haftada koşu yoksa taban 10 km', C.weekPlan(C.analyze(mkD([[wk(6), 6, 0.8]]), S, at)).km === 10);
   const hist10 = [1, 2, 3, 4].flatMap(i => [[wk(i), 5, 0.8], [wk(i) + 3 * DAY, 6, 0.8]]); // 11 km/hafta → hedef 12
   const P12 = C.weekPlan(C.analyze(mkD(hist10.concat([[ws + 20 * 36e5, 12, 0.8]])), S, at)), rest = P12.ses.filter(x => !x.done);
