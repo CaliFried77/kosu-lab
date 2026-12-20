@@ -312,12 +312,31 @@
     // h: ikinci yarı süresi ÷ ilk yarı − 1 (7.6 Geç Açılan); l: son 1000 m temposu ÷ ortalama tempo − 1 (7.6 Son Sprint); m: hareket süresi sürümü
     const tAt = x => { const i = dd.findIndex(y => y >= x); return i <= 0 ? tm[Math.max(i, 0)] : tm[i - 1] + (tm[i] - tm[i - 1]) * (x - dd[i - 1]) / ((dd[i] - dd[i - 1]) || 1); };
     const h1 = D >= 2000 ? tAt(D / 2) : 0;
-    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 3, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0,
+    // hs: hareket süresine göre 30 sn'lik ortalama nabız (tam sayı); duruşlar çıkarılmış, nabız akışı yoksa yok
+    let hs = null;
+    if (s.heart_rate && s.heart_rate.length === s.time.length) {
+      const mt = dd && dd.length === s.time.length ? tm : s.time.reduce((a, t, i) => (i && a.push(a[i - 1] + (s.velocity_smooth[i] > 0.5 ? Math.min(30, Math.max(0, t - s.time[i - 1])) : 0)), a), [0]);
+      const sum = [], wt = [];
+      for (let i = 1; i < mt.length; i++) {
+        let a = mt[i - 1], b = mt[i];
+        if (!(b > a)) continue;
+        const h0 = s.heart_rate[i - 1], h1r = s.heart_rate[i];
+        const hr = Number.isFinite(h1r) && h1r > 40 ? h1r : Number.isFinite(h0) && h0 > 40 ? h0 : 0;
+        if (!hr) continue;
+        while (a < b - 1e-9) {
+          const k = Math.floor((a + 1e-9) / 30), nxt = Math.min(b, (k + 1) * 30), w = nxt - a;
+          sum[k] = (sum[k] || 0) + hr * w; wt[k] = (wt[k] || 0) + w; a = nxt;
+        }
+      }
+      let last = -1; for (let k = wt.length - 1; k >= 0; k--) if (wt[k] >= 15) { last = k; break; }
+      if (last >= 0) { hs = []; for (let k = 0; k <= last; k++) hs.push(wt[k] > 0 ? Math.round(sum[k] / wt[k]) : 0); }
+    }
+    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 4, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0, ...(hs ? { hs } : {}),
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' ? { k: 'stop', t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
   const decFull = q => !!(q && q.e && 'k' in q && 'c' in q && q.m === 1); // eksik alanlı eski kayıt yeniden işlenir
-  // güncel özet: algo 3 tekrar tespitinde nabız şartını getirdi; algo 2'de yalnız interval sayılan koşular yeniden işlenir (kota)
-  const decCur = q => decFull(q) && (q.algo === 3 || q.algo === 2 && q.k !== 'int');
+  // güncel özet: algo 4 hareket süresine göre 30 sn nabız dizisi (hs) ekledi; eski kayıtlar (algo ≤ 3) yeniden işlenir (tur başına ≤ 15)
+  const decCur = q => decFull(q) && q.algo >= 4;
   async function syncDec(src, st, b, cap) {
     const RM = root.RM; st.dec = st.dec || {};
     const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && !(st.dec[r.id] === 0 || decCur(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);

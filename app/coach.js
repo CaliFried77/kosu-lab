@@ -293,15 +293,54 @@
   const KRUN = { rec: 'Toparlanma koşusu', easy: 'Kolay koşu', long: 'Uzun koşu', ltempo: 'Uzun tempo koşusu', tempo: 'Tempo koşusu', thr: 'Eşik koşusu', race: 'Yarış eforu koşusu', prog: 'Progresif koşu', int: 'İnterval koşusu' };
   function classify(r, A) {
     const h = A.hrOf(r), f = h ? h / A.lthr : null;
-    const ds = A.runs.filter(x => x.t > r.t - 90 * DAY && x.t <= r.t).map(x => x.dist).sort((a, b) => a - b);
-    const med = ds.length ? ds[Math.floor(ds.length / 2)] : 8000;
-    const long = r.dist >= Math.max(10000, 1.3 * med) || r.time >= 4500;
-    let k;
-    if (f == null) k = long ? 'long' : 'easy';
-    else if ((A.pool || A.runs).length >= 3 && A.perf[r.id]?.hr && f >= 0.97 && r.time >= 900 && r.time <= 5400) k = 'race';
-    else if (long) k = f >= 0.92 ? 'ltempo' : 'long';
-    else k = f >= 0.95 ? 'thr' : f >= RM.EASY_MAX ? 'tempo' : f >= 0.85 ? 'easy' : 'rec';
-    const sk = A.dec && A.dec[r.id] && A.dec[r.id].k; if (sk) k = sk; // akıştan bulunan tür (progresif/interval) ortalama nabızdan önce gelir
+    const sk = A.dec && A.dec[r.id] && A.dec[r.id].k;
+    const hs = A.dec && A.dec[r.id] && Array.isArray(A.dec[r.id].hs) && A.dec[r.id].hs.length ? A.dec[r.id].hs : null;
+    const oldKind = lg => {
+      if (f == null) return lg ? 'long' : 'easy';
+      if ((A.pool || A.runs).length >= 3 && A.perf[r.id]?.hr && f >= 0.97 && r.time >= 900 && r.time <= 5400) return 'race';
+      if (lg) return f >= 0.92 ? 'ltempo' : 'long';
+      return f >= 0.95 ? 'thr' : f >= RM.EASY_MAX ? 'tempo' : f >= 0.85 ? 'easy' : 'rec';
+    };
+    let k, isRace = false;
+    if (hs && A.lthr > 0) {
+      // Ana blok (30 sn dilimler): ilk 10 dk ve son 5 dk çıkarılır (koşu < 25 dk ise ilk 5 dk ve son 2 dk)
+      const lt = A.lthr, sh = (r.time || hs.length * 30) < 1500, w0 = sh ? 10 : 20, w1 = sh ? 4 : 10;
+      const main = hs.length > w0 + w1 ? hs.slice(w0, hs.length - w1) : [];
+      // Yarış eforu: ana blokta kesintisiz ≥ 15 dk (30 dilim) ≥ %97 LTHR; tek dilimlik (30 sn) düşüş kesinti sayılmaz
+      const raceHr = 0.97 * lt;
+      let rRun = 0, rHit = 0, dips = 0;
+      for (let i = 0; i < main.length; i++) {
+        if (main[i] >= raceHr) {
+          if (rRun > 0 && dips === 1) rRun++;
+          rRun++; rHit++; dips = 0;
+          if (rRun >= 30 && rHit >= Math.ceil(rRun * 0.9)) isRace = true;
+        } else if (rRun > 0) {
+          dips++;
+          if (dips >= 2) { rRun = 0; rHit = 0; dips = 0; }
+        }
+      }
+      const n94 = main.filter(x => x >= 0.94 * lt).length;
+      const n90 = main.filter(x => x >= RM.EASY_MAX * lt).length;
+      const valid = hs.filter(x => x > 40), vn = valid.length;
+      const eHi = easyHi(A), rHi = easyLo(A) - 1;
+      const isRec = vn > 0 && valid.filter(x => x < rHi).length / vn >= 0.8;
+      const isEasy = vn > 0 && valid.filter(x => x <= eHi).length / vn >= 0.8;
+      const L30 = A.runs.filter(x => x.t > r.t - 30 * DAY && x.t <= r.t).reduce((m, x) => Math.max(m, x.dist), 0);
+      const long = r.time >= 3600 || (L30 >= 8000 && r.dist >= 0.8 * L30);
+      if (isRace) k = 'race';
+      else if (n94 >= 24) k = long ? 'ltempo' : 'thr';
+      // uzun koşuda nabız kayması (cardiac drift) tempo sayılmaz: %90 üstü ana bloğun en az dörtte üçü olmalı
+      else if (n90 >= 30 && (!long || n90 >= 0.75 * main.length)) k = long ? 'ltempo' : 'tempo';
+      else if (isRec) k = long ? 'long' : 'rec';
+      else if (isEasy) k = long ? 'long' : 'easy';
+      else k = oldKind(long);
+    } else {
+      const ds = A.runs.filter(x => x.t > r.t - 90 * DAY && x.t <= r.t).map(x => x.dist).sort((a, b) => a - b);
+      const med = ds.length ? ds[Math.floor(ds.length / 2)] : 8000;
+      const long = r.dist >= Math.max(10000, 1.3 * med) || r.time >= 4500;
+      k = oldKind(long);
+    }
+    if (sk && !(sk === 'int' && isRace)) k = sk; // akıştan bulunan tür (progresif/interval) nabızdan önce gelir; 15 dk kesintisiz yarış nabzı interval olamaz
     return { k, name: KIND[k], f, hr: h, measured: !!(A.perf[r.id] && A.perf[r.id].hr) };
   }
   const isQ = c => ['tempo', 'thr', 'race', 'prog', 'int', 'ltempo'].includes(c.k) || (c.k === 'long' && c.f >= 0.9);
