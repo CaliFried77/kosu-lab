@@ -1714,6 +1714,9 @@
     }
     if(out.kind==='easy' && current && !plan.lim.ret && maxTime && maxTime<35)
       out.text=num1(current.km)+' km sınırında rahat koş. Geçmiş tempona göre yaklaşık '+Math.floor(maxTime*.9)+'–'+Math.ceil(maxTime*1.1)+' dk.';
+    // Aşama 3: bu hafta kolay/uzun önerdiğim bir günde sert koştuysan o koşu haftanın sert seansı sayıldı (weekPlan); bunu bugünün gerekçesine yaz
+    if(!['thr','int','spd'].includes(out.kind)){ const ws=weekStart(A.now), sw=A.runs.filter(r=>r.t>=ws&&r.t<=A.now&&!isPart(A,r)).find(r=>{ const a=advOn(A.adv,r.t), c=classify(r,A); return a&&['easy','rec','long'].includes(a.kind)&&c.measured&&isDoneQ({...c,r},A); });
+      if(sw) out.why+=(sw.id===lastRun(A).id&&/yaptın/.test(out.why)?' O gün '+lc1(advOn(A.adv,sw.t).type)+' demiştim; bu yüzden o koşu bu haftanın sert seansı sayıldı.':' '+cap1(dayName(sw.t))+' '+lc1(advOn(A.adv,sw.t).type)+' demiştim, sen '+lc1(KRUN[classify(sw,A).k])+' yaptın; bu haftanın sert seansı o sayıldı.'); }
     if(x.goal)out.why=x.goal.phase+' · '+x.goal.left+' gün kaldı. '+out.why;
     const rm=fuToday(A,out.kind); if(rm)out.text=out.text+' '+rm;
     out.ses=current.k===out.kind?plan.ses.indexOf(current):-1;
