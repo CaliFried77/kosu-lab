@@ -76,6 +76,19 @@ for (const a of athletes) {
     // V10 hedef olağan haftadan düşük (düzenli koşucu)
     const k4 = [1, 2, 3, 4].map(i => A.runs.filter(r => r.t >= C.weekStart(t) - i * 7 * DAY && r.t < C.weekStart(t) - (i - 1) * 7 * DAY).reduce((s, r) => s + r.dist / 1000, 0));
     if (dow === 0 && !P.deload && k4.every(x => x > 0) && P.targetKm < 0.9 * median(k4)) bad('hedef olağan haftadan düşük', t, P.targetKm + ' < ' + median(k4).toFixed(1));
+    // V11 haftalık takvim değişmezleri: geçmiş güne oturum yok, güne en çok bir oturum, sert oturumlar arası ≥ 2 gün (kalite-kalite ≥ 3)
+    {
+      const cal = C.calendar(A, P), todayD = C.lday(t), placed = cal.days.filter(x => x.si != null);
+      if (cal.days.some(x => x.d < todayD)) bad('takvimde geçmiş gün', t, cal.days.map(x => x.d).join());
+      if (new Set(cal.days.map(x => x.d)).size !== cal.days.length || new Set(placed.map(x => x.si)).size !== placed.length) bad('takvimde güne birden fazla oturum', t, JSON.stringify(placed.map(x => [x.d, x.si])));
+      const hards = placed.filter(x => HARD.includes(x.k));
+      for (let i = 0; i < hards.length; i++) for (let j = i + 1; j < hards.length; j++) {
+        const minGap = Q.includes(hards[i].k) && Q.includes(hards[j].k) ? 3 : 2;
+        if (Math.abs(hards[i].d - hards[j].d) < minGap) bad('takvimde sert oturumlar yakın', t, hards[i].k + '@' + hards[i].d + ' ' + hards[j].k + '@' + hards[j].d);
+      }
+      const say = C.calSay(cal, cal.days[0].d);
+      if (/NaN|undefined|null|\[object|\d\.\d|\//.test(say)) bad('takvim söylemi bozuk', t, say);
+    }
     // koşucunun hareketi
     if (a.mode === 'own') { if (dow === 2) mkRun(D, t + 4 * 36e5, d % 14 < 7 ? 5 : 7.5, 0.99 * LT); if (dow === 6) mkRun(D, t + 4 * 36e5, 10.7, 0.885 * LT); }
     else if (RUN.includes(w.kind)) {

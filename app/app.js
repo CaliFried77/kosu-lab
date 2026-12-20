@@ -923,6 +923,7 @@ function kSeparateSources() {
 }
 function renderAntrenor() {
   if (!A) return;
+  A.wxFc = WX.slots; // takvim (Bugün kartı ve plan) hava tahminini buradan okur
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), S0 = st.runs[0] ? COACH.session(A, st.runs[0]) : null, last = S0 && S0.main; // bölünmüş koşu: ana kayıt ve toplam
   kRecord();
@@ -932,8 +933,17 @@ function renderAntrenor() {
   $('today').insertAdjacentHTML('beforeend', kJournal(null) + (last ? '<a href="#kosu/' + esc(last.id) + '">Son koşuna efor ekle</a>' : ''));
   if (last) { const c = COACH.classify(last, A), hr = S0.hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun' + (S0.runs.length > 1 ? ', ' + S0.runs.length + ' kayıt birlikte' : '') + '</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(S0.dist / 1000, 2) + ' km</b><span class="mute">' + F(S0.time / S0.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
   // haftalık plan
-  const WP = COACH.weekPlan(A);
-  $('plan').innerHTML = (WP.deload ? '<p class="sub">Hafifletme haftası: dört haftadır planı tam koştun, bu hafta koşu sayısı aynı, her koşu %25 kısa.</p>' : '') + COACH.planView(WP, w).map((s, i) => '<div class="plan' + (s.done || s.opt ? ' done' : '') + (!s.done && i === w.ses ? ' now' : '') + '"><div class="d">' + (i + 1) + '. koşu<br>' + s.name + (!s.done && i === w.ses ? '<br><b>Bugün</b>' : '') + '</div><div>' + (s.done ? '✓ Yapıldı, ' + esc(new Date(COACH.dayStart(s.done.t)).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr')) + ': ' + num(s.done.dist / 1000, 1) + ' km' : esc(s.text)) + '</div></div>').join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + num(WP.targetKm, WP.targetKm % 1 ? 1 : 0) + ' km' + (WP.k4 ? ' (son 4 haftanın ortancası ' + num(WP.k4, 1) + ' km' + (WP.targetKm > WP.k4 ? '; artış en fazla %20, 2,5 km)' : ')') : ', başlangıç önerisi') + (WP.doneKm ? '; bu hafta ' + num(WP.doneKm, 1) + ' km koştun, kalanlar buna göre' : '') + '. Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
+  const WP = COACH.weekPlan(A), CAL = COACH.calendar(A, WP);
+  const calDow = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'], calToday = CAL.days[0] ? CAL.days[0].d : null;
+  $('plan').innerHTML = (WP.deload ? '<p class="sub">Hafifletme haftası: dört haftadır planı tam koştun, bu hafta koşu sayısı aynı, her koşu %25 kısa.</p>' : '') + COACH.planView(WP, w).map((s, i) => {
+    const cd = !s.done && !s.opt ? CAL.days.find(x => x.si === i) : null;
+    const sk = !s.done && !s.opt ? CAL.skip.find(x => x.si === i) : null;
+    const isNow = !s.done && i === w.ses;
+    const dayTag = isNow ? '<br><b>Bugün</b>' : cd ? '<br>' + (cd.d === calToday ? 'Bugün' : calDow[cd.dow]) : '';
+    const sub = cd ? '<p class="sub">' + String(cd.at).padStart(2, '0') + ':00 civarı.' + (cd.why ? ' ' + esc(cd.why) : '') + '</p>'
+      : sk ? '<p class="sub">Bu hafta sığmadı. ' + esc(sk.why) + '</p>' : '';
+    return '<div class="plan' + (s.done || s.opt || sk ? ' done' : '') + (isNow ? ' now' : '') + '"><div class="d">' + (i + 1) + '. koşu' + dayTag + '<br>' + s.name + '</div><div>' + (s.done ? '✓ Yapıldı, ' + esc(new Date(COACH.dayStart(s.done.t)).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr')) + ': ' + num(s.done.dist / 1000, 1) + ' km' : esc(s.text) + sub) + '</div></div>';
+  }).join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + num(WP.targetKm, WP.targetKm % 1 ? 1 : 0) + ' km' + (WP.k4 ? ' (son 4 haftanın ortancası ' + num(WP.k4, 1) + ' km' + (WP.targetKm > WP.k4 ? '; artış en fazla %20, 2,5 km)' : ')') : ', başlangıç önerisi') + (WP.doneKm ? '; bu hafta ' + num(WP.doneKm, 1) + ' km koştun, kalanlar buna göre' : '') + '. Şu an haftada ' + num(A.perWeek, 1) + ' koşu. Koşu sayısı Ayarlar\'da.</p>';
   safe(renderGoal, renderDetr, renderWeek);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VDOT'}, told = nt.said.map(k => NK[k] || k);

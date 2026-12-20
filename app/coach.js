@@ -1729,6 +1729,10 @@
     const current=open.find(s=>s.k===out.kind)||open[0];
     const maxTime=plan.minutes&&current?Math.floor(plan.minutes*current.km):null;
     if(!current)return rest('Planlanan koşularını tamamladın.'+retTxt);
+    // Aşama 4: takvim bugüne oturum koymadıysa (alışık gün başka, sert seanslar arası dinlenme) bugün dinlenme; kart sıradaki takvim gününü söyler
+    // Uzun aradan dönerken takvim beklenmez: ilk fırsatta kolay koşu
+    if(!restrictive&&!x.limit&&!plan.lim.ret){ const cal=calendar(A,plan), t0=cal.days[0], nx=cal.days.find(d=>d.si!=null);
+      if(t0&&t0.si==null&&nx) return {kind:'rest',type:'Dinlenme günü',text:'Bugün koşu yok. Sıradaki: '+lc1(calSay(cal,nx.d)),why:(t0.why!=='Dinlenme günü.'?t0.why+' ':'')+'Koşuyu '+(nx.d-t0.d===1?'yarına':CAL_DAT[nx.dow])+' koydum: '+lc1(nx.why),cal:true}; }
     if(restrictive || x.limit && (!maxTime || x.limit<maxTime || current?.dose?.minutes>x.limit)){
       const cap=Math.min(x.limit||35,x.pattern.active?x.pattern.cap:35,maxTime??30,x.goal?.left<=2?20:30);
       if(cap<10)return rest('Kalan mesafeye uzun bir seans sığmıyor.');
@@ -1854,6 +1858,261 @@
       ['thr','int','spd'].includes(next.kind)?'Son tekrardaki eforunu kaydet. Isınma ve soğumayı koru, süre daralırsa bir tekrarı çıkar.':'Bir sonraki rahat koşuda saati kovalamadan eforunu not et. Benzer tempoda nabız ve his birlikte değişiyor mu bakalım.');
     return {lead,points,follow,signal,matched,planned};
   }
-  const api = { load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+
+  // ---- Haftalık takvim (Aşama 4): alışkanlık günleri/saatleri + dinlenme kuralları + hava tahmini ile en düşük maliyetli atama ----
+  const CAL_DOW = ['pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'pazar'];
+  const CAL_DAT = ['pazartesiye', 'salıya', 'çarşambaya', 'perşembeye', 'cumaya', 'cumartesiye', 'pazara'];
+  const CAL_Q = ['thr', 'int', 'spd'];
+  const CAL_SKIP = { long: 12, thr: 10, int: 10, spd: 10, easy: 6, rec: 4 };
+  const CAL_SES_NAME = { easy: 'kolay koşu', rec: 'toparlanma koşusu', long: 'uzun koşu', thr: 'eşik antrenmanı', int: 'VO2max interval antrenmanı', spd: '5K temposu antrenmanı' };
+  const dowOf = k => ((k + 3) % 7 + 7) % 7;
+
+  // Hava maliyeti eşikleri (yalnız sert oturumlar için):
+  // - Yağış olasılığı ≥ %60 → +3: genel antrenörlük kuralı (ıslak zeminde kayma ve tempo kaybı riski).
+  // - Rüzgâr ≥ 30 km/sa ya da hamle ≥ 45 km/sa → +2: genel antrenörlük kuralı (kuvvetli rüzgârda eşik/interval hedefleri bozulur).
+  // - Hissedilen sıcaklık ≥ 28 °C ya da ≤ −5 °C → +2: sıcak ortamda dayanıklılık performansı belirgin düşer (Ely ve ark. 2007; Racinais ve ark. 2015), ≤ −5 °C genel antrenörlük kuralı (soğukta hızlı eforun kas ve solunum yükü artar).
+  function calWxCost(w) {
+    if (!w) return 0;
+    let c = 0;
+    if (Number.isFinite(w.rain) && w.rain >= 60) c += 3;
+    if ((Number.isFinite(w.kmh) && w.kmh >= 30) || (Number.isFinite(w.gust) && w.gust >= 45)) c += 2;
+    const f = Number.isFinite(w.feel) ? w.feel : w.temp;
+    if (Number.isFinite(f) && (f >= 28 || f <= -5)) c += 2;
+    return c;
+  }
+  function calWxWhy(w, dow) {
+    if (!w) return null;
+    const dn = cap1(CAL_DOW[dow]);
+    if (Number.isFinite(w.rain) && w.rain >= 60) return dn + ' yağmur olasılığı %' + r0(w.rain);
+    if (Number.isFinite(w.kmh) && w.kmh >= 30) return dn + ' rüzgâr ' + r0(w.kmh) + ' km/sa';
+    if (Number.isFinite(w.gust) && w.gust >= 45) return dn + ' rüzgâr hamlesi ' + r0(w.gust) + ' km/sa';
+    const f = Number.isFinite(w.feel) ? w.feel : w.temp;
+    if (Number.isFinite(f) && (f >= 28 || f <= -5)) return dn + ' hissedilen sıcaklık ' + sg0(f) + ' °C';
+    return null;
+  }
+
+  function calendar(A, WP, opt = {}) {
+    const wp = WP || weekPlan(A);
+    const now = A.now, todayD = lday(now), todayDow = dowOf(todayD), monD = todayD - todayDow;
+    const runs = A.runs || [];
+
+    // 1. Alışkanlık (son 84 gün, parça olmayan koşular)
+    const hRuns = runs.filter(r => r.t <= now && r.t > now - 84 * DAY && !isPart(A, r));
+    const dows = [0, 0, 0, 0, 0, 0, 0], hrsByDow = Array.from({ length: 7 }, () => []), allHrs = [];
+    const longCnt = [0, 0, 0, 0, 0, 0, 0], longLast = [-1, -1, -1, -1, -1, -1, -1];
+    const hardCnt = [0, 0, 0, 0, 0, 0, 0], hardLast = [-1, -1, -1, -1, -1, -1, -1];
+    let longTot = 0, hardTot = 0;
+    for (const r of hRuns) {
+      const w = dowOf(lday(r.t));
+      dows[w]++;
+      const h = hourOf(r);
+      if (Number.isFinite(h)) {
+        const th = h < 4 ? h + 24 : h; // 04:00 gün sınırı: gece 00–03 saatleri önceki günün sonu olarak ortancaya girer
+        hrsByDow[w].push(th);
+        allHrs.push(th);
+      }
+      const c = { r, ...classify(r, A) };
+      if (isL(c)) { longCnt[w]++; longTot++; if (r.t > longLast[w]) longLast[w] = r.t; }
+      if (isDoneQ(c, A)) { hardCnt[w]++; hardTot++; if (r.t > hardLast[w]) hardLast[w] = r.t; }
+    }
+    const topDow = (cnt, last, tot) => {
+      if (tot < 2) return null;
+      let best = 0;
+      for (let w = 1; w < 7; w++) if (cnt[w] > cnt[best] || (cnt[w] === cnt[best] && last[w] > last[best])) best = w;
+      return best;
+    };
+    const hasHabit = hRuns.length >= 6;
+    const allMed = allHrs.length ? Math.round(median(allHrs)) % 24 : 18;
+    const hour = hasHabit
+      ? hrsByDow.map(a => a.length >= 2 ? Math.round(median(a)) % 24 : allMed)
+      : [18, 18, 18, 18, 18, 18, 18];
+    const longDow = hasHabit ? topDow(longCnt, longLast, longTot) : 6;
+    const hardDow = hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2;
+    const habit = { dows, hour, longDow, hardDow, n: hRuns.length };
+
+    // 2. Hava tahmini eşleşmesi (her günün alışık saatine en yakın dilim)
+    const wxList = Array.isArray(opt && opt.wx) ? opt.wx : Array.isArray(A.wxFc) ? A.wxFc : null; // A.wxFc: uygulamanın son hava tahmini (Bugün kartı ve plan aynı takvimi görsün)
+    const wxForDay = (d, h) => {
+      if (!wxList || !wxList.length) return null;
+      const targetT = dayStart(ldayT(d)) + (h < 4 ? h + 24 : h) * 36e5;
+      let pickS = null, bestDiff = Infinity;
+      for (const s of wxList) {
+        if (!s || !Number.isFinite(s.t) || lday(s.t) !== d) continue;
+        const diff = Math.abs(s.t - targetT);
+        if (diff < bestDiff || (diff === bestDiff && s.t < pickS.t)) { pickS = s; bestDiff = diff; }
+      }
+      return pickS;
+    };
+    const wxByDow = Array(7).fill(null);
+    for (let w = todayDow; w < 7; w++) wxByDow[w] = wxForDay(monD + w, hour[w]);
+
+    // 3. Bu hafta ve geçen haftadaki sert/uzun koşular ile bugün koşu kontrolü
+    const ranToday = runs.some(r => r.t <= now && lday(r.t) === todayD);
+    const pastQ = [], pastL = [];
+    for (const r of runs) {
+      if (r.t > now || isPart(A, r)) continue;
+      const rk = lday(r.t);
+      if (rk < monD - 7 || rk > todayD) continue;
+      const c = { r, ...classify(r, A) };
+      if (isDoneQ(c, A)) pastQ.push(rk);
+      if (isL(c)) pastL.push(rk);
+    }
+
+    const avail = [];
+    for (let w = todayDow; w < 7; w++) if (!(w === todayDow && ranToday)) avail.push(w);
+    const todo = (wp.ses || []).map((s, si) => ({ s, si, k: s.k })).filter(x => !x.s.done && !x.s.opt);
+
+    const maxDow = Math.max(0, ...dows);
+    const placeCost = (k, w) => {
+      let c = 0;
+      if (k === 'long') {
+        if (longDow != null) c += Math.abs(w - longDow) * 2;
+        else if (hasHabit) c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
+      } else if (CAL_Q.includes(k)) {
+        if (hardDow != null) c += Math.abs(w - hardDow) * 2;
+        else if (hasHabit) c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
+      } else if (hasHabit) {
+        c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
+      }
+      if (HARD.includes(k)) c += calWxCost(wxByDow[w]);
+      return c;
+    };
+
+    const canPlace = (k, w, cur) => {
+      const d = monD + w;
+      const q = CAL_Q.includes(k), l = k === 'long';
+      if (q || l) {
+        for (const pq of pastQ) if (d - pq < (q ? 3 : 2)) return false;
+        for (const pl of pastL) if (d - pl < 2) return false;
+        for (let i = 0; i < cur.length; i++) {
+          const cw = cur[i];
+          if (cw < 0) continue;
+          const ck = todo[i].k, cq = CAL_Q.includes(ck), cl = ck === 'long';
+          if (cq || cl) {
+            const minGap = (q && cq) ? 3 : 2;
+            if (Math.abs(w - cw) < minGap) return false;
+          }
+        }
+      }
+      return true;
+    };
+
+    let best = null;
+    const used = Array(7).fill(false);
+    const cur = [];
+    const better = (cost, skips, sum, assign) => {
+      if (!best) return true;
+      if (cost < best.cost - 1e-9) return true;
+      if (cost > best.cost + 1e-9) return false;
+      if (skips !== best.skips) return skips < best.skips;
+      if (sum !== best.sum) return sum < best.sum;
+      for (let i = 0; i < assign.length; i++) {
+        const a = assign[i] < 0 ? 99 : assign[i], b = best.assign[i] < 0 ? 99 : best.assign[i];
+        if (a !== b) return a < b;
+      }
+      return false;
+    };
+    function search(idx, cost, skips, sum) {
+      if (best && cost > best.cost + 1e-9) return;
+      if (idx === todo.length) {
+        if (better(cost, skips, sum, cur)) best = { cost, skips, sum, assign: cur.slice() };
+        return;
+      }
+      const k = todo[idx].k;
+      for (const w of avail) {
+        if (used[w] || !canPlace(k, w, cur)) continue;
+        used[w] = true;
+        cur.push(w);
+        search(idx + 1, cost + placeCost(k, w), skips, sum + (w - todayDow));
+        cur.pop();
+        used[w] = false;
+      }
+      cur.push(-1);
+      search(idx + 1, cost + (CAL_SKIP[k] ?? 6), skips + 1, sum);
+      cur.pop();
+    }
+    search(0, 0, 0, 0);
+
+    const byDow = new Map();
+    const skip = [];
+    for (let i = 0; i < todo.length; i++) {
+      const w = best.assign[i];
+      if (w >= 0) byDow.set(w, todo[i]);
+      else {
+        const { si, k } = todo[i];
+        const why = !avail.length
+          ? 'Bu hafta uygun gün kalmadı; sonraki haftaya aktarılmaz.'
+          : HARD.includes(k)
+            ? 'Kalan günlerde sert oturumlar arası dinlenme kuralına uyan yer kalmadı; sonraki haftaya aktarılmaz.'
+            : 'Haftanın kalan günlerine sığmadı; sonraki haftaya aktarılmaz.';
+        skip.push({ si, k, why });
+      }
+    }
+
+    const pastQSet = new Set(pastQ), pastLSet = new Set(pastL);
+    const days = [];
+    for (let w = todayDow; w < 7; w++) {
+      const d = monD + w, at = hour[w], wx = wxByDow[w], item = byDow.get(w) || null;
+      let why;
+      if (item) {
+        const k = item.k, q = CAL_Q.includes(k), l = k === 'long', hard = q || l;
+        const pref = l ? longDow : q ? hardDow : null;
+        const label = CAL_SES_NAME[k] || lc1(item.s.name);
+        let wxShift = null;
+        if (hard && wxList && wxList.length) {
+          const checkW = pref != null && pref >= todayDow && pref !== w
+            ? pref
+            : pref != null && pref < todayDow && w > todayDow && !ranToday
+              ? todayDow
+              : null;
+          if (checkW != null && calWxCost(wxByDow[checkW]) > calWxCost(wx)) wxShift = calWxWhy(wxByDow[checkW], checkW);
+        }
+        if (wxShift) why = wxShift + '; ' + label + ' ' + CAL_DAT[w] + ' alındı.';
+        else if (!hasHabit) {
+          if (l && w === 6) why = 'Alışkanlık verisi henüz az; uzun koşu varsayılan pazar gününe kondu.';
+          else if (q && w === 2) why = 'Alışkanlık verisi henüz az; kalite antrenmanı varsayılan çarşamba gününe kondu.';
+          else why = 'Alışkanlık verisi henüz az; haftanın uygun gününe kondu.';
+        } else if (l && longDow === w) why = 'Uzun koşunu çoğunlukla ' + CAL_DOW[w] + ' yapıyorsun.';
+        else if (q && hardDow === w) why = 'Sert koşularını çoğunlukla ' + CAL_DOW[w] + ' yapıyorsun.';
+        else if (hard && pref != null && pref !== w) {
+          if (pref < todayDow) why = cap1(CAL_DOW[pref]) + ' geçtiği için ' + label + ' ' + CAL_DAT[w] + ' alındı.';
+          else if (pref === todayDow && ranToday) why = 'Bugün koştuğun için ' + label + ' ' + CAL_DAT[w] + ' alındı.';
+          else why = 'Sert oturumlar arasında yeterli dinlenme kalması için ' + label + ' ' + CAL_DAT[w] + ' alındı.';
+        } else if (dows[w] > 0) why = 'Çoğunlukla koştuğun günlerden biri.';
+        else why = 'Haftanın programına en uygun boş gün.';
+      } else {
+        const prevD = d - 1, prevW = w - 1;
+        const prevPlanned = prevW >= todayDow ? byDow.get(prevW) : null;
+        const prevWasQ = pastQSet.has(prevD) || (prevPlanned && CAL_Q.includes(prevPlanned.k));
+        const prevWasL = pastLSet.has(prevD) || (prevPlanned && prevPlanned.k === 'long');
+        const prev2WasQ = pastQSet.has(d - 2) || (w - 2 >= todayDow && byDow.get(w - 2) && CAL_Q.includes(byDow.get(w - 2).k));
+        if (w === todayDow && ranToday) why = 'Bugün koşunu tamamladın.';
+        else if (prevWasQ) why = cap1(CAL_DOW[dowOf(prevD)]) + ' günkü sert koşudan sonra en az bir gün dinlenme.';
+        else if (prevWasL) why = cap1(CAL_DOW[dowOf(prevD)]) + ' günkü uzun koşudan sonra en az bir gün dinlenme.';
+        else if (prev2WasQ) why = 'İki sert seans arasında en az 72 saat dinlenme.';
+        else if (!todo.length) why = 'Bu haftanın planlı koşuları tamam; dinlenme günü.';
+        else why = 'Dinlenme günü.';
+      }
+      days.push({ d, dow: w, at, si: item ? item.si : null, k: item ? item.k : null, name: item ? item.s.name : null, km: item ? item.s.km : null, why, wx });
+    }
+    return { habit, days, skip };
+  }
+
+  function calSay(cal, d) {
+    if (!cal || !Array.isArray(cal.days) || !cal.days.length) return '';
+    const d0 = cal.days[0].d;
+    const key = d == null ? (cal.days[1] ? cal.days[1].d : d0) : d > 1e8 ? lday(d) : d;
+    const diff = key - d0;
+    const row = cal.days.find(x => x.d === key);
+    const when = diff === 0 ? 'Bugün' : diff === 1 ? 'Yarın' : cap1(CAL_DOW[row ? row.dow : dowOf(key)]);
+    if (!row) return when + ' için yeni hafta planı hazırlanacak.';
+    if (row.si == null) return when + ' dinlenme günü.';
+    const hh = String(row.at).padStart(2, '0') + ':00';
+    const label = CAL_SES_NAME[row.k] || lc1(String(row.name || 'koşu').replace(/\//g, ' '));
+    const kmTxt = Number.isFinite(row.km) && row.km > 0 ? ': ' + num1(row.km) + ' km' : '';
+    return when + ' ' + hh + ' civarı ' + label + kmTxt + '.';
+  }
+
+  const api = { calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
