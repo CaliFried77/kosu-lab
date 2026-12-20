@@ -208,8 +208,11 @@
     const race = bestEfforts(runs, perf, now - 365 * DAY, now, (r, d, p) => d >= 3000 && d >= 0.75 * r.dist && p.hr >= 0.93 * lthr)
       .map(e => ({ ...e, v: vdotOf(e) }));
     const slope = RM.enduranceSlope(race);
-    const anchorD = V.e ? V.e.d : 5000;
-    const pred = d => V.v ? RM.predictTime(V.v, anchorD, slope, d) : null;
+    // Yarış tahmini yakın tarihli eforlara daha çok dayanır (Gemini denetimi, 20 Ara: en iyi günün tek eforu tahmini %3–4 hızlı tutuyordu):
+    // 2 haftadan eski eforun VDOT'u haftada 0,15 (≈ %0,4 hız) düşülerek seçilir. Statlar ve tempo bölgeleri yetenek olarak en yüksek VDOT'u (V) kullanmaya devam eder.
+    const Vp = eff.filter(e => e.d >= 1609 && e.s >= 210).map(e => ({ v: vdotOf(e) - 0.15 * Math.max(0, (now - e.t) / (7 * DAY) - 2), e })).reduce((m, x) => x.v > m.v ? x : m, { v: 0, e: null });
+    const anchorD = Vp.e ? Vp.e.d : V.e ? V.e.d : 5000;
+    const pred = d => Vp.v ? RM.predictTime(Vp.v, anchorD, slope, d) : V.v ? RM.predictTime(V.v, anchorD, slope, d) : null;
 
     // Antrenman yükü: TRIMP (nabız yoksa kişisel modelden tahmini nabız), eşik nabzında 1 saat = 100 olacak şekilde ölçekli (hrTSS).
     // Form eşikleri (TSB −25/−10/+25, Coggan) TSS ölçeğinde tanımlı; ham TRIMP'te eşikte 1 saat ≈ 150–215 olduğu için yük 1,5–2 kat şişiyordu.
