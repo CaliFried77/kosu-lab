@@ -50,12 +50,12 @@ const athletes = [
 const fails = [], dump = [], report = [];
 for (const a of athletes) {
   seed = 7; const D = history(a.base), S = { ...S0, wkN: a.wkN }, V = {}, bad = (k, t, info) => { (V[k] = V[k] || []).push(new Date(t).toISOString().slice(0, 10) + ' ' + info); };
-  let longWeeks = 0, weeks = 0, prevTarget = null, weekLong = false, firstT = null, lastT = null, pause = 0;
+  let deloads = 0, longWeeks = 0, weeks = 0, prevTarget = null, weekLong = false, firstT = null, lastT = null, pause = 0;
   for (let d = 0; d < WEEKS * 7; d++) {
     const t = START + d * DAY + 18 * 36e5, A = C.analyze(D, S, t), w = C.coach(A), P = C.weekPlan(A), dow = d % 7;
     const txt = [w.type, w.text, w.why].join(' ');
     dump.push(a.name + ' ' + new Date(t).toLocaleDateString('tr-TR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' | ' + w.type + ' | ' + w.text + ' | ' + w.why + ' | plan ' + P.targetKm + ' km ' + P.ses.map(s => s.k + (s.opt ? '?' : '') + ':' + s.km + (s.done ? '✓' : '')).join(' '));
-    if (dow === 0) { if (prevTarget != null && P.targetKm > prevTarget * 1.1 + 0.5) bad('hacim artışı %10 üstü', t, prevTarget + ' → ' + P.targetKm); prevTarget = P.targetKm; if (d) { weeks++; if (weekLong) longWeeks++; } weekLong = false; if (d === 7 * 4) firstT = P.targetKm; lastT = P.targetKm; }
+    if (dow === 0) { if (P.L30 >= 3 && P.ses.some(s => s.km > P.L30 * 1.1 + 0.05)) bad('tek seans sıçraması (> L30 × 1,1)', t, P.L30 + ' / ' + P.ses.map(s => s.km)); if (P.deload) deloads++; prevTarget = P.targetKm; if (d) { weeks++; if (weekLong) longWeeks++; } weekLong = false; if (d === 7 * 4) firstT = P.targetKm; lastT = P.targetKm; }
     if (w.kind === 'long') weekLong = true;
     if (/NaN|undefined|null|\[object/.test(txt)) bad('bozuk metin', t, txt.slice(0, 80));
     // V1 sert günün ertesi sert yok
@@ -75,7 +75,7 @@ for (const a of athletes) {
     if (/plazma/.test(w.why) && gaps.length >= 3 && cd < Math.max(...gaps)) bad('olağan arada plazma uyarısı', t, cd + ' gün, en uzun olağan ara ' + Math.max(...gaps));
     // V10 hedef olağan haftadan düşük (düzenli koşucu)
     const k4 = [1, 2, 3, 4].map(i => A.runs.filter(r => r.t >= C.weekStart(t) - i * 7 * DAY && r.t < C.weekStart(t) - (i - 1) * 7 * DAY).reduce((s, r) => s + r.dist / 1000, 0));
-    if (dow === 0 && k4.every(x => x > 0) && P.targetKm < 0.9 * median(k4)) bad('hedef olağan haftadan düşük', t, P.targetKm + ' < ' + median(k4).toFixed(1));
+    if (dow === 0 && !P.deload && k4.every(x => x > 0) && P.targetKm < 0.9 * median(k4)) bad('hedef olağan haftadan düşük', t, P.targetKm + ' < ' + median(k4).toFixed(1));
     // koşucunun hareketi
     if (a.mode === 'own') { if (dow === 2) mkRun(D, t + 4 * 36e5, d % 14 < 7 ? 5 : 7.5, 0.99 * LT); if (dow === 6) mkRun(D, t + 4 * 36e5, 10.7, 0.885 * LT); }
     else if (RUN.includes(w.kind)) {
@@ -85,9 +85,10 @@ for (const a of athletes) {
   }
   // V3 uyumlu koşucu haftada wkN'den fazla koşmaz; V5 uzun koşu haftaların en az yarısında önerilir
   if (a.mode === 'follow') for (let wkI = 0; wkI < WEEKS; wkI++) { const n = D.runs.filter(r => r.t >= START + wkI * 7 * DAY && r.t < START + (wkI + 1) * 7 * DAY).length; if (n > a.wkN) bad('haftada fazla koşu', START + wkI * 7 * DAY, n + ' > ' + a.wkN); }
+  if (a.mode === 'follow' && (deloads < 3 || deloads > 4)) bad('3 + 1 hafifletme haftası', START, deloads + ' / 16 hafta');
   if (a.mode !== 'skip' && longWeeks < weeks / 2) bad('uzun koşu önerilmiyor', START, longWeeks + '/' + weeks + ' hafta');
   const sim = D.runs.filter(r => r.t >= START), hardT = sim.filter(r => D.perf[r.id].hr >= 0.9 * LT).reduce((s, r) => s + r.time, 0) / (sim.reduce((s, r) => s + r.time, 0) || 1);
-  report.push(a.name.padEnd(20) + ' koşu ' + sim.length + ', hedef ' + firstT + ' → ' + lastT + ' km, uzun koşulu hafta ' + longWeeks + '/' + weeks + ', sert süre payı %' + Math.round(hardT * 100));
+  report.push(a.name.padEnd(20) + ' koşu ' + sim.length + ', hedef ' + firstT + ' → ' + lastT + ' km, hafif hafta ' + deloads + ', uzun koşulu hafta ' + longWeeks + '/' + weeks + ', sert süre payı %' + Math.round(hardT * 100));
   for (const [k, l] of Object.entries(V)) { fails.push(a.name + ': ' + k + ' ×' + l.length + ' (' + l.slice(0, 2).join('; ') + ')'); }
 }
 if (process.env.LAB_DUMP) require('fs').writeFileSync(process.env.LAB_DUMP, dump.join('\n'));

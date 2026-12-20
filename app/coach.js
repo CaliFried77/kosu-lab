@@ -384,9 +384,14 @@
         kms[li2] = Math.round(kms[li2] * 10) / 10; }
       for (let i = 0; i < kms.length; i++) kms[i] = Math.min(cap, kms[i]);
     }
+    // 3 + 1 (Aşama 5): takvimde her 4. hafta, önceki üç haftanın her birinde planın koşu sayısını tamamladıysan hafifletme: her oturum %80,
+    // uzun koşu uzamaz. Atlanan haftası olan koşucuda o döngüde hafifletme yok (o hafta zaten dinlenme yerine geçti). Dört haftada en çok bir kez.
+    const wRuns = i => A.runs.filter(r => r.t >= ws - i * 7 * DAY && r.t < ws - (i - 1) * 7 * DAY && !isPart(A, r));
+    const deload = n >= 2 && Math.round(ws / (7 * DAY)) % 4 === 3 && [1, 2, 3].every(i => wRuns(i).length >= n);
+    if (deload) for (let i = 0; i < kms.length; i++) kms[i] = Math.round(kms[i] * 8) / 10;
     const kmT = Math.round(kms.reduce((a, b) => a + b, 0) * 10) / 10;
     // Kalite payı uzun koşudan alınınca kalan, kalite seansından ya da son koşuların ortancasından kısaysa ona uzun demeyiz (ChatGPT incelemesi, 19 Ara)
-    const dists = A.recent.map(r => r.dist / 1000), shortLong = li >= 0 && (qi >= 0 && kms[li] < kms[qi] || dists.length >= 3 && kms[li] < median(dists));
+    const dists = A.recent.map(r => r.dist / 1000), shortLong = li >= 0 && !deload && (qi >= 0 && kms[li] < kms[qi] || dists.length >= 3 && kms[li] < median(dists));
     const z = RM.hrZones(A.lthr), EZ = easyZone(A), tp = A.mlss ? fmtPace(1000 / A.mlss) + '/km, ' : '', p5 = A.pred(5000) ? ' (' + fmtPace(A.pred(5000) / 5) + '/km)' : '', pz = A.V.v ? RM.paceZones(A.V.v) : null;
     const T = {
       easy: k => num1(k) + ' km kolay, nabız ' + z[1].lo + '–' + z[1].hi + (EZ ? ' (≈' + fmtPace(1000 / EZ.vHi) + '–' + fmtPace(1000 / EZ.vLo) + '/km)' : '') + '.',
@@ -422,9 +427,9 @@
     // haftanın koşu sayısı dolduysa (plan dışı kısa bir koşu da sayılır) kalan oturumlar isteğe bağlı: haftada 2 koşana 3. koşu önerilmez
     if (wr.length >= n) for (const s of R) if (!s.opt) Object.assign(s, { opt: true, text: 'İsteğe bağlı. Bu haftanın koşu sayısı tamam.' });
     // kalan uzun koşu kısaldıysa ilk dağıtımdaki ölçütle yeniden adlandır (ChatGPT incelemesi 2, 19 Ara)
-    for (const s of R) if (s.k === 'long' && !s.opt && (ses.some(q => Qs.includes(q.k) && q.km > s.km) || dists.length >= 3 && s.km < median(dists))) Object.assign(s, { k: 'easy', name: NM.easy, text: T.easy(s.km) });
+    for (const s of R) if (s.k === 'long' && !s.opt && !deload && (ses.some(q => Qs.includes(q.k) && q.km > s.km) || dists.length >= 3 && s.km < median(dists))) Object.assign(s, { k: 'easy', name: NM.easy, text: T.easy(s.km) });
     for(const s of R) if(!s.opt)fitSession(A,s,minutes);
-    return { targetKm: kmT, minutes:minutes, n, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30 };
+    return { targetKm: kmT, minutes:minutes, n, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30, deload };
   }
   // Planın gösterilen hâli: bugün kısaltıldıysa (decision cut) bugünkü satırın türü, adı ve metni günlük karardan gelir.
   // Plan kartı ve PDF raporu aynı satırı gösterir; haftalık taslak (WP.ses) değişmez.
@@ -697,7 +702,7 @@
     // 8.4 haftalık planın sıradaki yapılmamış oturumu (plan kartıyla aynı sıra ve tür). Uzun koşu hafta sonu (cumartesi, pazar);
     // hafta içinde yalnız uzun koşu kaldıysa dinlenme. Yeni haftaya geçen gün (yarın pazartesi) planın tamamı açık sayılır.
     const wp = st.wp, nw = wp && seed >= wp.ws + 7 * DAY, R = !wp ? [] : wp.ses.filter(s => nw || (!s.done && !s.opt)), dow = new Date(seed+3*36e5).getUTCDay(), we = dow === 0 || dow === 6;
-    const longS = R.find(s => s.k === 'long'), next = R.find(s => s.k !== 'long'), LK = num1(longS ? longS.km : P.km), pos = wp ? 'Haftalık planın ' + (wp.n - R.length + 1) + '. koşusu. ' : '';
+    const longS = R.find(s => s.k === 'long'), next = R.find(s => s.k !== 'long'), LK = num1(longS ? longS.km : P.km), pos = wp ? (wp.deload && R.length === wp.n ? 'Hafifletme haftası: üç haftadır planı tam koştun, bu hafta her koşu %20 kısa; kazanımlar dinlenirken oturur. ' : '') + 'Haftalık planın ' + (wp.n - R.length + 1) + '. koşusu. ' : '';
     const qWhy = pos + (sinceQ <= 30 ? 'Son kalite antrenmanın ' + sinceQ + ' gün önceydi. ' : 'Bir aydan uzun süredir kalite antrenmanı yok. ') + (weak ? 'Kalite statların içinde en düşüğü ' + weak.name + ' (' + weak.score + '); bu antrenman onu hedefliyor.' : '');
     if (longS && cd >= 1 && we) return T('Uzun koşu', 'long', [LK + ' km uzun koşu, nabız ' + P.e2 + ' altında, sabit tempo.', LK + ' km uzun koşu' + (P.mp ? '; son 2 km\'yi maraton temposunda (' + P.mp + '/km) bitirebilirsin.' : '.'), Math.round(longS.km * 6.8) + ' dk civarı uzun koşu (≈' + LK + ' km), nabız ' + P.e2 + ' altında; 40. dakikadan sonra su iç.'], pos + (st.lastL ? 'Son uzun koşun ' + sinceL + ' gün önceydi (' + num1(st.lastL.r.dist / 1000) + ' km).' : 'Son 15 koşunda uzun koşu yok.') + ' Form ' + sg0(tsb) + ': hazırsın. Dayanıklılık statın en çok bundan beslenir.');
     if (next && cd >= 1 && ['thr', 'int', 'spd'].includes(next.k)) {
