@@ -18,8 +18,11 @@ for (const wx of [true, false]) {
   const A = C.analyze(hist(wx), S, NOW), E = C.easyZone(A), H = C.hrTrend(A), tag = wx ? 'sıcaklıklı' : 'sıcaklıksız';
   chk('2.1 ' + tag + ': kolay tempo modelden', E && E.src === 'model', E && E.src);
   chk('2.1 ' + tag + ': Tref ' + (wx ? 'var' : 'yok'), wx ? A.Tref != null : A.Tref === null, A.Tref);
-  chk('2.1 ' + tag + ': Model beklentisi Z2 temposu = kolay tempo', H && Math.abs(H.zones[0].v - E.v) < 1e-9, H && H.zones[0].v + ' ' + E.v);
-  chk('2.1 ' + tag + ': Verimlilik = kolay aralığın yavaş ucu', Math.abs(A.vEasy - E.vLo) < 1e-9 && A.stats.find(s => s.key === 'eco').raw.startsWith(E.lo + ' nabızda ' + F(E.vLo)), A.vEasy + ' ' + E.vLo);
+  // Model beklentisi ve Verimlilik statı Friel Z2'de kalır (geçmişle karşılaştırılabilir); öneriler kolay tavanını kullanır (eşik %89 ya da azami %80, düşüğü; Kerem 20 Ara)
+  const z2 = RM.hrZones(A.lthr)[1], vF = C.vAtHr(A, (z2.lo + z2.hi) / 2), vFlo = C.vAtHr(A, z2.lo);
+  chk('2.1 ' + tag + ': kolay tavanı = min(Z2 üstü, azami %80)', E.hi === Math.min(z2.hi, Math.floor(0.8 * A.hrmax)) && C.easyHi(A) === E.hi, E.hi + ' ' + z2.hi + ' ' + A.hrmax);
+  chk('2.1 ' + tag + ': Model beklentisi Z2 temposu = Friel Z2 ortası', H && Math.abs(H.zones[0].v - vF) < 1e-9, H && H.zones[0].v + ' ' + vF);
+  chk('2.1 ' + tag + ': Verimlilik = Friel Z2 alt ucu', Math.abs(A.vEasy - vFlo) < 1e-9 && A.stats.find(s => s.key === 'eco').raw.startsWith(z2.lo + ' nabızda ' + F(vFlo)), A.vEasy + ' ' + vFlo);
   const ses = C.weekPlan(A).ses.find(s => s.k === 'easy'), m = ses && ses.text.match(/≈(\d+:\d\d)–(\d+:\d\d)\/km/);
   chk('2.1 ' + tag + ': haftalık plan aralığı aynı ve küçükten büyüğe', m && m[1] === F(E.vHi) && m[2] === F(E.vLo) && m[1] < m[2], ses && ses.text);
   console.log(tag + ': kolay ' + F(E.v) + ' (' + F(E.vHi) + '–' + F(E.vLo) + '), Tref ' + A.Tref);
@@ -59,9 +62,10 @@ for (const wx of [true, false]) {
 // 2.9 yük oranı cümlede adıyla: akut/kronik yük oranı (ATL/CTL)
 { const D = hist(false); for (let d = 1; d <= 6; d++) { const id = 'h' + d, v = 3; D.runs.push({ id, t: new Date(NOW - d * DAY).setHours(20, 0, 0, 0), dist: v * 5400, time: 5400, v, name: 'Run', sport: 'Run' }); D.perf[id] = { hr: 170, mx: 185, be: {} }; }
   const A = C.analyze(D, S, NOW), r = A.L.atl / A.L.ctl, I = JSON.stringify(C.insights(A, null)), L = C.limits(A).why.join(' ');
-  chk('2.9 senaryo: oran > 1,3', r > 1.3, r);
-  chk('2.9 gözlem "akut/kronik yük oranın"', /Akut\/kronik yük oranın \d/.test(I), I.slice(0, 200));
-  chk('2.9 kısıt gerekçesi "akut/kronik yük oranın"', /akut\/kronik yük oranın \d/.test(L), L); }
+  // ACWR yerine 14 günlük pencere (Gemini denetimi, 20 Ara): gözlem ve kısıt aynı iki sayıyı söyler
+  const K = C.load14(A), m1 = I.match(/Son 14 günde (\d+) km koştun; önceki iki haftalık dönemlerin en çoğu (\d+) km/), m2 = L.match(/son 14 günde (\d+) km koştun, önceki iki haftalık dönemlerin en çoğu (\d+) km/);
+  chk('2.9 senaryo: 14 günde sıçrama', K.spike, JSON.stringify(K));
+  chk('2.9 gözlem ve kısıt aynı sayılar', m1 && m2 && m1[1] === m2[1] && m1[2] === m2[2] && +m1[1] === Math.round(K.kNow), I.slice(0, 200) + ' | ' + L); }
 // 2.10 rekor gözlemi "form" demez (Form = yük dengesi); hangi ölçüye dayandığını söyler
 { const D = hist(false), r = D.runs.find(x => x.t > NOW - 33 * DAY); D.perf[r.id].be = { Fastest5k: 1400 }; D.runs.filter(x => x.t < NOW - 200 * DAY).slice(0, 3).forEach(x => { D.perf[x.id].be = { Fastest5k: 1450 }; });
   const I = JSON.stringify(C.insights(C.analyze(D, S, NOW), null)), m = I.match(/5K rekorun son 60 gün[^"]*/);

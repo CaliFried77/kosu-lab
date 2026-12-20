@@ -18,9 +18,15 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   const b = w([...regular, 9, 5]); chk('1.4 30 gün ara + 2 koşu (son 5 gün önce) → hâlâ kolay', !HARD.includes(b.kind), b.kind);
   const c = w([...regular, 16, 13, 10, 7, 4]); console.log('30+ gün ara, dönüşün 16. günü:', c.type);
   chk('1.4 dönüşten 2 hafta sonra kural kalkar', c.kind !== 'easy' || !/aradan sonra/.test(c.why), c.why);
-  const r10 = []; for (let d = 60; d > 13; d -= 3) r10.push(d);
-  const e = w([...r10, 3, 2]); chk('1.4 10 gün ara + 2 koşu → kolay', !HARD.includes(e.kind) && /3\. koşun/.test(e.why), e.type + ' ' + e.why);
-  const f = w([...r10, 5, 4, 3]); chk('1.4 10 gün ara + 3 koşu → kural kalkar', !/aradan sonra/.test(f.why), f.why);
+  // 10–14 gün ara → ilk koşu kolay; 15–28 → ilk 3 koşu; 7 gün ara haftada 2 koşan için olağan (Gemini denetimi kural 9, 20 Ara)
+  const r12 = []; for (let d = 60; d > 11; d -= 3) r12.push(d);
+  const e0 = w(r12); chk('1.4 12 gün ara → ilk koşu kolay', !HARD.includes(e0.kind) && /ilk koşuyu kolay/.test(e0.why), e0.type + ' ' + e0.why);
+  const e1 = w([...r12, 1]); chk('1.4 11 gün ara + 1 koşu → kural kalkar', !/aradan sonra/.test(e1.why), e1.why);
+  const r20 = []; for (let d = 62; d > 19; d -= 3) r20.push(d);
+  const e = w([...r20, 3, 2]); chk('1.4 17 gün ara + 2 koşu → kolay', !HARD.includes(e.kind) && /3\. koşun/.test(e.why), e.type + ' ' + e.why);
+  const f = w([...r20, 5, 4, 3]); chk('1.4 17 gün ara + 3 koşu → kural kalkar', !/aradan sonra/.test(f.why), f.why);
+  const r7 = []; for (let d = 60; d > 7; d -= 3) r7.push(d);
+  const e7 = w([...r7, 1]); chk('1.4 8 gün ara olağan, kural yok', !/aradan sonra/.test(e7.why), e7.why);
   const g = w(regular.map(d => d - 39)); chk('1.4 düzenli koşucuda kural yok', !/aradan sonra/.test(g.why), g.why); }
 // 1.5 tavsiyeye uyum: tavsiye günü ile koşu günü (04:00 sınırı) doğru eşleşsin; nabızsız koşuda uyum yorumu yok
 { const at = (dAgo, h) => new Date(NOW - dAgo * DAY).setHours(h, 0, 0, 0);
@@ -66,7 +72,7 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   console.log('kısıt:', L.why.join('; '), '| bugün:', w.type, '| plan:', P.ses.map(s => s.name).join(', '), '| yarış 1. hafta:', R.weeks[0].key);
   chk('1.12 kısıt bulundu', !L.hard && L.why.length > 0, JSON.stringify(L));
   chk('1.12 Bugün kartında kalite/uzun yok', !['thr', 'int', 'spd', 'long'].includes(w.kind), w.kind);
-  chk('1.12 haftalık planda kalite/uzun yok', P.ses.every(s => ['easy', 'rec'].includes(s.k)), P.ses.map(s => s.k).join());
+  chk('1.12 haftalık planın kalan oturumlarında kalite/uzun yok', P.ses.every(s => s.done || ['easy', 'rec'].includes(s.k)), P.ses.map(s => s.k + (s.done ? '✓' : '')).join());
   chk('1.12 yarış planı 1. hafta kalite yok', /yalnız kolay/.test(R.weeks[0].key), R.weeks[0].key);
   chk('1.12 antrenör notu kalite/uzun önermiyor', !/eşik|uzun koşu var|interval/i.test(n.paras.join(' ')), n.paras.join(' | '));
   const A2 = C.analyze(hist(regular.map(d => d - 39)), { rest: 50, max: 192, lthr: 182 }, NOW); chk('1.12 düzenli koşucuda kısıt yok', C.limits(A2).hard, C.limits(A2).why.join('; ')); }
@@ -105,7 +111,7 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   const P12 = C.weekPlan(C.analyze(mkD(hist10.concat([[ws + 20 * 36e5, 12, 0.8]])), S, at)), rest = P12.ses.filter(x => !x.done);
   chk('8.3 haftada 12 km koşulmuşsa kalan oturumlar isteğe bağlı (önce 10 + 12 km)', P12.ses.some(x => x.done) && rest.every(x => x.opt), JSON.stringify(P12.ses.map(x => [x.k, x.km, !!x.done, x.opt])));
   const P4 = C.weekPlan(C.analyze(mkD(hist10.concat([[ws + 20 * 36e5, 4, 0.8]])), S, at)), r4 = P4.ses.filter(x => !x.done && !x.opt).reduce((a, x) => a + x.km, 0);
-  chk('8.3 4 km koşulmuşsa kalan seanslar planlanan payını aşmaz (≤ hedef − 4 km; hafifletme haftasında hedef %20 kısa)', (P4.deload ? P4.km === 10 : P4.km === 12) && r4 <= P4.km - 4 && r4 >= 5, P4.km + ' ' + r4); }
+  chk('8.3 4 km koşulmuşsa kalan seanslar planlanan payını aşmaz (≤ hedef − 4 km; hedef ≤ son 4 haftanın ortancası + 2,5 km)', (P4.deload || P4.targetKm <= P4.k4 + 2.55) && r4 <= P4.targetKm - 4 + 0.05 && r4 >= 4, P4.targetKm + ' ' + P4.k4 + ' ' + r4); }
 // 8.4 4 haftalık simülasyon: salı ve cumartesi koşan, kartı izleyen koşucu. Salı kalite, cumartesi uzun; plan ve kart aynı sırada;
 // "son kalite N gün önce" gerçek gün sayısı
 { const S = { rest: 50, max: 192, lthr: 182, wkN: 2 }, D = { runs: [], perf: {}, lt: {} }; let k = 0;
@@ -116,7 +122,8 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   for (let d = 56; d < 84; d++) { const dow = new Date(day(d, 12)).getDay(); if (dow !== 2 && dow !== 6) continue;
     const at = day(d, 19), A = C.analyze(D, S, at), c = C.coach(A), P = C.weekPlan(A); log.push([['', '', 'Sal', '', '', '', 'Cmt'][dow], c.kind, c.why.match(/Son kalite antrenmanın (\d+) gün/) ? +RegExp.$1 : null]);
     if (dow === 2) chk('8.4 salı kalite (' + new Date(at).toLocaleDateString('tr-TR') + ')', ['thr', 'int', 'spd'].includes(c.kind), c.kind + ' ' + c.why);
-    if (dow === 6) chk('8.4 cumartesi uzun (' + new Date(at).toLocaleDateString('tr-TR') + ')', c.kind === 'long', c.kind + ' ' + c.why);
+    // hafifletme haftasında salı fazla koşulduysa kalan kısa oturuma "uzun" denmez
+    if (dow === 6) chk('8.4 cumartesi uzun (' + new Date(at).toLocaleDateString('tr-TR') + ')', c.kind === 'long' || P.deload && c.kind === 'easy', c.kind + ' ' + c.why);
     const sq = c.why.match(/Son kalite antrenmanın (\d+) gün/); if (sq && lastQ) chk('8.4 "son kalite N gün" gerçek', +sq[1] === Math.round((C.dayStart(at) - C.dayStart(lastQ)) / DAY), sq[1]);
     chk('10 eşik temposu tahmini yokken kartta "null/km" yok', !/null|undefined|NaN/.test(c.text + c.why), c.text);
     const next = P.ses.find(x => !x.done && !x.opt); chk('8.4 kart ve plan aynı oturum', next && (next.k === c.kind || (c.kind === 'long' && P.ses.some(x => x.k === 'long' && !x.done))), (next && next.k) + ' / ' + c.kind);
