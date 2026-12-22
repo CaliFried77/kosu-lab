@@ -2126,6 +2126,10 @@
       return true;
     };
 
+    // Art arda iki koşu günü cezalı (Kerem 22 Ara: boş günler varken arka arkaya koşu verme; zorundaysa ver): komşu her koşu günü 3 puan,
+    // alışkanlık ve hava farkından ağır; yasak değil, sığmıyorsa yine art arda koyar
+    const ranD = new Set(runs.filter(r => r.t <= now && !isPart(A, r)).map(r => lday(r.t)));
+    const adj = (w, cur) => 3 * (cur.filter(cw => cw >= 0 && Math.abs(cw - w) === 1).length + (ranD.has(monD + w - 1) ? 1 : 0) + (ranD.has(monD + w + 1) ? 1 : 0));
     let best = null;
     const used = Array(7).fill(false);
     const cur = [];
@@ -2152,7 +2156,7 @@
         if (used[w] || !canPlace(k, w, cur)) continue;
         used[w] = true;
         cur.push(w);
-        search(idx + 1, cost + placeCost(k, w), skips, sum + (w - todayDow));
+        search(idx + 1, cost + placeCost(k, w) + adj(w, cur.slice(0, -1)), skips, sum + (w - todayDow));
         cur.pop();
         used[w] = false;
       }

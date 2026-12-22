@@ -958,7 +958,9 @@ function renderAntrenor() {
   // haftalık plan
   const WP = COACH.weekPlan(A), CAL = COACH.calendar(A, WP);
   const calDow = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'], calToday = CAL.days[0] ? CAL.days[0].d : null;
-  $('plan').innerHTML = (WP.deload ? '<p class="sub">Hafifletme haftası: dört haftadır planı tam koştun, bu hafta koşu sayısı aynı, her koşu %25 kısa.</p>' : '') + COACH.planView(WP, w).map((s, i) => {
+  // satırlar gün sırasıyla: yapılanlar, sonra takvimdeki gününe göre, sonra sığmayanlar
+  const pDay = (s, i) => s.done ? COACH.lday(s.done.t) : (CAL.days.find(x => x.si === i && !s.opt) || {d: 1e9}).d;
+  $('plan').innerHTML = (WP.deload ? '<p class="sub">Hafifletme haftası: dört haftadır planı tam koştun, bu hafta koşu sayısı aynı, her koşu %25 kısa.</p>' : '') + COACH.planView(WP, w).map((s, i) => [pDay(s, i), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i, s]) => {
     const cd = !s.done && !s.opt ? CAL.days.find(x => x.si === i) : null;
     const sk = !s.done && !s.opt ? CAL.skip.find(x => x.si === i) : null;
     const isNow = !s.done && i === w.ses;

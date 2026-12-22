@@ -67,5 +67,8 @@ const day = (i, v) => ({ ['day' + (k - i)]: v });
 // Kaçırılan koşu: dün eşik önerildi, koşu yok → bir kez söylenir
 { const A = run({}), w = C.coach({ ...A, adv: [{ d: C.dayStart(now - D), kind: 'thr', type: 'Eşik antrenmanı', text: '' }] });
   chk('kaçırılan koşu söylenir', /^Dün eşik antrenmanı demiştim/.test(w.why.replace(/^.*?· \d+ gün kaldı\. /, '')), w.why); }
+// Takvim: boş gün varken art arda koşu günü yok (Kerem 22 Ara); 3 koşu pazartesiden
+{ const A = run({}, { s: { wkN: 3 }, at: now - D }), cal = C.calendar(A, C.weekPlan(A)), ds = cal.days.filter(d => d.si != null).map(d => d.d);
+  chk('3 koşu, 7 gün: art arda gün yok', ds.length === 3 && ds.every((d, i) => !i || d - ds[i - 1] > 1), cal.days.map(d => d.dow + ':' + d.k).join()); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('saglik tamam');
