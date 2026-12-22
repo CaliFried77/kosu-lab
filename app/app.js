@@ -487,10 +487,18 @@ function kJournal(r) {
   return '<div data-journal="'+esc(k)+'">'+more(r?'Efor ve koşullar':'Bugünkü planı bana uyarla',html+(r&&st.lt?.[r.id]>0?pick('Bu koşu planlı bir eşik testi miydi?','field',[['','Seçmedim'],['yes','Evet'],['no','Hayır, eşik hesabına katma']]):'')+'<button type="button" data-save-j>Kaydet</button>')+'</div>';
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#figSeg button');if(b){LS.set('kl.fig',b.dataset.k);renderChar();}});
+document.addEventListener('click', e => { // sohbet: tek dokunuşluk cevap günlüğe yazılır, "Değiştir" soruyu geri getirir
+  const b = e.target.closest('[data-ans]'), el = b && b.closest('[data-ask]'); if (!el) return;
+  const J = S.journal ||= {}, o = {...J[el.dataset.ask]}, f = el.dataset.f; delete o[f]; delete o.chat;
+  if (b.dataset.ans) { o[f] = b.dataset.ans; if (f === 'effort') o.chat = 1; }
+  if (Object.keys(o).length) J[el.dataset.ask] = o; else delete J[el.dataset.ask];
+  const y = scrollY; LS.set('kl.set', S); recompute(); scrollTo(0, y); // kart yeniden çizilir, ekran yerinde kalır
+});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-save-j]')?.closest('[data-journal]');if(!el)return;
   const key=el.dataset.journal,val=Object.fromEntries(Array.from(el.querySelectorAll('[data-j]')).filter(x=>x.value).map(x=>[x.dataset.j,x.value]));
-  S.journal||={};if(Object.keys(val).length)S.journal[key]=val;else delete S.journal[key];
+  S.journal||={};if(S.journal[key]?.miss)val.miss=S.journal[key].miss; // sohbette verilen cevap formla silinmez
+  if(Object.keys(val).length)S.journal[key]=val;else delete S.journal[key];
   for(const k of Object.keys(S.journal))if(k.startsWith('day')&&+k.slice(3)<COACH.lday(Date.now())-90)delete S.journal[k];
   LS.set('kl.set',S);recompute();
   if(key.startsWith('run'))renderRun(key.slice(3));
@@ -516,7 +524,7 @@ function coachNote() {
   mem.fu = A.fu = COACH.follow(A, mem.fu || [], mem.adv || []); // takip: önceki önerilerin sonucu, son koşudan yeni öneri
   const n = COACH.note(A, A30, {mem, slot: noteSlot(), prof: PROF, prev: PROF30, goal: S.goalD && S.goalT ? {d: +S.goalD, t: new Date(S.goalT + 'T09:00').getTime()} : null});
   // Günlük öneri kayıtları hesaplama sonrasında saklanır.
-  if (mem.day !== d0) { mem.said = [...(mem.said || []).filter(x => Date.now() - x.t < 7 * DAY), ...n.said.map(k => ({k, t: Date.now()}))]; mem.day = d0; }
+  if (mem.day !== d0) { mem.said = [...(mem.said || []).filter(x => Date.now() - x.t < 35 * DAY), ...n.said.map(k => ({k, t: Date.now(), v: n.vals && n.vals[k]}))]; mem.day = d0; } // v: konunun o günkü sayısı, yeniden açılınca kıyas için
   if (n.judged && !(mem.judged || []).some(j => j.id === n.judged)) mem.judged = [...(mem.judged || []).slice(-20), {id: n.judged, d: d0}];
   LS.set('kl.cm', mem); n.slot = noteSlot(); return (NOTE = n);
 }
@@ -952,8 +960,10 @@ function renderAntrenor() {
   kRecord();
   safe(renderRec);
   $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'uyarı yok' : 'veri sınırlı') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
-  const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3><p class="lead">' + esc(pp[0]) + '</p>' + (pp.length > 2 ? '<p class="lead">' + esc(pp[2]) + '</p>' + more('Başka neler var?', '<p>' + esc(pp[1]) + '</p>') : pp[1] ? '<p class="lead">' + esc(pp[1]) + '</p>' : '');
-  $('today').insertAdjacentHTML('beforeend', kJournal(null) + (last && !S.journal?.['run' + last.id]?.effort ? '<a class="btn" href="#kosu/' + esc(last.id) + '">Son koşuna efor ekle</a>' : ''));
+  const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3>' + pp.filter(x => x !== nt.side).map(x => '<p class="lead">' + esc(x) + '</p>').join('') + (nt.side ? more('Başka neler var?', '<p>' + esc(nt.side) + '</p>') : '');
+  const ak = COACH.ask(A); // antrenörün sorusu, notun hemen altında; cevaplanınca o günün sonuna kadar cevap ve karşılığı görünür
+  if (ak) $('note').insertAdjacentHTML('beforeend', '<div class="ask" data-ask="' + esc(ak.key) + '" data-f="' + ak.f + '"><p class="q" id="askQ">' + esc(ak.q) + '</p>' + (ak.say ? '<p class="me">' + esc(ak.opts.find(o => o[0] === ak.a)?.[1] || ak.a + ' puan') + '<button type="button" data-ans="">Değiştir</button></p><p class="lead" role="status">' + esc(ak.say) + '</p>' : '<div class="opts" role="group" aria-labelledby="askQ">' + ak.opts.map(o => '<button type="button" data-ans="' + o[0] + '">' + esc(o[1]) + '</button>').join('') + '</div>') + '</div>');
+  $('today').insertAdjacentHTML('beforeend', kJournal(null) + (last && !ak && !S.journal?.['run' + last.id]?.effort ? '<a class="btn" href="#kosu/' + esc(last.id) + '">Son koşuna efor ekle</a>' : ''));
   if (last) { const c = COACH.classify(last, A), hr = S0.hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun' + (S0.runs.length > 1 ? ', ' + S0.runs.length + ' kayıt birlikte' : '') + '</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(S0.dist / 1000, 2) + ' km</b><span class="mute">' + F(S0.time / S0.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
   // haftalık plan
   const WP = COACH.weekPlan(A), CAL = COACH.calendar(A, WP);
@@ -1941,21 +1951,24 @@ $('forgetBase').onclick=async()=>{if(BASE.busy)return banner('Harita yenileniyor
   await idb('readwrite',s=>s.delete('yalova2'));BASE.d=null;banner('Harita altlığı temizlendi. Koşuların korundu.');};
 $('tryReminder').onclick=async()=>{
   const ln=NATIVE&&Capacitor.Plugins.LocalNotifications;if(!ln)return banner('Deneme bildirimi yalnız Android uygulamasında çalışır.');
-  try{const perm=await ln.requestPermissions();if(perm.display!=='granted')return banner('Bildirim izni kapalı.');
-    await ln.schedule({notifications:[{...await reminderChannel(ln),id:199,title:'K.A.U',body:'Deneme bildirimi',schedule:{at:new Date(Date.now()+6000)}}]});banner('Deneme 6 saniye sonrasına planlandı.');}
+  try{const perm=await ln.requestPermissions();if(perm.display!=='granted')return banner('Bildirim izni kapalı. Android ayarlarından izin verebilirsin.');
+    const ex=A&&COACH.pings(A,{hm:notifAt(),name:st.profile?.first_name})[0]; // sıradaki gerçek mesaj
+    await ln.schedule({notifications:[{...await reminderChannel(ln),id:199,title:'K.A.U',body:'Deneme bildirimi',...(ex&&pingOf(ex,199,{})),schedule:{at:new Date(Date.now()+6000)}}]});banner('Altı saniye içinde bir örnek gelecek.');}
   catch{banner('Deneme bildirimi planlanamadı.')}
 };
 
-/* ---------- bildirimler (yalnız APK): önümüzdeki 7 günün antrenmanı, seçilen saatte ---------- */
-// shortcut: telefon arka planda Strava'yı okumaz; plan, uygulamanın son açıldığı andaki veriyle "o güne kadar koşmazsan" varsayımıyla kurulur. Koştuktan sonra uygulamayı açınca yeniden kurulur.
-const NOTIF_IDS = [100, 101, 102, 103, 104, 105, 106];
+/* ---------- bildirimler (yalnız APK): antrenörün önümüzdeki günlerde yazacağı mesajlar (COACH.pings) ---------- */
+// Uygulama her açılıp veri yenilenince baştan kurulur. S.notif: '' kapalı, 'auto' (varsayılan) saati antrenör seçer, 'HH:MM' sabit saat.
+const NOTIF_IDS = Array.from({length: 12}, (_, i) => 100 + i), notifAt = () => S.notif ?? 'auto';
 async function reminderChannel(plugin){
     if(!plugin?.createChannel)return {};
-    const id='kau_plan_quiet_v1';
-    await plugin.createChannel({id,name:'Antrenman hatırlatmaları',description:'Günlük plan ve deneme bildirimi',importance:2,vibration:false,lights:false});
+    const id='kau_antrenor_v1';
+    plugin.deleteChannel?.({id:'kau_plan_quiet_v1'})?.catch?.(()=>{}); // eski kanal sessizdi; Android kanalın sesini sonradan değiştirtmez
+    await plugin.createChannel({id,name:'Antrenör',description:'Koşudan önce, koşudan sonra ve hafta başında antrenörün mesajları',importance:4,vibration:true});
     return {channelId:id};
  }
-if ($('sNotif')) { $('sNotif').value = S.notif ?? '20:00'; $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value;
+const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#C9361E', extra: {tab: 'antrenor'}});
+if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value;
   const plugin=NATIVE&&Capacitor.Plugins.LocalNotifications;
   if(S.notif&&plugin?.requestPermissions)try{
     if((await plugin.requestPermissions()).display!=='granted')banner('Bildirim izni kapalı. Android ayarlarından izin verebilirsin.');
@@ -1963,24 +1976,23 @@ if ($('sNotif')) { $('sNotif').value = S.notif ?? '20:00'; $('sNotif').addEventL
 async function notify() {
   const LN = NATIVE && Capacitor.Plugins.LocalNotifications; if (!LN || !A) return;
   try {
-    const perm=await LN.checkPermissions?.(); if(perm && perm.display!=='granted'){LS.set('kl.notifyState','Bildirim izni kapalı');return} await LN.cancel({notifications: NOTIF_IDS.map(id => ({id}))});
-    LS.set('kl.notifyState','Bildirim kapalı');
-    const hm = S.notif ?? '20:00'; if (!hm) return;
-    const channel=await reminderChannel(LN);
-    const [h, m] = hm.split(':').map(Number), D = dataD(), last = st.runs[0], out = [];
-    for (let k = 0; k < 7; k++) {
-      const at = new Date(); at.setDate(at.getDate() + k); at.setHours(h, m, 0, 0);
-      if (at <= Date.now()) continue;
-      const today=COACH.lday(+at)===COACH.lday(A.now), draft=today?COACH.coach(A):COACH.forecast(A,+at);
-      if(draft.kind==='done')continue;
-      const fresh=today && Date.now()-st.lastSync<6*36e5 && st.perfLeft===0 && !st.runs.some(r=>!st.perf[r.id]||st.perf[r.id].err);
-      const w=fresh?draft:{type:'Planını gözden geçir',text:'Yeni koşu, uyku ve efor kaydın bugünkü öneriyi değiştirebilir. Güncel plan için K.A.U’yu aç.'};
-      const gap = last ? Math.round((COACH.dayStart(+at) - COACH.dayStart(last.t)) / DAY) : 0;
-      out.push({...channel,id: NOTIF_IDS[k], title: fresh && gap >= 4 ? gap + ' gündür koşmadın · ' + w.type : 'Bugün · ' + w.type, body: w.text, largeBody: w.text, schedule: {at, allowWhileIdle: true}, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#C9361E', extra: {tab: 'antrenor'}});
-    }
+    let perm = await LN.checkPermissions?.();
+    // Android 13+: izin istenmeden hiçbir bildirim görünmez. Bir kez kendiliğinden sorulur, reddedilirse Ayarlar'dan açılır.
+    if (perm && perm.display !== 'granted' && notifAt() && !LS.get('kl.notifAsk', 0)) { LS.set('kl.notifAsk', 1); perm = await LN.requestPermissions(); }
+    if (perm && perm.display !== 'granted') return;
+    await LN.cancel({notifications: NOTIF_IDS.map(id => ({id}))});
+    kosuWatch();
+    if (!notifAt()) return;
+    const ch = await reminderChannel(LN), out = COACH.pings(A, {hm: notifAt(), name: st.profile?.first_name, stale: Date.now() - st.lastSync > 6 * 36e5 || st.perfLeft > 0}).slice(0, NOTIF_IDS.length).map((x, i) => ({...pingOf(x, NOTIF_IDS[i], ch), schedule: {at: new Date(x.at), allowWhileIdle: true}}));
     if (out.length) await LN.schedule({notifications: out});
-    LS.set('kl.notifyState',out.length?'Son planlanan bildirim '+out.at(-1).schedule.at.toLocaleString('tr-TR'):'Bekleyen bildirim yok');
-  } catch (e) { LS.set('kl.notifyState','Bildirim planlanamadı'); console.warn('bildirim', e); }
+  } catch (e) { console.warn('bildirim', e); }
+}
+// Koşu Strava'ya düşünce uygulama kapalıyken haber (APK 1.12, KosuJob.java): anahtarlar, son koşunun zamanı ve antrenörün hazır cümleleri telefona yazılır.
+// Eski APK'da eklenti yoktur, sessizce atlanır.
+function kosuWatch() {
+  const K = NATIVE && Capacitor.Plugins.Kosu; if (!K || !Capacitor.isPluginAvailable?.('Kosu')) return;
+  const c = AUTH.c, on = !!(notifAt() && c.refresh && st.runs[0]);
+  K.set({on, id: c.id || '', secret: c.secret || '', access: c.access || '', refresh: c.refresh || '', exp: c.exp || 0, after: st.runs[0] ? Math.floor(st.runs[0].t / 1000) : 0, say: on ? JSON.stringify(COACH.runPings(A)) : ''}).catch(() => {});
 }
 // Sabah HRV bildirimi: seçilen saatte, önümüzdeki 7 gün; o sabahın değeri girildiyse o gün sorulmaz. Bildirime yazılan değer (Android yanıt kutusu)
 // uygulamayı açar ve localNotificationActionPerformed ile gelir (uygulama kapalıyken de: Capacitor açılış niyetini saklar).
