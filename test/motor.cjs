@@ -28,7 +28,7 @@ test('Yarış haftası hacmi azaltıldı',C.weekKm(G).km<=.5*C.weekKm(A).km);
 const g=C.racePlan(G,10000,t+5*D);
 test('İlk haftanın hedefi ve tarih hizası',g.days===5&&g.weeks[0].targetKm===C.weekPlan(G).targetKm&&g.weeks[0].t===C.weekStart(t));
 const small=C.weekPlan(run(fixture([7,14,21,28],6),{wkN:5}));
-test('6 km geçmiş ve tam 6,6 km tavan',small.targetKm===6.6&&small.ses.every(q=>q.km>0)&&Math.abs(small.ses.reduce((s,x)=>s+x.km,0)-6.6)<1e-9);
+test('6 km geçmiş: her koşu 3–6,6 km, toplam hedefe eşit',small.ses.every(q=>q.km>=3&&q.km<=6.6)&&Math.abs(small.ses.reduce((s,x)=>s+x.km,0)-small.targetKm)<.05);
 let doses=0;
 for(let km=3;km<29;km++)for(let wkN=1;wkN<6;wkN++){
  const P=C.weekPlan(run(fixture(Array.from({length:72},(_,i)=>3+i*3),km),{wkN}));

@@ -179,7 +179,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.clock.runFor(2000);
     const dl = await p.evaluate(() => [...document.querySelectorAll('.rec7 .dl')].map(t => t.textContent));
     const wk = await p.evaluate(() => (document.querySelector('#week .sub') || {}).textContent || '');
-    chk('2.15 saat ' + hh + ':00 hafta sonuna kalan gün (Çar ' + (hh < 4 ? 'gece → antrenman günü Salı, 6' : '→ 5') + ')', wk.startsWith('Pazar\'a kadar ' + (hh < 4 ? 6 : 5) + ' gün (' + (hh < 4 ? 'bu gece dahil' : 'bugün dahil')), wk);
+    chk('2.15 saat ' + hh + ':00 hafta sonuna kalan gün (Çar ' + (hh < 4 ? 'gece → antrenman günü Salı, 6' : '→ 5') + ')', wk.startsWith('Pazara kadar ' + (hh < 4 ? 6 : 5) + ' gün var, ' + (hh < 4 ? 'bu gece dahil' : 'bugün dahil')), wk);
     console.log({ saat: hh, gunler: dl.join(' ') });
     const bar = await p.evaluate(() => { const r = document.querySelector('.rec7 rect'), t = document.querySelector('.rec7 .sv'); return r && t ? [+r.getAttribute('height'), t.getAttribute('class')] : null; });
     chk('5.7 uyku çubuğu 4–10 saat ölçeğinde, saat çubuğun içinde (7 sa = 40 birim)', bar && bar[0] === 40 && /in/.test(bar[1]), JSON.stringify(bar));

@@ -77,5 +77,20 @@ const day = (i, v) => ({ ['day' + (k - i)]: v });
 // Takvim: boş gün varken art arda koşu günü yok (Kerem 22 Ara); 3 koşu pazartesiden
 { const A = run({}, { s: { wkN: 3 }, at: now - 2 * D }), cal = C.calendar(A, C.weekPlan(A)), ds = cal.days.filter(d => d.si != null).map(d => d.d);
   chk('3 koşu, 7 gün: art arda gün yok', ds.length === 3 && ds.every((d, i) => !i || d - ds[i - 1] > 1), cal.days.map(d => d.dow + ':' + d.k).join()); }
+// Takvimin boş gününde (salı): yorgun yazana koşu verilmez, süre yazana kısa kolay koşu gelir
+{ const j = v => ({ ['day' + (k - 1)]: v }), T = C.coach(run(j({ state: 'tired' }), { at: base })), M = C.coach(run(j({ minutes: '25' }), { at: base })), N = C.coach(run({}, { at: base }));
+  chk('boş gün: dinlenme ve sıradaki koşu', N.kind === 'rest' && /Yarın .* km .* var\./.test(N.text), N.text);
+  chk('boş günde yorgun → dinlenme', T.kind === 'rest' && /yorgun/.test(T.why), T.kind + ' ' + T.why);
+  chk('boş günde 25 dakika → kısa kolay koşu', M.kind === 'easy' && M.cap === 25, JSON.stringify(M)); }
+// Kolay günler art arda hızlı geçince uyarı sayıyı ve başlangıç temposunu söyler; uzun koşuda da sınır aşımı söylenir
+{ const Dh = data(); Dh.runs.forEach((r, i) => { Dh.perf[r.id].hr = i < 10 ? 170 : 145 + i % 9; r.v = i < 10 ? 3 : 2.5 + (i % 9) * 0.05; });
+  const A0 = run({}, { D: Dh, at: base - 2 * D }), adv = Dh.runs.map(r => ({ d: C.dayStart(r.t), at: r.t - 36e5, kind: 'easy', type: 'Kolay koşu', e2: 158 })), u = a => C.note({ ...A0, adv: a }, A0, { mem: { adv: a } }).topics.find(t => ['Uyum', 'Takip'].includes(t.k));
+  const x = u(adv); chk('hızlı kolay günler sayılır', x && /Son 5 kolay günün 5 tanesinde/.test(x.obs) && /10 dakika sonra/.test(x.act), JSON.stringify(x));
+  const y = u([{ ...adv[0], kind: 'long', type: 'Uzun koşu' }]); chk('uzun koşuda sınır aşımı', !y || y.tone !== 'good', JSON.stringify(y)); }
+// Yarışa üç hafta kala kalite yarışa özgü
+{ const A = run({}, { s: { goalD: 5000, goalT: '2027-01-08' }, D: data(24) }); chk('yarışa hazırlık: 5K temposu', C.qualKind(A).k === 'spd' && C.weekPlan(A).ses.some(s => s.k === 'spd'), C.weekPlan(A).ses.map(s => s.k + s.km).join()); }
+// Çok az koşan: haftada tek koşu 1–2 km'ye bölünmez
+{ const Dz = { runs: [4, 25].map((g, i) => ({ id: 'z' + i, t: now - g * D, dist: 3400, time: 1300, v: 3400 / 1300, sport: 'Run', name: 'Koşu' })), perf: { z0: { hr: 150, be: {} }, z1: { hr: 150, be: {} } }, dec: {}, lt: {} }, P = C.weekPlan(run({}, { D: Dz }));
+  chk('tek koşu en az 3 km', P.ses.length === 1 && P.ses[0].km >= 3, P.ses.map(x => x.k + x.km).join()); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('saglik tamam');
