@@ -230,8 +230,27 @@
     return reps(s.time, s.velocity_smooth, { hr: s.heart_rate, cap: o.cap }).length ? { k: 'int' } : null;
   }
 
+  // Göğüs bandı teması koptuğunda nabız koşu temposunda olamayacak kadar düşük yazılır (ör. 68), temas gelince birkaç saniyede 80 atım sıçrar.
+  // İz: tempo sabitken (±%15) 15 sn içinde ≥ 20 atım yükseliş. Bu iz varsa, tempoya göre beklenenden (koşunun üst çeyreği) 20+ atım düşük kalan
+  // bölümler hatalıdır ve tempoya uygun nabızla doldurulur. İz yoksa dokunulmaz: yavaş ısınma, yürüyüş ve duruş sonrası düşük nabız gerçektir.
+  function strapFault(time, v, hr, vL, b) {
+    const n = time.length, vm = (p, q) => { let x = 0, k = 0; for (let i = 0; i < n; i++) if (time[i] >= p && time[i] <= q) { x += v[i]; k++; } return k ? x / k : 0; };
+    let jump = false;
+    for (let i = 0; i < n && !jump; i++) if (time[i] >= 60 && hr[i] > 40) for (let j = i + 1; j < n && time[j] - time[i] <= 15; j++) if (hr[j] - hr[i] >= 20) {
+      const a = vm(time[i] - 45, time[i]), c = vm(time[j], time[j] + 45); jump = a > 1.5 && Math.abs(c / a - 1) <= 0.15; break;
+    }
+    if (!jump) return null;
+    const u = hr.map((h, i) => h - b * vL[i]), good = u.filter((x, i) => time[i] >= 180 && hr[i] > 40 && v[i] > 1).sort((x, y) => x - y); if (good.length < 20) return null;
+    const ref = good[Math.floor(good.length * 0.75)], bad = u.map((x, i) => time[i] >= 60 && hr[i] > 40 && v[i] > 1 && x < ref - 20), ev = [];
+    const ok = good.filter(x => x >= ref - 20), a = ok[ok.length >> 1];
+    for (let i = 0; i < n; i++) if (bad[i]) { const t1 = time[Math.min(n - 1, i + 1)], pv = ev[ev.length - 1]; if (pv && time[i] - pv.t1 <= 60) { pv.t1 = t1; pv.lo = Math.min(pv.lo, hr[i]); } else ev.push({ k: 'lo', t0: time[i], t1, lo: hr[i] }); }
+    const e2 = ev.filter(e => e.t1 - e.t0 >= 15 && e.t1 > 180); // ilk 3 dakikada biten düşüklük ısınmadan ayırt edilemez
+    return e2.length ? { hr: hr.map((h, i) => bad[i] && e2.some(e => time[i] >= e.t0 && time[i] <= e.t1) ? Math.round(a + b * vL[i]) : h), ev: e2 } : null;
+  }
+
   // Koşu içi olaylar (akış verisinden, saf):
   //  - 'srg' hızlanma: 20 sn ortalama hız medyanın %15 üstünde ≥ 30 sn (koşuda en çok 2 kez; daha çoksa interval/fartlek sayılır, reps'e bırakılır)
+  //  - 'lo' bant teması kopması: nabız olamayacak kadar düşük yazılmış (strapFault); düzeltilmiş nabız hrF
   //  - 'hr' nabız sapması: tempo (yokuş düzeltmeli) değişmeden nabız kişisel beklentinin belirgin üstüne çıkıp sonra geri iniyor (dikkat dağılması, ani soğuk, stres...)
   // Beklenen nabız = a + b·hız(gecikmeli, τ 35 sn; HR kinetiği) + c·zaman (kalp kayması); b kişisel modelden (o.b), a ve c bu koşudan sağlam (aykırı ayıklamalı) uyumla.
   // Dönüş: {ev, dh, dv, hrC, mask}: dh/dv = temizlenmiş ortalama − akış ortalaması (nabız, hız); hrC sapma yerine beklenen nabızlı akış; mask[i] = hızlanma ya da toparlanma kuyruğu
@@ -243,6 +262,7 @@
     const vL = []; vE.forEach((x, i) => { const dt = i ? Math.max(0, time[i] - time[i - 1]) : 0; vL.push(i ? vL[i - 1] + (1 - Math.exp(-dt / 35)) * (x - vL[i - 1]) : x); });
     const roll = (arr, W) => arr.map((_, i) => { let s = 0, k = 0; for (let j = i; j >= 0 && time[i] - time[j] < W; j--) if (arr[j] != null) { s += arr[j]; k++; } return k ? s / k : null; });
     const vS = roll(v, 20);
+    const raw = hr, F = strapFault(time, v, hr, vL, o.b > 0 ? o.b : 25); if (F) hr = F.hr; // bant teması koptuysa kalan hesaplar düzeltilmiş nabızla
     // hızlanmalar
     const mask = new Array(n).fill(false), ev = []; let srg = [], st = null;
     vS.forEach((x, i) => { const on = x > 1.15 * med; if (on && st == null) st = i; if ((!on || i === n - 1) && st != null) { if (time[i] - time[st] >= 30) { let a = st; while (a > 0 && vS[a - 1] > 1.07 * med) a--; srg.push([a, i]); } st = null; } }); // başlangıç: hızlanmanın ilk anına (%7) kadar geri
@@ -286,11 +306,12 @@
       if (pv && pv.k === 'hr' && time[s0] - pv.t1 <= 60) { const a = pv.t1 - pv.t0, c = time[s1] - time[s0]; pv.dh = (pv.dh * a + (ww ? ex / ww : 0) * c) / (a + c); pv.t1 = time[s1]; pv.pk = Math.max(pv.pk, pk); } // 1 dk'dan kısa arayla gelen parçalar tek olay
       else ev.push({ k: 'hr', t0: time[s0], t1: time[s1], dh: ww ? ex / ww : 0, pk, at: o.dist ? o.dist[s0] : null, on, dvp });
     }
+    if (F) ev.push(...F.ev.map(e => ({ ...e, at: o.dist ? o.dist[time.indexOf(e.t0)] : null })));
     ev.sort((x, y) => x.t0 - y.t0);
     const avg = (arr, f) => { let x = 0, k = 0; for (let i = 0; i < n; i++) if (arr[i] > (arr === v ? 1 : 40) && f(i)) { x += arr[i] * w[i]; k += w[i]; } return k ? x / k : null; };
     const all = () => true, keep = i => !mask[i], cov = avg(time.map(() => 50), keep) && w.reduce((s, x, i) => s + (mask[i] ? 0 : x), 0) / (w.reduce((s, x) => s + x, 0) || 1);
-    const h0 = avg(hr, all), hC = cov >= 0.6 ? avg(hrC, keep) : avg(hrC, all), v0 = avg(v, all), vC = cov >= 0.6 ? avg(v, keep) : v0;
-    return { ev, dh: h0 && hC ? hC - h0 : 0, dv: v0 && vC ? vC - v0 : 0, hrC, mask, exp, sig };
+    const h0 = avg(raw, all), hC = cov >= 0.6 ? avg(hrC, keep) : avg(hrC, all), v0 = avg(v, all), vC = cov >= 0.6 ? avg(v, keep) : v0;
+    return { ev, dh: h0 && hC ? hC - h0 : 0, dv: v0 && vC ? vC - v0 : 0, hrC, mask, exp, sig, hrF: F ? hr : null };
   }
 
   // 7.2 WMA yaş derecesi: Alan Jones 2025 yol koşusu tabloları (sürüm 2025-07-27, CC0; github.com/AlanLyttonJones/Age-Grade-Tables).
@@ -314,6 +335,6 @@
   }
   const friendGrade = q => !q ? null : q.p >= 90 ? 'S' : q.p >= 75 ? 'A' : q.p >= 50 ? 'B' : q.p >= 25 ? 'C' : q.p >= 10 ? 'D' : 'E';
 
-  const api = { pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, friendPct, friendGrade, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps, streamKind, events };
+  const api = { pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, friendPct, friendGrade, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);
