@@ -18,13 +18,13 @@ vm.runInContext(section('function ovrP()', 'async function medalState()')+sectio
  assert.deepEqual(Array.from(batch,x=>[+x.schedule.at,x.title,x.body]),plan.map(x=>[x.at,x.title,x.body]));assert.equal(cancelled[0].notifications.length,12);
  assert(channels[0].importance===4&&batch.every(x=>x.channelId===channels[0].id&&x.extra.tab==='antrenor'));
  console.log('1. Antrenörün mesajları sesli kanala, saatiyle kuruldu');
- st.lastSync-=DAY;await env.notify();assert(/görmedim/.test(sent.at(-1).find(x=>/ var$/.test(x.title)).body));
+ st.lastSync-=DAY;await env.notify();assert(/işlemedim/.test(sent.at(-1).find(x=>/ var$/.test(x.title)).body));
  console.log('2. Eşitleme eskiyse ilk mesaj koşuyu görmediğini söyler');
  S.notif='';await env.notify();assert.equal(sent.length,2);assert.equal(cancelled.length,3);
  S.notif='auto';perm='prompt';asked=0;await env.notify();await env.notify();assert.equal(asked,1);assert.equal(sent.length,2);
  console.log('3. Kapatma; izin yalnız bir kez kendiliğinden sorulur');
  const kosu=[];Capacitor.Plugins.Kosu={set:async x=>kosu.push(x)};Capacitor.isPluginAvailable=()=>true;perm='granted';await env.notify();
- assert(kosu[0].on&&kosu[0].refresh==='r'&&kosu[0].after===Math.floor(runs[0].t/1000)&&JSON.parse(kosu[0].say).t.easy.length===2);
+ assert(kosu[0].on&&kosu[0].refresh==='r'&&kosu[0].after===Math.floor(runs[0].t/1000)&&JSON.parse(kosu[0].say).t.easy.length===2&&JSON.parse(kosu[0].say).pings.length===sent.at(-1).length);
  S.notif='';await env.notify();assert(!kosu[1].on);S.notif='auto';
  console.log('4. Arka plan koşu habercisine anahtar, son koşu ve cümleler gitti; kapatınca durdu');
  cache['kl.ovrW']=Math.round(A.ovr);env.medalSync();await new Promise(resolve=>setImmediate(resolve));env.medalSync();assert.equal(medals.length,1);

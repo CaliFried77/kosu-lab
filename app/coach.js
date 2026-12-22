@@ -1295,7 +1295,7 @@
     if (A.perWeek < goal8(A) - 0.5) T('Sıklık', 0.5 + (goal8(A) - A.perWeek) * 0.1, 'warn', 0.9, 'Son sekiz haftada ortalama ' + num1(A.perWeek) + ' koşu yaptın; hedefin haftada ' + num1(goal8(A)) + ' idi.', V('Sıklık.w', ['Vücut iki üç gün içinde yeniden uyarılmazsa kazandığını bırakmaya başlıyor; seyrek ama uzun koşmak bu yüzden daha az işe yarıyor.', 'Aynı mesafeyi daha çok güne yayınca her koşu daha az yorar, gelişim de daha düzenli birikir.']), V('Sıklık.a', ['Bu hafta plandaki ' + A.wkN + ' koşunun hepsini yapmaya çalış; biri yarım saatlik kısa bir kolay koşu olsa da sayılır.', 'Koşuları uzatmak yerine plandaki ' + A.wkN + ' güne yay; kısa bir koşu da sayılır, tempo önemli değil.'])), out.at(-1).v = A.perWeek, out.at(-1).again = v0 => A.perWeek - v0 >= 0.2 ? 'Daha sık koşmaya başladın: haftalık ortalaman ' + num1(v0) + ' koşudan ' + num1(A.perWeek) + ' koşuya çıktı.' : v0 - A.perWeek >= 0.2 ? 'Koşuların yine seyrekleşti; haftalık ortalaman ' + num1(v0) + ' koşudan ' + num1(A.perWeek) + ' koşuya indi.' : { same: 'Sıklıkta henüz değişen bir şey yok; haftada ortalama ' + num1(A.perWeek) + ' koşudasın.' };
 { const L14 = load14(A); if (L14.spike) T('Yük', 0.8, 'warn', 0.85, 'Son 14 günde ' + r0(L14.kNow) + ' km koştun; ondan önceki altı haftada iki haftalık en yüksek toplamın ' + r0(L14.kBase) + ' km idi.', 'Kaslar buna çabuk uyar ama tendon ve bağlar daha yavaş; ani artışlar sakatlıkların en sık sebebi.', 'Bu yüzden birkaç gün kalite ve uzun koşu koymuyorum.'); } // limits ile aynı kural (akut/kronik oran sakatlığı öngörmedi, Impellizzeri 2020)
     const km = (a, b2) => A.runs.filter(r => r.t > now - a * DAY && r.t <= now - b2 * DAY).reduce((x, r) => x + r.dist, 0) / 1000, k1 = km(28, 0), k0 = km(56, 28);
-    if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (c >= 0.3) T('Hacim', 0.55, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinden ' + pctS(c) + ' fazla.', 'Kalp ve kaslar bu artışa hızlı uyar, tendon ve kemik daha yavaş.', 'Haftalık planı bu artışı taşıyacak kadar kurdum; üstüne fazladan koşu ekleme.'); else if (c >= 0.12) T('Hacim', 0.35, 'good', 0.9, 'Hacmin kontrollü artıyor: dört haftada ' + r0(k0) + ' km\'den ' + r0(k1) + ' km\'ye.', 'Bu hızla hem gelişirsin hem sakatlanmazsın.', null); else if (c <= -0.3) T('Hacim', 0.5, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinin ' + pctS(c) + ' altında.', 'Kondisyon bir haftada kaybolmaz ama böyle sürerse yavaş yavaş geriler.', 'Plandaki ' + A.wkN + ' koşuyu aksatmamak düşüşü durdurmaya yeter.'); }
+    if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (c >= 0.3) T('Hacim', 0.55, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinden ' + pctS(c) + ' fazla.', 'Kalp ve kaslar bu artışa hızlı uyar, tendon ve kemik daha yavaş.', 'Haftalık planı bu artışı taşıyacak kadar kurdum; üstüne fazladan koşu ekleme.'); else if (c >= 0.12) T('Hacim', 0.35, 'good', 0.9, 'Kilometren acele etmeden artıyor: önceki dört haftada ' + r0(k0) + ' km, son dört haftada ' + r0(k1) + ' km.', 'Vücudun bu artışa rahatça ayak uydurur.', null); else if (c <= -0.3) T('Hacim', 0.5, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinin ' + pctS(c) + ' altında.', 'Kondisyon bir haftada kaybolmaz ama böyle sürerse yavaş yavaş geriler.', 'Plandaki ' + A.wkN + ' koşuyu aksatmamak düşüşü durdurmaya yeter.'); }
     // model beklentisi eğilimi (Analiz kartıyla aynı sayılar); varsa 30 günlük kolay tempo konusu aynı şeyi söyleyeceği için atlanır
     const TT = trendTopic(A); if (TT) Object.assign(T(TT.k, TT.s, TT.tone, TT.conf, TT.obs, TT.why, TT.act), { v: TT.v, again: TT.again });
     if (!TT && A30 && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) T('Gelişim', 0.6, c > 0 ? 'good' : 'warn', 0.7, c > 0 ? 'Aynı kolay nabızda artık ' + fmtPace(1000 / A.vEasy) + '/km koşuyorsun; bir ay önce ' + fmtPace(1000 / A30.vEasy) + '/km idi.' : 'Aynı kolay nabızdaki tempon bir ayda ' + fmtPace(1000 / A30.vEasy) + '/km\'den ' + fmtPace(1000 / A.vEasy) + '/km\'ye yavaşladı.', c > 0 ? 'Aerobik motorun büyüyor: kalp aynı işi daha az atımla yapıyor.' : 'Yorgunluk, sıcaklık ya da ara etkisi olabilir; tek başına alarm değil.', null); }
@@ -1897,34 +1897,34 @@
 
   // ---- Telefon bildirimleri: antrenörün önümüzdeki günlerde yazacağı mesajlar (saf; app.js notify telefona kurar) ----
   // Uygulama her açıldığında yeniden kurulur. Uygulama açılmadan okunacak her cümle, o arada koşulup koşulmadığını bilmeden de doğru olmalı:
-  // ilk planlı koşudan sonraki mesajlar bu yüzden soru sorar ya da "koşunu görmedim" der. Dinlenme gününde boş yere mesaj yok.
+  // ilk planlı koşudan sonraki mesajlar bu yüzden soru sorar ya da "son koşunu plana daha işlemedim" der. Dinlenme gününde boş yere mesaj yok.
   // hm: Ayarlar'da seçilen sabit saat; yoksa koşudan iki saat önce (sabah koşana akşamdan), 08:00–21:30 arasında.
   function pings(A, o = {}) {
     const d0 = lday(A.now), HR = 36e5, hm = /^\d\d:\d\d$/.test(o.hm || '') ? +o.hm.slice(0, 2) + +o.hm.slice(3) / 60 : null, nm = o.name ? o.name + ', ' : '', hi = easyHi(A), w0 = coach(A), G = goalContext(A), out = [];
-    const add = (i, h, title, body) => { const at = dayStart(ldayT(d0 + i)) + Math.min(21.5, Math.max(8, hm ?? h)) * HR; if (at > A.now + 5 * 6e4) out.push({ at, title, body }); };
+    const add = (i, h, k, title, body) => { const at = dayStart(ldayT(d0 + i)) + Math.min(21.5, Math.max(8, hm ?? h)) * HR; if (at > A.now + 5 * 6e4 && !out.some(x => Math.abs(x.at - at) < 2 * HR)) out.push({ at, k, title, body }); }; // k: run hatırlatma, ask ertesi gün sorusu (arka plan görevi koşuyu görünce bu ikisini iptal eder), msg diğerleri
     const P0 = weekPlan(A), nx = snapAt(A, ldayT(d0 + 7 - dowOf(d0)) + 8 * HR), P1 = weekPlan(nx), rowsOf = (X, P) => calendar(X, P).days.map(x => ({ ...x, s: x.si != null ? P.ses[x.si] : null }));
     const W1 = rowsOf(nx, P1), rows = [...rowsOf(A, P0), ...W1].slice(0, 7);
     if (['rest', 'done'].includes(w0.kind)) rows[0].s = null;
     const SH = { easy: 'kolay koşu', rec: 'toparlanma koşusu', long: 'uzun koşu', thr: 'eşik antrenmanı', int: 'interval', spd: '5K temposu' }, seed = i => dayStart(A.now) + i;
     let seen = !!o.stale; // eşitleme eskiyse yapılmış koşu görünmüyor olabilir
     rows.forEach((x, i) => {
-      if (G && G.left === i) { add(i, 8, 'Bugün yarış günün', nm + 'yeni bir şey deneme, alıştığın gibi yap. İlk kilometreyi hedefinden biraz yavaş aç, son üçte birde hızlan. Kolay gelsin!'); seen = true; return; }
-      if (G && G.left === i + 1) { if (i) add(i, 20, 'Yarın yarış var', 'Eşyalarını bu akşamdan hazırla, erken yat. Bugün yapılacak başka bir şey kalmadı.'); return; }
-      if (w0.health && i < 3) { if (i === 1) add(i, 11, 'Bugün nasılsın?', 'Dün iyi değildin. Uygulamaya bugünkü durumunu yaz; geçtiyse koşulara yavaş yavaş döneriz.'); return; }
+      if (G && G.left === i) { add(i, 8, 'msg', 'Bugün yarış günün', nm + 'yeni bir şey deneme, alıştığın gibi yap. İlk kilometreyi hedefinden biraz yavaş aç, son üçte birde hızlan. Kolay gelsin!'); seen = true; return; }
+      if (G && G.left === i + 1) { if (i) add(i, 20, 'msg', 'Yarın yarış var', 'Eşyalarını bu akşamdan hazırla, erken yat. Bugün yapılacak başka bir şey kalmadı.'); return; }
+      if (w0.health && i < 3) { if (i === 1) add(i, 11, 'msg', 'Bugün nasılsın?', 'Dün iyi değildin. Uygulamaya bugünkü durumunu yaz; geçtiyse koşulara yavaş yavaş döneriz.'); return; }
       if (x.s) {
         const cut = i === 0 && w0.cut, k = cut ? 'easy' : x.s.k, h = x.at < 4 ? x.at + 24 : x.at, dawn = hm == null && h - 2 < 8;
         const when = dawn ? 'Yarın sabah' : hm > h ? 'Bugün' : h >= 21 ? 'Bu gece' : h >= 17 ? 'Bu akşam' : h < 11 ? 'Bu sabah' : 'Bugün', km = num1(x.s.km);
         const body = cut ? w0.text : CAL_Q.includes(k) ? x.s.say || x.s.text : k === 'long' ? pick(['Başta kendini tut, nabız ' + hi + ' altında kalsın. Yanına su al.', 'Baştan sona aynı rahatlıkta; nabız ' + acc(hi) + ' geçerse yavaşla. Çıkmadan iki üç saat önce hafif bir şey ye.'], seed(i)) :
           pick(['Acelemiz yok, nabız ' + hi + ' altında kalsın.', 'Konuşabiliyorsan tempo doğru. Nabız ' + acc(hi) + ' geçerse yavaşla.', 'Bugün hız aramıyoruz; nabız ' + hi + ' altında, rahat rahat.'], seed(i));
-        add(dawn ? i - 1 : i, dawn ? 20 : h - 2, when + ' ' + (CAL_Q.includes(k) || cut ? '' : km + ' km ') + SH[k] + ' var', body + (seen ? ' Önceki koşunu henüz görmedim; koştuysan uygulamayı aç, planı güncelleyeyim.' : ''));
+        add(dawn ? i - 1 : i, dawn ? 20 : h - 2, dawn ? 'msg' : 'run', when + ' ' + (CAL_Q.includes(k) || cut ? '' : km + ' km ') + SH[k] + ' var', body + (seen ? ' Son koşunu plana daha işlemedim; koştuysan uygulamayı aç, güncelleyeyim.' : ''));
         seen = true; return;
       }
       const prev = i && rows[i - 1].s, mon = i && x.dow === 0;
-      if (mon) { const L = W1.filter(y => y.s); add(i, 11, 'Yeni hafta başladı', (L.length ? 'Bu hafta ' + L.map(y => CAL_DOW[y.dow] + ' ' + SH[y.s.k]).join(', ') + ' var; toplam ' + num1(L.reduce((a, y) => a + y.s.km, 0)) + ' km.' : 'Bu haftanın planını birlikte kuralım.') + (seen ? ' Uygulamayı aç, önce geçen haftaya bir bakayım.' : '')); }
-      else if (prev) add(i, 12, 'Dünkü ' + SH[prev.k] + ' nasıl geçti?', nm + 'uygulamayı aç, koşuna bakayım. Olmadıysa dert değil, haftayı yeniden dizerim.');
+      if (mon) { const L = W1.filter(y => y.s); add(i, 11, 'msg', 'Yeni hafta başladı', (L.length ? 'Bu hafta ' + L.map(y => CAL_DOW[y.dow] + ' ' + SH[y.s.k]).join(', ') + ' var; toplam ' + num1(L.reduce((a, y) => a + y.s.km, 0)) + ' km.' : 'Bu haftanın planını birlikte kuralım.') + (seen ? ' Uygulamayı aç, önce geçen haftaya bir bakayım.' : '')); }
+      else if (prev) add(i, 12, 'ask', 'Dünkü ' + SH[prev.k] + ' nasıl geçti?', nm + 'uygulamayı aç, koşuna bakayım. Olmadıysa dert değil, haftayı yeniden dizerim.');
     });
-    add(9, 19, 'Bir haftadan fazladır haberleşmedik', nm + 'nasılsın? Dönüş için 20–25 dakikalık rahat bir koşu yeter. Uygulamayı aç, planı bugüne göre kurayım.');
-    add(16, 19, 'İki haftayı geçti', 'Geçen zamanı telafi etmeye çalışma. İlk koşu kısa ve kolay olsun, gerisini birlikte kurarız.');
+    add(9, 19, 'msg', 'Bir haftadan fazladır haberleşmedik', nm + 'nasılsın? Dönüş için 20–25 dakikalık rahat bir koşu yeter. Uygulamayı aç, planı bugüne göre kurayım.');
+    add(16, 19, 'msg', 'İki haftayı geçti', 'Geçen zamanı telafi etmeye çalışma. İlk koşu kısa ve kolay olsun, gerisini birlikte kurarız.');
     return out.map(x => ({ ...x, body: x.body[0].toLocaleUpperCase('tr') + x.body.slice(1) })).sort((a, b) => a.at - b.at);
   }
   // Koşu Strava'ya düşünce arka planda atılacak mesajların taslağı (APK 1.12, KosuJob.java): Java yalnız türü seçip {km} ve {hr} yazar.

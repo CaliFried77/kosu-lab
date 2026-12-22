@@ -1967,7 +1967,7 @@ async function reminderChannel(plugin){
     await plugin.createChannel({id,name:'Antrenör',description:'Koşudan önce, koşudan sonra ve hafta başında antrenörün mesajları',importance:4,vibration:true});
     return {channelId:id};
  }
-const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#C9361E', extra: {tab: 'antrenor'}});
+const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#C9361E', extra: {tab: 'antrenor', k: x.k}});
 if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value;
   const plugin=NATIVE&&Capacitor.Plugins.LocalNotifications;
   if(S.notif&&plugin?.requestPermissions)try{
@@ -1981,18 +1981,19 @@ async function notify() {
     if (perm && perm.display !== 'granted' && notifAt() && !LS.get('kl.notifAsk', 0)) { LS.set('kl.notifAsk', 1); perm = await LN.requestPermissions(); }
     if (perm && perm.display !== 'granted') return;
     await LN.cancel({notifications: NOTIF_IDS.map(id => ({id}))});
-    kosuWatch();
-    if (!notifAt()) return;
+    if (!notifAt()) return kosuWatch();
     const ch = await reminderChannel(LN), out = COACH.pings(A, {hm: notifAt(), name: st.profile?.first_name, stale: Date.now() - st.lastSync > 6 * 36e5 || st.perfLeft > 0}).slice(0, NOTIF_IDS.length).map((x, i) => ({...pingOf(x, NOTIF_IDS[i], ch), schedule: {at: new Date(x.at), allowWhileIdle: true}}));
     if (out.length) await LN.schedule({notifications: out});
+    kosuWatch(out);
   } catch (e) { console.warn('bildirim', e); }
 }
 // Koşu Strava'ya düşünce uygulama kapalıyken haber (APK 1.12, KosuJob.java): anahtarlar, son koşunun zamanı ve antrenörün hazır cümleleri telefona yazılır.
 // Eski APK'da eklenti yoktur, sessizce atlanır.
-function kosuWatch() {
-  const K = NATIVE && Capacitor.Plugins.Kosu; if (!K || !Capacitor.isPluginAvailable?.('Kosu')) return;
+const kosuP = () => NATIVE && Capacitor.isPluginAvailable?.('Kosu') && Capacitor.Plugins.Kosu || null;
+function kosuWatch(sent = []) {
+  const K = kosuP(); if (!K) return;
   const c = AUTH.c, on = !!(notifAt() && c.refresh && st.runs[0]);
-  K.set({on, id: c.id || '', secret: c.secret || '', access: c.access || '', refresh: c.refresh || '', exp: c.exp || 0, after: st.runs[0] ? Math.floor(st.runs[0].t / 1000) : 0, say: on ? JSON.stringify(COACH.runPings(A)) : ''}).catch(() => {});
+  K.set({on, id: c.id || '', secret: c.secret || '', access: c.access || '', refresh: c.refresh || '', exp: c.exp || 0, after: st.runs[0] ? Math.floor(st.runs[0].t / 1000) : 0, say: on ? JSON.stringify({...COACH.runPings(A), pings: sent.map(x => ({id: x.id, at: +x.schedule.at, k: x.extra.k}))}) : ''}).catch(() => {});
 }
 // Sabah HRV bildirimi: seçilen saatte, önümüzdeki 7 gün; o sabahın değeri girildiyse o gün sorulmaz. Bildirime yazılan değer (Android yanıt kutusu)
 // uygulamayı açar ve localNotificationActionPerformed ile gelir (uygulama kapalıyken de: Capacitor açılış niyetini saklar).
@@ -2051,8 +2052,15 @@ const AUTH = {
     const c = this.c, r = await fetch(DATA.STRAVA.oauth + '/token', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({client_id: c.id, client_secret: c.secret, ...body})});
     if (!r.ok) throw Object.assign(new Error('token ' + r.status), {code: 'needs_reauth'});
     const j = await r.json(); this.c = {...c, access: j.access_token, refresh: j.refresh_token, exp: j.expires_at};
+    kosuP()?.set({access: j.access_token, refresh: j.refresh_token, exp: j.expires_at}).catch(() => {});
   },
-  async token() { const c = this.c; if (!c.refresh) throw Object.assign(new Error('no token'), {code: 'needs_reauth'}); if (Date.now() / 1000 > c.exp - 120) await (this.inFlight ||= this.exchange({grant_type: 'refresh_token', refresh_token: c.refresh}).finally(() => { this.inFlight = null; })); return this.c.access; }
+  // arka plan görevi (KosuJob) anahtarı yenilediyse eskisi geçersizdir: önce onunkini devral, o da eskiyse yenile
+  async renew() {
+    const n = await kosuP()?.get().catch(() => null), c = this.c;
+    if (n && n.refresh && n.exp > c.exp) this.c = {...c, access: n.access, refresh: n.refresh, exp: n.exp};
+    if (Date.now() / 1000 > this.c.exp - 120) await this.exchange({grant_type: 'refresh_token', refresh_token: this.c.refresh});
+  },
+  async token() { const c = this.c; if (!c.refresh) throw Object.assign(new Error('no token'), {code: 'needs_reauth'}); if (Date.now() / 1000 > c.exp - 120) await (this.inFlight ||= this.renew().finally(() => { this.inFlight = null; })); return this.c.access; }
 };
 function setupScreen(msg) {
   const c = AUTH.c;
@@ -2074,6 +2082,7 @@ async function nativeBoot() {
   const {App, Browser} = Capacitor.Plugins;
   if (!nativeBoot.on) { nativeBoot.on = 1; // Yenile boot()'u yeniden çağırabilir: dinleyiciler bir kez eklenir
   App.addListener('appUrlOpen', async ({url}) => {
+    if (url.startsWith('kosulab://antrenor')) { location.hash = 'antrenor'; if (src) sync(); return; } // koşu bildirimine dokunuldu
     if (!url.startsWith(REDIRECT)) return; Browser.close().catch(() => {});
     const q = new URL(url.replace(REDIRECT, 'https://localhost')).searchParams;
     const want = LS.get('kl.oauth', null); localStorage.removeItem('kl.oauth');

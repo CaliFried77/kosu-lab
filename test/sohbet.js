@@ -38,14 +38,14 @@ const T = x => new Date(x.at), hh = x => T(x).getHours() + T(x).getMinutes() / 6
   const runs = L.filter(x => / var$/.test(x.title));
   chk('her planlı koşuya bir mesaj', runs.length === sess.length && sess.length >= 2, sess.length + ' koşu\n  ' + show(L));
   chk('koşudan iki saat önce', runs.every((x, i) => Math.abs(hh(x) - Math.min(21.5, Math.max(8, sess[i].at - 2))) < 0.01), show(runs) + sess.map(d => d.at));
-  chk('ilk koşudan sonrası koşulup koşulmadığını bilmez', !/görmedim/.test(runs[0].body) && runs.slice(1).every(x => /görmedim; koştuysan/.test(x.body)), show(runs));
+  chk('ilk koşudan sonrası koşulup koşulmadığını bilmez', !/işlemedim/.test(runs[0].body) && runs.slice(1).every(x => /işlemedim; koştuysan/.test(x.body)), show(runs));
   chk('ertesi gün sorar, dinlenme gününe boş mesaj yok', L.filter(x => /nasıl geçti\?$/.test(x.title)).length >= 1 && !L.some(x => /dinlen/i.test(x.title)), show(L));
   chk('uzun sessizlik', L.some(x => /haberleşmedik/.test(x.title) && /^Deniz, /.test(x.body)));
   chk('hepsi ileride, sıralı, gece yarısı yok', L.every((x, i) => x.at > at && (!i || x.at >= L[i - 1].at) && hh(x) >= 8 && hh(x) <= 21.5), show(L));
   chk('günde en çok bir mesaj', new Set(L.map(x => C.lday(x.at))).size === L.length, show(L));
   chk('metin temiz', !/undefined|NaN|null|\[object/.test(show(L)), show(L));
   const F = C.pings(A, { hm: '19:30' }); chk('sabit saat', F.length && F.every(x => hh(x) === 19.5), show(F));
-  chk('eşitleme eskiyse ilk mesaj da temkinli', /görmedim/.test(C.pings(A, { stale: true }).find(x => / var$/.test(x.title)).body));
+  chk('eşitleme eskiyse ilk mesaj da temkinli', /işlemedim/.test(C.pings(A, { stale: true }).find(x => / var$/.test(x.title)).body));
   const S = C.pings(run({ ['day' + (day - 2)]: { ill: 'down' } }, { at, D: data(2) })); chk('hastayken koşu hatırlatması yok, ertesi gün nasılsın', S[0].title === 'Bugün nasılsın?' && C.lday(S[0].at) === day - 1, show(S));
   const G = C.pings(run({}, { at, s: { goalD: 5000, goalT: '2026-12-26' } })), g = G.find(x => x.title === 'Bugün yarış günün'); chk('yarış sabahı ve bir gün öncesi', g && C.lday(g.at) === day + 3 && hh(g) === 8 && G.some(x => x.title === 'Yarın yarış var' && C.lday(x.at) === day + 2), show(G)); }
 { const Dm = data(1); Dm.runs.forEach(r => { r.t = C.dayStart(r.t) + 7 * 36e5; }); const L = C.pings(run({}, { D: Dm, at: now - 2 * D })), m = L.filter(x => / var$/.test(x.title)); // sabah 07:00 koşan
