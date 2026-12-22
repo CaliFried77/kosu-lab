@@ -27,7 +27,7 @@
     const { A, S = {}, st, well, prof, cl } = ctx, now = A.now, out = [];
     const P = st.perf || {}, dec = st.dec || {}, J = S.journal || {};
     const runs = A.runs; // eskiden yeniye, olay ayıklanmış hız (v0 = ham)
-    const hrRaw = r => P[r.id] && P[r.id].hr || null, mxRaw = r => P[r.id] && P[r.id].mx || null, vRaw = r => r.v0 || r.v;
+    const hrRaw = r => A.perf[r.id] && (A.perf[r.id].hr0 || A.perf[r.id].hr) || null, mxRaw = r => P[r.id] && P[r.id].mx || null, vRaw = r => r.v0 || r.v;
     const h1 = t => out.push({ h: 1, t }), h2 = t => out.push({ h: 2, t }), p = (t, s) => t && out.push({ p: t, s });
     const kv = rows => out.push({ kv: rows.filter(r => r && r[1] != null && r[1] !== '–') });
     const tbl = (head, rows, o = {}) => rows.length && out.push({ tbl: { head, rows, ...o } });
@@ -265,7 +265,7 @@
       ['Eşik nabzı (LTHR)', 'Kişisel nabız–hız regresyonunda MLSS hızına karşılık gelen nabız ile Friel saha penceresinin (30 dk+ sert koşunun 10.–30. dakikası, akış verisinden; yoksa en sert 25–70 dk koşunun ortalaması) ortalaması. Maksimum nabzın 3 atım altıyla sınırlı.'],
       ['Nabız bölgeleri', 'Friel %LTHR: Z1 < %85, Z2 %85–89, Z3 %90–94, Z4 %95–99, Z5a %100–102, Z5b %103–106, Z5c > %106. Kolay koşu sınırı Z2 üstü.'],
       ['Nabız–hız modeli', 'Son 180 günün (yetersizse 365) 15 dakikadan uzun nabızlı koşularında ortalama nabız ile ortalama hız arasında doğrusal regresyon; sıcaklık terimi yalnız çapraz doğrulamada hatayı düşürüyorsa kullanılır. Kişisel kolay tempo ve bölge tempoları bu modelden okunur.'],
-      ['Antrenman yükü', 'Banister TRIMP (cinsiyete göre katsayı), eşik nabzında 1 saat = 100 olacak şekilde ölçeklenir (hrTSS ile aynı ölçek). Nabzı olmayan koşuda nabız modelden tahmin edilir.'],
+      ['Antrenman yükü', 'Banister TRIMP (cinsiyete göre katsayı), 30 saniyelik nabız parçalarından toplanır ve eşik nabzında 1 saat = 100 olacak şekilde ölçeklenir (hrTSS ile aynı ölçek). Nabzı olmayan koşuda nabız modelden tahmin edilir.'],
       ['CTL, ATL, TSB', 'Kondisyon (CTL) günlük yükün 42 günlük, yorgunluk (ATL) 7 günlük üstel ortalaması; form (TSB) = CTL − ATL (Coggan). Akut/kronik oran ATL ÷ CTL.'],
       ['Monotonluk', 'Foster (1998): haftalık günlük yük ortalaması ÷ standart sapması; zorlanma = haftalık yük × monotonluk.'],
       ['Yaş derecesi', 'WMA 2025 yol koşusu tabloları (Alan Jones); yaş yalnız doğum yılından, ±1 yıl.'],
