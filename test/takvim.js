@@ -193,7 +193,7 @@ const findL = cal => cal.days.find(x => x.k === 'long');
   const restSay = C.calSay(cal, cal.days[1].d);
   const wedSay = C.calSay(cal, cal.days[2].d);
   chk('K yarın dinlenme cümlesi', restSay === 'Yarın dinlenme günü.', restSay);
-  chk('K ondalık virgüllü eşik cümlesi', /19:00 civarı eşik antrenmanı: 6,5 km\.$/.test(wedSay), wedSay);
+  chk('K ondalık virgüllü eşik cümlesi', /19:00 civarı 6,5 km eşik antrenmanı var\.$/.test(wedSay), wedSay);
 }
 
 // Ek denetimler: isteğe bağlı (opt) oturum yerleştirilmez; 04:00 gün sınırı; soğuk hava metninde Unicode eksi (−)

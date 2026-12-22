@@ -63,7 +63,7 @@ for (const wx of [true, false]) {
 { const D = hist(false); for (let d = 1; d <= 6; d++) { const id = 'h' + d, v = 3; D.runs.push({ id, t: new Date(NOW - d * DAY).setHours(20, 0, 0, 0), dist: v * 5400, time: 5400, v, name: 'Run', sport: 'Run' }); D.perf[id] = { hr: 170, mx: 185, be: {} }; }
   const A = C.analyze(D, S, NOW), r = A.L.atl / A.L.ctl, I = JSON.stringify(C.insights(A, null)), L = C.limits(A).why.join(' ');
   // ACWR yerine 14 günlük pencere (Gemini denetimi, 20 Ara): gözlem ve kısıt aynı iki sayıyı söyler
-  const K = C.load14(A), m1 = I.match(/Son 14 günde (\d+) km koştun; önceki iki haftalık dönemlerin en çoğu (\d+) km/), m2 = L.match(/son 14 günde (\d+) km koştun, önceki iki haftalık dönemlerin en çoğu (\d+) km/);
+  const K = C.load14(A), m1 = I.match(/Son 14 günde (\d+) km koştun; ondan önceki altı haftada iki haftalık en yüksek toplamın (\d+) km/), m2 = L.match(/son 14 günde (\d+) km koştun, ondan önceki altı haftada iki haftalık en yüksek toplamın (\d+) km/);
   chk('2.9 senaryo: 14 günde sıçrama', K.spike, JSON.stringify(K));
   chk('2.9 gözlem ve kısıt aynı sayılar', m1 && m2 && m1[1] === m2[1] && m1[2] === m2[2] && +m1[1] === Math.round(K.kNow), I.slice(0, 200) + ' | ' + L); }
 // 2.10 rekor gözlemi "form" demez (Form = yük dengesi); hangi ölçüye dayandığını söyler

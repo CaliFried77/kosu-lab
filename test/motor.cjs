@@ -42,13 +42,13 @@ const journal=Object.fromEntries([5,8,12,15,19,22,26,29].map((age,i)=>['runr'+ag
 const learner=run(p,{journal}),pattern=C.responsePattern(learner);
 test('Dört bağımsız eşleşme, ortanca efor farkı 3',pattern.active&&pattern.mid===3&&pattern.n===4);
 test('Kontrol günleri tekrar kullanılmadı',new Set(pattern.pairs.map(x=>x.b)).size===4);
-test('Kişisel bulgu karara bağlandı',!C.limits(learner).hard&&C.debrief(learner).points.some(x=>x.k==='Zor günün ertesi'));
+test('Kişisel bulgu karara bağlandı',C.contextOf(learner).pattern.active&&C.contextOf(learner).soft);
 test('Etiketli farklı koşullar dışarıda',!C.responsePattern(run(p,{journal:{...journal,runr8:{effort:6,reason:'heat'}}})).active);
 test('Aynı kayıtlar efor puanı olmadan çıkarım üretmez',C.responsePattern(run(p)).n===0);
 test('İki zor hissedilen kolay koşu',C.contextOf(run(regular,{journal:{runr2:{effort:7},runr5:{effort:7}}})).soft);
 const last=A.runs.at(-1),adv={d:C.dayStart(last.t),at:last.t-2000,km:6,type:'Kolay koşu',kind:'easy',e2:145};
-const review=C.debrief(A,{adv:[adv,{...adv,at:last.t+3000,km:8}]});
-test('Koşu sonrası yazılan plan kanıt sayılamaz',review.planned===adv&&review.points.some(x=>x.t.includes('Mesafe farkın +2')));
+const review=C.runReview(last,null,{kind:{k:'easy'}},A,{adv:[adv,{...adv,at:last.t+3000,kind:'thr',type:'Eşik'}]});
+test('Koşu sonrası yazılan plan kanıt sayılamaz',review.plan.said==='kolay koşu');
 const field={...regular,lt:{r2:169,r5:179}};
 test('İşaretlenmiş test otomatik adaydan önce gelir',run(field,{journal:{runr2:{field:'yes'}}}).lB===169);
 test('Dışlanan pencere seçilemez',run(field,{journal:{runr5:{field:'no'}}}).lB===169);

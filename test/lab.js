@@ -44,6 +44,8 @@ const median = a => { const b = a.slice().sort((x, y) => x - y); return b.length
 const athletes = [
   { name: 'uyumlu-2', base: 'uyumlu', wkN: 2, mode: 'follow' },
   { name: 'uyumlu-4', base: 'dort', wkN: 4, mode: 'follow' },
+  { name: 'ikiden üçe', base: 'sert', wkN: 3, mode: 'follow' }, // haftada 2 sert düzenden 3 koşuya geçen, planı izleyen
+  { name: 'uyumlu-5', base: 'dort', wkN: 5, mode: 'follow' },
   { name: 'sert (Kerem düzeni)', base: 'sert', wkN: 2, mode: 'own' },
   { name: 'düzensiz', base: 'uyumlu', wkN: 3, mode: 'skip' },
 ];
@@ -89,6 +91,13 @@ for (const a of athletes) {
       const say = C.calSay(cal, cal.days[0].d);
       if (/NaN|undefined|null|\[object|\d\.\d|\//.test(say)) bad('takvim söylemi bozuk', t, say);
     }
+    // V12 Bugün kartı takvimin bugünkü oturumudur (22 Ara: takvim "yarın interval" derken ertesi gün kart "kolay koşu" diyordu); 5 koşuda sert günün ertesi kolay, toparlanma olur
+    { const k0 = C.calendar(A, P).days[0].k || 'rest'; if (!w.cut && w.kind !== 'done' && w.kind !== k0 && !(a.wkN === 5 && k0 === 'easy' && w.kind === 'rec')) bad('Bugün ≠ takvim', t, w.kind + ' / ' + k0); }
+    // V13 planı birebir izleyen koşucu kendi yük kapımıza takılmaz; V14 anlamsız kısa oturum yok
+    if (a.mode === 'follow' && C.load14(A).spike) bad('planı izleyen yük kapısına takıldı', t, JSON.stringify(C.load14(A)));
+    if (P.L30 >= 3 && P.ses.some(s => !s.done && !s.opt && s.km < 3)) bad('3 km altı oturum', t, P.ses.map(s => s.km).join());
+    // V15 boş gün varken art arda koşu yok (haftada en çok 3 koşu)
+    if (a.mode === 'follow' && a.wkN <= 3 && RUN.includes(w.kind) && yest.length) bad('art arda koşu günü', t, w.type);
     // koşucunun hareketi
     if (a.mode === 'own') { if (dow === 2) mkRun(D, t + 4 * 36e5, d % 14 < 7 ? 5 : 7.5, 0.99 * LT); if (dow === 6) mkRun(D, t + 4 * 36e5, 10.7, 0.885 * LT); }
     else if (RUN.includes(w.kind)) {
