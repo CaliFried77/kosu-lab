@@ -20,7 +20,7 @@
     if (document.getElementById('updNote')) return;
     const b = document.createElement('button');
     b.id = 'updNote'; b.type = 'button'; b.textContent = 'Yeni sürüm hazır · yenile';
-    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:99;border:0;border-radius:6px;padding:10px 16px;font:600 14px "Atkinson Hyperlegible Next",sans-serif;background:#FFB547;color:#101B2E';
+    b.style.cssText = 'position:fixed;left:16px;right:16px;max-width:360px;margin:0 auto;bottom:calc(80px + max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px)));z-index:15;background:var(--brand-fill);color:var(--on-deep);box-shadow:4px 4px 0 var(--edge)';
     b.onclick = () => U.set({id: pending.id});
     document.body.appendChild(b);
   };

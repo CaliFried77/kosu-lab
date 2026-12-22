@@ -49,7 +49,7 @@ a{color:var(--brand)}
 .sheet>div{width:100%;max-width:680px;margin:0 auto;background:var(--surface);border:2px solid var(--edge);border-bottom:0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));max-height:75vh;overflow:auto;animation:up .22s cubic-bezier(.2,.8,.2,1)}
 .sheet h3{font-size:28px}.sheet p{font-size:16px}.sheet .glh{margin:14px 0 4px;font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}.sheet .glh:first-of-type{margin-top:4px}.sheet .glv{font:20px var(--num)}
 .sheet .f{font:500 14px/1.5 var(--mono);background:var(--sunk);padding:8px 10px;margin:8px 0;white-space:pre-wrap}
-.sheet button.x{margin-top:12px;width:100%}
+.sheet button.x{margin-top:12px;width:100%}#rcv{display:block;width:100%;max-width:300px;height:auto;margin:10px auto}
 @keyframes fadeIn{from{opacity:0}}@keyframes fadeOut{to{opacity:0}}@keyframes up{from{transform:translateY(100%)}}@keyframes down{to{transform:translateY(100%)}}
 /* sekme geçişi: yalnız transform/opacity */
 section.in-r{animation:inR .24s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:inL .24s cubic-bezier(.2,.8,.2,1)}
@@ -58,7 +58,7 @@ section.in-r{animation:inR .24s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .bar{position:fixed;top:0;left:0;right:0;z-index:6;background:var(--bg);padding:max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px)) 0 0;border-bottom:2px solid var(--edge)}
 .bar .wrap{display:flex;align-items:center;gap:12px;height:58px}
 .ava{width:38px;height:38px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:20px var(--num)}
-.who{flex:1;min-width:0;line-height:1.2}.who b{font:20px var(--num);font-weight:400;text-transform:uppercase;letter-spacing:.02em}
+.who{flex:1;min-width:0;line-height:1.2}.who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:20px var(--num);font-weight:400;text-transform:uppercase;letter-spacing:.02em}
 .sync{font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:6px}.sync>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.sync i{width:7px;height:7px;background:var(--mute);flex:none}.sync i.on{background:var(--good)}.sync i.busy{background:var(--brand);animation:pulse 1s infinite}.sync i.err{background:var(--bad)}
 .icon{width:44px;height:44px;padding:0;display:grid;place-items:center;background:transparent;border:2px solid var(--edge);color:var(--ink)}
 .icon svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
@@ -76,27 +76,28 @@ section.in-r{animation:inR .24s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .hero #arch{font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase}
 .title{font-size:28px;text-transform:uppercase;margin:4px 0 2px}
 .lvl{margin-top:6px}.lvl .track,.stat .tr{height:8px;background:var(--sunk);overflow:hidden;-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%);mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
-.lvl .track i,.stat .tr i{display:block;height:100%;width:0;background:var(--ink);transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.lvl .track i,.stat .tr i{display:block;height:100%;width:0;background:var(--data);transition:width 1s cubic-bezier(.2,.8,.2,1)}
 .lvl .row{justify-content:space-between;font:500 12px var(--mono);color:var(--mute)}
 #lvl{font:600 14px var(--mono)!important;letter-spacing:.06em;color:var(--ink)!important;text-transform:uppercase}
 .radar{width:100%;max-width:420px;display:block;margin:24px auto 0;overflow:visible}
 .radar text{font:14px var(--num);letter-spacing:.03em;fill:var(--mute);text-transform:uppercase}.radar text.v{font:20px var(--num);fill:var(--ink)}
 .vitals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 4px 20px 0;background:var(--surface);border:2px solid var(--edge);box-shadow:4px 4px 0 var(--edge)}
 .vitals>div{padding:20px 4px 10px;text-align:center;position:relative}.vitals .n small{font:500 12px var(--mono);color:var(--mute);margin-left:2px}.vitals>div+div{border-left:2px solid var(--edge)}
-.vitals .n{font-size:28px}.vitals span{display:block;font:500 12px var(--mono);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;color:var(--mute);line-height:1.3;margin-top:4px}
+.vitals .n{font-size:28px}.vitals span{display:block;font:600 12px var(--txt);text-transform:uppercase;color:var(--mute);line-height:1.3;margin-top:4px}
 .vitals .info{position:absolute;top:4px;right:4px;width:18px;height:18px;font-size:12px}
 .stat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 0;border-bottom:2px dashed var(--line)}
 .stat:last-child{border:0}
 .stat .nm{font:20px var(--num);text-transform:uppercase;display:flex;gap:8px;align-items:center}.stat .raw{font:500 12px var(--mono);color:var(--mute)}
-.stat .sc{grid-row:1/4;grid-column:2;text-align:right;align-self:center}.stat .sc .n{font-size:44px}
+.stat .tr{grid-column:1/-1}.spk{grid-column:1/-1;width:100%;height:32px;display:block;margin:2px 0 4px;overflow:visible}.spk text{font:500 12px var(--mono)}
+.stat .sc{grid-row:1;grid-column:2;text-align:right;align-self:center}.stat .sc .n{font-size:44px}
 .radar tspan.g{fill:var(--ink)}.radar tspan.up{fill:var(--good)}.radar tspan.down{fill:var(--bad)}.stat .cl{font:16px var(--num);color:var(--ink);display:inline-flex;align-items:center}.stat .nm{flex-wrap:wrap}.sheet p.sub{font-size:14px}.stat .cl.ar{white-space:nowrap;font:600 12px var(--mono)}.stat .cl.up{color:var(--good)}.stat .cl.down{color:var(--bad)}
-.ab{padding:12px 0;border-bottom:2px dashed var(--line);display:grid;grid-template-columns:32px minmax(0,1fr);gap:4px 12px;align-items:start}.ab>.hx{margin-top:2px}.abar{height:6px;margin-top:6px;background:var(--paper-2);border:1px solid var(--rule)}.abar i{display:block;height:100%;background:var(--ink)}
+.ab{padding:12px 0;border-bottom:2px dashed var(--line);display:grid;grid-template-columns:32px minmax(0,1fr);gap:4px 12px;align-items:start}.ab>.hx{margin-top:2px}.abar{height:6px;margin-top:6px;background:var(--paper-2);border:1px solid var(--rule)}.abar i{display:block;height:100%;background:var(--data)}
 /* 12 altıgen rozet: renk nadirlik (S altın, A marka dolgusu, B iyi, C mürekkep, D–F kesikli) */
 .hx{display:inline-block;vertical-align:middle;overflow:visible;flex:none}.hx polygon{stroke:var(--edge);stroke-width:5;stroke-linejoin:round}.hx text{font:44px var(--num);text-anchor:middle;dominant-baseline:central}.hx-s polygon{fill:var(--gold)}.hx-s text{fill:var(--on-pale)}.hx-a polygon{fill:var(--brand-fill)}.hx-a text{fill:var(--on-deep)}.hx-b polygon{fill:var(--data)}.hx-b text{fill:var(--paper-1)}.hx-c polygon{fill:var(--good)}.hx-c text{fill:var(--paper-1)}.hx-d polygon{fill:var(--ink-2)}.hx-d text{fill:var(--paper-1)}.hx-e polygon{fill:var(--paper-1);stroke:var(--ink)}.hx-e text{fill:var(--ink)}.hx-f polygon{fill:none;stroke:var(--ink-2);stroke-dasharray:9 7}.hx-f text{fill:var(--ink-2)}.apx{font:16px var(--num);color:var(--ink-2);margin-right:2px}.bigB{min-width:72px;display:grid;place-items:center}.ab:last-of-type{border:0}.abh{margin:16px 0 0;font:20px var(--num);text-transform:uppercase}.ab.lock .nm,.ab.wait .nm,.ab.none .nm{opacity:.45}.ab .nm{font:20px var(--num);text-transform:uppercase;display:flex;gap:8px;align-items:baseline}.ab .lv{color:var(--ink-2)}.ab.sleep{opacity:.45}.ab .st{font:14px/1.35 var(--txt);color:var(--ink-2);margin-top:2px}
-.clsBig{display:flex;gap:16px;align-items:center}.clsBig .n{font-size:64px;line-height:.9;color:var(--ink);min-width:64px;text-align:center}
+.clsBig{display:flex;gap:16px;align-items:center}.clsBig .n{font-size:44px;color:var(--ink);margin-bottom:4px}#cls td:first-child{white-space:normal}
 .dl{font:600 12px var(--mono);display:block}.dl.up{color:var(--good)}.dl.down{color:var(--bad)}.dl.eq{color:var(--mute)}
 .badges{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 4px 8px 0}
-.badge{flex:none;scroll-snap-align:start;min-width:112px;padding:10px 12px;background:var(--surface);border:2px solid var(--edge);box-shadow:3px 3px 0 var(--edge)}
+.badge{flex:none;scroll-snap-align:start;min-width:112px;color:inherit;text-decoration:none;padding:10px 12px;background:var(--surface);border:2px solid var(--edge);box-shadow:3px 3px 0 var(--edge)}
 .badge .hex{font:600 12px var(--mono);letter-spacing:.08em;color:var(--ink-2)}.badge .n{font-size:28px}.badge span{font:500 12px var(--mono);color:var(--mute);display:block}
 
 /* karakter figürü */
@@ -123,8 +124,7 @@ section.in-r{animation:inR .24s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .gauge{width:100%;max-width:300px;display:block;margin:6px auto 0}
 .gauge text{font:500 12px var(--mono)}
 .split{display:flex;height:28px;overflow:hidden;margin:10px 0;background:var(--line);border:2px solid var(--edge)}.split i{display:grid;place-items:center;font:600 12px var(--mono);font-style:normal;overflow:hidden;white-space:nowrap;color:var(--on-pale)}
-.plan{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;padding:10px 0;border-bottom:2px dashed var(--line)}.plan:last-of-type{border:0}.plan.done>div:last-child{color:var(--mute)}
-.plan.now .d b{color:var(--brand);font-weight:400}.plan .d{font:20px var(--num);text-transform:uppercase;color:var(--ink);min-width:4.2em;grid-row:1/3;line-height:1.15}
+.plan{padding:10px 0;border-bottom:2px dashed var(--line)}.plan:last-of-type{border:0}.plan.done>div:last-child{color:var(--mute)}
 .ins{padding:10px 0;border-bottom:2px dashed var(--line)}.ins:last-child{border:0}.ins b{font:20px var(--num);text-transform:uppercase}
 .ins.lead p{font-size:20px}
 
@@ -158,10 +158,11 @@ details.card summary{min-height:44px}
 .legend{display:flex;gap:6px 16px;flex-wrap:wrap;font:500 12px var(--mono);color:var(--mute);margin:8px 0}.legend i{display:inline-block;width:14px;height:8px;vertical-align:0;margin-right:6px}.legend{align-items:center}.legend:empty{display:none}.rk{display:grid;gap:12px;margin:12px 0}.rkr{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}.rkr>i{width:44px;height:28px;border:1.5px solid var(--edge)}.rkr b{font:20px var(--num);text-transform:uppercase}.rkr p{margin:2px 0 0;font:14px/1.45 var(--txt)}.rkh{display:flex;flex-wrap:wrap;width:44px}.rkz{display:flex;margin-top:6px}.rkz span{flex:1;font:600 12px/24px var(--mono);text-align:center;color:var(--on-pale)}.rkz span.lt{color:var(--on-deep)}/* 13 tüm açıklamalar tek ölçü */
 .slots{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 6px 10px 2px}
 .slot{flex:none;scroll-snap-align:start;width:92px;min-height:128px;display:grid;gap:2px;justify-items:center;align-content:start;padding:10px 6px;background:var(--surface);color:var(--ink);border:2px solid var(--edge);font-weight:400;font-size:14px}
-.slot[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:3px 3px 0 var(--brand)}.slot[aria-pressed=true] .mute{color:inherit}.slot b{font:28px var(--num)}.slot .best{color:var(--good);font:600 12px var(--mono)}.slot svg{width:26px;height:26px}
+.slot[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:3px 3px 0 var(--brand)}button.slot[aria-pressed=true] *{color:inherit}.slot .ef{font-weight:600}.slot b{font:28px var(--num)}.slot .best{color:var(--good);font:600 12px var(--mono)}.slot svg{width:26px;height:26px;color:var(--data)}
 .note{border-left:4px solid var(--brand);padding:4px 12px;margin:10px 0}
-.cal{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin-top:8px}.cal i{aspect-ratio:1;background:var(--sunk);display:block}.cal i.k1,.cal i.k2,.cal i.k3{background:var(--data)}.cal i.k1{opacity:.35}.cal i.k2{opacity:.65}.cal i.fut{background:transparent;outline:1px dashed var(--line);outline-offset:-1px}.cal i.now{outline:2px solid var(--brand);outline-offset:-1px}
-.calk{display:flex;justify-content:space-between;font:500 12px var(--mono);text-transform:uppercase;color:var(--mute);margin:4px 0 12px}
+.calw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 6px;margin-top:8px;font:500 12px/1 var(--mono);color:var(--mute)}.calm{grid-column:2;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;white-space:nowrap}.cald{display:grid;grid-template-rows:repeat(7,1fr);gap:3px;align-items:center}.calw .cal{margin:0}
+.cal{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin-top:8px}.cal>*{aspect-ratio:1;background:var(--sunk);display:block}.cal .k1,.cal .k2,.cal .k3{background:var(--data)}.cal .k1{opacity:.35}.cal .k2{opacity:.65}.cal .fut{background:transparent;outline:1px dashed var(--line);outline-offset:-1px}.cal .now{outline:2px solid var(--brand);outline-offset:-1px}
+.calk{font:14px/1.45 var(--txt);color:var(--mute);margin:8px 0}
 .dnow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;border:2px solid var(--edge);border-left:10px solid var(--brand);padding:10px 12px;margin:6px 0 10px}.dnow .n{font:44px/1 var(--num)}.dnow span{font:600 12px var(--mono);text-transform:uppercase;color:var(--mute)}.dnow b{font:20px var(--num);text-transform:uppercase}.dnow p{margin:2px 0 0;font-size:14px}
 .dbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:5px 0;font-size:16px}.dbar b{font:600 14px var(--mono);white-space:nowrap}.dbar .zb{grid-column:1/-1;position:relative;height:8px;background:var(--sunk)}.dbar .zb i{position:absolute;top:0;bottom:0;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
 .dbar.goal span{font-weight:600}.dbar p{font-size:14px}
@@ -174,15 +175,19 @@ details.card summary{min-height:44px}
 #detr h4{font:20px var(--num);text-transform:uppercase;margin:18px 0 4px}
 .rings{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ring{display:flex;gap:10px;align-items:center;border:2px solid var(--edge);padding:8px 10px}.ring svg{width:52px;height:52px;flex:none}.ring b{font:20px var(--num);display:block;white-space:nowrap}.ring span{font:600 12px var(--mono);text-transform:uppercase;color:var(--mute)}
 #week{margin-bottom:12px}
+/* haftanın günleri: dolu = koşuldu (renk = yoğunluk), kesik çerçeve = planlanan, kırmızı başlık = bugün */
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0 8px}.wk>*{display:grid;gap:4px;text-align:center;color:inherit;text-decoration:none;font:600 12px var(--txt)}.wk span{color:var(--mute)}.wk b{display:grid;place-items:center;height:44px;font:16px var(--num);background:var(--sunk);color:var(--mute);border:2px solid transparent}.wk .did b{background:var(--k);border-color:var(--edge);color:var(--on-pale)}.wk .pl b{background:transparent;border:2px dashed var(--ink-2);box-shadow:inset 0 -6px var(--k);color:var(--ink)}.wk .now span{color:var(--brand)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}.ph b{font:20px var(--num);font-weight:400;text-transform:uppercase}.ph span{font:600 12px var(--mono);color:var(--mute)}.plan.now .ph span{color:var(--brand)}
+a.btn{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;border:2px solid var(--edge);color:var(--ink);font-weight:600;text-decoration:none}a.btn:active{transform:translate(2px,2px)}
 .basis{margin:0 0 6px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:14px;line-height:1.4}.basis dt{font:600 12px/1.9 var(--mono);text-transform:uppercase;color:var(--mute)}.basis dd{margin:0}
 
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bar);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px))}
 nav.tabs a{display:grid;place-items:center;min-height:64px;color:var(--bar-txt);opacity:.75;text-decoration:none;font:600 12px var(--txt);letter-spacing:0;text-transform:uppercase;gap:3px;align-content:center;text-align:center;line-height:1.15;border-top:4px solid transparent;padding:0 2px}
 nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
 nav.tabs a[aria-current=page]{opacity:1;color:var(--ink);background:var(--bar-now);border-top-color:var(--brand)}
-section[hidden]{display:none}svg[hidden]{display:none!important}
+[hidden]{display:none!important}
 .setup{padding:18px 0 8px;display:grid;gap:12px}.setup h2{margin:0;font:28px/1 var(--num)}.setup p{margin:0}.setup .err{color:var(--bad)}.setup label{display:grid;gap:4px}
-#stravaReset,#perfRetry{margin-top:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 8px}.btns button{flex:1 1 auto}label small{font:14px/1.35 var(--txt);letter-spacing:0;text-transform:none}#ayarlar .form{align-items:start}
 .banner{border:2px solid var(--edge);border-left:8px solid var(--bad);padding:10px 14px;margin:14px 0;background:var(--surface)}
 
 /* koşular: her koşu küçük bir oyuncu kartı */
@@ -191,11 +196,14 @@ section[hidden]{display:none}svg[hidden]{display:none!important}
 .mhead{display:flex;justify-content:space-between;align-items:baseline;margin:24px 0 8px}.mhead b{font:28px var(--num);text-transform:uppercase}.mhead span{font:500 12px var(--mono);color:var(--mute)}
 .run{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:stretch;margin:0 4px 10px 0;background:var(--surface);border:2px solid var(--edge);box-shadow:3px 3px 0 var(--edge);color:inherit;text-decoration:none}
 .run:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--edge)}.run .dt{text-align:center;line-height:1;background:var(--ink);color:var(--bg);display:grid;place-content:center;gap:4px}.run .dt b{font:28px var(--num);display:block}.run .dt span{font:600 12px var(--mono);text-transform:uppercase}
-.run>div:nth-child(2){padding:8px 0}.run>.chev,.run>svg:last-child{align-self:center;margin-right:10px}
+.run>div:nth-child(2){padding:8px 0}.run>.chev,.run>.rth{align-self:center;margin-right:10px}.rth{width:48px;height:48px;fill:none;stroke:var(--data);stroke-width:2;stroke-linejoin:round}
+.run .rh{display:flex;justify-content:space-between;gap:8px;font:500 12px/1.4 var(--mono);color:var(--mute)}.run .rs2{font:500 12px/1.4 var(--mono);color:var(--mute)}.run .rm{gap:2px 16px;margin:2px 0}.rm small{font:500 12px var(--mono);color:var(--mute)}
 .rm{display:flex;gap:2px 14px;flex-wrap:wrap;margin-top:3px;font:500 12px var(--mono);color:var(--mute);align-items:baseline}.rm b{color:var(--ink);font:20px var(--num)}
+#runList>.seg{margin:16px 4px 0 0}.yr .mhead{margin-bottom:4px}.yr .mhead b{font-size:44px}.ybar{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin-right:4px}.ybar button{display:grid;grid-template-rows:44px auto;align-items:end;gap:4px;padding:0;border:0;background:transparent;color:var(--mute);font:600 12px var(--mono)}.ybar i{display:block;background:var(--data)}.ybar button:disabled{opacity:.45}
 .chev{width:18px;height:18px;stroke:var(--mute);fill:none;stroke-width:2}
 .run.solo{margin-bottom:12px}.run.solo .go{font-weight:600;color:var(--brand);align-self:center;margin-right:12px}
 button.more{width:100%;margin:14px 0;background:transparent;color:var(--ink)}
+.rnav{display:flex;gap:8px;align-items:center;margin:12px 4px 4px 0}.rnav .back{margin:0 auto 0 0}.icon.off{opacity:.3}.icon svg{pointer-events:none}
 .back{display:inline-flex;align-items:center;min-height:44px;color:var(--brand);font:600 14px var(--mono);text-transform:uppercase;text-decoration:none;margin-top:6px}
 .zone:has(+p.rsub){border-bottom:0;padding-bottom:0}p.rsub{margin:0 0 4px;font:400 14px/1.4 var(--txt)}.zone+p.rsub{border-bottom:1px dashed var(--line);padding-bottom:8px}
 .rec7{display:block;width:100%;height:auto;margin:12px 0 0;overflow:visible}.rec7 text{font:500 11px var(--mono);fill:var(--mute)}.rec7 .sv{font-size:10px}.rec7 .rv{font:20px var(--num);fill:var(--ink)}.rec7 .sv{fill:var(--ink)}.rec7 .sv.in{fill:var(--surface);font-weight:600}.rec7 .rl{font:600 12px var(--mono);fill:var(--mute)}.rec7 .hr{fill:var(--hr)}.rec7 .hv{fill:var(--data)}.rec7 .rv.warn{fill:var(--bad)}
@@ -207,7 +215,7 @@ svg.ch.tall{height:240px;touch-action:pan-y;cursor:crosshair}
 /* rüzgâr */
 .seg{display:flex;border:2px solid var(--edge)}
 .seg button{flex:1;min-height:44px;background:transparent;color:var(--ink);border:0;padding:0 8px;display:grid;line-height:1.1;place-items:center;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em}.seg button+button{border-left:2px solid var(--edge)}
-.sub3{position:sticky;top:calc(60px + max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px)));z-index:5;background:var(--bg);margin:14px 4px 6px 0}#gear[aria-current=page]{background:var(--ink);color:var(--bg)}
+.sub3{box-shadow:0 0 0 8px var(--bg);position:sticky;top:calc(60px + max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px)));z-index:5;background:var(--bg);margin:14px 4px 6px 0}#gear[aria-current=page]{background:var(--ink);color:var(--bg)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg small{font-size:12px;opacity:.8;font-weight:400;text-transform:none}
 .wbest{border-left-width:10px;border-left-color:var(--good)}.wbest .n{font-size:44px;margin:6px 0;color:var(--good);text-transform:uppercase}.wbest .why{color:var(--mute);font-size:14px}
 .mgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:2px solid var(--edge);background:var(--surface);margin:12px 0 4px}.mgrid>div{text-align:center;padding:8px 2px 6px;border-left:2px solid var(--edge);border-top:2px solid var(--edge)}.mgrid>div:nth-child(6n+1){border-left:0}.mgrid>div:nth-child(-n+6){border-top:0}
@@ -240,13 +248,13 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
       <div>
         <div class="mute" id="arch">Sınıf hesaplanıyor</div>
         <div class="title n" id="title">Koşucu</div>
-        <div class="lvl"><div class="row" style="margin-bottom:5px"><b class="n" id="lvl" style="font-size:16px">Seviye –</b><span id="km"></span></div><div class="track"><i id="xp"></i></div><div class="row" style="margin-top:4px"><span id="xpTxt"></span><span data-k-info="lvl"></span></div></div>
+        <div class="lvl"><div class="row" style="margin-bottom:5px"><span data-k-info="lvl"><b class="n" id="lvl">Seviye –</b></span><span id="km"></span></div><div class="track"><i id="xp"></i></div><div class="row" style="margin-top:4px"><span id="xpTxt"></span></div></div>
       </div>
     </div>
     <svg class="radar" id="radar" viewBox="-165 -140 330 300" role="img" aria-label="Altı stat radarı"></svg>
     <p class="mute" style="text-align:center;margin-top:0" data-k-info="ovr">Kesikli çizgi: 30 gün önceki hâlin</p>
     <div class="vitals" id="vitals"></div>
-    <div class="card"><h3 data-k-info="ovr">Statlar</h3><p class="sub">Sağdaki ok son 30 günün değişimi; “3 ayda” işareti 3 ay öncesine göre.</p><div id="stats"><p class="mute">Strava verin işleniyor…</p></div></div>
+    <div class="card"><h3 data-k-info="ovr">Statlar</h3><p class="sub">Çizgi son 12 ayın, sağdaki ok son 30 günün değişimi.</p><div id="stats"><p class="mute">Strava verin işleniyor…</p></div></div>
     <div class="card"><h3 data-k-info="cls">Koşu derecesi</h3><div id="cls"><p class="mute">Strava verin işleniyor…</p></div></div>
     <div class="card"><h3 data-k-info="abil">Yetenekler</h3><div id="abil"><p class="mute">Strava verin işleniyor…</p></div></div>
     <h2>Karakter</h2>
@@ -296,7 +304,7 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
       <div class="legend"><span><i style="background:var(--bad)"></i>Karşı rüzgâr</span><span><i style="background:var(--good)"></i>Arka rüzgâr</span><span><i style="background:var(--surface);outline:1.5px solid var(--edge)"></i>Yan rüzgâr</span><span>▲ koşu yönü</span><span><i style="background:var(--roadF);outline:1.5px solid var(--line)"></i>Koştuğun yollar</span></div></div>
     <div class="card" id="rOut"></div>
     <div class="card"><h3 data-k-info="wind">Kilometre kilometre</h3><table id="rKm" class="nums"></table></div>
-    <details class="card"><summary>Konum: <span id="locName" style="margin-left:6px">otomatik</span></summary><div class="mc">
+    <details class="card"><summary><span>Konum: <span id="locName">otomatik</span></span></summary><div class="mc">
       <p class="mute">Konum rotalarından otomatik bulunur; başka bir yerde koşacaksan değiştir.</p>
       <form id="fForm" class="form" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Konum<input id="fLoc" type="text" autocomplete="off"></label><button type="submit">Ara</button></form>
     </div></details>
@@ -339,39 +347,46 @@ tr.hl td{color:var(--ink);font-weight:600;background:var(--paper-2)}td a{color:i
   </section>
 
   <section id="ayarlar" hidden>
-    <details><summary>Diğer ayarlar</summary>
-    <label>Nabız modeli<select id="modelSport"><option value="">Yol</option><option value="TrailRun">Patika</option><option value="VirtualRun">Sanal</option></select></label>
-    <label>Ayakkabı kontrolü (km)<input type="number" id="shoeReminder" min="100" max="3000" step="50"></label>
-    <button id="tryReminder" type="button">Deneme bildirimi</button>
-    <p>Harita altlığı © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları · ODbL</a>. Hava verileri Open-Meteo.</p>
-    <button id="forgetBase" type="button">İndirilen harita altlığını temizle</button></details>
-    <div class="card" id="setCard"><h3>Ayarlar</h3><div class="mc">
+    <div class="card" id="setCard"><h3>Sen</h3>
       <div class="form">
-        <label>Dinlenik nabız<input id="sRest" type="number" inputmode="numeric"><small class="mute" id="sRestSrc"></small></label>
-        <label>Maks. nabız<input id="sMax" type="number" inputmode="numeric"><small class="mute" id="sMaxSrc"></small></label>
-        <label>LTHR<input id="sLthr" type="number" inputmode="numeric"><small class="mute" id="sLthrSrc"></small></label>
-        <label>Kilo<input id="sKg" type="number" inputmode="decimal"><small class="mute" id="sKgSrc"></small></label>
-        <label>Doğum yılı<input id="sBy" type="number" inputmode="numeric" min="1920" max="2020" placeholder="ör. 1990"><small class="mute">Koşu sınıfı için</small></label>
-        <label>Cinsiyet<select id="sSex"><option value="">Erkek</option><option value="1">Kadın</option></select><small class="mute">Koşu sınıfı ve TRIMP için</small></label>
-        <label>Haftada kaç koşu<select id="sWkN"><option value="">2 (varsayılan)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
-        <select hidden id="sSrc"><option value="">Strava</option></select><p class="sub">Koşu ve nabız Strava’dan, günlük toparlanma Intervals.icu üzerinden alınır. Sanal koşular hız ve nabız modelinden ayrı tutulur.</p>
-        <label class="nat" hidden>Antrenman bildirimi<select id="sNotif"><option value="">Kapalı</option><option value="06:00">06:00</option><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option><option value="22:00">22:00</option><option value="23:00">23:00</option></select></label>
+        <label>Doğum yılı<input id="sBy" type="number" inputmode="numeric" min="1920" max="2020" placeholder="ör. 1990"><small>Koşu derecesi için</small></label>
+        <label>Cinsiyet<select id="sSex"><option value="">Erkek</option><option value="1">Kadın</option></select><small>Koşu derecesi ve antrenman yükü için</small></label>
+        <label>Dinlenik nabız<input id="sRest" type="number" inputmode="numeric"><small id="sRestSrc"></small></label>
+        <label>Maks. nabız<input id="sMax" type="number" inputmode="numeric"><small id="sMaxSrc"></small></label>
+        <label>Eşik nabzı (LTHR)<input id="sLthr" type="number" inputmode="numeric"><small id="sLthrSrc"></small></label>
+        <label>Kilo<input id="sKg" type="number" inputmode="decimal"><small id="sKgSrc"></small></label>
       </div>
-      <p class="mute">Dinlenik nabız antrenman yükü (TRIMP) hesabında kullanılır. Boş bırakırsan saatinden (Intervals.icu) gelen son 14 sabahın medyanı kullanılır; elle girersen sabah yataktan kalkmadan ölç. Kilo rüzgâr hesabında kullanılır; boş bırakırsan tartının Huawei Health'e gönderdiği son ölçüm alınır.</p>
-      <div class="nat" hidden><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase"><span lang="en">Huawei</span> verisi (<span lang="en">Intervals.icu</span>)</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Uyku ve dinlenik nabız için. intervals.icu → Settings → Developer Settings'teki API key'i gir.</p><div class="form"><label>Sporcu kimliği (boş olabilir)<input id="icuId" autocomplete="off" placeholder="i123456"></label><label>API key<input id="icuKey" type="password" autocomplete="off"></label></div><button type="button" id="hcGo" class="ghost" style="margin-top:8px">Bağla</button><button type="button" id="icuAudit" class="ghost" style="margin:8px 0 0 8px">Koşu kaynağını denetle</button><p id="icuAuditTxt" class="mute" style="font-size:12px;margin:6px 0 0"></p><p id="hcState" class="mute" style="font-size:12px;margin:6px 0 10px"></p><div id="icuInv" hidden></div></div>
-      <div><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Sabah HRV</h4><p class="mute" style="font-size:14px;margin:0 0 8px"><span lang="en">Huawei</span>, uykudaki HRV'yi Intervals.icu'ya göndermiyor; bu yüzden sabah sen girersin: <span lang="en">Huawei Health</span> › Uyku › Gün, gecenin HRV (KHD) değeri, ms. Bildirim açıksa her sabah seçtiğin saatte sorar; değeri bildirime yazıp gönderebilirsin. O sabahın değerini girdiysen sormaz.</p>
-        <div class="form"><label class="nat" hidden>Sabah HRV bildirimi<select id="sHrv"><option value="">Kapalı</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option></select></label></div>
-        <button type="button" class="ghost" id="hrvPast" style="margin-top:8px">Geçmiş değerleri gir</button><p id="hrvState" class="mute" style="font-size:12px;margin:6px 0 10px"></p></div>
-      <div><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Renk sözlüğü</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Her renk her yerde aynı şeyi anlatır.</p><button type="button" class="ghost" data-renk>Sözlüğü aç</button></div>
-      <div id="medalBox" hidden><h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Ana ekran madalyası</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Uygulama simgesiyle aynı madalya, ortasında güncel genel puanın. Simgenin yanına ya da yerine koyabilirsin; dokununca uygulama açılır.</p><button type="button" id="medalGo" class="ghost">Ana ekrana ekle</button><p id="medalSt" class="mute" style="font-size:12px;margin-top:8px"></p></div>
-      <h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Koşu raporu</h4><p class="mute" style="font-size:14px;margin:0 0 8px">Antrenörüne ya da bir yapay zekâya vermek için PDF: bütün koşuların, eşik ve bölgelerin, rekorların, haftalık ve aylık hacmin, yük, yoğunluk, toparlanma, bu haftanın planı ve kullanılan yöntemler.</p>
+      <details class="more"><summary>Boş bırakırsam ne olur?</summary><div class="mc"><p class="sub">Kutuda soluk yazan otomatik değer kullanılır. Dinlenik nabız antrenman yükünde, kilo rüzgâr hesabında işe yarar. Dinlenik nabzı elle gireceksen sabah yataktan kalkmadan ölç.</p></div></details>
+    </div>
+    <div class="card"><h3>Antrenman</h3>
+      <div class="form">
+        <label>Haftada kaç koşu<select id="sWkN"><option value="">2 (varsayılan)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+        <label class="nat" hidden>Antrenman bildirimi<select id="sNotif"><option value="">Kapalı</option><option value="06:00">06:00</option><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option><option value="22:00">22:00</option><option value="23:00">23:00</option></select></label>
+        <label>Ayakkabı (km)<input type="number" id="shoeReminder" min="100" max="3000" step="50"><small>Bu km’ye gelince uyarırım</small></label>
+        <label>Nabız modeli<select id="modelSport"><option value="">Yol</option><option value="TrailRun">Patika</option><option value="VirtualRun">Sanal</option></select></label>
+        <select hidden id="sSrc"><option value="">Strava</option></select>
+      </div>
+      <p class="sub" style="margin-top:8px">Koşu ve nabız Strava’dan gelir. Nabız modeli yalnız seçtiğin türdeki koşulardan kurulur.</p>
+      <div class="nat" hidden><button id="tryReminder" type="button" class="ghost">Deneme bildirimi</button></div>
+    </div>
+    <div class="card nat" hidden><h3><span><span lang="en">Huawei</span> verisi</span></h3><p class="sub">Uyku ve dinlenik nabız <span lang="en">Intervals.icu</span> üzerinden gelir. Oradaki Settings › Developer Settings sayfasından API key’i gir.</p>
+      <div class="form"><label>Sporcu kimliği<input id="icuId" autocomplete="off" placeholder="i123456"><small>Boş kalabilir</small></label><label>API key<input id="icuKey" type="password" autocomplete="off"></label></div>
+      <div class="btns"><button type="button" id="hcGo">Bağla</button><button type="button" id="icuAudit" class="ghost">Koşu kaynağını denetle</button></div>
+      <p id="icuAuditTxt" class="sub"></p><p id="hcState" class="sub"></p><div id="icuInv" hidden></div></div>
+    <div class="card"><h3>Sabah HRV</h3><p class="sub"><span lang="en">Huawei</span> uykudaki HRV’yi göndermiyor; sabah sen girersin: <span lang="en">Huawei Health</span> › Uyku › Gün, HRV (KHD) değeri, ms.</p>
+      <div class="form nat" hidden><label>Sabah sorulsun<select id="sHrv"><option value="">Kapalı</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option></select><small>Değeri bildirime yazıp gönderebilirsin. O sabahı girdiysen sormaz.</small></label></div>
+      <div class="btns"><button type="button" class="ghost" id="hrvPast">Geçmiş değerleri gir</button></div><p id="hrvState" class="sub"></p></div>
+    <div class="card"><h3>Koşu raporu</h3><p class="sub">Antrenörüne ya da bir yapay zekâya vermek için PDF: koşuların, eşik ve bölgelerin, rekorların, yük, toparlanma, bu haftanın planı ve yöntemler.</p>
       <label>Rapora eklenecek not<textarea id="rpMemo" rows="3" placeholder="İsteğe bağlı: hedefin, sakatlık geçmişin, haftada kaç gün koşabildiğin"></textarea></label>
-      <button type="button" id="rpOut" class="ghost" style="margin-top:8px">Raporu oluştur</button><p class="mute" id="rpState" style="font-size:14px;margin:6px 0 8px"></p>
-      <h4 style="margin:16px 0 4px;font:20px var(--num);text-transform:uppercase">Depolama</h4><p class="mute" id="dbState" style="font-size:14px;margin:0 0 8px"></p>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" id="bkOut" class="ghost">Verimi dışa aktar</button><button type="button" id="bkIn" class="ghost">İçe aktar</button><input type="file" id="bkFile" accept="application/json,.json" hidden></div><p class="mute" id="bkState" style="font-size:14px;margin:6px 0 8px">Yedek tek bir JSON dosyasıdır: koşular, nabız ve akış özetleri, rotalar, sağlık verisi ve ayarlar. Strava ve Intervals.icu anahtarları yedeğe girmez. İçe aktarma birleştirir, telefondaki hiçbir kaydı silmez.</p>
-      <button type="button" id="perfRetry" class="ghost">Nabız verisini yeniden indir</button>
-      <button type="button" id="stravaReset" class="danger" hidden>Strava bağlantısını sıfırla</button><p id="mapState" class="mute" style="font-size:12px;margin-top:8px"></p>
-    </div></div>
+      <div class="btns"><button type="button" id="rpOut">Raporu oluştur</button></div><p class="sub" id="rpState"></p></div>
+    <div class="card"><h3>Görünüm</h3><p class="sub">Her renk her yerde aynı şeyi anlatır.</p><div class="btns"><button type="button" class="ghost" data-renk>Renk sözlüğünü aç</button></div>
+      <div id="medalBox" hidden><p class="sub" style="margin-top:14px">Ana ekran madalyası: ortasında güncel genel puanın yazar, dokununca uygulama açılır.</p><div class="btns"><button type="button" id="medalGo" class="ghost">Ana ekrana ekle</button></div><p id="medalSt" class="sub"></p></div></div>
+    <div class="card"><h3>Veri ve yedek</h3><p class="sub" id="dbState"></p>
+      <div class="btns"><button type="button" id="bkOut">Yedeği dışa aktar</button><button type="button" id="bkIn" class="ghost">İçe aktar</button><input type="file" id="bkFile" accept="application/json,.json" hidden></div>
+      <p class="sub" id="bkState">Tek dosyada koşular, rotalar, sağlık verisi ve ayarlar. Strava ve Intervals.icu anahtarları yedeğe girmez. İçe aktarma birleştirir, hiçbir kaydı silmez.</p>
+      <details class="more"><summary>Onarım</summary><div class="mc"><div class="btns"><button type="button" id="perfRetry" class="ghost">Nabız verisini yeniden indir</button><button id="forgetBase" type="button" class="ghost">İndirilen haritayı temizle</button><button type="button" id="stravaReset" class="danger" hidden>Strava bağlantısını sıfırla</button></div><p id="mapState" class="sub"></p></div></details>
+      <p class="sub">Harita © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları · ODbL</a>. Hava Open-Meteo.</p>
+    </div>
   </section>
 </main>
 
