@@ -64,6 +64,28 @@ const E = (s, b = 30) => RM.events(s.time, s.v, s.hr, { b, dist: s.dist, alt: s.
     chk('2.13 uzun sapma irkilme diye anlatılmaz', it && /irkilme için fazla uzun/.test(it.t) && !/stres anına benziyor/.test(it.t), it && it.t); console.log('8 dk sapma: ' + (it && it.t)); }
   chk('raporda olay ve hızlanma', ks.includes('Olay') && ks.includes('Hızlanma') && rep.ev.length === 2, ks.join(','));
 }
+// 7) bant teması kopması: tempo sabitken 6 dk donuk düşük nabız, sonra saniyeler içinde sıçrama → düzeltilir; normal koşu, interval, duruş ve yürüyüşte alarm yok
+{ const avg = a => a.reduce((x, y) => x + y, 0) / a.length; let hit = 0, er = [], fa = 0;
+  const lo = (s, t0, t1, x) => ({ ...s, hr: s.hr.map((h, i) => s.time[i] >= t0 && s.time[i] < t1 ? x : h) }), nLo = s => (E(s) || { ev: [] }).ev.filter(x => x.k === 'lo').length;
+  for (let k = 0; k < 20; k++) { const s = run(800 + k), r = E(lo(s, 420, 1200, 117)), e = r.ev.find(x => x.k === 'lo'); if (e && Math.abs(e.t0 - 420) < 30 && Math.abs(e.t1 - 1200) < 30) hit++; if (r.hrF) er.push(Math.abs(avg(r.hrF) - avg(s.hr))); }
+  for (let k = 0; k < 20; k++) fa += nLo(run(820 + k)) + nLo(run(840 + k, { reps: 6 })) + nLo(run(860 + k, { stop: [1200, 120] })) + nLo(run(880 + k, { surge: [2400, 200, 4.0] })) + nLo(run(900 + k, { reps: 4, rp: [240, 480], rf: 0.55 }));
+  console.log({ bantBulundu: hit + '/20', ortHata: +Math.max(...er).toFixed(1), yanlisAlarm: fa + '/100' });
+  chk('bant kopması 20/20', hit === 20, hit); chk('düzeltilmiş ortalama gerçeğe ±2 atım', er.length === 20 && Math.max(...er) < 2, Math.max(...er).toFixed(1)); chk('bant yanlış alarmı 0', fa === 0, fa);
+  // uçtan uca: dec → yük ve model düzeltilmiş nabızla, rapor "Bant" der
+  const C = require(SRC + '/coach.js'), DT = require(SRC + "/data.js").DATA, NOW = Date.UTC(2026, 11, 10), s = run(800), b = lo(s, 420, 1200, 117), st = x => ({ time: x.time, velocity_smooth: x.v, heart_rate: x.hr, distance: x.dist, altitude: x.alt });
+  const runs = [], perf = {}; for (let k = 0; k < 30; k++) { const v = 2.4 + (k % 6) * 0.1, r = { id: 'r' + k, t: NOW - (30 - k) * 3 * 864e5, dist: v * 3600, time: 3600, v, name: 'Run', sport: 'Run' }; runs.push(r); perf[r.id] = { hr: 64 + 38 * v, mx: 185, be: {}, v: 2 }; }
+  const last = runs[29]; Object.assign(last, { v: 2.6, dist: 2.6 * 3600 });
+  const an = x => C.analyze({ runs, perf: { ...perf, [last.id]: { ...perf[last.id], hr: avg(x.hr) } }, lt: {}, dec: { [last.id]: DT.decOf(RM, st(x), last, 38, 160) } }, { rest: 50, max: 190 }, NOW);
+  const G = an(s), B = an(b), L = A => A.loadOf(last);
+  chk('bant: yük gerçeğe %3 yakın', Math.abs(L(B) / L(G) - 1) < 0.03, L(B) + ' / ' + L(G)); chk('bant: ortalama nabız düzeltilir', Math.abs(B.perf[last.id].hr - G.perf[last.id].hr) < 2 && B.perf[last.id].hrBad < B.perf[last.id].hr0 - 5);
+  chk('bant: rapor söyler', C.runReport(last, st(b), B).items.some(x => x.k === 'Bant') && !C.runReport(last, st(s), G).items.some(x => x.k === 'Bant'));
+  chk('algo 4 yalnız sıçrama varsa yeniden işlenir', (() => { const d = DT.decOf(RM, st(b), last, 38, 160), o = DT.decOf(RM, st(s), last, 38, 160); const old = (q, hs) => ({ ...q, algo: 4, hs }); return DT.decCur(d) && DT.decCur(old(o, o.hs)) && !DT.decCur(old(o, o.hs.map((h, i) => i > 12 && i < 40 ? 117 : h))); })());
+  // tekrarlı koşunun yükü 30 sn'lik dizi üzerinden ortalamadan yüksek; dakika dakika dağılım toplamı 1
+  const q = run(950, { reps: 8, rf: 1.5 }), Q = an(q), h = Q.perf[last.id].hr0 || Q.perf[last.id].hr, avgLoad = RM.trimp(60, h, Q.rest, Q.hrmax, Q.male) / Q.lu;
+  chk('tekrarlı koşuda dizi yükü > ortalama yükü', L(Q) > avgLoad, L(Q) + ' / ' + avgLoad); const M = C.timeMix({ ...Q, recent: [last] }); chk('dakika dakika dağılım (dizi koşuların yarısından azsa gösterilmez)', !C.timeMix(Q) && M && M.n === 1 && Math.abs(M.mix[0] + M.mix[1] + M.mix[2] - 1) < 1e-9);
+  // tahmin aralığı: en az 3 sınama, en uzun sınananın 1,5 katına kadar
+  const bt = [[5000, 0.03], [5000, -0.05], [10000, 0.04]].map(([d, err]) => ({ d, err })), R = C.predRange(bt, 10000, 3000);
+  chk('tahmin aralığı', R && Math.abs(R.s - Math.sqrt(0.005 / 3)) < 1e-9 && R.lo < 3000 && R.hi > 3000 && !C.predRange(bt.slice(1), 5000, 1500) && !C.predRange(bt, 42195, 14000)); }
 chk('kısa akış null', RM.events([0, 1], [2, 2], [150, 150]) === null);
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('events tamam');

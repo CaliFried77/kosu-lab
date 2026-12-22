@@ -159,7 +159,7 @@
     // nabız–hız modeline, bölgeye ve türe girmesin diye ortalama nabız (dh) ve hız (dv) temizlenir. Antrenman yükü (TRIMP) gerçek nabızla kalır.
     const dec = D.dec || {}, cl = id => { const q = dec[id]; return q && (Math.abs(q.dh) >= 0.05 || Math.abs(q.dv) >= 0.002) ? q : null; };
     const runs = D.runs.filter(r => r.t <= now && !r.incomplete && r.src !== 'icu').sort((a, b) => a.t - b.t).map(r => { const q = cl(r.id); return q && q.dv ? { ...r, v: r.v + q.dv, v0: r.v } : r; });
-    const perf = Object.assign({}, D.perf); for (const id in dec) { const q = cl(id), p = perf[id]; if (q && p && p.hr && q.dh) perf[id] = { ...p, hr: p.hr + q.dh, hr0: p.hr }; }
+    const perf = Object.assign({}, D.perf); for (const id in dec) { const q = cl(id), p = perf[id]; if (q && p && p.hr && q.dh) perf[id] = { ...p, hr: p.hr + q.dh, hr0: q.lo ? p.hr + q.dh : p.hr, ...(q.lo ? { hrBad: p.hr } : {}) }; } // hr0: gerçekte atan nabız; bant koptuysa kayıt (hrBad) gerçek değildir
     const withHr = runs.filter(r => perf[r.id] && perf[r.id].hr && r.time >= 900 && r.v > 1.5);
     const male = !S.female;
 
@@ -220,7 +220,12 @@
     const hrOf = r => perf[r.id] && perf[r.id].hr ? perf[r.id].hr : pulseAt({reg,regT,rest,hrmax,validation},r.v,r.wx?.temperature);
     const byDay = new Map();
     const measuredHr = r => perf[r.id]?.hr || null;
-    const loadOf = r => { const h = D.perf[r.id]?.hr || hrOf(r); return h > 0 ? RM.trimp(r.time / 60, h, rest, hrmax, male) / lu : 0; };
+    // Yük 30 sn'lik nabız dizisinden (dec.hs) toplanır: TRIMP nabızla üstel arttığı için ortalama nabız, tekrarlı ve dalgalı koşuların yükünü düşük gösterir.
+    // Dizi yoksa ortalama nabız: ham kayıt, bant teması koptuysa (lo) düzeltilmiş olan. Nabzı olmayan ve modelin hız aralığı dışında kalan koşuda en yakın uç kullanılır.
+    const hsOf = r => { const hs = dec[r.id]?.hs?.filter(x => x > 40); return hs && hs.length >= 10 && hs.length * 30 >= 0.8 * r.time ? hs : null; };
+    const loadOf = r => { const hs = hsOf(r);
+      if (hs) return hs.reduce((a, x) => a + RM.trimp(r.time / 60 / hs.length, x, rest, hrmax, male), 0) / lu;
+      const vb = validation.v, h = (dec[r.id]?.lo ? perf : D.perf)[r.id]?.hr || hrOf(vb ? { ...r, v: RM.clamp(r.v, vb[0], vb[1]) } : r); return h > 0 ? RM.trimp(r.time / 60, h, rest, hrmax, male) / lu : 0; };
     for (const r of runs) { const k = lday(r.t), value = loadOf(r); if (value) byDay.set(k, (byDay.get(k) || 0) + value); }
     const days = []; if (runs.length) for (let k = lday(runs[0].t); k <= lday(now); k++) days.push({ t: ldayT(k), load: byDay.get(k) || 0 });
     const load = RM.loadSeries(days), L = load[load.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
@@ -249,7 +254,7 @@
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
-    return { now, part: sessParts(runs), prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
+    return { now, part: sessParts(runs), prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -676,7 +681,7 @@
       if (ran.length >= 6 && rest.length >= 6) {
         const a = msd(ran.map(x => x.sl)), b = msd(rest.map(x => x.sl)), se = Math.sqrt(a.s ** 2 / a.n + b.s ** 2 / b.n);
         const sc = [ran, rest].map(g => g.filter(x => x.ss > 0).map(x => x.ss)), scd = sc[0].length >= 6 && sc[1].length >= 6 ? mean(sc[0]) - mean(sc[1]) : null;
-        out.night = { nRun: a.n, nRest: b.n, run: a.m, rest: b.m, d: a.m - b.m, ci: 1.96 * se, score: scd };
+        out.night = { nRun: a.n, nRest: b.n, run: a.m, rest: b.m, d: a.m - b.m, ci: tq(Math.min(a.n, b.n) - 1) * se, score: scd };
       }
       // 4) HRV koşudan sonra: dinlenik nabızdaki yöntemin aynısı, fark yüzde (koşu sabahı = koşudan önceki ölçüm, karşılaştırma için)
       if (V.length >= HRV_MIN) {
@@ -836,10 +841,11 @@
   // Tek koşu raporu: akış verisinden (s) bulgular; her bulgu önem puanlı, en önemlileri gösterilir.
   function runReport(r, s, A, ctx = {}) {
     const c = classify(r, A), out = [], seed = r.id, add = (k, sc, t, tone) => out.push({ k, s: sc, t: Array.isArray(t) ? pick(t, seed + k) : t, tone });
-    const sp = s && s.time ? RM.kmSplits(s) : [], z = RM.hrZones(A.lthr);
-    const hr = s && s.heart_rate, v = s && s.velocity_smooth, time = s && s.time;
+    const v = s && s.velocity_smooth, time = s && s.time, z = RM.hrZones(A.lthr);
     // koşu içi olaylar: nabız sapması yerine beklenen nabız (hrC); hızlanma ve kuyruğu kolay bölge yorumunun ve ayrışmanın dışında
-    const E = hr && v && time ? RM.events(time, v, hr, { b: A.reg && A.reg.b, dist: s.distance, alt: s.altitude }) : null, hC = E ? E.hrC : hr;
+    const E = s && s.heart_rate && v && time ? RM.events(time, v, s.heart_rate, { b: A.reg && A.reg.b, dist: s.distance, alt: s.altitude }) : null;
+    if (E && E.hrF) s = { ...s, heart_rate: E.hrF }; // bant teması kopan bölüm: bölge, km ve tür düzeltilmiş nabızla
+    const sp = s && s.time ? RM.kmSplits(s) : [], hr = s && s.heart_rate, hC = E ? E.hrC : hr;
     const zt = hC && time ? RM.zoneTime(time, hC, A.lthr) : null, ztT = zt ? zt.reduce((a, b) => a + b, 0) : 0;
     const ztE = E && E.ev.some(e => e.k === 'srg') ? RM.zoneTime(time, hC.map((h, i) => E.mask[i] ? 0 : h), A.lthr) : zt, ztET = ztE ? ztE.reduce((a, b) => a + b, 0) : 0;
     const dec = hr && v && r.time >= 2400 ? RM.decoupling(time, E ? v.map((x, i) => E.mask[i] ? 0 : x) : v, hC) : null, rp = v ? RM.reps(time, v, { hr, cap: z[1].hi }) : [];
@@ -896,11 +902,13 @@
         else if (e.k === 'srg') { const easyK = ['easy', 'rec', 'long'].includes(c.k);
           add('Hızlanma', 0.75, mm(e.t0) + '. dakikada' + kmT(e.at) + ' ' + r0(e.d) + ' metre hızlandın (tempo ' + fp(1000 / e.v) + '/km, nabız en çok ' + r0(e.hm) + ').' + (easyK ? ' Kısa sürdüğü için koşunun türünü ve bölge değerlendirmesini değiştirmedi.' : ''), 'good'); }
       }
+      const LO = E.ev.filter(e => e.k === 'lo');
+      if (LO.length) add('Bant', 0.85, mm(LO[0].t0) + '. dakikadan sonra göğüs bandı cildinle temasını kaybetmiş: tempon değişmediği hâlde nabız ' + r0(Math.min(...LO.map(e => e.lo))) + ' atıma kadar düşük yazılmış, sonra birden yükselmiş. Toplam ' + dur(LO.reduce((a, e) => a + e.t1 - e.t0, 0)) + ' süren bu bölümü tempona uygun nabızla değiştirdim. Koşudan önce bandın elektrotlarını ıslatmak bunu önler.', 'warn');
       const SP = E.ev.filter(e => e.k === 'stop');
       if (SP.length) { const tot = SP.reduce((a, e) => a + e.t1 - e.t0, 0), lg = SP.reduce((a, e) => e.t1 - e.t0 > a.t1 - a.t0 ? e : a);
         add('Duruş', 0.4, (SP.length === 1 ? mm(lg.t0) + '. dakikada' + kmT(lg.at) + ' ' + dur(lg.t1 - lg.t0) + ' durdun' : SP.length + ' kez durdun, toplam ' + dur(tot) + '; en uzunu ' + mm(lg.t0) + '. dakikada' + kmT(lg.at) + ' ' + dur(lg.t1 - lg.t0)) + '. Trafik ışığı ya da kısa bir bekleme gibi görünüyor.'); }
       // nasıl ayıklandığı tek yerde: olay cümleleri yalnız ne olduğunu ve olası sebebi söyler (runNote bunu olayların ardına ekler)
-      const h0 = A.perf[r.id] && A.perf[r.id].hr0, chg = h0 && Math.abs(h0 - c.hr) >= 0.5, hasS = E.ev.some(e => e.k === 'srg');
+      const h0 = A.perf[r.id] && (A.perf[r.id].hrBad || A.perf[r.id].hr0), chg = h0 && Math.abs(h0 - c.hr) >= 0.5, hasS = E.ev.some(e => e.k === 'srg');
       const vOut = A.runs.some(x => x.id === r.id && x.v0 != null); // hızlanma modelden gerçekten ayıklandı mı (D.dec)
       const sS = 'hızlanma antrenman yüküne sayıldı' + (vOut ? ' ama kişisel modeline girmedi.' : '.');
       if (chg || hasS) add('Temiz', 0.5, (chg ? 'Bu anlar ayıklanınca hesaplarda ortalama nabzın ' + r0(h0) + ' yerine ' + r0(c.hr) + ' alındı' + (hasS ? '; ' + sS : '.') : cap(sS)) + (chg || vOut ? ' Böyle anlar modelini bozmaz: koşu sırasında rahatça hızlanabilir, gerektiğinde durabilirsin.' : ''));
@@ -1088,7 +1096,6 @@
       act: good ? null : 'Önümüzdeki haftalarda koşuları sıklaştır ve çoğunu kolay tut; bu kayma genelde birkaç haftada döner.' };
   }
   // Monotonluk ve zorlanma (Foster 1998): haftalık günlük yükün ortalaması ÷ standart sapması; zorlanma = haftalık yük × monotonluk.
-  // shortcut: TRIMP erkek katsayısıyla; kadın sporcu ayarı Ayarlar'a eklenirse buraya geçirilmeli.
   function monotony(A) {
     const byDay = new Map(); for (const r of A.runs) { const k = dayStart(r.t); byDay.set(k, (byDay.get(k) || 0) + A.loadOf(r)); }
     const d0 = dayStart(A.now), out = [];
@@ -1207,7 +1214,7 @@
       const m1 = RP.hard.j[1], up = m1.m - m1.ci > 0, days = RP.rt - 1;
       T('Toparlanma süresi', 0.36, 'info', 0.75, up ? 'Senin verinde sert koşulardan sonra dinlenik nabzın ' + (RP.rt > 3 ? 'üç sabahtan uzun' : days === 1 ? 'yalnız ertesi sabah' : days + ' sabah') + ' yüksek kalıyor (ertesi sabah +' + num1(m1.m) + ' atım, ' + RP.hard.n + ' koşu).' : 'Sert koşulardan sonraki sabah bile nabzın normal çıkıyor (' + RP.hard.n + ' koşu).',
         up ? (days <= 2 ? 'Sert antrenmandan sonra kalbi yavaşlatan sinir sisteminin toparlanması 24–48 saat sürer (Stanley 2013); seninki bu aralıkta.' : 'Bu, literatürdeki 24–48 saatten uzun (Stanley 2013); sert günleri seyrek tutman doğru.') : 'Toparlanman hızlı; koşuların seni tek gecede toparlanamayacak kadar yormuyor.',
-        up ? 'Kalite günlerini en az ' + RP.rt + ' gün arayla koy.' : null);
+        up ? 'Kalite günlerini en az ' + Math.max(3, RP.rt) + ' gün arayla koy.' : null);
     }
     if (PF && PF.sleep && PF.sleep.sig && PF.sleep.b < 0) T('Uyku etkisi', 0.5, 'info', 0.75, 'Verine göre bir saat az uyuduğun gecenin ertesinde aynı tempoda nabzın ~' + num1(-PF.sleep.b) + ' atım yüksek çıkıyor (' + PF.sleep.n + ' koşu).', 'Uykusuzluktan sonra aynı tempo daha ağır gelir (Fullagar 2015); bunu artık kendi verinde de görüyoruz.', 'Kısa uykudan sonra tempo hedefi yerine nabız hedefiyle koş.');
     if (PF && PF.rhr && PF.rhr.sig && PF.rhr.b > 0) T('Dinlenik nabız etkisi', 0.45, 'info', 0.75, 'Dinlenik nabzın normalinden yüksek olduğu günlerde koşu nabzın da yüksek: sabahki her 1 atım, koşuda ~' + num1(PF.rhr.b) + ' atım (' + PF.rhr.n + ' koşu).', 'Yani dinlenik nabzın o günün formunu önceden haber veriyor.', null);
@@ -1470,7 +1477,7 @@
   // Koşu yorumu: tür cümlesi + en önemli iki bulgu, kalıp açılış ve rastgele bağlaç yok; önce iyi haber, düzeltme en sonda.
   // Kullanılan bulgular rep.lead'e yazılır: ayrıntı listesi yalnız geri kalanları gösterir (aynı cümle iki kez yazılmaz).
   function runNote(rep, r) {
-    const tur = rep.items.find(i => i.k === 'Tür'), skip = ['Tür', 'Km', 'Yük', 'Temiz'], EV = ['Olay', 'Hızlanma', 'Duruş'];
+    const tur = rep.items.find(i => i.k === 'Tür'), skip = ['Tür', 'Km', 'Yük', 'Temiz'], EV = ['Bant', 'Olay', 'Hızlanma', 'Duruş'];
     let top = rep.items.filter(i => !skip.includes(i.k) && i.s >= 0.5).slice(0, 2);
     if (!top.length) top = rep.items.filter(i => !skip.includes(i.k) && i.s >= 0.25).slice(0, 1);
     // koşu içi olaylar bir bütün: biri öndeyse hepsi ve "nasıl ayıklandı" cümlesi birlikte anlatılır, yanına en çok bir başka bulgu
@@ -1687,6 +1694,18 @@
     if(!f||!(f.b>0))return null;
     const h=f.a+f.b*v+(temp?f.c*t:0);
     return h>A.rest && h<=A.hrmax?h:null;
+  }
+  // Yarış tahmininin olası aralığı: geçmiş sınamaların (backtest) hata büyüklüğü (karesel ortalama ≈ üçte iki olasılık).
+  // En uzun sınanan mesafenin 1,5 katından uzağı için aralık yok: kısa eforlardan maraton tahmini sistematik iyimser (Vickers ve Vertosick 2016).
+  function predRange(bt, d, t) {
+    const e = (bt || []).filter(x => Number.isFinite(x.err)); if (e.length < 3 || !(t > 0) || d > 1.5 * Math.max(...e.map(x => x.d))) return null;
+    const s = Math.sqrt(mean(e.map(x => x.err ** 2))); return { n: e.length, s, lo: t * (1 - s), hi: t * (1 + s) };
+  }
+  // Dakika dakika yoğunluk: 30 sn'lik nabız dizisi olan koşularda her dilim kendi bölgesine; dizi yoksa koşu ortalaması
+  function timeMix(A) {
+    const b = [0, 0, 0], put = (h, s) => { b[h < RM.EASY_MAX * A.lthr ? 0 : h < 0.95 * A.lthr ? 1 : 2] += s; }; let n = 0, all = 0;
+    for (const r of A.recent) { const hs = A.hsOf(r), h = A.measuredHr(r); if (hs) { n++; all++; hs.forEach(x => put(x, r.time / hs.length)); } else if (h) { all++; put(h, r.time); } }
+    const T = b[0] + b[1] + b[2]; return n && n >= all / 2 ? { mix: b.map(x => x / T), n, all } : null;
   }
   function raceEvidence(A,d,bt=[]) {
     const rows=A.runs.filter(r=>r.t>A.now-365*DAY && r.sport!=='VirtualRun'&& r.dist>=.8*d && r.dist<=1.2*d);
@@ -2155,6 +2174,6 @@
     return when + ' ' + hh + ' civarı ' + label + kmTxt + '.';
   }
 
-  const api = { calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, debrief, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, compareBlocks, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
