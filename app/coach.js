@@ -575,10 +575,12 @@
   // uyku/dinlenik nabzının o günkü koşunun nabzına etkisi (kişisel nabız–hız modelinden sapma, form eğilimi çıkarılmış).
   const tq = df => df > 10 ? 1.96 + 2.6 / df : [99, 12.71, 4.3, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23][df] || 99; // t, %95 çift yönlü
   const msd = a => { const n = a.length, m = n ? mean(a) : null, s = n > 1 ? Math.sqrt(a.reduce((x, v) => x + (v - m) ** 2, 0) / (n - 1)) : 0; return { n, m, s, ci: n > 1 ? tq(n - 1) * s / Math.sqrt(n) : null }; };
-  function corr(x, y) { // Pearson r; %95 güven aralığı Fisher z ile; b = eğim (y birimi / x birimi)
+  // Pearson r; %95 güven aralığı Fisher z ile; b = eğim (y birimi / x birimi). ac: gün gün sıralı seride ardışık günler birbirine benzer,
+  // bağımsız gün sayısı n·(1 − ρxρy)/(1 + ρxρy) kabul edilir (Bartlett 1935)
+  function corr(x, y, ac) {
     const n = x.length; if (n < 8) return null; const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0;
     for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
-    if (!sxx || !syy) return null; const r = sxy / Math.sqrt(sxx * syy), z = Math.atanh(Math.max(-0.999, Math.min(0.999, r))), e = 1.96 / Math.sqrt(n - 3), lo = Math.tanh(z - e), hi = Math.tanh(z + e);
+    if (!sxx || !syy) return null; const r = sxy / Math.sqrt(sxx * syy), z = Math.atanh(Math.max(-0.999, Math.min(0.999, r))), lag = (a, m, s) => { let q = 0; for (let i = 1; i < n; i++) q += (a[i] - m) * (a[i - 1] - m); return q / s; }, rr = ac ? Math.max(0, lag(x, mx, sxx) * lag(y, my, syy)) : 0, e = 1.96 / Math.sqrt(Math.max(5, n * (1 - rr) / (1 + rr)) - 3), lo = Math.tanh(z - e), hi = Math.tanh(z + e);
     return { n, r, lo, hi, b: sxy / sxx, sig: lo > 0 || hi < 0 };
   }
   const SLEEP_NEED = 7;
@@ -618,6 +620,40 @@
     const mon = new Map(); for (const x of V) { const m = x.d.slice(0, 7); if (!mon.has(m)) mon.set(m, []); mon.get(m).push(x); }
     o.months = [...mon.entries()].sort((a, c) => a[0] < c[0] ? 1 : -1).slice(0, 12).map(([m, a]) => ({ m, ...agg(a) }));
     return o;
+  }
+  // ---- Uyku borcu, düzeni ve haftanın günleri (yalnız gece uykusu süresiyle) ----
+  // Borç: Birleşik Performans Modeli (Rajdev 2013; Ramakrishnan 2016) borcu uyanıkken +1'e, uykuda −2'ye 7 günlük zaman sabitiyle yaklaştırır.
+  // Günlük toplamda bu, 8 saate göre eksiğin 7 gün sabitli üstel toplamıdır: B ← B·e^(−1/7) + (8 − uyku). Hep 7 saat uyuyanın borcu 7,5 saatte,
+  // hep 6 saat uyuyanınki 15 saatte durur; eşikler bunlar (7 sa: Watson 2015; 6 sa: Van Dongen 2003). Alt sınır modeldeki −0,11 (günde 8,9 saat).
+  // Ölçülmeyen gecede borç aynı kalır. Başlangıç: ilk 14 gecenin ortalamasıyla dengedeymiş gibi.
+  // Düzen: gece uykusunun standart sapması; sınıflar MESA'daki 60/90/120 dk (Huang 2020). Oynama tahmini için 7–14 gece yetmez, 41+ gece gerekir.
+  const DEBT_NEED = 8, DEBT_Q = Math.exp(-1 / 7), DEBT_K = 1 / (1 - DEBT_Q), REG_MIN = 41;
+  function sleepLong(S, SM, kNow) {
+    const o = {}, wkd = k => ((k + 3) % 7 + 7) % 7; // 0 = pazartesi (uyanılan gün)
+    if (S.length >= 21) {
+      let b = DEBT_K * (DEBT_NEED - mean(S.slice(0, 14).map(x => x.sl))); const ser = [], lo = -0.11 * DEBT_NEED * DEBT_K;
+      for (let k = S[0].k; k <= kNow; k++) { const x = SM.get(k); if (x) b = Math.max(lo, b * DEBT_Q + DEBT_NEED - x.sl); if (k > kNow - 90) ser.push({ t: ldayT(k) + 4 * 36e5, k, v: b }); }
+      const ok = DEBT_K * (DEBT_NEED - SLEEP_NEED), hi = DEBT_K * (DEBT_NEED - SLEEP_LOW), w = ser.find(x => x.k === kNow - 7);
+      o.debt = { now: b, ok, hi, st: b < ok + 0.05 ? 0 : b < hi + 0.05 ? 1 : 2, d7: w ? b - w.v : null, nights: b >= ok + 0.05 ? Math.ceil(Math.log(b / ok) * 7) : 0, series: ser, next: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ t: ldayT(kNow + i) + 4 * 36e5, v: b > 0 ? b * DEBT_Q ** i : b })) };
+    }
+    const win = (a, b) => S.filter(x => x.k > kNow - a && x.k <= kNow - b), sd = a => a.length >= REG_MIN ? msd(a.map(x => x.sl)).s * 60 : null, cur = win(60, 0), prev = sd(win(120, 60));
+    o.reg = { n: cur.length, need: REG_MIN, sd: sd(cur) };
+    if (o.reg.sd != null) {
+      const c = o.reg.sd <= 60 ? 0 : o.reg.sd <= 90 ? 1 : o.reg.sd <= 120 ? 2 : 3;
+      Object.assign(o.reg, { c, prev, ch: prev == null ? 0 : o.reg.sd > prev * 1.28 ? 1 : o.reg.sd < prev / 1.28 ? -1 : 0 }); // iki SD'nin farkı: 50 gecede ±%28'in içi tesadüf
+      const W = win(84, 0), we = msd(W.filter(x => wkd(x.k) > 4).map(x => x.sl)), wd = msd(W.filter(x => wkd(x.k) < 5).map(x => x.sl));
+      if (we.n >= 8 && wd.n >= 20) { const ci = tq(we.n - 1) * Math.sqrt(we.s ** 2 / we.n + wd.s ** 2 / wd.n); o.week = { d: we.m - wd.m, ci, sig: Math.abs(we.m - wd.m) > ci, we: we.m, wd: wd.m }; }
+    }
+    const k0 = kNow - wkd(kNow) - 49; // bu hafta ve önceki 7 hafta, pazartesiden
+    o.grid = Array.from({ length: 56 }, (_, i) => ({ k: k0 + i, t: ldayT(k0 + i) + 4 * 36e5, v: SM.has(k0 + i) ? SM.get(k0 + i).sl : null, fut: k0 + i > kNow }));
+    return o;
+  }
+  // İki açıklayıcılı en küçük kareler: y ~ b1·x1 + b2·x2; [[b1, ci1], [b2, ci2]] (%95)
+  function ols2(y, x1, x2) {
+    const n = y.length, c = a => { const m = mean(a); return a.map(v => v - m); }, d = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0); if (n < 15) return null;
+    const Y = c(y), P = c(x1), Q = c(x2), pp = d(P, P), qq = d(Q, Q), pq = d(P, Q), D = pp * qq - pq * pq; if (!(D > 1e-9 * pp * qq)) return null;
+    const b = (d(P, Y) * qq - d(Q, Y) * pq) / D, g = (d(Q, Y) * pp - d(P, Y) * pq) / D, s2 = Y.reduce((s, v, i) => s + (v - b * P[i] - g * Q[i]) ** 2, 0) / (n - 3), t = tq(n - 3);
+    return [[b, t * Math.sqrt(s2 * qq / D)], [g, t * Math.sqrt(s2 * pp / D)]];
   }
   function wellness(H, A, now = (A && A.now) || Date.now()) {
     if (!H || !H.days || !H.days.length) return null;
@@ -669,9 +705,9 @@
       const last = SM.get(kNow), w7 = S.filter(x => x.k > kNow - 7), w60 = S.filter(x => x.k > kNow - 60);
       const o = out.sleep = { n: S.length, need: SLEEP_NEED, series: S.filter(x => x.k > kNow - 60).map(x => ({ t: x.t, v: x.sl, ss: x.ss || null })) };
       if (last) Object.assign(o, { h: last.sl, score: last.ss || null, end: last.t });
-      if (w7.length >= 4) { o.avg7 = mean(w7.map(x => x.sl)); o.debt7 = w7.reduce((s, x) => s + Math.max(0, SLEEP_NEED - x.sl), 0); o.n7 = w7.length; }
+      if (w7.length >= 4) { o.avg7 = mean(w7.map(x => x.sl)); o.n7 = w7.length; }
       if (w60.length >= 14) o.avg60 = mean(w60.map(x => x.sl));
-      o.short14 = S.filter(x => x.k > kNow - 14 && x.sl < SLEEP_LOW).length;
+      Object.assign(o, sleepLong(S, SM, kNow));
       if (o.h != null && o.h < SLEEP_LOW) out.flags.push('dün gece ' + hm(o.h) + ' uyudun');
       else if (o.avg7 != null && o.avg7 < SLEEP_LOW) out.flags.push('son 7 gecede ortalama ' + hm(o.avg7) + ' uyudun');
       else if (o.h >= SLEEP_NEED) out.good.push('uyku yeterli');
@@ -716,7 +752,8 @@
           return total;
         }
         const hp = pts.map(x => ({ ...x, hb: hloc(x.k) })).filter(x => VM.has(x.k) && x.hb != null);
-        out.perf={sleep:association(sp,x=>SM.get(x.k).sl),rhr:association(rp,x=>RM_.get(x.k)-x.b),hrv:association(hp,x=>hpct(x.k,x.hb)),nS:sp.length,nR:rp.length,nH:hp.length};
+        const s3=k=>[k,k-1,k-2].every(j=>SM.has(j))?mean([k,k-1,k-2].map(j=>SM.get(j).sl)):null;
+        out.perf={sleep:association(sp,x=>SM.get(x.k).sl),sleep3:association(pts.filter(x=>s3(x.k)!=null),x=>s3(x.k)),rhr:association(rp,x=>RM_.get(x.k)-x.b),hrv:association(hp,x=>hpct(x.k,x.hb)),nS:sp.length,nR:rp.length,nH:hp.length};
       }
       // 3) koşu gecesi uykusu: koşu gününden sonraki gece (k+1 kaydı) ile koşusuz günlerin gecesi
       const sl = S.filter(x => x.k > kNow - 365), ran = sl.filter(x => active.has(x.k - 1)), rest = sl.filter(x => !(active.has(x.k - 1)));
@@ -724,6 +761,27 @@
         const a = msd(ran.map(x => x.sl)), b = msd(rest.map(x => x.sl)), se = Math.sqrt(a.s ** 2 / a.n + b.s ** 2 / b.n);
         const sc = [ran, rest].map(g => g.filter(x => x.ss > 0).map(x => x.ss)), scd = sc[0].length >= 6 && sc[1].length >= 6 ? mean(sc[0]) - mean(sc[1]) : null;
         out.night = { nRun: a.n, nRest: b.n, run: a.m, rest: b.m, d: a.m - b.m, ci: tq(Math.min(a.n, b.n) - 1) * se, score: scd };
+      }
+      // koşunun bitiş saati → o gecenin uykusu (Leota 2025: geç ve ağır akşam egzersizi uykuyu geciktirip kısaltıyor). Karşılaştırma: ±42 gün
+      // içindeki koşusuz geceler, hafta içi ile hafta sonu ayrı. Eğim yalnız 18:00'den sonra bitenlerden; koşunun yükü aynı anda hesaba katılır.
+      const we = k => ((k + 3) % 7 + 7) % 7 > 4, nb = k => { const a = rest.filter(x => Math.abs(x.k - k) <= 42 && we(x.k) === we(k)); return a.length >= 5 ? a : null; }, fin = new Map();
+      for (const r of A.runs) if (!r.timeUncertain) { const k = lday(r.t), e = r.t + r.time * 1e3, h = (e - ldayT(k)) / 36e5 + 4; if (!(fin.get(k) > h)) fin.set(k, h); } // ldayT = 04:00; gece yarısından sonrası 24+
+      const lt = [...fin].filter(([k]) => k > kNow - 365 && SM.has(k + 1) && nb(k + 1)).map(([k, h]) => ({ k, h, L: L.get(k) || 0, d: SM.get(k + 1).sl - mean(nb(k + 1).map(x => x.sl)) })), ev18 = lt.filter(x => x.h >= 18);
+      out.late = { nE: ev18.length, need: 15 };
+      if (ev18.length >= 15) {
+        const m = ols2(ev18.map(x => x.d), ev18.map(x => x.h), ev18.map(x => x.L / 100)), md = Math.round(median(ev18.map(x => x.h)) * 2) / 2, two = get => { const g = [x => x.h >= md, x => x.h < md].map(q => msd(ev18.filter(q).map(x => get(x.k + 1)).filter(v => v != null))); return g[0].n >= 8 && g[1].n >= 8 ? { late: g[0].m, early: g[1].m, d: g[0].m - g[1].m, ci: tq(Math.min(g[0].n, g[1].n) - 1) * Math.sqrt(g[0].s ** 2 / g[0].n + g[1].s ** 2 / g[1].n) } : null; };
+        Object.assign(out.late, { md, bins: [[0, 20, '20 öncesi'], [20, 21, '20–21'], [21, 22, '21–22'], [22, 23, '22–23'], [23, 29, '23 sonrası']].map(([a, b, n]) => ({ name: n, ...msd(lt.filter(x => x.h >= a && x.h < b).map(x => x.d * 60)) })),
+          b: m && m[0][0] * 60, ci: m && m[0][1] * 60, sig: !!m && Math.abs(m[0][0]) > m[0][1], bL: m && m[1][0] * 60, ciL: m && m[1][1] * 60, sigL: !!m && Math.abs(m[1][0]) > m[1][1],
+          rhr: two(k => RM_.has(k) && loc(k) != null ? RM_.get(k) - loc(k) : null), ss: two(k => SM.has(k) && SM.get(k).ss > 0 ? SM.get(k).ss : null) });
+      }
+      // uyku süresi → o günün dinlenik nabzı. Önceki 2 gün koşulan günler sayılmaz (yük nabzı kendisi yükseltir); eğim, uykunun da yerel
+      // ortalamadan sapmasıyla (aylar içindeki ortak gidiş karışmasın) ve ardışık günlerin benzerliği düzeltilerek
+      const near = new Map(S.map(x => { const a = S.filter(y => Math.abs(y.k - x.k) <= 28).map(y => y.sl); return [x.k, a.length >= 10 ? mean(a) : null]; }));
+      const ds = R.filter(x => x.k > kNow - 365 && SM.has(x.k) && near.get(x.k) != null && calm(x) && loc(x.k) != null).map(x => ({ s: SM.get(x.k).sl, x: SM.get(x.k).sl - near.get(x.k), y: x.rhr - loc(x.k) }));
+      out.dose = { n: ds.length, need: 40 };
+      if (ds.length >= 40) {
+        const my = mean(ds.map(q => q.y)), c = corr(ds.map(q => q.x), ds.map(q => q.y), true);
+        if (c) Object.assign(out.dose, c, { bins: [[0, 6, '6 saatten az'], [6, 7, '6–7 saat'], [7, 8, '7–8 saat'], [8, 16, '8 saat ve üstü']].map(([a, b, n]) => ({ name: n, ...msd(ds.filter(q => q.s >= a && q.s < b).map(q => q.y - my)) })) });
       }
       // 4) HRV koşudan sonra: dinlenik nabızdaki yöntemin aynısı, fark yüzde (koşu sabahı = koşudan önceki ölçüm, karşılaştırma için)
       if (V.length >= HRV_MIN) {
@@ -794,7 +852,7 @@
     const r90 = A.runs.filter(r => r.t > now - 90 * DAY);
     if (r90.length >= 6) {
       const late = r90.filter(night).length / r90.length;
-      if (late >= 0.5) add('Saat', 0.4, ['Koşularının ' + pcP(late) + ' 21:00\'den sonra. Akşam egzersizi uykuyu genelde bozmaz; yine de sert antrenmanı yatmadan en az 1 saat önce bitir (Stutz ve ark. 2019).', 'Gece koşucususun: son 90 gündeki koşularının ' + pcP(late) + ' 21:00\'dan sonra. Eşik ve interval günlerinde koşuyu yatmadan en az 1 saat önce bitirmek uykunu korur.']);
+      if (late >= 0.5) add('Saat', 0.4, ['Koşularının ' + pcP(late) + ' 21:00\'den sonra. Kolay koşu akşam da uykuyu genelde bozmaz (Stutz 2019); sert koşu yatmaya dört saatten az kala biterse uykuyu kısaltabiliyor (Leota 2025).', 'Gece koşucususun: son 90 gündeki koşularının ' + pcP(late) + ' 21:00\'dan sonra. Eşik ve interval günlerinde koşuyu öne almak uykunu korur (Leota 2025).']);
       const days = [0, 0, 0, 0, 0, 0, 0]; r90.forEach(r => days[new Date(ldayT(lday(r.t))).getUTCDay()]++); const mx = Math.max(...days);
       if (mx / r90.length >= 0.35) add('Gün', 0.2, 'Koşularının ' + pcP(mx / r90.length) + ' ' + dayName(Date.UTC(2024, 0, 7 + days.indexOf(mx), 12)) + ' günleri. Bu günü kalite ya da uzun koşu için sabitleyebilirsin.');
     }
@@ -1229,7 +1287,11 @@
     }
     if (PF && PF.hrv && PF.hrv.sig && PF.hrv.stable !== false && PF.hrv.b < 0) T('HRV etkisi', 0.48, 'info', 0.75, 'HRV\'nin normalinden %10 düşük olduğu sabahlardan sonra aynı tempoda koşu nabzın ~' + num1(-PF.hrv.b * 10) + ' atım yüksek çıkıyor (' + PF.hrv.n + ' koşu).', 'Yani sabahki HRV o günün formunu önceden haber veriyor.', 'HRV\'n düşük olduğu günlerde tempo hedefi yerine nabız hedefiyle koş.');
     if (HS && HS.sig && HS.b > 0) T('Uyku ve HRV', 0.3, 'info', 0.65, 'Bir saat fazla uyuduğun gecelerde HRV\'n ortalama %' + num1(HS.b) + ' yüksek çıkıyor (' + HS.n + ' gece).', 'Uyku süresi gece HRV\'sini etkileyen başlıca şeylerden.', null);
-    if (N && Math.abs(N.d) > N.ci && N.d < -0.25) T('Koşu gecesi', 0.42, 'warn', 0.7, 'Koştuğun gecelerde ortalama ' + r0(-N.d * 60) + ' dakika daha az uyuyorsun (' + N.nRun + ' koşu gecesi, ' + N.nRest + ' koşusuz gece).', 'Akşam egzersizi uykuyu genelde bozmaz; ama yatmaya bir saatten az kala biten sert antrenman uykuya dalmayı geciktirebilir (Stutz 2019).', 'Sert koşuları yatmadan en az bir saat önce bitir.');
+    const E = R.late, Q = R.dose, G = sl && sl.reg;
+    if (E && E.sig && E.b <= -5) T('Geç koşu', 0.46, 'warn', 0.75, 'Akşam koşuların bir saat geç bittikçe o gece ortalama ' + r0(-E.b) + ' dakika daha az uyuyorsun (' + E.nE + ' koşu).', 'Dört milyon geceyi izleyen bir çalışmada da geç ve sert koşular uykuyu kısalttı; yatmaya dört saatten fazla kala bitenlerin etkisi yoktu (Leota 2025).', 'Sert koşuları günün erken saatine al; geç kaldığın akşam kolay koş.');
+    if (Q && Q.sig && Q.b < 0) T('Uyku ve nabız', 0.38, 'info', 0.7, 'Bir saat az uyuduğun gecenin ertesinde dinlenik nabzın ortalama ' + num1(-Q.b) + ' atım yüksek çıkıyor (' + Q.n + ' gün).', 'Uykusuz geçen gecelerin yükünü kalp ertesi gün taşıyor; birkaç kısa gece üst üste gelince iki uzun gece bile yetmeyebiliyor (Reichenberger 2023).', null);
+    if (G && G.c >= 2) T('Uyku düzeni', 0.4, 'warn', 0.7, 'Uyku süren geceden geceye ortalama ' + r0(G.sd) + ' dakika oynuyor.', 'Yaşlı yetişkinlerde, uykusu en çok oynayanların kalp hastalığı riski en düzenli uyuyanların iki katından fazla bulundu; toplam süre aynı olsa bile (Huang 2020).', 'Yatış ve kalkış saatini her gün birbirine yaklaştır; hafta sonu en çok bir iki saat fazla uyu.');
+    if (N && Math.abs(N.d) > N.ci && N.d < -0.25 && !(E && E.sig && E.b <= -5)) T('Koşu gecesi', 0.42, 'warn', 0.7, 'Koştuğun gecelerde ortalama ' + r0(-N.d * 60) + ' dakika daha az uyuyorsun (' + N.nRun + ' koşu gecesi, ' + N.nRest + ' koşusuz gece).', 'Kolay akşam koşusu uykuyu genelde bozmaz (Stutz 2019); sert koşu yatmaya dört saatten az kala biterse uykuyu geciktirip kısaltabiliyor (Leota 2025).', 'Sert koşuları günün erken saatine al.');
     return out;
   }
   // Öğüt boşta kalmasın: takvimdeki sıradaki uygun koşunun adıyla söylenir ("cuma günkü kolay koşuda")

@@ -9,7 +9,8 @@ const ymd = t => { const d = new Date(t); return d.getFullYear() + '-' + String(
 const NOW = new Date(2026, 11, 10, 23, 0).getTime();
 
 // fx: {m1, m2}: ertesi / ikinci sabah nabız artışı (atım / 100 TRIMP); sl: uyku 1 saat azalınca koşu nabzı artışı; rh: sabah nabzı 1 atım
-// yüksekken koşu nabzı artışı; night: koşu gecesi uyku farkı (saat)
+// yüksekken koşu nabzı artışı; night: koşu gecesi uyku farkı (saat). İsteğe bağlı: late: koşu 1 saat geç bitince o gecenin uyku farkı (saat, 21:00'e göre);
+// sr: 1 saat az uyuyunca dinlenik nabız artışı; we: hafta sonu fazla uyku (saat); sd: uykunun gecelik oynaması (saat)
 function athlete(s, fx) {
   seed = s; const L = 172, M = 192, rest = 50, V = 45, vT = RM.vAtVO2(0.88 * V), vE = RM.vAtVO2(0.68 * V), hrAt = v => 0.80 * L + (v - vE) / (vT - vE) * 0.20 * L;
   const runs = [], perf = {}, days = [], extra = new Map(), ran = new Set();
@@ -17,18 +18,20 @@ function athlete(s, fx) {
   // önce koşu günleri ve yükleri
   const plan = []; for (let d = 365; d > 0; d -= 2 + Math.floor(rnd() * 4)) plan.push(d);
   const trimp = new Map();
-  for (const d of plan) { const v = rnd() < 0.35 ? vT * (0.97 + rnd() * 0.03) : vE * (0.95 + rnd() * 0.1), dist = 6000 + rnd() * 9000; trimp.set(d, { v, dist }); ran.add(d); }
+  for (const d of plan) { const v = rnd() < 0.35 ? vT * (0.97 + rnd() * 0.03) : vE * (0.95 + rnd() * 0.1), dist = 6000 + rnd() * 9000; trimp.set(d, { v, dist, h: fx.late != null ? 17.5 + rnd() * 5.5 : 21.5 }); ran.add(d); }
   // sabahlar (gün d = d gün önce; o günün sabahı d'nin önceki gecesinden sonra)
   const rh = new Map(), sl = new Map();
   for (let d = 365; d >= 0; d--) {
     const t = day0.getTime() - d * DAY + 8 * 36e5;
-    let r = rest + gauss(1.5), z = 7 + gauss(0.7) + (ran.has(d + 1) ? fx.night : 0);
+    let r = rest + gauss(1.5), z = 7 + gauss(fx.sd || 0.7) + (ran.has(d + 1) ? fx.night : 0) + (fx.we && [0, 6].includes(new Date(t).getDay()) ? fx.we : 0);
+    if (fx.late && trimp.has(d + 1)) { const p = trimp.get(d + 1); z += fx.late * (p.h + p.dist / p.v / 3600 - 21); }
+    r -= (fx.sr || 0) * (z - 7);
     for (const [k, j] of [[d + 1, 'm1'], [d + 2, 'm2']]) if (trimp.has(k)) { const p = trimp.get(k), tr = RM.trimp(p.dist / p.v / 60, hrAt(p.v), rest, M, true); r += fx[j] * tr / 100; }
     rh.set(d, r); sl.set(d, z); days.push({ d: ymd(t), rhr: Math.round(r), sl: Math.round(z * 100) / 100 });
   }
   let id = 1;
   for (const d of plan) {
-    const { v, dist } = trimp.get(d), t = day0.getTime() - d * DAY + 21.5 * 36e5, time = Math.round(dist / v);
+    const { v, dist, h } = trimp.get(d), t = day0.getTime() - d * DAY + h * 36e5, time = Math.round(dist / v);
     const hr = hrAt(v) - fx.sl * (sl.get(d) - 7) + fx.rh * (rh.get(d) - rest) + gauss(2);
     const r = { id: String(id++), t, dist, time, v, name: 'Run', sport: 'Run', wx: null }; runs.push(r); perf[r.id] = { hr, mx: Math.min(M, hr + 6), be: {}, v: 2 };
   }
@@ -52,17 +55,50 @@ const fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' 
 }
 // 2) etkisiz koşucular: yalancı anlamlılık oranı (%95 aralık → beklenen ~%5)
 {
-  let fp = 0, n = 0, rt1 = 0;
+  let fp = 0, n = 0, rt1 = 0, fp2 = 0, n2 = 0;
   for (let s = 20; s < 50; s++) {
     const { D, H, rest } = athlete(s, { m1: 0, m2: 0, sl: 0, rh: 0, night: 0 });
     const A = C.analyze(D, { rest, max: 192 }, NOW), W = C.wellness(H, A, NOW);
     for (const c of [W.perf.sleep, W.perf.rhr]) { n++; if (c.sig) fp++; }
+    for (const c of [W.perf.sleep3, W.dose]) { n2++; if (c.sig) fp2++; }
     if (Math.abs(W.night.d) > W.night.ci) fp++, n++; else n++;
     if (W.resp.rt === 1) rt1++;
   }
-  console.log({ yalanciAnlamli: fp + '/' + n, rtBir: rt1 + '/30' });
+  for (let s = 60; s < 90; s++) { const { D, H, rest } = athlete(s, { m1: 0, m2: 0, sl: 0, rh: 0, night: 0, late: 0 }), W = C.wellness(H, C.analyze(D, { rest, max: 192 }, NOW), NOW); n2 += 3; fp2 += W.late.sig + W.late.sigL + W.sleep.week.sig; }
+  console.log({ yalanciAnlamli: fp + '/' + n, uykuYalanci: fp2 + '/' + n2, rtBir: rt1 + '/30' });
+  chk('yeni uyku analizlerinde yalancı anlamlılık ≤ %9', fp2 / n2 <= 0.09, fp2 + '/' + n2);
   chk('yalancı anlamlılık ≤ %10', fp / n <= 0.1, fp + '/' + n);
   chk('etkisizde toparlanma süresi çoğunlukla 1', rt1 >= 25, rt1 + '/30');
+}
+// 2b) uyku analizleri: geç biten koşu, uykunun dinlenik nabza etkisi, hafta sonu, düzen
+{
+  const { D, H, rest } = athlete(9, { m1: 2, m2: 0.5, sl: 0, rh: 0, night: 0, late: -0.3, sr: 1.2, we: 1, sd: 0.8 });
+  const A = C.analyze(D, { rest, max: 192 }, NOW), W = C.wellness(H, A, NOW), E = W.late, Q = W.dose, G = W.sleep;
+  console.log({ late: [+E.b.toFixed(1), +E.ci.toFixed(1)], yuk: [+E.bL.toFixed(1), E.sigL], bins: E.bins.map(b => b.n + ':' + (b.m == null ? '–' : b.m.toFixed(0))).join(' '), dose: [+Q.b.toFixed(2), Q.n, Q.sig], hs: +G.week.d.toFixed(2), sd: +G.reg.sd.toFixed(0) });
+  chk('geç bitiş −18 dk/saat ±8 ve anlamlı', Math.abs(E.b + 18) < 8 && E.sig, E.b);
+  chk('yüke bağlı etki yok (yalancı değil)', !E.sigL, E.bL);
+  chk('uyku → dinlenik nabız −1,2 atım/saat ±0,4 ve anlamlı', Math.abs(Q.b + 1.2) < 0.4 && Q.sig, Q.b);
+  chk('kısa gecelerin ertesinde nabız uzunlardan yüksek', Q.bins[0].m > Q.bins[3].m);
+  chk('hafta sonu +1 saat ±0,45 ve anlamlı', Math.abs(G.week.d - 1) < 0.45 && G.week.sig, G.week.d);
+  const s60 = H.days.slice(-60).map(x => x.sl), m = s60.reduce((a, b) => a + b) / 60; chk('oynama = 60 gecenin SD\'si', Math.abs(G.reg.sd - 60 * Math.sqrt(s60.reduce((a, v) => a + (v - m) ** 2, 0) / 59)) < 0.01, G.reg.sd);
+  chk('takvim: 56 gece, pazartesiyle başlar, bugün içinde', G.grid.length === 56 && new Date(G.grid[0].t).getDay() === 1 && G.grid.some(x => x.k === C.lday(NOW) && x.v != null));
+  A.rec = W; const tp = C.topics(A, null, null, {}).map(x => x.k); chk('antrenör konularında geç koşu ve uyku–nabız var, koşu gecesi ayrıca yok', tp.includes('Geç koşu') && tp.includes('Uyku ve nabız') && !tp.includes('Koşu gecesi'), tp.join(','));
+}
+// uyku borcu: günlük formül, modelin saatlik diferansiyel denklemini izliyor mu? (Ramakrishnan 2016: uyanık (1 − B)/7g, uykuda (−2 − B)/7g, alt sınır −0,11)
+{
+  const sl = Array.from({ length: 120 }, () => Math.max(3, Math.min(10, 6.8 + gauss(1.1)))), days = sl.map((x, i) => ({ d: ymd(NOW - (119 - i) * DAY), sl: x })), B = C.wellness({ days }, null, NOW).sleep.debt;
+  let b = (8 - sl.slice(0, 14).reduce((a, x) => a + x) / 14) / 8, mx = 0; const K = 8 / (1 - Math.exp(-1 / 7)), dt = 1 / 240, last = [];
+  for (const x of sl) { for (let h = 0; h < 24; h += 0.1) b = Math.max(-0.11, b + ((h < 24 - x ? 1 : -2) - b) / 7 * dt); last.push(b * K); }
+  B.series.forEach((q, i) => mx = Math.max(mx, Math.abs(q.v - last[last.length - B.series.length + i]))); // gün içi sıra (önce uyanık, sonra uyku) sabit bir kayma yapar
+  const kay = B.series.reduce((s, q, i) => s + q.v - last[last.length - B.series.length + i], 0) / B.series.length, art = Math.max(...B.series.map((q, i) => Math.abs(q.v - last[last.length - B.series.length + i] - kay)));
+  console.log({ borc: +B.now.toFixed(1), kayma: +kay.toFixed(2), artik: +art.toFixed(2), enCok: +mx.toFixed(2) });
+  chk('borç modeli izliyor: sabit kayma dışında ≤ 1 saat', art < 1, art);
+  const sabit = h => C.wellness({ days: sl.map((_, i) => ({ d: ymd(NOW - (119 - i) * DAY), sl: h })) }, null, NOW).sleep.debt;
+  chk('hep 7 saat: 7,5 saat borç, düşük sınırı', Math.abs(sabit(7).now - 7.51) < 0.01 && sabit(7).st === 0, sabit(7).now);
+  chk('hep 6 saat: 15 saat borç', Math.abs(sabit(6).now - 15.02) < 0.01 && sabit(6).st === 1, sabit(6).now);
+  chk('hep 8 saat: borç yok; 10 saat: alt sınır', Math.abs(sabit(8).now) < 1e-9 && Math.abs(sabit(10).now + 6.61) < 0.01, sabit(10).now);
+  const b5 = sabit(5); chk('her gece 8 saatle söylenen gecede sınırın altına iner', b5.now * Math.exp(-b5.nights / 7) <= b5.ok && b5.now * Math.exp(-(b5.nights - 1) / 7) > b5.ok, b5.nights);
+  const bos = C.wellness({ days: days.filter((_, i) => i !== 110) }, null, NOW).sleep.debt; chk('ölçülmeyen gecede borç aynı kalır', bos.series.at(-10).v === bos.series.at(-11).v);
 }
 // 3) uç durumlar: boş, tek gün, yalnız uyku
 chk('boş veri null', C.wellness(null) === null && C.wellness({ days: [] }) === null);

@@ -37,7 +37,7 @@ for (let k = 0; k < 120; k++) { const lg = k % 4 === 1, v = lg ? 2.5 : 2.6 + (k 
   await go('analiz'); await p.click('#anSeg [data-p=anYuk]'); await p.waitForTimeout(400);
   const dz = await p.evaluate(() => ({ sec: [...document.querySelectorAll('#anSeg button')].map(b => b.offsetTop + ':' + (b.offsetHeight < 60)), zemin: [...document.querySelectorAll('#anYuk>.card')].filter(e => e.offsetHeight).map(e => getComputedStyle(e).backgroundColor),
     pay: [...document.querySelectorAll('#anYuk .pay')].map(e => e.offsetHeight > 0 && e.textContent) }));
-  chk('Analiz seçicisi tek satır', dz.sec.length === 4 && new Set(dz.sec).size === 1 && /true/.test(dz.sec[0]), dz.sec.join());
+  chk('Analiz seçicisi tek satır', dz.sec.length === 5 && new Set(dz.sec).size === 1 && /true/.test(dz.sec[0]), dz.sec.join());
   chk('komşu bölümlerin zemini farklı', dz.zemin.length > 3 && dz.zemin.every((z, i) => !i || z !== dz.zemin[i - 1]), dz.zemin.join(' '));
   chk('yoğunluk dilimlerinin üçü de adıyla ve payıyla yazar', dz.pay.length && dz.pay.every(t => /Kolay\s*%\d+.*Orta\s*%\d+.*Sert\s*%\d+/.test(t)), JSON.stringify(dz.pay));
   await go('karakter'); await p.evaluate(() => document.documentElement.style.setProperty('--safe-area-inset-top', '37px')); await p.waitForTimeout(200);

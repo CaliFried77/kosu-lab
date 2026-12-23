@@ -60,8 +60,8 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('5.1 Antrenör: önce bugün, sonra kartlar sırayla', ac.join() === 'today,note,Bu hafta,lastRun,rec,Hedef yarış,Gözlemler,detr', ac.join());
     await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(600);
     await p.evaluate(() => document.querySelector('#anSeg [data-p=anYuk]').click()); await p.waitForTimeout(600);
-    const an = await p.evaluate(() => ['anModel', 'anYuk', 'anGel', 'anTop'].map(id => document.getElementById(id).hidden).concat(document.getElementById('gauge').closest('.anp').id, document.getElementById('chLoad').getBoundingClientRect().width > 0, localStorage.getItem('kl.an')));
-    chk('5.1 alt sayfa Yük açıldı, form orada ve çizildi, seçim hatırlandı', an.join() === 'true,false,true,true,anYuk,true,"anYuk"', an.join());
+    const an = await p.evaluate(() => ['anModel', 'anYuk', 'anGel', 'anTop', 'anUyku'].map(id => document.getElementById(id).hidden).concat(document.getElementById('gauge').closest('.anp').id, document.getElementById('chLoad').getBoundingClientRect().width > 0, localStorage.getItem('kl.an')));
+    chk('5.1 alt sayfa Yük açıldı, form orada ve çizildi, seçim hatırlandı', an.join() === 'true,false,true,true,true,anYuk,true,"anYuk"', an.join());
     // 5.1 Ayarlar dişliden açılan ayrı sayfa; sekme çubuğunda yok
     await p.evaluate(() => document.getElementById('gear').click()); await p.waitForTimeout(600);
     const ay = await p.evaluate(() => [location.hash, !document.getElementById('ayarlar').hidden, document.getElementById('setCard').closest('section').id, document.getElementById('gear').getAttribute('aria-current'), document.querySelectorAll('nav.tabs a[aria-current]').length, !!document.getElementById('sWkN').offsetHeight]);
@@ -110,12 +110,21 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
   { const d = k => new Date(Date.now() - k * 864e5).toLocaleDateString('sv-SE'), well = { at: Date.now(), days: [3, 2, 1].map(k => ({ d: d(k), rhr: 52 + k, sl: 7 })) };
     const dir = bundle(false), p = await chromium.launch().then(x => x.newPage()), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.route(/^https?:/, r => r.abort());
-    await p.addInitScript(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', JSON.stringify(w)); }, [store, well]);
+    await p.addInitScript(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', localStorage.getItem('kl.icu.w') || JSON.stringify(w)); }, [store, well]);
     await p.goto('file://' + dir + '/index.html#analiz'); await p.waitForTimeout(1500);
     await p.evaluate(() => document.querySelector('#anSeg [data-p=anTop]').click()); await p.waitForTimeout(500);
     const r = await p.evaluate(() => ({ rhr: !!document.querySelector('#chRhr polyline, #chRhr circle'), kg: document.getElementById('wellSec') && !document.getElementById('wellSec').hidden }));
     console.log({ azSabah: r, hatalar: errs });
     chk('1.7 az sabah nabzında sayfa hatası yok', !errs.length, errs.join(' | ')); chk('1.7 sabah nabzı grafiği çizildi', r.rhr && r.kg, JSON.stringify(r));
+    // Uyku: üç gecede grafik yerine kaç gece gerektiği yazar; iki yüz gecede aylar, borç ve nabız çizilir, aya dokununca o gece yazar
+    const uyku = () => p.evaluate(async () => { document.querySelector('#anSeg [data-p=anUyku]').click(); await new Promise(f => setTimeout(f, 500)); const q = s => document.querySelectorAll(s).length, sv = document.querySelector('#wReg svg'), b = sv.getBoundingClientRect();
+      sv.dispatchEvent(new PointerEvent('pointerdown', { clientX: b.left + 5, clientY: b.top + 5 })); // sekiz hafta önceki pazartesi; 8 saatlik geceler dolunay (daire), gerisi path
+      return { bos: q('#anUyku .empty'), ay: q('#wReg .aylar path'), borc: !document.getElementById('chDebt').hasAttribute('hidden') && q('#chDebt path') > 1, nabiz: q('#wDose .rng i'), dok: document.getElementById('ayTxt').textContent, metin: document.getElementById('anUyku').textContent }; });
+    const az = await uyku(); chk('Uyku: üç gecede eksik gece sayısı yazar, borç grafiği gizli', /3\/21/.test(az.metin) && !az.borc && !az.nabiz && !errs.length, JSON.stringify(az) + errs.join());
+    await p.evaluate(() => { const days = []; for (let k = 200; k >= 0; k--) days.push({ d: new Date(Date.now() - k * 864e5).toLocaleDateString('sv-SE'), rhr: 52 + k % 3, sl: 6 + k % 5 * 0.5 }); localStorage.setItem('kl.icu.w', JSON.stringify({ at: Date.now(), days })); });
+    await p.reload(); await p.waitForTimeout(1500); const cok = await uyku();
+    chk('Uyku: iki yüz gecede bütün kartlar çizilir', cok.ay > 40 && cok.borc && cok.nabiz > 1 && / uyku\.$/.test(cok.dok) && !errs.length, JSON.stringify({ ...cok, metin: '' }) + errs.join());
+    chk('Uyku: metinde bozuk değer yok', !/NaN|undefined|null|±0,0/.test(az.metin + cok.metin));
     await p.context().browser().close(); }
   // 1.8 APK kipi: jeton süresi hep dolmak üzereyken eşzamanlı Strava istekleri tek tazelemede birleşmeli; dinleyiciler bir kez
   { const dir = bundle(false), br = await chromium.launch(), p = await br.newPage(), errs = [], n = { tok: 0, api: 0 }; p.on('pageerror', e => errs.push(e.message));

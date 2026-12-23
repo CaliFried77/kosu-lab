@@ -203,7 +203,7 @@ for (const [i,[label,female,dh]] of cases.entries()){
  const RA=C.analyze(raceData,cfg,now),B=C.backtest(raceData,cfg,RA);
  check('T54','Dört ayrı 5 km eforuyla kronolojik geri test',B.length===3,{eligibleAfterWarmup:3,selected:B.length,actual:B.map(x=>x.actual)},'İlk efordan sonraki üç yarış tek tek sınanır');
  const w=C.wellness({days:[{d:'2026-12-18',sl:5},{d:'2026-12-17',sl:8},{d:'2026-12-16',sl:7},{d:'2026-12-14',sl:5.5}]},A,now);
- check('T55','Kısmi uyku haftasında açık hesabı',w.sleep.n7===4&&w.sleep.debt7===3.5,{coverage:w.sleep.n7,debt:w.sleep.debt7},'4 ölçümden 3,5 saat açık. Bu tanımda artı süre düşülmez');
+ check('T55','Kısmi uyku haftasında borç hesabı',w.sleep.n7===4&&w.sleep.debt===undefined,{coverage:w.sleep.n7,debt:w.sleep.debt},'Uyku borcu için en az 21 gece gerekir');
  const q=C.analyze(input([[1,6,152],[4,7,155],[7,8,148],[10,6,153],[13,7,151],[16,5,145]]),cfg,now);
  check('T56','Aynı hızdaki altı kayıtta regresyon',q.reg===null,{speeds:q.pool.map(r=>r.v),reg:q.reg,mae:q.regMAE},'Hız değişmeyince model kurulmaz');
  const r1=M.linreg([2,2.5,3,3.5],[130,142,154,166]);
