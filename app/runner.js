@@ -1,4 +1,4 @@
-// Koşucu figürü: riso baskı görünümlü parametrik bir koşucu. Hareketi aşağıdaki biyomekanik koşu motorundan gelir.
+// Koşucu figürü: lamba ışığında koşan parametrik bir koşucu. Hareketi aşağıdaki biyomekanik koşu motorundan gelir.
 // Görünüşü, temposu ve kadansı koşucu profilinden (COACH.profile → look) gelir; burada veri hesaplanmaz, yalnız çizilir.
 (function (root) {
   const TAU = Math.PI * 2, D2R = Math.PI / 180;
@@ -157,20 +157,15 @@
   const pose = (ph, look) => evalPose(ph, met(look));
 
   function colors() {
-    const cs = getComputedStyle(document.body), g = k => cs.getPropertyValue(k).trim(), b = document.body.classList;
-    const C = { ink: g('--ink') || '#1A1714', paper: g('--paper-1') || '#FBF8F1', red: g('--brand') || '#C9361E', sea: g('--data') || '#1D6A85', hr: g('--hr') || '#A34400', mute: g('--ink-2') || '#5E564B', line: g('--rule') || '#CBC1AD' };
-    C.fg = C.ink; // yer çizgisi ve etiketler temanın yazı rengiyle
-    // Karanlık temada figür negatife dönmesin: lacivert kâğıda basılmış baskı gibi açık ten, koyu kontur ve şort, simge mavisi tişört.
-    if (b.contains('t-dark') || (!b.contains('t-light') && matchMedia('(prefers-color-scheme: dark)').matches)) Object.assign(C, { ink: g('--paper-2') || '#0B1820', paper: C.ink, sea: '#1D6A85' });
-    return C;
+    const cs = getComputedStyle(document.body), g = (k, d) => cs.getPropertyValue(k).trim() || d, b = document.body.classList;
+    return { ink: g('--ink', '#16212A'), mute: g('--ink-2', '#53626C'), bg: g('--paper-0', '#EDF0EF'), hr: g('--hr', '#C03C06'), hale: g('--hale', '#F0A24A'), cek: g('--cek', '#7A3F00'),
+      gece: b.contains('t-dark') || (!b.contains('t-light') && matchMedia('(prefers-color-scheme: dark)').matches) };
   }
-  let grain = null;
-  function grainTex(c) {
-    const g = document.createElement('canvas'); g.width = g.height = 160; const x = g.getContext('2d');
-    let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-    x.fillStyle = c.ink; for (let i = 0; i < 900; i++) { x.globalAlpha = .04 + r() * .07; x.fillRect(r() * 160, r() * 160, r() < .85 ? 1 : 2, 1); }
-    return g;
-  }
+  const MT = { ten: '#B97F5A', sac: '#1A1310', ust: '#D3CFC7', sort: '#262C36', ayak: '#E2552E', taban: '#F1EBE1' }; // sahnedeki koşucunun giysileri; veri rengi değil
+  const alp = (c, a) => { const v = /^#[0-9a-f]{6}$/i.test(c) ? c : '#888888'; return 'rgba(' + [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)).join() + ',' + a + ')'; };
+  // ara tuvaller: parçalar önce düz renkle buraya çizilir, ışık ve gölge parçanın kendi biçiminden çıkar
+  const BUF = {};
+  function buf(n, w, h, cw = w, ch = h) { const c = BUF[n] ||= document.createElement('canvas'); w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.imageSmoothingQuality = 'high'; x.clearRect(0, 0, cw, ch); return x; }
   // ayakkabı: motorun topuk, tarak ve parmak noktalarından (taban motorun tabanıyla aynı çizgide: basan ayak yerde kaymaz)
   function shoe(L, S, u) {
     const a = S(L.ankle), h = S(L.heel), b = S(L.ball), t = S(L.toe), q = (p, d, s, n, k) => [p[0] + d[0] * s * u + n[0] * k * u, p[1] + d[1] * s * u + n[1] * k * u];
@@ -186,83 +181,67 @@
 
   // Tek kare. tSec: geçen süre (ağır çekimde yavaşlar); yer çizgileri koşu hızıyla akar.
   function draw(ctx, W, Hc, ph, look, C, labels, tSec) {
-    const H = Hc * .8, gy = Hc * .94, cx = W * .33, u = H / AN.h, m = look.mus ?? .5, fade = look.fade || 0, M = met(look), P = evalPose(ph, M);
-    const S = p => [cx + p.x * u, gy - p.y * u];
+    const H = Hc * .77, gy = Hc * .87, cx = W * .33, u = H / AN.h, m = look.mus ?? .5, fade = look.fade || 0, M = met(look), P = evalPose(ph, M);
+    const S = p => [cx + p.x * u, gy - p.y * u], hale = C.hale || C.red || '#FFC27A', gece = C.gece !== false;
     ctx.clearRect(0, 0, W, Hc);
-    // yer: pist çizgileri koşu hızında akar; basan ayak da aynı hızda geri gider, böylece yerde kaymaz
-    const off = ((look.dist ?? (tSec || 0) * M.v) * u) % 34; // dist: hız değişince yer sıçramasın
-    ctx.strokeStyle = C.fg || C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(8, gy); ctx.lineTo(W - 8, gy); ctx.stroke();
-    ctx.lineWidth = 1; for (let x = W - off; x > 6; x -= 34) { ctx.beginPath(); ctx.moveTo(x, gy + 4); ctx.lineTo(x - 7, gy + 9); ctx.stroke(); }
-    const hip = S(P.pelvis), Sh = S(P.sc), lean = P.lean;
-    // gölge: kırmızı yarım ton elips; uçuşta küçülür
-    const lift = clamp((P.pelvis.y - .88) / .1, 0, 1), shR = H * .2 * (1 - .3 * lift), sx = S(P.com)[0], dotsIn = (fn, col, g, rmax) => { ctx.fillStyle = col; ctx.beginPath(); for (let y = 0; y < Hc; y += g) for (let x = 0; x < W; x += g) { const xx = x + ((y / g) % 2 ? g / 2 : 0), r = fn(xx, y) * rmax; if (r > .3) { ctx.moveTo(xx + r, y); ctx.arc(xx, y, r, 0, TAU); } } ctx.fill(); };
-    ctx.globalAlpha = .9 * (1 - fade * .5); dotsIn((x, y) => { const q = ((x - sx) / shR) ** 2 + ((y - gy - 2) / (H * .028)) ** 2; return q < 1 ? Math.sqrt(1 - q) : 0; }, C.red, 3.4, 1.5); ctx.globalAlpha = 1;
+    // lambanın havadaki ve yerdeki ışığı
+    const isik = (x, y, r, sy, a) => { ctx.save(); ctx.translate(x, y); ctx.scale(1, sy); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, alp(hale, a)); g.addColorStop(.35, alp(hale, a * .5)); g.addColorStop(1, alp(hale, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.restore(); };
+    isik(cx + H * .08, Hc * .47, Hc * .47, 1, gece ? .24 : .3); isik(cx, gy + 2, Math.min(cx, H * .6), .16, gece ? .42 : .4);
+    // yer: çizgiler koşu hızında akar; basan ayak da aynı hızda geri gider, böylece yerde kaymaz
+    const off = ((look.dist ?? (tSec || 0) * M.v) * u) % 46, yer = ctx.createLinearGradient(0, 0, W * .68, 0); // dist: hız değişince yer sıçramasın
+    yer.addColorStop(0, alp(C.ink, 0)); yer.addColorStop(.2, alp(C.ink, .5)); yer.addColorStop(.75, alp(C.ink, .5)); yer.addColorStop(1, alp(C.ink, 0));
+    ctx.strokeStyle = yer; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W * .68, gy); ctx.stroke();
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); for (let x = W * .7 - off; x > -30; x -= 46) { ctx.moveTo(x, gy + H * .075); ctx.lineTo(x + 20, gy + H * .075); } ctx.stroke(); ctx.lineCap = 'butt';
+    const hip = S(P.pelvis), Sh = S(P.sc);
 
-    const lw = Math.max(1.3, H * .0075), g = Math.max(2.6, H * .014), ang = 30 * D2R, ca = Math.cos(ang), sa = Math.sin(ang), ox = H * .006, oy = -H * .004;
-    const inkA = 1 - .55 * fade, colA = 1 - .6 * fade;
-    // şort gibi düz siyah alanlar: soluk hâlde yarı saydam değil, kâğıtla önceden karışmış opak renk (üst üste binince yamalı görünmesin)
-    const hex = c => { ctx.fillStyle = c; const v = ctx.fillStyle; return /^#[0-9a-f]{6}$/i.test(v) ? [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) : null; };
-    const ki = hex(C.ink), kp = hex(C.paper), INK = ki && kp ? 'rgb(' + ki.map((x, i) => Math.round(kp[i] + (x - kp[i]) * inkA)).join() + ')' : C.ink;
-    function group(segs, opt = {}) {
-      const p = new Path2D(); for (const s of segs) p.addPath(s.path); if (opt.extra) p.addPath(opt.extra);
-      ctx.globalAlpha = inkA; ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink; ctx.lineWidth = lw * 2; ctx.stroke(p);
-      ctx.globalAlpha = 1; ctx.fillStyle = C.paper; ctx.fill(p);
-      ctx.save(); ctx.clip(p);
-      // renk bölgeleri (riso kayması: renk kalıbı çizgiden biraz kaymış)
-      for (const s of segs) for (const [a, b, col] of s.reg || []) {
-        ctx.save(); if (col !== C.ink) ctx.translate(ox, oy); ctx.clip(s.path); ctx.globalAlpha = col === C.ink ? 1 : colA * .92; ctx.fillStyle = col === C.ink ? INK : col;
-        const q = [add(add(s.P, s.d, a * s.L), s.n, H), add(add(s.P, s.d, b * s.L), s.n, H), add(add(s.P, s.d, b * s.L), s.n, -H), add(add(s.P, s.d, a * s.L), s.n, -H)];
-        ctx.beginPath(); ctx.moveTo(...q[0]); for (const x of q.slice(1)) ctx.lineTo(...x); ctx.fill(); ctx.restore();
-      }
-      if (opt.inner) opt.inner();
-      // yarım ton gölgelendirme: ışık önden-yukarıdan; uzak uzuvlar daha koyu
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const s of segs) for (const q of s.pts) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
-      const us = [x0 * ca + y0 * sa, x1 * ca + y0 * sa, x0 * ca + y1 * sa, x1 * ca + y1 * sa], vs = [-x0 * sa + y0 * ca, -x1 * sa + y0 * ca, -x0 * sa + y1 * ca, -x1 * sa + y1 * ca];
-      ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.beginPath();
-      for (let i = Math.floor(Math.min(...us) / g); i <= Math.ceil(Math.max(...us) / g); i++) for (let j = Math.floor(Math.min(...vs) / g); j <= Math.ceil(Math.max(...vs) / g); j++) {
-        const x = i * g * ca - j * g * sa, y = i * g * sa + j * g * ca;
-        if (opt.skip && opt.skip(x, y)) continue;
-        for (const s of segs) {
-          const rx = x - s.P[0], ry = y - s.P[1], t = (rx * s.d[0] + ry * s.d[1]) / s.L; if (t < s.t0 || t > s.t1) continue;
-          const uu = (rx * s.n[0] + ry * s.n[1]) / H, fr = prof(s.k, t, 1, s.m), bk = prof(s.k, t, 0, s.m); if (uu > fr || uu < -bk) continue;
-          const reg = (s.reg || []).find(r => t >= r[0] && t < r[1]); if (reg && reg[2] === C.ink) break;
-          const back = (fr - uu) / (fr + bk); let sh = (s.base ?? .06) + .5 * back ** 1.6 + (opt.far ? .38 : 0) + (s.shade ? s.shade(t) : 0);
-          if (reg) sh *= .75;
-          const r = g * .52 * Math.sqrt(Math.min(1, Math.max(0, sh))); if (r > .35) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
-          break;
-        }
-      }
-      ctx.fill();
-      if (opt.lines) opt.lines();
-      ctx.restore(); ctx.globalAlpha = 1;
+    const k = ctx.getTransform().a || 1, bw = W * .68 * k, bh = Hc * k, fig = buf('fig', bw, bh), lw = Math.max(1, H * .006);
+    // Bir parça: düz renk → biçimin yumuşatılmış hâli kaydırılıp çıkarılır, kalan kenar arkada gölge, önde lamba ışığı olur.
+    // Yumuşatma küçültüp büyütmeyle yapılır: her karede bulanıklık süzgeci çalıştırmak telefonu yorar.
+    function parca(ciz, pts, far, golge) {
+      // yalnız parçanın kapladığı alan işlenir
+      const mg = H * .1, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), X = Math.max(0, Math.floor((Math.min(...xs) - mg) * k)), Y = Math.max(0, Math.floor((Math.min(...ys) - mg) * k)), w = Math.ceil(Math.min(bw, (Math.max(...xs) + mg) * k) - X), h = Math.ceil(Math.min(bh, (Math.max(...ys) + mg) * k) - Y);
+      if (w < 2 || h < 2) return;
+      const a = buf('a', bw, bh, w, h); a.setTransform(k, 0, 0, k, -X, -Y); a.lineJoin = 'round'; ciz(a);
+      const q = Math.max(3, H * k * .02), sw = Math.ceil(w / q), sh = Math.ceil(h / q), s = buf('s', bw / q + 2, bh / q + 2, sw, sh); s.drawImage(a.canvas, 0, 0, w, h, 0, 0, sw, sh);
+      const kenar = (col, dx, dy, al) => { const b = buf('b', bw, bh, w, h); b.fillStyle = col; b.fillRect(0, 0, w, h); b.globalCompositeOperation = 'destination-out'; b.drawImage(s.canvas, 0, 0, sw, sh, dx * H * k, dy * H * k, w, h); a.globalAlpha = al; a.drawImage(b.canvas, 0, 0, w, h, 0, 0, w, h); };
+      a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'source-atop';
+      kenar(gece ? '#040812' : '#1C2A36', .03, -.012, gece ? .92 : .62); kenar(gece ? '#FFD39A' : '#FFF4E2', -.013, .011, gece ? .8 : .75);
+      if (far) { a.globalAlpha = gece ? .5 : .34; a.fillStyle = gece ? '#060B16' : '#33424E'; a.fillRect(0, 0, w, h); }
+      if (golge) { s.globalCompositeOperation = 'source-in'; s.fillStyle = '#04070E'; s.fillRect(0, 0, sw, sh); fig.globalCompositeOperation = 'source-atop'; fig.globalAlpha = .5; fig.drawImage(s.canvas, 0, 0, sw, sh, X - .016 * H * k, Y + .016 * H * k, w, h); fig.globalCompositeOperation = 'source-over'; fig.globalAlpha = 1; }
+      fig.drawImage(a.canvas, 0, 0, w, h, X, Y, w, h);
     }
-    const curve = (s, a, b, ua, ub, bend) => { const pt = (t, v) => add(add(s.P, s.d, t * s.L), s.n, v * H), p0 = pt(a, ua), p2 = pt(b, ub), c = pt((a + b) / 2, (ua + ub) / 2 + bend); ctx.moveTo(...p0); ctx.quadraticCurveTo(...c, ...p2); };
+    // segmentlerin düz rengi: ten, üstüne giysi bölgeleri [t0, t1, renk]
+    function boya(x, segs, extra, son) {
+      const p = new Path2D(); for (const s of segs) p.addPath(s.path); if (extra) p.addPath(extra);
+      x.fillStyle = MT.ten; x.fill(p);
+      for (const s of segs) for (const [a, b, col] of s.reg || []) {
+        x.save(); x.clip(s.path); x.fillStyle = col;
+        const q = [add(add(s.P, s.d, a * s.L), s.n, H), add(add(s.P, s.d, b * s.L), s.n, H), add(add(s.P, s.d, b * s.L), s.n, -H), add(add(s.P, s.d, a * s.L), s.n, -H)];
+        x.beginPath(); x.moveTo(...q[0]); for (const y of q.slice(1)) x.lineTo(...y); x.fill(); x.restore();
+      }
+      if (son) son(x, p);
+    }
+    const curve = (x, s, a, b, ua, ub, bend) => { const pt = (t, v) => add(add(s.P, s.d, t * s.L), s.n, v * H), p0 = pt(a, ua), p2 = pt(b, ub), c = pt((a + b) / 2, (ua + ub) / 2 + bend); x.moveTo(...p0); x.quadraticCurveTo(...c, ...p2); };
     function leg(L, far) {
       const Hp = S(L.hip), K = S(L.knee), A = S(L.ankle);
       const th = seg('th', Hp, K, H, m, false, .02), sh = seg('sh', K, A, H, m); // uyluğun üst ucu kalça eklemini aşmaz (gövdenin arkasında tümsek çıkarmasın); kalçayı aşağıdaki eğriler kapatır
-      th.reg = [[-1, .36, C.ink]]; // şort
-      const sp = shoe(L, S, u), lines = () => { if (m < .15) return; ctx.globalAlpha = inkA * Math.min(1, m * 1.3); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.beginPath(); curve(th, .4, .88, .03, .012, .012); curve(sh, .08, .5, -.024, -.012, -.01); ctx.stroke(); };
+      th.reg = [[-1, .42, MT.sort]];
+      const sp = shoe(L, S, u), lines = x => { if (m < .15) return; x.globalAlpha = .2 * Math.min(1, m * 1.3); x.strokeStyle = MT.sac; x.lineWidth = lw * 1.2; x.lineCap = 'round'; x.beginPath(); curve(x, th, .5, .88, .024, .012, .01); curve(x, sh, .08, .5, -.024, -.012, -.01); x.stroke(); x.globalAlpha = 1; };
       // yakın bacak gövdeyle tek parça çizilir (aşağıda): kalça, gövdenin altı ile uyluğun üstünün birleşimi; uyluk dönünce kalça kası da onunla döner
-      if (far) { const st = seatOf(th, Hp); group([th, sh], { far, lines, extra: st, inner: () => { ctx.globalAlpha = 1; ctx.fillStyle = INK; ctx.fill(st); } }); }
-      const drawShoe = () => {
-        // ayakkabı: kırmızı kalıp + mürekkep çizgi + taban
-        ctx.save(); ctx.globalAlpha = colA; ctx.fillStyle = C.red; ctx.translate(ox, oy); ctx.fill(sp.p); ctx.restore();
-        ctx.globalAlpha = inkA; ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(sp.p);
-        if (far) { ctx.globalAlpha = .3 * inkA; ctx.fillStyle = C.ink; ctx.fill(sp.p); ctx.globalAlpha = inkA; }
-        ctx.lineWidth = lw * 1.8; ctx.lineCap = 'round'; ctx.stroke(sp.sole); ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
-      };
+      if (far) { const st = seatOf(th, Hp); parca(x => boya(x, [th, sh], st, x => { x.fillStyle = MT.sort; x.fill(st); lines(x); }), [Hp, ...th.pts, ...sh.pts], far); }
+      const drawShoe = () => parca(x => { x.fillStyle = MT.ayak; x.fill(sp.p); x.strokeStyle = MT.taban; x.lineWidth = H * .012; x.lineCap = 'round'; x.stroke(sp.sole); }, [A, S(L.heel), S(L.ball), S(L.toe)], far);
       if (far) drawShoe();
       return { th, sh, lines, drawShoe, toe: sp.toe, thMid: add(add(Hp, th.d, th.L * .5), th.n, .05 * H) };
     }
     function arm(a, far) {
       const Sa = S(a.shoulder), E = S(a.elbow), Wr = S(a.wrist), Hd = S(a.hand);
       const ua = seg('ua', Sa, E, H, m), fa = seg('fa', E, Wr, H, m);
-      ua.reg = [[-1, .22, C.sea]];
-      const fist = new Path2D(); fist.arc((Wr[0] + Hd[0]) / 2, (Wr[1] + Hd[1]) / 2, H * .024, 0, TAU);
-      group([ua, fa], { far, extra: fist });
+      ua.reg = [[-1, .4, MT.ust]];
+      const fist = new Path2D(); fist.ellipse((Wr[0] + Hd[0]) / 2, (Wr[1] + Hd[1]) / 2, H * .029, H * .0195, Math.atan2(Hd[1] - Wr[1], Hd[0] - Wr[0]), 0, TAU);
+      parca(x => boya(x, [ua, fa], fist), [...ua.pts, ...fa.pts], far, !far);
     }
     // gövde, boyun, baş
-    const tr = seg('tr', hip, Sh, H, m, true, 0); tr.reg = [[-1, .2, C.ink], [.2, 2, C.sea]]; tr.shade = t => t > .2 ? -.04 : 0;
+    const tr = seg('tr', hip, Sh, H, m, true, 0); tr.reg = [[-1, .16, MT.sort], [.16, 2, MT.ust]];
     // kalça: gövdenin altıyla uyluğun arasını arkada (kalça kası) ve önde (kasık) birer yumuşak eğri kapatır.
     // Eğri iki ucunda gövdenin ve uyluğun kenarına teğet: uyluk öne gidince kalça kası gerilip aşağı döner, geriye gidince toplanır; ayrı top ya da basamak çıkmaz.
     const edge = (s, t, front) => add(add(s.P, s.d, t * s.L), s.n, (front ? 1 : -1) * prof(s.k, t, front, s.m) * H);
@@ -282,43 +261,41 @@
     const hv = [nb[0] - hc[0], nb[1] - hc[1]], hl = Math.hypot(...hv) || 1, nkEnd = add(hc, [hv[0] / hl, hv[1] / hl], H * .052);
     const nk = seg('nk', add(Sh, tr.d, H * .03), nkEnd, H, m, true);
     const head = new Path2D(); head.ellipse(hc[0], hc[1], H * .057, H * .066, headTilt * .6, 0, TAU);
-    const nose = new Path2D(); nose.ellipse(...add(hc, rot([1, .15], headTilt), H * .056), H * .012, H * .01, 0, 0, TAU);
+    const nose = new Path2D(); nose.ellipse(...add(hc, rot([1, .2], headTilt), H * .053), H * .0115, H * .0085, .5, 0, TAU);
     const hp = new Path2D(); hp.addPath(head); hp.addPath(nose); hp.addPath(seat);
-    const hcs = Math.cos(headTilt * .6), hsn = Math.sin(headTilt * .6), inHead = (x, y) => { const dx = x - hc[0], dy = y - hc[1], a = (dx * hcs + dy * hsn) / (H * .057), b = (-dx * hsn + dy * hcs) / (H * .066); return a * a + b * b < 1; }; // boyun noktaları başın üstüne taşmasın
-    group([tr, nk, nl.th, nl.sh], { extra: hp, skip: inHead, lines: nl.lines, inner: () => {
-      ctx.globalAlpha = 1; ctx.fillStyle = INK; ctx.fill(seat); // şort
-      // saç (mürekkep, üst ve arka) + kırmızı saç bandı; baş koordinatı: x öne, y yukarı (boy oranı)
-      const hd = rot([0, -1], headTilt), hr = rot([1, 0], headTilt), Q = (x, y) => add(add(hc, hr, x * H), hd, y * H);
-      const poly = (pts, col, a) => { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(...Q(...pts[0])); for (const q of pts.slice(1)) ctx.lineTo(...Q(...q)); ctx.closePath(); ctx.fill(); };
-      ctx.save(); ctx.clip(head); ctx.translate(ox, oy);
-      poly([[.07, .03], [.03, .09], [-.09, .09], [-.09, -.07], [-.04, -.05], [-.025, -.012], [-.005, .012]], C.ink, inkA * .9);
-      poly([[.075, .02], [.075, .036], [-.095, .062], [-.095, .044]], C.red, colA);
-      ctx.restore();
-      ctx.globalAlpha = inkA; ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(...Q(.03, .004), H * .0058, 0, TAU); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.beginPath(); ctx.moveTo(...Q(.036, -.032)); ctx.lineTo(...Q(.05, -.03)); ctx.stroke();
-      ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(...Q(-.012, -.008), H * .012, 0, TAU); ctx.fill(); ctx.lineWidth = lw * .8; ctx.stroke();
-    } });
+    parca(x => boya(x, [tr, nk, nl.th, nl.sh], hp, x => {
+      x.fillStyle = MT.sort; x.fill(seat); nl.lines(x);
+      // tişörtün alt kenarı kalçaya oturur; baş koordinatı: x öne, y yukarı (boy oranı)
+      x.save(); x.clip(tr.path); x.fillStyle = MT.ust; x.beginPath(); x.moveTo(...edge(tr, .14, true)); x.quadraticCurveTo(...add(hip, tr.d, tr.L * .1), ...edge(tr, .13, false)); x.lineTo(...edge(tr, .6, false)); x.lineTo(...edge(tr, .6, true)); x.fill(); x.restore();
+      x.fillStyle = MT.ten; x.fill(nk.path); x.fill(head); x.fill(nose);
+      const hd = rot([0, -1], headTilt), hr = rot([1, 0], headTilt), Q = (a, b) => add(add(hc, hr, a * H), hd, b * H);
+      x.fillStyle = MT.sac; x.beginPath(); x.moveTo(...Q(.05, .036)); x.bezierCurveTo(...Q(.046, .078), ...Q(-.012, .088), ...Q(-.044, .06)); x.bezierCurveTo(...Q(-.074, .034), ...Q(-.066, -.02), ...Q(-.046, -.05)); x.quadraticCurveTo(...Q(-.03, -.046), ...Q(-.026, -.018)); x.lineTo(...Q(-.008, .004)); x.quadraticCurveTo(...Q(0, .03), ...Q(.05, .036)); x.fill();
+      x.fillStyle = MT.ten; x.beginPath(); x.ellipse(...Q(-.014, -.006), H * .0095, H * .014, headTilt, 0, TAU); x.fill(); // kulak
+    }), [hc, ...tr.pts, ...nl.th.pts, ...nl.sh.pts]);
     nl.drawShoe();
     arm(P.aR, false);
     // kalp (röntgen gibi en üstte, nabız rengi): göğüste, nabız hızıyla atar; nabız kayması büyükse atım düzensizleşir
     const hb = add(add(hip, tr.d, tr.L * .74), tr.n, .042 * H), bpm = look.bpm || 150, beatPh = (look.beat ?? (tSec || 0) * bpm / 60) % 1, jit = (look.drift || 0) > .05 ? .18 * Math.sin((tSec || 0) * 7.3) : 0;
     const pulse = 1 + .28 * Math.exp(-(((beatPh + jit) % 1 + 1) % 1) * 9), hs = H * .02 * pulse; // jit eksiyken mod eksi çıkıp kalp şişiyordu
+    // figür ve ıslak yerdeki yansıması
+    const yh = Math.ceil((Hc - gy) * k), yan = buf('b', bw, bh, bw, yh); yan.translate(0, gy * k + 1); yan.scale(1, -1); yan.drawImage(fig.canvas, 0, 0); yan.setTransform(1, 0, 0, 1, 0, 0); yan.globalCompositeOperation = 'destination-in';
+    const son = yan.createLinearGradient(0, 0, 0, yh); son.addColorStop(0, 'rgba(0,0,0,.42)'); son.addColorStop(1, 'rgba(0,0,0,0)'); yan.fillStyle = son; yan.fillRect(0, 0, bw, yh);
+    ctx.globalAlpha = 1 - .5 * fade; ctx.drawImage(yan.canvas, 0, 0, bw, yh, 0, gy, bw / k, yh / k); ctx.drawImage(fig.canvas, 0, 0, bw / k, bh / k); ctx.globalAlpha = 1;
+    { const r = H * .085 * pulse, g = ctx.createRadialGradient(...hb, 0, ...hb, r), hrC = C.hr || C.red; g.addColorStop(0, alp(hrC, .75)); g.addColorStop(.4, alp(hrC, .28)); g.addColorStop(1, alp(hrC, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(...hb, r, 0, TAU); ctx.fill(); }
     ctx.fillStyle = C.hr || C.red; ctx.beginPath(); ctx.moveTo(hb[0], hb[1] + hs * .9);
     ctx.bezierCurveTo(hb[0] - hs * 1.6, hb[1] - hs * .2, hb[0] - hs * .7, hb[1] - hs * 1.3, hb[0], hb[1] - hs * .5);
     ctx.bezierCurveTo(hb[0] + hs * .7, hb[1] - hs * 1.3, hb[0] + hs * 1.6, hb[1] - hs * .2, hb[0], hb[1] + hs * .9); ctx.fill();
-    ctx.strokeStyle = C.paper; ctx.lineWidth = lw * 2.2; ctx.stroke(); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = lw * .7; ctx.stroke();
     // etiketler: işaret çizgileri figürle birlikte hareket eder
     if (labels && labels.length) {
       const anc = { head: hc, heart: hb, thigh: nl.thMid, shoe: nl.toe }, lx = W * .69, n = labels.length;
       labels.forEach((l, i) => {
-        const p = anc[l.a]; if (!p) return; const ly = Hc * (.12 + .74 * i / Math.max(1, n - 1));
-        ctx.globalAlpha = .9; ctx.strokeStyle = C.fg || C.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(lx - 10, ly); ctx.lineTo(lx - 3, ly); ctx.stroke();
-        ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(...p, 2.2, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
-        ctx.fillStyle = C.mute; ctx.font = '500 10px "IBM Plex Mono", monospace'; ctx.fillText(l.k, lx, ly - 3);
-        ctx.fillStyle = C.red; ctx.font = '600 12px "IBM Plex Mono", monospace'; ctx.fillText(l.v, lx, ly + 11);
+        const p = anc[l.a]; if (!p) return; const ly = Hc * (.13 + .72 * i / Math.max(1, n - 1));
+        const g = ctx.createLinearGradient(p[0], 0, lx, 0); g.addColorStop(0, alp(C.ink, .7)); g.addColorStop(1, alp(C.ink, .22)); ctx.strokeStyle = g; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(lx - 14, ly); ctx.lineTo(lx - 5, ly); ctx.stroke();
+        if (l.a !== 'heart') { ctx.fillStyle = alp(hale, .4); ctx.beginPath(); ctx.arc(...p, 5, 0, TAU); ctx.fill(); ctx.fillStyle = gece ? C.cek || C.ink : hale; ctx.beginPath(); ctx.arc(...p, 2, 0, TAU); ctx.fill(); }
+        ctx.fillStyle = C.mute; ctx.font = '400 13px Mona, sans-serif'; ctx.fillText(l.k, lx, ly - 3);
+        ctx.fillStyle = C.ink; ctx.font = '560 16px Mona, sans-serif'; ctx.fillText(l.v, lx, ly + 15);
       });
     }
-    if (grain) { ctx.globalAlpha = 1; for (let y = 0; y < Hc; y += 160) for (let x = 0; x < W; x += 160) ctx.drawImage(grain, x, y); }
   }
 
   // Canvas'a bağla: görünürken ~60 fps, gizliyken durur. Dokununca ağır çekim.
@@ -332,9 +309,9 @@
     if (cur && !cur.stop && cur.cv === cv && cv.isConnected) { cur.to = target(look); cur.labels = labels; cur.recolor(); cur.kick(); return cur; }
     if (cur) cur.stop = true;
     const me = { stop: false, cv, to: target(look), labels }, ctx = cv.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let C = colors(); grain = grainTex(C);
-    let W = 0, Hc = 0, dpr = 1;
-    const size = () => { const w = cv.clientWidth; if (!w) return false; dpr = Math.min(2.5, devicePixelRatio || 1); W = w; Hc = Math.round(Math.min(340, w * .9)); cv.style.height = Hc + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(Hc * dpr); return true; };
+    let C = colors();
+    let W = 0, Hc = 0, dpr = 1, net = 2, yavas = 0;
+    const size = () => { const w = cv.clientWidth; if (!w) return false; dpr = Math.min(net, devicePixelRatio || 1); W = w; Hc = Math.round(Math.min(340, w * .9)); cv.style.height = Hc + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(Hc * dpr); return true; };
     let ph = .18, last = performance.now(), slow = 1, tS = 0, dist = 0, beat = 0, L = { ...me.to }, foot = null;
     cv.onclick = () => { slow = slow === 1 ? .25 : 1; };
     // 5.8 ekran dışındayken (kaydırılmış) çizme
@@ -343,7 +320,8 @@
       if (me.stop || !cv.isConnected) return;
       if (document.hidden || cv.offsetParent === null || !inView) { last = now; return setTimeout(() => requestAnimationFrame(frame), 400); }
       if (cv.clientWidth !== W && !size()) return requestAnimationFrame(frame);
-      const dt = Math.min(.05, (now - last) / 1000) * slow; last = now;
+      const ara = now - last, dt = Math.min(.05, ara / 1000) * slow; last = now;
+      yavas = ara > 24 && ara < 200 ? yavas + 1 : Math.max(0, yavas - 2); if (yavas > 45 && net > 1.3) { net = 1.3; W = 0; } // telefon yetişemiyorsa çözünürlük düşer, koşu akıcı kalır
       if (reduce) L = { ...me.to };
       else { const k = 1 - Math.exp(-dt / .45); L = { ...me.to }; for (const f of EASE) if (typeof me.to[f] === 'number' && typeof me.L[f] === 'number') L[f] = me.L[f] + (me.to[f] - me.L[f]) * k; }
       me.L = L;
@@ -354,10 +332,10 @@
       if (c && foot && c.k === foot.k) dist = foot.at - c.x; else dist += dt * M.v;
       foot = c && { k: c.k, at: c.x + dist };
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw(ctx, W, Hc, ph, { ...L, dist, beat }, C, me.labels, tS);
-      if (slow < 1) { ctx.fillStyle = C.mute; ctx.font = '600 10px "IBM Plex Mono", monospace'; ctx.fillText('AĞIR ÇEKİM ×0,25', 10, 16); }
+      if (slow < 1) { ctx.fillStyle = C.mute; ctx.font = '400 13px Mona, sans-serif'; ctx.fillText('Ağır çekim', 10, 18); }
       if (!reduce) requestAnimationFrame(frame);
     };
-    me.L = L; me.kick = () => { if (reduce) requestAnimationFrame(frame); }; me.recolor = () => { C = colors(); grain = grainTex(C); }; // tema değişmiş olabilir
+    me.L = L; me.kick = () => { if (reduce) requestAnimationFrame(frame); }; me.recolor = () => { C = colors(); }; // tema değişmiş olabilir
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { size(); C = colors(); requestAnimationFrame(frame); });
     cur = me; return me;
   }

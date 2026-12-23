@@ -276,13 +276,13 @@
   }
 
   /* ---------------- PDF ---------------- */
-  // fonts: {plex: base64, plexB: base64, anton: base64}. Dönüş: Uint8Array
-  const COL = { ink: [26, 23, 20], ink2: [94, 86, 75], brand: [201, 54, 30], data: [29, 106, 133], hr: [163, 68, 0], good: [51, 110, 46], bad: [179, 38, 30], rule: [203, 193, 173], zebra: [246, 242, 234] };
+  // fonts: {plex: base64, plexB: base64, baslik: base64}. Dönüş: Uint8Array
+  const COL = { ink: [22, 33, 42], ink2: [87, 97, 106], brand: [242, 176, 86], data: [20, 106, 146], hr: [192, 60, 6], good: [44, 110, 76], bad: [176, 36, 42], rule: [205, 213, 217], zebra: [244, 246, 246] };
   function pdf(blocks, jsPDF, fonts) {
     const d = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
     d.addFileToVFS('plex.ttf', fonts.plex); d.addFont('plex.ttf', 'plex', 'normal');
     d.addFileToVFS('plexB.ttf', fonts.plexB); d.addFont('plexB.ttf', 'plex', 'bold');
-    d.addFileToVFS('anton.ttf', fonts.anton); d.addFont('anton.ttf', 'anton', 'normal');
+    d.addFileToVFS('baslik.ttf', fonts.baslik); d.addFont('baslik.ttf', 'baslik', 'normal');
     const PW = 210, PH = 297, L = 14, Rm = 14, TOP = 16, BOT = 16, CW = PW - L - Rm, MM = 0.3528;
     let y = TOP, head = '';
     const col = (c, k = 'Text') => d['set' + k + 'Color'](...COL[c]);
@@ -357,15 +357,15 @@
     let first = true;
     blocks.forEach((b, bi) => {
       if (b.title) {
-        font('anton', 'normal', 30); col('ink'); d.text(b.title.toLocaleUpperCase('tr'), L, y + 10); y += 13;
-        col('brand', 'Fill'); d.rect(L, y, 24, 1.4, 'F'); y += 4.5;
+        font('baslik', 'normal', 27); col('ink'); d.text(b.title, L, y + 9); y += 13;
+        col('brand', 'Fill'); d.rect(L, y, 24, 0.7, 'F'); y += 4.5;
         if (b.sub) para(b.sub, 9.5, 'bold', 'ink2'); y += 2; head = b.sub || ''; return;
       }
       if (b.h === 1) {
         if (!first) { if (y > TOP + (PH - TOP - BOT) * 0.62) page(); else y += 5; }
         first = false; room(24);
-        font('anton', 'normal', 17); col('ink'); d.text(b.t.toLocaleUpperCase('tr'), L, y + 6.2); y += 8.2;
-        col('brand', 'Fill'); d.rect(L, y, CW, 0.7, 'F'); y += 3.5; return;
+        font('baslik', 'normal', 15); col('ink'); d.text(b.t, L, y + 6); y += 8.2;
+        col('rule', 'Fill'); d.rect(L, y, CW, 0.3, 'F'); y += 3.5; return;
       }
       if (b.h === 2) { const nx = blocks[bi + 1] || {}; room(nx.chart ? 72 : nx.tbl ? 26 : 18); y += 2; font('plex', 'bold', 10.5); col('ink'); d.text(b.t, L, y + lh(10.5) * 0.78); y += lh(10.5) + 1.5; return; }
       if (b.p) { para(b.p, b.s === 'mute' ? 8.2 : 9.5, 'normal', b.s === 'mute' ? 'ink2' : 'ink'); y += 2; return; }

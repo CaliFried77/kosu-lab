@@ -36,7 +36,7 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
 ## Gizlilik
 
 - Koşu verilerin, Strava anahtarların ve ayarların yalnızca telefonunda saklanır.
-- Uygulama yalnızca şu adreslere bağlanır: Strava (koşuların), Intervals.icu (isteğe bağlı, uyku ve dinlenik nabız), Open-Meteo (hava durumu), OpenStreetMap ve CARTO (harita) ve bu depo (güncellemeler).
+- Uygulama yalnızca şu adreslere bağlanır: Strava (koşuların), Intervals.icu (isteğe bağlı, uyku ve dinlenik nabız), Open-Meteo (hava durumu), OpenStreetMap ve CARTO (harita) ve bu depo (güncellemeler, açılıştaki hareketli sahne).
 
 ## Hesaplar ve kaynaklar
 

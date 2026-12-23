@@ -39,13 +39,13 @@ chk('uyku ve dinlenik nabız tablosu var', blocks.some(b => b.tbl && b.tbl.head[
 chk('sporcunun efor notu günlükte', blocks.some(b => b.tbl && b.tbl.rows.some(r => r.includes('6, rüzgâr'))));
 
 // PDF: geçerli, Türkçe harfler metin olarak (yazı tipi gömülü, ToUnicode)
-const F = f => fs.readFileSync(SRC + '/pdf/' + f).toString('base64'), bytes = REPORT.pdf(blocks, jsPDF, { plex: F('plex.ttf'), plexB: F('plexB.ttf'), anton: F('anton.ttf') });
+const F = f => fs.readFileSync(SRC + '/pdf/' + f).toString('base64'), bytes = REPORT.pdf(blocks, jsPDF, { plex: F('plex.ttf'), plexB: F('plexB.ttf'), baslik: F('baslik.ttf') });
 const head = Buffer.from(bytes.slice(0, 5)).toString();
 chk('PDF başlığı', head === '%PDF-', head);
 const pages = (Buffer.from(bytes).toString('latin1').match(/\/Type \/Page\b/g) || []).length;
 chk('sayfa sayısı makul (5–40)', pages >= 5 && pages <= 40, pages);
 const { execFileSync } = require('child_process'); let txt = null; try { txt = execFileSync('pdftotext', ['-', '-'], { input: Buffer.from(bytes) }).toString(); } catch {}
-if (txt != null) chk('PDF metni Türkçe harflerle okunur', /Eşik nabzı/.test(txt) && /Dayanıklılık/.test(txt) && /ÖZET/.test(txt), txt.slice(0, 80));
+if (txt != null) chk('PDF metni Türkçe harflerle okunur', /Eşik nabzı/.test(txt) && /Dayanıklılık/.test(txt) && /Özet/.test(txt), txt.slice(0, 80));
 console.log({ blok: blocks.length, sayfa: pages, kb: Math.round(bytes.length / 1024), metin: txt != null ? 'pdftotext' : 'atlandı' });
 
 // uygulamada: Ayarlar > Raporu oluştur → PDF iner (yerel sunucu: fetch file:// üzerinde çalışmaz)

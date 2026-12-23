@@ -1,0 +1,4 @@
+Görsel dosyalar
+- gece-*.webp, gunduz-*.webp, *-1.mp4, m-*.webp, d-*.webp: bu uygulama için çizildi (Blender Cycles). Koşan figürün duruşları runner.js'ten.
+  *-1.mp4 pakete girmez; uygulama bir kez GitHub'dan indirip telefonda saklar. Sahne değişirse dosya adındaki sayı büyütülmeli, yoksa eskisi oynar.
+- mona.woff2, mona-ext.woff2: Mona Sans (GitHub), npm @fontsource-variable/mona-sans 5.3.1, SIL Open Font License 1.1 (OFL.txt).

@@ -55,9 +55,9 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     // gizli (hidden) grafik SVG'si yer kaplamamalı (koşu incelemesinde nabız kayması yokken boş alan kalıyordu)
     const hs = await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<svg class="ch" id="hsv" hidden></svg>'); const h = document.getElementById('hsv').getBoundingClientRect().height; document.getElementById('hsv').remove(); return h; });
     chk('gizli grafik SVG yer kaplamıyor', hs === 0, hs);
-    // 5.1 Antrenör 7 kart (sırayla); Form ve diğerleri Analiz › Gelişim ve yük'te
-    const ac = await p.evaluate(() => [...document.querySelectorAll('#antrenor > .card')].map(c => c.id || c.querySelector('h3').textContent.trim()));
-    chk('5.1 Antrenör 7 kart, taslaktaki sırayla', ac.join() === 'note,today,rec,Bu hafta,Hedef yarış,Gözlemler,detr', ac.join());
+    // 5.1 Antrenör: bugün, sonra kartlar (sırayla); Form ve diğerleri Analiz › Gelişim ve yük'te
+    const ac = await p.evaluate(() => [...document.querySelectorAll('#antrenor > .card,#antrenor > .today')].map(c => c.id || c.querySelector('h3').textContent.trim()));
+    chk('5.1 Antrenör: önce bugün, sonra kartlar sırayla', ac.join() === 'today,note,Bu hafta,lastRun,rec,Hedef yarış,Gözlemler,detr', ac.join());
     await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(600);
     await p.evaluate(() => document.querySelector('#anSeg [data-p=anGel]').click()); await p.waitForTimeout(600);
     const an = await p.evaluate(() => ['anModel', 'anGel', 'anTop'].map(id => document.getElementById(id).hidden).concat(document.getElementById('gauge').closest('.anp').id, document.getElementById('chLoad').getBoundingClientRect().width > 0, localStorage.getItem('kl.an')));
@@ -178,11 +178,11 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     for (let i = 0; i < 40 && !(await p.evaluate(() => document.querySelectorAll('.rec7 .dl').length)); i++) { await p.clock.runFor(100); await new Promise(f => setTimeout(f, 50)); }
     await p.clock.runFor(2000);
     const dl = await p.evaluate(() => [...document.querySelectorAll('.rec7 .dl')].map(t => t.textContent));
-    const wk = await p.evaluate(() => (document.querySelector('#week .sub') || {}).textContent || '');
+    const wk = await p.evaluate(() => [...document.querySelectorAll('#week .sub')].map(e => e.textContent).find(t => t.startsWith('Pazara')) || '');
     chk('2.15 saat ' + hh + ':00 hafta sonuna kalan gün (Çar ' + (hh < 4 ? 'gece → antrenman günü Salı, 6' : '→ 5') + ')', wk.startsWith('Pazara kadar ' + (hh < 4 ? 6 : 5) + ' gün var, ' + (hh < 4 ? 'bu gece dahil' : 'bugün dahil')), wk);
     console.log({ saat: hh, gunler: dl.join(' ') });
-    const bar = await p.evaluate(() => { const r = document.querySelector('.rec7 rect'), t = document.querySelector('.rec7 .sv'); return r && t ? [+r.getAttribute('height'), t.getAttribute('class')] : null; });
-    chk('5.7 uyku çubuğu 4–10 saat ölçeğinde, saat çubuğun içinde (7 sa = 40 birim)', bar && bar[0] === 40 && /in/.test(bar[1]), JSON.stringify(bar));
+    const bar = await p.evaluate(() => { const r = document.querySelector('.rec7 rect'), t = document.querySelector('.rec7 .sv'); return r && t ? [+r.getAttribute('height'), t.textContent] : null; });
+    chk('5.7 uyku çubuğu 4–10 saat ölçeğinde, saat üstünde yazar (7 sa = 40 birim)', bar && bar[0] === 40 && bar[1] === '7:00', JSON.stringify(bar));
     chk('1.9 saat ' + hh + ':00 dünün adı ' + want, dl[6] === 'Bugün' && dl[5] === want, dl.join(' ') + (errs.length ? ' | ' + errs[0] : ''));
     await br.close(); }
   // 4.1 kalıcı kayıt: eski localStorage kaydı IndexedDB'ye taşınır ve silinir; yeniden açılışta veri IndexedDB'den gelir;

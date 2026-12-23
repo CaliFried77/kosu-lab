@@ -4,7 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const DAY = 864e5, F = COACH.fmtPace;
 // nabız bölgesi rampası: deniz (kolay) → kehribar (tempo) → kor (sert); iki temada da okunur
 const ZCOL = ['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c'].map(z => 'var(--' + z + ')'); // 10.1 bölge renkleri CSS tokenlarında: soğuktan sıcağa (Kerem: mor tonları okunmuyordu)
-const ZLT = 5; // Z5b ve üstü koyu zemin: yazı açık (--on-deep)
+const ZLT = 5; // Z5b ve üstü koyu zemin: renk sözlüğündeki kutuda yazı açık (--on-deep)
 const LS = {get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }};
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 const fmtT = s => { if (s == null || !isFinite(s)) return '–'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }; // isFinite(null) doğru döner: tahmin yokken "0:00" yazıyordu
@@ -34,16 +34,57 @@ const EN = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const st = DATA.store(), S = LS.get('kl.set', {});
-let src = null, A = null, A30 = null, A90 = null, CL = null, BT = [], busy = false, shown = {}, PROF = null, PROF30 = null, NOTE = null;
+let LVL = '', src = null, A = null, A30 = null, A90 = null, CL = null, BT = [], busy = false, shown = {}, PROF = null, PROF30 = null, NOTE = null;
 const PS = DATA.polyStore(), polyCache = new Map();
 
-/* ---------- tema: otomatik / gündüz / gece ---------- */
-const ICO = {auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>', dark: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'};
-const TNAME = {auto: 'otomatik', light: 'gündüz', dark: 'gece'};
+/* ---------- tema: gece / gündüz / telefon gibi ---------- */
 const isDark = () => document.body.classList.contains('t-dark') || (!document.body.classList.contains('t-light') && matchMedia('(prefers-color-scheme: dark)').matches);
-function applyTheme(t) { document.body.classList.toggle('t-light', t === 'light'); document.body.classList.toggle('t-dark', t === 'dark'); $('themeIco').innerHTML = ICO[t]; $('theme').setAttribute('aria-label', 'Tema: ' + TNAME[t]); $('theme').title = 'Tema: ' + TNAME[t]; }
-let theme = LS.get('kl.theme', 'auto'); applyTheme(theme);
-$('theme').addEventListener('click', () => { theme = {auto: 'light', light: 'dark', dark: 'auto'}[theme]; LS.set('kl.theme', theme); applyTheme(theme); for (const k in shown) shown[k] = false; render(); });
+function applyTheme(t) {
+  document.body.classList.toggle('t-light', t === 'light'); document.body.classList.toggle('t-dark', t === 'dark');
+  for (const b of $('theme').children) b.setAttribute('aria-pressed', b.dataset.t === t);
+  try { window.Capacitor?.Plugins?.SystemBars?.setStyle({style: isDark() ? 'DARK' : 'LIGHT'})?.catch?.(() => {}); } catch (e) {} // saat ve pil yazısı sahnenin üstünde okunsun
+}
+if (LS.get('kl.look') !== 'gece') { LS.set('kl.look', 'gece'); LS.set('kl.theme', 'dark'); } // yeni görünüm ilk açılışta gece hâliyle gelir; Ayarlar'dan değişir
+let theme = LS.get('kl.theme', 'dark'); applyTheme(theme);
+const reTheme = () => { applyTheme(theme); for (const k in shown) shown[k] = false; sahne(); render(); };
+$('theme').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; theme = b.dataset.t; LS.set('kl.theme', theme); reTheme(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (theme === 'auto') reTheme(); });
+
+/* ---------- sahne: kıyı yolu ----------
+   Fotoğraf pakette gelir. Hareketli hâli (~1 MB) pakete girmez, her güncellemede yeniden inmesin: bir kez indirilip telefonda saklanır; inene kadar fotoğraf durur. */
+const MEDYA = NATIVE ? 'https://raw.githubusercontent.com/CaliFried77/kosu-lab/main/app/medya/' : 'medya/', VID = {};
+async function sahneVid(ad) {
+  const url = MEDYA + ad, box = window.caches && await caches.open('medya').catch(() => null);
+  let r = box && await box.match(url);
+  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); if (box) await box.put(url, r.clone()); }
+  return URL.createObjectURL(new Blob([await r.arrayBuffer()], {type: 'video/mp4'}));
+}
+function setImg(el, src) { if (el.getAttribute('src') !== src) el.src = src; }
+function sahne() {
+  const g = isDark() ? 'gece' : 'gunduz', v = $('sahneV');
+  setImg($('sahneK'), 'medya/' + g + '-kos.webp'); setImg($('sahneA'), 'medya/' + g + '-' + (sahne.yol ? 'yol' : 'bank') + '.webp');
+  if (reduce || v.dataset.g === g) return oyna();
+  v.dataset.g = g; v.classList.remove('var'); v.hidden = true;
+  (VID[g] ||= sahneVid(g + '-1.mp4')).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.classList.add('var'); oyna(); }).catch(() => { delete VID[g]; });
+}
+// yalnız ekrandayken oynar
+function oyna() { const v = $('sahneV'); if (!v.src || reduce) return; const on = !document.hidden && !$('karakter').hidden && scrollY < v.clientHeight * 0.9; if (on && v.paused) v.play().catch(() => {}); else if (!on && !v.paused) v.pause(); }
+// kısa ekranda sahne yukarı kayar, takımyıldız o kadar küçülür: puan ve ad her telefonda ilk ekranda kalır
+function sahneBoy() { const el = $('sahne'), W = el.clientWidth; if (!W) return; const k = W / 400, e = Math.max(0, Math.min(70 * k, 868 * k - innerHeight)); el.style.setProperty('--kay', -e + 'px'); el.style.setProperty('--gokk', 1 - e / (260 * k)); }
+const kaydi = () => { document.body.classList.toggle('kaydi', scrollY > 12); oyna(); };
+addEventListener('scroll', kaydi, {passive: true}); addEventListener('resize', sahneBoy); document.addEventListener('visibilitychange', oyna);
+sahne(); sahneBoy();
+
+/* ---------- ışık çizimi ---------- */
+const f1 = x => +x.toFixed(1);
+// yumuşak eğri, x sırasıyla (Fritsch–Carlson): noktalardan geçer, iki nokta arasında olmayan bir tepe ya da çukur uydurmaz
+function egri(p) {
+  const n = p.length - 1, e = p.slice(1).map((q, i) => (q[1] - p[i][1]) / ((q[0] - p[i][0]) || 1e-6)), m = p.map((_, i) => { if (!i || i === n) return e[i ? n - 1 : 0] || 0; const a = e[i - 1], b = e[i], w = p[i][0] - p[i - 1][0], v = p[i + 1][0] - p[i][0]; return a * b <= 0 ? 0 : Math.sign(a) * Math.min(Math.abs(a), Math.abs(b), Math.abs(a * v + b * w) / (w + v) / 2) * 2; });
+  return p.map((q, i) => { if (!i) return 'M' + f1(q[0]) + ' ' + f1(q[1]); const a = p[i - 1], d = (q[0] - a[0]) / 3; return 'C' + [a[0] + d, a[1] + d * m[i - 1], q[0] - d, q[1] - d * m[i], q[0], q[1]].map(f1).join(' '); }).join('');
+}
+// ışık izi: iki kat bulanık hâle, üstünde parlak çekirdek; z = süzgeç boyu ('k' küçük çizimler)
+const iz = (d, r, w = 1.8, z = '', o = 1) => [[w * 3.4, .5, 'pus'], [w * 1.8, .6, 'pus2'], [w, 1]].map(([k, a, b]) => '<path d="' + d + '" fill="none" stroke="' + r + '" stroke-width="' + f1(k) + '" stroke-opacity="' + f1(a * o) + '" stroke-linecap="round" stroke-linejoin="round"' + (b ? ' filter="url(#' + z + b + ')"' : '') + '/>').join('');
+const nur = (x, y, r, id = 'nur', q = 1.7) => '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(r) + '" fill="url(#' + id + ')"/><circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(q) + '" fill="var(--' + (id === 'nurD' ? 'cekd' : 'cek') + ')"/>'; // parlayan uç
 
 /* ---------- gezinme ---------- */
 const TABS = ['karakter', 'antrenor', 'kosular', 'ruzgar', 'analiz'];
@@ -55,11 +96,11 @@ function route() {
   const prev = curKey ? TABS.indexOf(curKey.startsWith('kosu/') ? 'kosular' : curKey) : -1, nxt = TABS.indexOf(id);
   for (const s of document.querySelectorAll('main section')) { s.hidden = s.id !== id; s.classList.remove('in-l', 'in-r'); }
   if (curKey && key !== curKey && !reduce) { const sec = $(id); void sec.offsetWidth; sec.classList.add(run || nxt > prev ? 'in-r' : 'in-l'); }
-  curKey = key;
+  curKey = key; document.body.classList.toggle('sahnede', id === 'karakter' || id === 'antrenor');
   for (const a of document.querySelectorAll('nav.tabs a, #gear')) a.getAttribute('href') === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   $('runList').hidden = !!run; $('runDet').hidden = !run;
   if (run) { RD = null; renderRun(run[1]); scrollTo(0, 0); return; }
-  render(); const to = GOTO && $(GOTO); GOTO = null;
+  render(); kaydi(); const to = GOTO && $(GOTO); GOTO = null;
   if (to && !to.hidden) to.scrollIntoView({block: 'start'}); else scrollTo(0, SCR[key] || 0);
 }
 addEventListener('hashchange', route);
@@ -185,21 +226,22 @@ function glVal(k) {
   if (!A) return null;
   const s = A.stats.find(x => x.key === k); if (s) return (s.score != null ? s.score + ' puan' : 'henüz yok') + (s.raw ? ' · ' + s.raw : '');
   return {vdot: () => A.V.v ? num(A.V.v, 1) : null, tpace: () => A.mlss ? F(1000 / A.mlss) + '/km' : null, lthr: () => Math.round(A.lthr) + ' atım/dk', hrmax: () => Math.round(A.hrmax) + ' atım/dk',
-    form: () => 'Form ' + num(A.L.tsb), cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
+    form: () => 'Form ' + num(A.L.tsb), lvl: () => LVL, cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
 }
 // Renk sözlüğü (Kerem 18 Ara: her rengin tek anlamı olsun, kullanıcı anlamına ulaşabilsin). Yeni renk eklemeden önce buraya bak: anlamı olmayan renk yok.
 const RENK = [
-  ['brand', 'Kırmızı', 'Buraya bak: bugün, şu an, seçili olan, bağlantı ve antrenörün sözü. Yazı ya da ok kırmızıysa: dikkat, düşüş, risk.'],
-  ['data', 'Deniz mavisi', 'Senin ölçümün: tempo, mesafe, yük, VO2max serileri ve radar.'],
-  ['hr', 'Turuncu', 'Nabız çizgisi. Nabız bölgeleri soğuktan sıcağa: mavi kolay, sarı orta, turuncu ve kırmızı sert.', ['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c']],
+  ['brand', 'Lamba sarısı', 'Sen: statların, puanların ve gelişimin. Bir de buraya bak dediğim yer: bugün, seçili olan, bağlantı, antrenörün sözü.'],
+  ['data', 'Deniz mavisi', 'Koşularından gelen ölçümler: tempo, mesafe, yük, VO2max serileri.'],
+  ['hr', 'Turuncu', 'Nabız çizgisi. Nabız bölgeleri ve koşu türleri soğuktan sıcağa gider: mavi kolay, sarı orta, turuncu ve koyu kırmızı sert.', ['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c']],
   ['good', 'Yeşil', 'İyi: hedefte, yükselen değer, sana yardım eden (arka rüzgâr).'],
-  ['caution', 'Hardal', 'Sınırda: izlemek gerekiyor, biraz fazla ya da biraz az.'],
-  ['ink-2', 'Gri', 'İkincil bilgi: açıklama, eksen, karşılaştırma. Kesik gri çizgi hedef ya da beklentidir (model, literatür).'],
-  ['paper-2', 'Koyu kâğıt', 'Zemin. Koyu kâğıt boş ya da kayıt yok demektir.']];
+  ['caution', 'Limon sarısı', 'Sınırda: izlemek gerekiyor, biraz fazla ya da biraz az.'],
+  ['bad', 'Kırmızı', 'Dikkat: düşen değer, risk, seni yavaşlatan (karşı rüzgâr).'],
+  ['ink-2', 'Gri', 'İkincil bilgi: açıklama, eksen, karşılaştırma. Noktalı gri çizgi hedef ya da beklentidir (model, literatür).'],
+  ['paper-2', 'Zemin tonu', 'Işık yanmayan yer: boş ya da kayıt yok demektir.']];
 function renkSheet() {
   openSheet('Renk sözlüğü', '<p class="sub">Bir renk her yerde aynı şeyi anlatır. Burada olmayan renk süstür, bilgi taşımaz.</p><div class="rk">' + RENK.map(([t, n, m, z]) => '<div class="rkr"><i style="background:var(--' + t + ')"></i><div><b>' + n + '</b><p>' + m + '</p>' +
     (z ? '<div class="rkz">' + z.map((q, i) => '<span' + (i >= ZLT ? ' class="lt"' : '') + ' style="background:var(--' + q + ')">' + q.toUpperCase() + '</span>').join('') + '</div>' : '') + '</div></div>').join('') +
-    '<div class="rkr"><span class="rkh">' + ['S', 'A', 'B', 'C', 'D', 'E', 'F'].map(g => hexB(g, RAR(g), 22, g)).join('') + '</span><div><b>Derece rozetleri</b><p>Her derecenin kendi rozeti: S altın, A kırmızı, B mavi, C yeşil, D gri, E çerçeve, F kesik çerçeve.</p></div></div>' +
+    '<div class="rkr"><span class="rkh">' + ['S', 'A', 'B', 'C', 'D', 'E', 'F'].map(g => hexB(g, RAR(g), 22, g)).join('') + '</span><div><b>Derece rozetleri</b><p>S altın, A gümüş, B ve C çelik, D bronz, E ve F demir.</p></div></div>' +
     '<p class="sub">Haritanın su, park ve yol renkleri yalnız haritadadır.</p></div>');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-renk]')) renkSheet(); });
@@ -325,35 +367,32 @@ const bars = root => requestAnimationFrame(() => requestAnimationFrame(() => { f
 /* ---------- KARAKTER ---------- */
 const TITLES = {aero: 'Motor', thr: 'Tempo Ustası', end: 'Uzun Yolcu', spd: 'Sprinter', eco: 'Verimli Koşucu', fit: 'Çalışkan'};
 function renderKarakter() {
-  if (!A) return;
-  countUp($('ovr'), A.ovr); $('season').textContent = 'Sezon ' + new Date().getFullYear();
+  if (!A) return; sahne(); sahneBoy();
+  countUp($('ovr'), A.ovr);
   const sc = A.stats.filter(s => s.score != null).sort((a, b) => b.score - a.score);
-  if (sc.length) $('title').textContent = PROF ? PROF.cls.name : TITLES[sc[0].key];
-  // 7.3: "En güçlü: Eşik" yorumu kalktı (eşiğin %VO2max'ı seviyeyi ayırmaz, Støa 2020); yerine koşu derecesi (11.4 "sınıf" yalnız karakter sınıfı)
-  $('arch').innerHTML = !S.by ? '<a href="#ayarlar">Koşu derecesi için doğum yılını gir</a>' : CL && CL.g ? 'Koşu derecesi ' + CL.g + ' · %' + num(CL.p, 1) : 'Koşu derecesi: son 12 ayda 5K, 10K ya da yarı maraton yok';
-    safe(renderCls); safe(renderAbil);
-  safe(renderChar);
+  if (sc.length) $('title').textContent = PROF ? PROF.cls.name + (/^(Dengeli|Dizel)$/.test(PROF.cls.name) ? ' koşucu' : '') : TITLES[sc[0].key];
+  safe(renderCls, renderAbil, renderChar);
   // Deneyim = toplam antrenman yükü (TRIMP): sert ve uzun koşu daha çok, kısa kolay koşu daha az puan verir
   const tr=r=>A.loadOf(r)*A.lu;
   const km = A.runs.reduce((s, r) => s + r.dist, 0) / 1000, xp = A.runs.reduce((s, r) => s + tr(r), 0), XP = 300, L = Math.floor(Math.sqrt(xp / XP)) + 1, k0 = XP * (L - 1) ** 2, k1 = XP * L ** 2;
   const easy45 = A.reg ? RM.trimp(45, 0.875 * A.lthr, A.rest, A.hrmax, !S.female) : 60;
-  $('lvl').textContent = 'Seviye ' + L; $('km').textContent = num(xp) + ' XP';
-  $('xpTxt').textContent = 'Sonraki seviyeye ' + num(k1 - xp) + ' XP ≈ 45 dakikalık ' + Math.max(1, Math.ceil((k1 - xp) / easy45)) + ' kolay koşu';
-  $('xp').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => $('xp').style.width = ((xp - k0) / (k1 - k0) * 100).toFixed(1) + '%'));
+  const left = Math.max(1, Math.ceil((k1 - xp) / easy45));
+  LVL = 'Seviye ' + L + ' · ' + num(xp) + ' XP. Sonraki seviyeye ' + num(k1 - xp) + ' XP: 45 dakikalık ' + left + ' kolay koşu kadar.';
+  $('lvl').textContent = 'Seviye ' + (L + 1) + dat(L + 1) + ' ' + left + ' kolay koşu';
+  const pr = ((xp - k0) / (k1 - k0) * 100).toFixed(1); $('xp').setAttribute('aria-label', 'Seviye ' + L + ', yolun %' + Math.round(pr) + ' kadarı'); $('xp').firstChild.style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => $('xp').firstChild.style.width = pr + '%'));
   radar();
-  $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VDOT', 'vdot'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr'], [Math.round(A.hrmax), 'Maks. nabız', 'hrmax']].map(([v, l, k, u]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span>' + l + '</span></div>').join('');
+  $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VDOT', 'vdot'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr'], [Math.round(A.hrmax), 'Maks. nabız', 'hrmax']].map(([v, l, k, u]) => '<div><div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span>' + l + inf(k) + '</span></div>').join('');
   $('stats').innerHTML = A.stats.map((s, i) => {
     const p = A30 && A30.stats[i].score, d = s.score != null && p != null ? s.score - p : null;
-    const m = statMark(s.key), mk = !m ? '' : m.g ? '<span class="cl">' + rarB(m.g, 24) + '</span>' : '<span class="cl ar ' + m.c + '">3 ayda ' + m.a + (m.d ? ' ' + Math.abs(m.d) : '') + '</span>';
-    return '<div class="stat"><div><div class="nm">' + esc(s.name) + inf(s.key) + mk + '</div><div class="raw">' + esc(s.raw) + '</div></div><div class="sc"><div class="n">' + (s.score ?? '–') + '</div>' + (d == null ? '' : '<span class="dl ' + (d > 0 ? 'up">▲ ' + d : d < 0 ? 'down">▼ ' + -d : 'eq">• 0') + '</span>') + '</div><div class="tr"><i data-w="' + (s.score || 0) + '"></i></div><svg class="spk" data-k="' + s.key + '"></svg></div>';
+    const m = statMark(s.key), mk = !m ? '' : m.g ? '<span class="cl">' + rarB(m.g, 21) + '</span>' : '<span class="cl ar ' + m.c + '">3 ayda ' + m.a + (m.d ? ' ' + Math.abs(m.d) : '') + '</span>';
+    return '<div class="stat"><div><div class="nm">' + esc(s.name) + inf(s.key) + mk + '</div><div class="raw">' + esc(s.raw) + '</div></div><svg class="spk" data-k="' + s.key + '"></svg><div class="sc"><div class="n">' + (s.score ?? '–') + '</div>' + (d == null ? '' : '<span class="dl ' + (d > 0 ? 'up">▲ ' + d : d < 0 ? 'down">▼ ' + -d : 'eq">• 0') + '</span>') + '</div></div>';
   }).join('');
-  bars($('stats'));
   clearTimeout(statHist.t); statHist.t = setTimeout(() => safe(sparks), 60); // 12 ayın hesabı ilk çizimi bekletmesin
   // rekor: süre + koşulduğu gün; koşusu telefondaysa rozete dokununca o koşu açılır
   const best = k => { let m = null; for (const b of st.allBest || []) if (b.best_effort_type === k && (!m || b.value < m.v)) m = {v: b.value}; for (const r of st.runs) { const v = ((st.perf[r.id] || {}).be || {})[k]; if (v && (!m || v <= m.v)) m = {v, r}; } return m && [fmtT(m.v), m.r]; };
   const lg = st.runs.reduce((m, r) => !m || r.dist > m.dist ? r : m, null);
-  $('badges').innerHTML = [['5K', best('Fastest5k')], ['10K', best('Fastest10k')], ['21K', best('FastestHalfMarathon')], ['42K', best('FastestMarathon')], ['EN UZUN', lg && [num(lg.dist / 1000, 1) + ' km', lg]], ['TOPLAM', [num(km) + ' km', null, num(st.runs.length) + ' koşu']], ['VDOT', A.race.length ? [num(Math.max(...A.race.map(r => r.v)), 1), null, 'son 1 yıl'] : null]]
-    .filter(b => b[1]).map(([k, [v, r, s]]) => '<' + (r ? 'a href="#kosu/' + esc(r.id) + '"' : 'div') + ' class="badge"><div class="hex">' + k + '</div><div class="n">' + esc(v) + '</div><span>' + esc(s || (r ? new Date(r.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'short', year: 'numeric'}) : 'tüm zamanlar')) + '</span></' + (r ? 'a' : 'div') + '>').join('');
+  $('badges').innerHTML = [['5K', best('Fastest5k')], ['10K', best('Fastest10k')], ['Yarı maraton', best('FastestHalfMarathon')], ['Maraton', best('FastestMarathon')], ['En uzun koşu', lg && [num(lg.dist / 1000, 1) + ' km', lg]], ['Toplam', [num(km) + ' km', null, num(st.runs.length) + ' koşu']], ['En iyi VDOT', A.race.length ? [num(Math.max(...A.race.map(r => r.v)), 1), null, 'son 1 yıl'] : null]]
+    .filter(b => b[1]).map(([k, [v, r, s]]) => '<' + (r ? 'a href="#kosu/' + esc(r.id) + '"' : 'div') + '><b>' + k + '<small>' + esc(s || (r ? new Date(r.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}) : 'tüm zamanlar')) + '</small></b><div class="n">' + esc(v) + '</div></' + (r ? 'a' : 'div') + '>').join('');
 }
 // Statların son 12 aydaki gidişi: aynı hesap 30'ar gün geriye kurulur, veri değişene kadar saklanır
 function statHist() {
@@ -363,11 +402,11 @@ function statHist() {
 function sparks() {
   if (!A) return; const h = statHist();
   for (const el of document.querySelectorAll('#stats .spk')) {
-    const p = h(el.dataset.k), W = el.clientWidth, H = 32; if (p.length < 3 || !W) { el.toggleAttribute('hidden', p.length < 3); continue; }
+    const p = h(el.dataset.k), W = el.clientWidth, H = 36; if (p.length < 3 || !W) { el.toggleAttribute('hidden', p.length < 3); continue; }
     // en az 20 puanlık ölçek: 1–2 puanlık oynama dağ gibi görünmesin
-    const ys = p.map(q => q.y), m = (Math.min(...ys) + Math.max(...ys)) / 2, sp = Math.max(20, Math.max(...ys) - Math.min(...ys)), X = i => 26 + i / (p.length - 1) * (W - 32), Y = v => 5 + (0.5 - (v - m) / sp) * (H - 10);
+    const ys = p.map(q => q.y), m = (Math.min(...ys) + Math.max(...ys)) / 2, sp = Math.max(20, Math.max(...ys) - Math.min(...ys)), X = i => 2 + i / (p.length - 1) * (W - 8), Y = v => 5 + (0.5 - (v - m) / sp) * (H - 10);
     el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Son 12 ayda ' + ys[0] + ' puandan ' + ys[ys.length - 1] + ' puana');
-    el.innerHTML = '<text x="0" y="' + (Y(ys[0]) + 4) + '">' + ys[0] + '</text><polyline fill="none" stroke="var(--data)" stroke-width="2" stroke-linejoin="round" points="' + p.map((q, i) => X(i).toFixed(1) + ',' + Y(q.y).toFixed(1)).join(' ') + '"/><circle cx="' + X(p.length - 1) + '" cy="' + Y(ys[ys.length - 1]) + '" r="3.5" fill="var(--data)"/>';
+    el.innerHTML = iz(egri(p.map((q, i) => [X(i), Y(q.y)])), 'url(#izS)', 1.5, 'k') + nur(X(p.length - 1), Y(ys[ys.length - 1]), 11);
   }
 }
 // 7.3 Altıgen işaretleri: Sürat, Dayanıklılık ve Aerobik motor (≈) harf alır; Verimlilik ve Kondisyon nüfus normu olmadığı için 3 ay önceki hâline göre ok; Eşik hiçbiri
@@ -378,8 +417,10 @@ function statMark(k) {
   const i = A.stats.findIndex(s => s.key === k), a = A.stats[i].score, b = A90.stats[i].score; if (a == null || b == null) return {d:null,a:'veri yok',c:''};
   const d = a - b; return {d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
 }
-// 12 Oyun katmanı: altıgen nadirlik rozeti. S altın, A marka dolgusu, B iyi, S altın, A kırmızı, B mavi, C yeşil, D gri, E çerçeve, F kesikli (renk sözlüğü)
+const dat = n => ['', '\'e', '\'ye', '\'e', '\'e', '\'e', '\'ya', '\'ye', '\'e', '\'a'][n % 10] || ['', '\'a', '\'ye', '\'a', '\'a', '\'ye', '\'a', '\'e', '\'e', '\'a'][n / 10 % 10] || '\'e'; // sayının yönelme eki: 10'a, 12'ye
+// 12 Oyun katmanı: derece metali. S altın, A gümüş, B ve C çelik, D bronz, E ve F demir. Büyüğü madalya (medya/d-*.webp), küçüğü aynı metalin altıgeni
 const RAR = g => ({S: 's', A: 'a', B: 'b', C: 'c', D: 'd', E: 'e'})[String(g).replace(/[≈+]/g, '')[0]] || 'f';
+const mdl = (ad, px, lbl, cls = '') => '<img class="mdl' + (cls ? ' ' + cls : '') + '" src="medya/' + ad + '.webp" width="' + px + '" height="' + px + '" alt="' + esc(lbl || '') + '" loading="lazy">';
 const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:34px"' : '') + '>' + esc(t) + '</text></svg>';
 const rarB = (g, px) => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + hexB(String(g).replace('≈', ''), RAR(g), px, 'Derece ' + g);
 // 7.5–7.6 Yetenekler: kartta en fazla 3 açık yetenek (en yüksek seviyeli), tamamı "Yetenek kitabı"nda durumuna göre
@@ -392,18 +433,20 @@ function abState(a) {
   if (a.state === 'wait') return 'Veri birikiyor (' + a.n + '/' + a.need + (a.unit === 'uygun koşu' ? '' : ' ' + a.unit) + ')';
   return 'Ölçülemiyor: ' + (a.na || 'uygun ' + a.unit + ' yok');
 }
-// 12 yetenek satırı: 32 px amblem (açık: seviye rengi I iyi / II marka / III altın; uykuda mürekkep; kilitli ?, veri bekliyor …, ölçülemiyor –, kesikli; harf derece sanılmasın) + ad + seviye + tek satır durum + ilerleme
+// yetenek madalyası: seviye I bronz, II çelik, III altın; uykuda ya da kilitliyse sönük
+const AB_M = {iron: 'kalp', clock: 'saat', neg: 'ok', kick: 'simsek', owl: 'ay', lark: 'safak', range: 'zirve', calm: 'sakin', chain: 'zincir'};
+const abM = (a, px) => mdl('m-' + AB_M[a.key] + '-' + (a.state === 'open' || a.state === 'sleep' ? a.lvl || 1 : 1), px, '', a.state === 'open' ? '' : 'sonuk');
 const abProg = a => a.state === 'open' || a.state === 'sleep' ? (a.lvl || 0) / 3 : a.state === 'wait' && a.need ? Math.min(1, a.n / a.need) : a.state === 'lock' && a.type === 'run' && a.wake && !a.oppBy ? Math.min(1, a.np / a.wake) : null;
-const abRow = (a, more) => { const on = a.state === 'open' || a.state === 'sleep', k = a.state === 'open' ? ['b', 'b', 'a', 's'][a.lvl || 1] : a.state === 'sleep' ? 'e' : 'f', pr = abProg(a);
-  return '<div class="ab ' + a.state + '">' + hexB(on ? (a.lvl ? ROM[a.lvl] : '✓') : {lock: '?', wait: '…'}[a.state] || '–', k, 32) + '<div><div class="nm">' + esc(a.name) + (a.lvl && on ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
+const abRow = a => { const on = a.state === 'open' || a.state === 'sleep', pr = abProg(a);
+  return '<div class="ab ' + a.state + '">' + abM(a, 68) + '<div><div class="nm">' + esc(a.name) + (a.lvl && on ? ' <span class="lv">' + ROM[a.lvl] + '</span>' : '') + '</div><div class="st">' + esc(abState(a)) + '</div>' +
     (pr != null ? '<div class="abar" role="img" aria-label="İlerleme %' + Math.round(pr * 100) + '"><i style="width:' + Math.round(pr * 100) + '%"></i></div>' : '') +
-    (more ? '<p class="sub" style="margin:4px 0 0">' + esc(a.what) + (a.xs && a.type === 'run' ? ' · senin ortancan ' + esc(a.xs) + ' (' + a.n + ' koşu)' : '') + '. Uygun: ' + esc(a.elig) + '</p>' : '') + '</div></div>'; };
+    '<p class="sub" style="margin:7px 0 0">' + esc(a.what) + (a.xs && a.type === 'run' ? ' · senin ortancan ' + esc(a.xs) + ' (' + a.n + ' koşu)' : '') + '. Uygun: ' + esc(a.elig) + '</p></div></div>'; };
 function renderAbil() {
   const box = $('abil'); if (!box || !A) return;
   const all = kLedger(COACH.abilities(A)), top = all.filter(a => a.state === 'open').sort((a, b) => b.lvl - a.lvl).slice(0, 3);
-  box.innerHTML = (top.length ? top.map(a => abRow(a)).join('') : empty('Henüz uyanmış yeteneğin yok. Kitapta hangisine ne kadar yakın olduğun yazıyor.')) +
-    '<button type="button" class="ghost" id="abBook" style="margin-top:10px">Yetenek kitabı (' + all.filter(a => a.state === 'open').length + '/' + all.length + ' açık)</button>';
-  $('abBook').onclick = () => openSheet('Yetenek kitabı', Object.keys(AB_ST).map(k => { const g = all.filter(a => a.state === k); return g.length ? '<h4 class="abh">' + AB_ST[k] + ' (' + g.length + ')</h4>' + g.map(a => abRow(a, true)).join('') : ''; }).join('') +
+  box.innerHTML = (top.length ? '<div class="mad">' + top.map(a => '<div>' + abM(a, 124) + '<b>' + esc(a.name) + (a.lvl ? ' ' + ROM[a.lvl] : '') + '</b><span>' + esc(a.type === 'run' ? a.n10 + ' koşuda ' + a.np + ' kez' : a.xs || 'açık') + '</span></div>').join('') + '</div>' : empty('Henüz uyanmış yeteneğin yok. Kitapta hangisine ne kadar yakın olduğun yazıyor.')) +
+    '<button type="button" class="ghost" id="abBook" style="margin-top:22px;width:100%">Yetenek kitabı (' + all.filter(a => a.state === 'open').length + '/' + all.length + ' açık)</button>';
+  $('abBook').onclick = () => openSheet('Yetenek kitabı', Object.keys(AB_ST).map(k => { const g = all.filter(a => a.state === k); return g.length ? '<h4 class="abh">' + AB_ST[k] + ' (' + g.length + ')</h4>' + g.map(abRow).join('') : ''; }).join('') +
     more('Kurallar ve dayanaklar', '<dl class="basis"><dt>Uyanış</dt><dd>Son 10 uygun koşunun en az 7\'sinde eşiği geçtiysen (Son Sprint, Gece Kuşu ve Şafak Koşucusu\'nda 6) yetenek zaten sende</dd><dt>Kazanım</dt><dd>Art arda geçince kazanılır: Demir Kalp 4 hafta içinde 3 koşu, diğerleri 5 koşu</dd><dt>Yeterli veri</dt><dd>Tekil koşu yeteneklerinde 10 uygun kayıt gerekir. Zincir 4 ardışık hafta, Uzak Menzil iki mesafe, Sakin Kalp iki dönemde en az beşer kayıt ister. Kazanım ve I. seviye ayrıdır</dd><dt>Uykuda</dt><dd>8 hafta gösterilmezse sönük görünür, silinmez</dd><dt>Zıt çift</dt><dd>Gece Kuşu ve Şafak Koşucusu aynı anda açılmaz; son 10 koşuda oranı yüksek olan açık kalır</dd></dl>' +
       '<dl class="basis">' + all.map(a => '<dt>' + esc(a.name) + '</dt><dd>' + esc(a.tag) + '. Seviye ' + a.lvTxt.map((t, i) => ROM[i + 1] + ' ' + t).join(', ') + ' [Oyun]</dd>').join('') + '</dl>' +
       '<p class="sub">[Bilim] makaleden, [Kural] antrenörlükte yaygın kural, [Kişisel] kendi geçmişinle, [Oyun] oyun tasarımı: bilimsel iddia yok.</p>'));
@@ -411,42 +454,41 @@ function renderAbil() {
 // 7.2–7.4 Koşu sınıfı kartı
 function renderCls() {
   const box = $('cls'); if (!box) return;
-  if (!S.by) { box.innerHTML = '<p class="verdict">Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
-  if (!CL) { box.innerHTML = '<p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar">Ayarlar</a>\'dan düzelt.</p>'; return; }
+  if (!S.by) { box.innerHTML = '<h3>Koşu derecesi ' + inf('cls') + '</h3><p class="verdict">Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
+  if (!CL) { box.innerHTML = '<h3>Koşu derecesi ' + inf('cls') + '</h3><p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar">Ayarlar</a>\'dan düzelt.</p>'; return; }
   const P = CL.prev, pc = x => '%' + num(x, 1), sg = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + num(Math.abs(x), 1) + ' puan';
   const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? rarB(g, 22) + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
   const used = CL.used.map(x => x.n + ' ' + pc(x.p)), how = CL.used.length > 1 ? 'en iyi ikisinin ortalaması: ' + used.join(' ve ') : used.length ? 'tek mesafe: ' + used[0] : '';
   const effRow = (nm, c, pv) => '<tr><td><b>' + nm + '</b><br><small class="mute">' + (c ? esc(c.n + ' ' + fmtT(c.s)) : 'son 12 ayda yok') + '</small></td><td class="r">' + (c ? now(c.g, c.p) : '–') + '</td><td class="r">' + vs(c && c.g, pv && pv.g, c && c.p, pv && pv.p) + '</td></tr>';
   const ae = CL.aero, pa = P.aero, aeTxt = !ae ? 'VDOT yok' : 'VDOT ' + num(ae.v, 1) + (ae.q ? (ae.q.hi ? ' · 90. yüzdelik üstü' : ' · ~' + Math.round(ae.q.p) + '. yüzdelik') : ' · bu yaş için tablo yok');
-  box.innerHTML = (CL.g ? '<div class="clsBig"><div class="bigB">' + rarB(CL.g, 72) + '</div><div><div class="n">' + pc(CL.p) + '</div><div class="sub" style="margin:0">yaş derecesi, son 12 ay<br>' + esc(how) + '</div></div></div>'
-      : empty('Son 12 ayda 5K, 10K ya da yarı maraton eforu yok; genel derece için bunlardan biri gerekir.')) +
+  const dizi = CL.g ? '<div class="clsBig">' + mdl('d-' + CL.g[0], 142, 'Derece ' + CL.g) + '<div><h3>Koşu derecen ' + esc(CL.g) + inf('cls') + '</h3><p>Yaş derecen ' + pc(CL.p) + '; yaşının dünya standardı %100. ' + (P.g ? 'Geçen yıl ' + (P.g === CL.g ? 'de ' : '') + esc(P.g) + ' (' + pc(P.p) + ').' : '') + '</p></div></div>'
+      : '<h3>Koşu derecesi ' + inf('cls') + '</h3>' + empty('Son 12 ayda 5K, 10K ya da yarı maraton eforu yok; genel derece için bunlardan biri gerekir.');
+  box.innerHTML = dizi + more('Mesafelerine göre', (how ? '<p class="sub">Son 12 ay, ' + esc(how) + '</p>' : '') +
     '<div class="scroll"><table class="nums"><tr><th></th><th class="r">Şimdi</th><th class="r">Geçen yıl</th></tr>' +
     '<tr><td><b>Genel</b><br><small class="mute">' + (CL.used.length ? CL.used.map(x => x.n).join(' + ') : 'son 12 ayda yok') + '</small></td><td class="r">' + now(CL.g, CL.p) + '</td><td class="r">' + vs(CL.g, P.g, CL.p, P.p) + '</td></tr>' +
     effRow('Sürat', CL.spd, P.spd) + effRow('Dayanıklılık', CL.end, P.end) +
     '<tr><td><b>Aerobik motor</b> <small class="mute">yaklaşık</small><br><small class="mute">' + esc(aeTxt) + '</small></td><td class="r">' + (ae && ae.g ? rarB('≈' + ae.g, 22) : '–') + '</td><td class="r">' + vs(ae && ae.g && '≈' + ae.g, pa && pa.g && '≈' + pa.g) + '</td></tr></table></div>' +
-    '<p class="sub">WMA yaş derecesi tabloları (Alan Jones, sürüm ' + esc(CL.ver) + '), ' + (CL.female ? 'kadın' : 'erkek') + ', doğum yılı ' + CL.by + '. B ve üstü WMA\'nın resmi basamakları, C–F K.A.U\'nun uzatması.</p>' +
+    '<p class="sub">WMA yaş derecesi tabloları (Alan Jones, sürüm ' + esc(CL.ver) + '), ' + (CL.female ? 'kadın' : 'erkek') + ', doğum yılı ' + CL.by + '. B ve üstü WMA\'nın resmi basamakları, C–F K.A.U\'nun uzatması.</p>') +
     more('Basamaklar ve kaynaklar', '<dl class="basis"><dt>S+</dt><dd>%90 ve üstü: dünya klasmanı</dd><dt>S</dt><dd>%80–90: ulusal klasman</dd><dt>A</dt><dd>%70–80: bölgesel klasman</dd><dt>B</dt><dd>%60–70: yerel klasman</dd><dt>C</dt><dd>%50–60</dd><dt>D</dt><dd>%40–50: büyük yarışları bitiren ortalama erkek bu bantta</dd><dt>E</dt><dd>%30–40</dd><dt>F</dt><dd>%30 altı</dd></dl>' +
       '<p class="sub">Yaş derecesi = yaşın ve cinsiyetin için o mesafedeki dünya standardı ÷ senin süren. Yalnız doğum yılı bilindiği için yaş ±1 olabilir; 20–35 yaş arasında katsayı değişmez.</p>' +
       '<p class="sub">Aerobik motor yaklaşıktır: VDOT yarış eforundan tahmin, FRIEND yüzdelikleri (Kaminsky 2015) laboratuvarda ölçülen VO2max. Tablo şimdilik 20–39 yaş için var. Eşik harf almaz: eşiğin VO2max\'a oranı rekreasyonelden elite aynı kalıyor (Støa 2020). Verimlilik ve Kondisyon için nüfus normu yok; altıgende 3 ay önceki hâline göre ok gösterilir.</p>');
 }
 function radar() {
-  const svg = $('radar'), R = 100, n = 6, ang = i => (-90 + i * 60) * Math.PI / 180, P = (i, r) => [Math.cos(ang(i)) * r, Math.sin(ang(i)) * r];
-  const poly = (vals, f) => vals.map((v, i) => P(i, R * (v || 0) / 99 * f).map(x => x.toFixed(1)).join(',')).join(' ');
-  let g = '';
-  // pist şeritleri: dıştan içe dönüşümlü dolgu
-  for (const [k, f] of [[1, 'var(--sunk)'], [5 / 6, 'var(--bg)'], [4 / 6, 'var(--sunk)'], [3 / 6, 'var(--bg)'], [2 / 6, 'var(--sunk)'], [1 / 6, 'var(--bg)']]) g += '<polygon points="' + Array.from({length: n}, (_, i) => P(i, R * k).join(',')).join(' ') + '" fill="' + f + '" stroke="var(--line)" stroke-width=".8"/>';
-  for (let i = 0; i < n; i++) g += '<line x1="0" y1="0" x2="' + P(i, R)[0] + '" y2="' + P(i, R)[1] + '" stroke="var(--line)"/>';
+  const svg = $('radar'), CX = 196, CY = 161, R = 77, n = 6, P = (i, r) => { const a = (-90 + i * 60) * Math.PI / 180; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; };
+  const poly = (vals, f) => vals.map((v, i) => P(i, R * (.2 + (v || 0) / 99 * .8) * f).map(f1).join(',')).join(' '), halka = k => Array.from({length: n}, (_, i) => P(i, R * k).map(f1).join(',')).join(' ');
   const now = A.stats.map(s => s.score), old = A30 ? A30.stats.map(s => s.score) : null;
-  if (old) g += '<polygon points="' + poly(old, 1) + '" fill="none" stroke="var(--mute)" stroke-dasharray="4 4" stroke-width="1.5"/>';
-  g += '<polygon id="rp" points="' + poly(now, reduce ? 1 : 0) + '" fill="var(--data)" fill-opacity=".22" stroke="var(--data)" stroke-width="2.5" stroke-linejoin="round"/>';
-  g += now.map((v, i) => { const [x, y] = P(i, R * (v || 0) / 99); return '<circle class="rd" data-i="' + i + '" cx="' + (reduce ? x : 0) + '" cy="' + (reduce ? y : 0) + '" r="4" fill="var(--data)"/>'; }).join('');
-  A.stats.forEach((s, i) => { const [x, y] = P(i, R + 26), an = Math.abs(x) < 5 ? 'middle' : x > 0 ? 'start' : 'end'; g += '<text x="' + x + '" y="' + (y - 9) + '" text-anchor="' + an + '">' + esc(s.name) + '</text><text class="v" x="' + x + '" y="' + (y + 15) + '" text-anchor="' + an + '">' + (s.score ?? '–') + (m => !m ? '' : m.g ? ' <tspan class="g">' + m.g + '</tspan>' : ' <tspan class="' + m.c + '">' + m.a + '</tspan>')(statMark(s.key)) + '</text>'; });
-  svg.innerHTML = g;
-  // 11.5 etiketler taşmasın: görünüm kutusu yazıları da kapsar (merkez sabit, yatayda simetrik)
-  try { const b = svg.getBBox(), hw = Math.ceil(Math.max(165, -b.x, b.x + b.width)) + 4, y0 = Math.min(-140, Math.floor(b.y) - 4), y1 = Math.max(160, Math.ceil(b.y + b.height) + 4); svg.setAttribute('viewBox', -hw + ' ' + y0 + ' ' + 2 * hw + ' ' + (y1 - y0)); } catch (e) {}
-  if (reduce) return;
-  const t0 = performance.now(), d = 1100, back = k => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
-  const step = t => { const k = Math.min(1, (t - t0) / d), f = back(k); const rp = $('rp'); if (!rp) return; rp.setAttribute('points', poly(now, f)); for (const c of svg.querySelectorAll('.rd')) { const [x, y] = P(+c.dataset.i, R * (now[c.dataset.i] || 0) / 99 * f); c.setAttribute('cx', x); c.setAttribute('cy', y); } if (k < 1) requestAnimationFrame(step); };
+  let sd = 7, g = '<g style="opacity:var(--gok)">'; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 120; i++) { const y = rnd() ** 1.5 * 330, m = rnd() ** 5; g += '<circle cx="' + f1(rnd() * 390) + '" cy="' + f1(y) + '" r="' + (.35 + m * .75).toFixed(2) + '" fill="var(--' + (rnd() > .7 ? 'cek' : 'ink') + ')" opacity="' + ((.16 + m * .75) * (1 - y / 360)).toFixed(2) + '"/>'; }
+  g += '</g><g fill="none" stroke="var(--ink)" stroke-width=".8"><polygon points="' + halka(1) + '" stroke-opacity=".22"/><polygon points="' + halka(.6) + '" stroke-opacity=".11"/>' + now.map((_, i) => '<path d="M' + CX + ' ' + CY + 'L' + P(i, R).map(f1).join(' ') + '" stroke-opacity=".1"/>').join('') + '</g>';
+  if (old) g += '<polygon points="' + poly(old, 1) + '" fill="none" stroke="var(--ink)" stroke-opacity=".6" stroke-dasharray=".1 4" stroke-linecap="round" stroke-width="1.5"/>';
+  g += '<polygon id="rp" points="' + poly(now, reduce ? 1 : 0) + '" fill="url(#gokIc)" stroke="var(--hale)" stroke-width="1.3" stroke-linejoin="round"/>';
+  g += '<g id="rh" style="transition:opacity .5s' + (reduce ? '' : ';opacity:0') + '">' + iz('M' + poly(now, 1).split(' ').join('L') + 'Z', 'var(--hale)', 1.2, '', .9) + now.map((v, i) => { const [x, y] = P(i, R * (.2 + (v || 0) / 99 * .8)); return nur(x, y, 11 + (v || 0) * .17, 'nur', 1.5 + (v || 0) * .016); }).join('') + '</g>';
+  const LB = [[196, 61, 'middle'], [274, 121, 'start'], [274, 198, 'start'], [196, 255, 'middle'], [118, 198, 'end'], [118, 121, 'end']];
+  A.stats.forEach((s, i) => { const [x, y, a] = LB[i], m = statMark(s.key); g += '<text class="v" x="' + x + '" y="' + y + '" text-anchor="' + a + '">' + (s.score ?? '–') + (!m ? '' : m.g ? ' <tspan class="g">' + m.g + '</tspan>' : ' <tspan class="' + m.c + '">' + m.a + '</tspan>') + '</text><text x="' + x + '" y="' + (y + 16) + '" text-anchor="' + a + '">' + esc(s.name) + '</text>'; });
+  svg.innerHTML = g; if (reduce) return;
+  // önce çizgi büyür, yerine oturunca ışık yanar (büyürken bulanık hâle çizmek telefonu yorar)
+  const t0 = performance.now(), d = 1100, back = k => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2, rp = $('rp');
+  const step = t => { if (!rp.isConnected) return; const k = Math.min(1, (t - t0) / d); rp.setAttribute('points', poly(now, back(k))); if (k < 1) requestAnimationFrame(step); else $('rh').style.opacity = 1; };
   requestAnimationFrame(step);
 }
 
@@ -548,7 +590,7 @@ function renderChar() {
     cad: P.cad, stride: P.stride, gap: P.gap, gSub: P.gap >= 4 ? 'baskı soluyor' : 'taze'};
   const look = useLast ? {...P.look, v: last.v, cad: lc || P.look.cad, bpm: Math.round(A.hrOf(last)) || P.look.bpm, fat: RM.clamp(-(V.tsb + 10) / 25, 0, 1), drift: V.drift || 0, fade: V.gap >= 4 && V.gap < 99 ? RM.clamp((V.gap - 3) / 25, 0, 0.7) : 0} : P.look;
   for (const b of $('figSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === (useLast ? 'last' : 'avg'));
-  RUNNER.mount($('runner'), look, [{a: 'head', k: 'FORM', v: sgnN(V.tsb)}, {a: 'heart', k: 'NABIZ KAYMASI', v: V.dLbl}, {a: 'thigh', k: 'LİF EĞİLİMİ', v: V.fib}, {a: 'shoe', k: 'KADANS', v: V.cad ? Math.round(V.cad) + ' /dk' : '–'}]);
+  RUNNER.mount($('runner'), look, [{a: 'head', k: 'Form', v: sgnN(V.tsb)}, {a: 'heart', k: 'Nabız kayması', v: V.dLbl}, {a: 'thigh', k: 'Lif eğilimi', v: V.fib}, {a: 'shoe', k: 'Kadans', v: V.cad ? Math.round(V.cad) + ' /dk' : '–'}]);
   $('clsWhy').textContent = P.cls.why;
   const nCad = A.runs.filter(r => r.cad > 120).slice(-20).length;
   $('runLook').textContent = useLast ? 'Figür son koşunun temposuyla (' + F(1000 / last.v) + '/km) ' + (lc ? 've kadansıyla koşuyor.' : 'koşuyor; o koşuda adım verisi olmadığı için kadans ortancadan.')
@@ -557,7 +599,7 @@ function renderChar() {
   $('fiber').innerHTML = '<div class="fr"><span>Dayanıklılık · tip I</span>' + inf('fiber') + '<span>Güç · tip II</span></div><div class="ftr"><i style="left:50%" data-l="' + ((P.ft ?? 0.5) * 100).toFixed(1) + '"></i></div><p class="sub">' + (mx ? 'Koşu süresi: %' + mx[0] + ' kolay, %' + mx[1] + ' orta, %' + mx[2] + ' sert' : 'Nabızlı koşu yok') + (P.loss != null ? ' · mesafe ×2 olunca −' + num(P.loss, 1) + ' VDOT' : '') + '</p>';
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('fiber').querySelector('i'); if (i) i.style.left = i.dataset.l + '%'; }));
   $('traits').innerHTML = [[V.drift != null ? dTxt(V.drift) : '–', 'Nabız kayması', V.dSub, 'drift'], [V.cad ? Math.round(V.cad) : '–', 'Kadans', V.stride ? 'adım ' + num(V.stride, 2) + ' m' : '', 'cad'], [V.gap < 99 ? V.gap : '–', 'Ara (gün)', V.gSub, 'gap']]
-    .map(([v, l, s, k]) => '<div>' + inf(k) + '<div class="n">' + esc(v) + '</div><span>' + l + '</span><small>' + esc(s) + '</small></div>').join('');
+    .map(([v, l, s, k]) => '<div><div class="n">' + esc(v) + '</div><span>' + l + inf(k) + '</span><small>' + esc(s) + '</small></div>').join('');
   // bu ay ne değişti (30 gün önceki profile göre) + sonraki sınıfa ne kadar var
   const Q = PROF30, row = (l, a, b, d, upGood) => '<span>' + l + '</span><b>' + esc(a) + ' → ' + esc(b) + '</b><i class="' + (d == null || Math.abs(d) < 1e-9 ? 'eq">•' : (d > 0) === upGood ? 'up">' + (d > 0 ? '▲' : '▼') : 'down">' + (d > 0 ? '▲' : '▼')) + '</i>';
   const ftS = f => f == null ? '–' : String(Math.round(f * 100));
@@ -651,8 +693,8 @@ $('rpOut').addEventListener('click', async () => {
   btn.disabled = true; msg('Rapor hazırlanıyor…');
   try {
     if (!window.jspdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'pdf/jspdf.umd.min.js'; s.onload = ok; s.onerror = () => no(Error('PDF kütüphanesi yüklenemedi')); document.head.appendChild(s); });
-    const [plex, plexB, anton] = await Promise.all(['plex', 'plexB', 'anton'].map(async f => b64(new Uint8Array(await (await fetch('pdf/' + f + '.ttf')).arrayBuffer()))));
-    const pdf = REPORT.pdf(REPORT.build({A, A30, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, memo: $('rpMemo').value, note: coachNote()}), window.jspdf.jsPDF, {plex, plexB, anton});
+    const [plex, plexB, baslik] = await Promise.all(['plex', 'plexB', 'baslik'].map(async f => b64(new Uint8Array(await (await fetch('pdf/' + f + '.ttf')).arrayBuffer()))));
+    const pdf = REPORT.pdf(REPORT.build({A, A30, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, memo: $('rpMemo').value, note: coachNote()}), window.jspdf.jsPDF, {plex, plexB, baslik});
     const name = 'kau-kosu-raporu-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
     msg(name + ' (' + Math.round(pdf.length / 1024) + ' KB) ' + await shareFile(pdf, name, 'application/pdf', 'Koşu raporu') + '.');
   } catch (e) { if (e && e.name === 'AbortError') return msg(''); msg('Rapor oluşturulamadı: ' + ((e && e.message) || e)); }
@@ -813,21 +855,23 @@ function renderRec() {
   const hook = () => { const go = () => { const el = $('hrvTd'), v = hrvVal(el.value); if (v == null) { el.classList.add('bad'); return; } hrvSet(hd, v); hrvSaved(); };
     if ($('hrvTdGo')) { $('hrvTdGo').addEventListener('click', go); $('hrvTd').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); if (hrvFocus) { hrvFocus = 0; setTimeout(() => { $('hrvTd').scrollIntoView({block: 'center'}); $('hrvTd').focus(); }, 300); } } };
   if (!R) { box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3>' + askBox + '<p class="sub">Normal aralığın için en az 14 gece gerekiyor; Ayarlar › Sabah HRV › Geçmiş değerleri gir.</p>'; hook(); return; }
-  const hm = COACH.hm, sl = R.sleep, h = R.rhr, RP = R.resp, row = (lab, val, cls, sub) => '<div class="zone"><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b></div>' + (sub ? '<p class="sub rsub">' + sub + '</p>' : '');
+  const hm = COACH.hm, sl = R.sleep, h = R.rhr, RP = R.resp, row = (lab, val, cls, sub, bnd) => '<div class="zone"><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b>' + (bnd || '') + '</div>' + (sub ? '<p class="sub rsub">' + sub + '</p>' : '');
+  // değerin normal aralığa göre yeri: kalın dilim normalin, parlak nokta şimdiki değer
+  const band = (v, lo, hi, bad) => { const w = Math.max(hi - lo, 1), P = x => Math.max(2, Math.min(98, ((x - lo) / w + 1) / 3 * 100)).toFixed(1); return '<div class="band' + (bad ? ' kotu' : '') + '" aria-hidden="true"><i style="left:' + P(lo) + '%;right:' + (100 - P(hi)).toFixed(1) + '%"></i><b style="left:' + P(v) + '%"></b></div>'; };
   const SL = COACH.SLEEP_LOW, sFlag = sl && (sl.h < SL || sl.avg7 < SL), hFlag = h && h.base != null && ((h.fresh && h.d >= h.thr1) || h.trend === 1);
   const lv = R.level >= 2 ? ['Eksik', 'warn'] : R.level ? ['Orta', 'warn'] : h?.fresh && h.base != null && sl?.h != null ? ['Uyarı yok', 'ok'] : ['Veri sınırlı', ''];
   let rows = '';
   if (sl && (sl.h != null || sl.avg7 != null)) rows += row('Dün gece uyku', sl.h != null ? hm(sl.h) : '–', sl.h < SL ? 'warn' : '', [sl.score ? 'Uyku puanı ' + Math.round(sl.score) + '.' : null, sl.avg7 != null ? 'Son 7 gecede ortalama ' + hm(sl.avg7) + ' uyudun' + (sl.avg60 != null ? ', normalde ' + hm(sl.avg60) : '') + '.' : null, sl.debt7 >= 0.5 ? 'Uyku borcun ' + hm(sl.debt7) + ' (son 7 gecede 7 saatin altında kalan sürelerin toplamı).' : null].filter(Boolean).join(' '));
   if (h) {
     const dd = h.d == null ? null : Math.round(h.d * 10) / 10, rel = dd == null ? 'Normal aralığını bulmak için en az 10 sabah gerekiyor.' : 'Normalin ' + Math.round(h.base) + '; ' + recDay(h.t) + ' ' + Math.round(h.now) + (Math.abs(dd) < 1 ? ', normal düzeyde.' : ', normalinden ' + Math.round(Math.abs(dd)) + ' atım ' + (dd > 0 ? 'yüksek.' : 'düşük.'));
-    rows += row('Dinlenik nabız', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' Haftalık ortalaman ' + (h.trend === 1 ? 'normalin ' + num(h.d7, 1) + ' atım üstünde.' : h.trend === -1 ? 'normalin altında.' : 'normal aralıkta.') : '') + (h.fresh ? '' : ' Son ölçüm dünden eski.') + (h.prov != null ? ' Bugün şu ana kadar ' + Math.round(h.prov) + '; gün bitince kesinleşir.' : ''));
+    rows += row('Dinlenik nabız', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' Haftalık ortalaman ' + (h.trend === 1 ? 'normalin ' + num(h.d7, 1) + ' atım üstünde.' : h.trend === -1 ? 'normalin altında.' : 'normal aralıkta.') : '') + (h.fresh ? '' : ' Son ölçüm dünden eski.') + (h.prov != null ? ' Bugün şu ana kadar ' + Math.round(h.prov) + '; gün bitince kesinleşir.' : ''), h.base != null ? band(h.now, h.base - h.thr1, h.base + h.thr1, hFlag) : '');
   }
   const Hv = R.hrv;
   if (Hv) {
     const lowD = Hv.z != null && Hv.z <= -1, when = Hv.today ? 'Bu sabah' : recDay(Hv.t).replace(/^./, c => c.toLocaleUpperCase('tr'));
     rows += row('HRV', Math.round(Hv.now) + ' ms', Hv.low7 || lowD ? 'warn' : '', Hv.base == null ? 'Normal aralığını bulmak için en az ' + Hv.need + ' gece gerekiyor (şimdi ' + Hv.nB + '). Ayarlar › Sabah HRV › Geçmiş değerleri gir ile hemen doldurabilirsin.' :
       'Normal aralığın ' + Math.round(Hv.lo) + '–' + Math.round(Hv.hi) + ' ms. ' + when + ' ' + Math.round(Hv.now) + (lowD ? ', normalinin belirgin altında.' : Hv.today && Hv.z >= 0.5 ? ', normalinin üstünde.' : '.') +
-      (Hv.r7 != null ? ' Son ' + Hv.n7 + ' gecenin ortalaması ' + Math.round(Hv.r7) + ' ms: ' + (Hv.st7 === -1 ? 'aralığın altında.' : Hv.st7 === 1 ? 'aralığın üstünde.' : 'aralığın içinde.') : ' Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.') + (Hv.drop ? (Hv.drop === 'two' ? ' Son iki gecedir belirgin düşük.' : ' Bu sabah çok düşük.') : Hv.cvUp ? ' Geceden geceye her zamankinden çok oynuyor.' : '') + (Hv.both ? ' Dinlenik nabzın da yüksek: iki gösterge aynı yönde.' : ''));
+      (Hv.r7 != null ? ' Son ' + Hv.n7 + ' gecenin ortalaması ' + Math.round(Hv.r7) + ' ms: ' + (Hv.st7 === -1 ? 'aralığın altında.' : Hv.st7 === 1 ? 'aralığın üstünde.' : 'aralığın içinde.') : ' Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.') + (Hv.drop ? (Hv.drop === 'two' ? ' Son iki gecedir belirgin düşük.' : ' Bu sabah çok düşük.') : Hv.cvUp ? ' Geceden geceye her zamankinden çok oynuyor.' : '') + (Hv.both ? ' Dinlenik nabzın da yüksek: iki gösterge aynı yönde.' : ''), Hv.base != null ? band(Hv.now, Hv.lo, Hv.hi, Hv.low7 || lowD) : '');
   }
   if (RP && !RP.missing && A && A.byDay) {
     const kN = COACH.lday(Date.now()), kh = COACH.lastHard(A, RP.cut, Date.now());
@@ -837,15 +881,15 @@ function renderRec() {
   const kN = COACH.lday(Date.now()), S7 = new Map((sl ? sl.series : []).map(p => [COACH.lday(p.t), p.v])), H7 = new Map((h && h.series || []).map(p => [COACH.lday(p.t), p.v])), V7 = new Map((Hv && Hv.series || []).filter(p => p.k > kN - 7).map(p => [p.k, p.v]));
   let strip = '';
   if (S7.size || H7.size) {
-    // 5.7 ölçek 4–10 saat (önce 0–10 saat 50 piksele sıkışıyordu, farklar görünmüyordu); saat çubuğun içinde, kısa çubukta üstünde
+    // 5.7 ölçek 4–10 saat (önce 0–10 saat 50 piksele sıkışıyordu, farklar görünmüyordu); saat çubuğun üstünde
     const W = 320, L0 = 46, cw = (W - L0) / 7, Y = v => 84 - (Math.max(4, Math.min(10, v)) - 4) / 6 * 80;
     for (let i = 0; i < 7; i++) {
       const k = kN - 6 + i, x = L0 + i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
-      if (v != null) { const y = Math.min(Y(v), 82), inb = 84 - y >= 18; strip += '<rect x="' + (x - 15) + '" y="' + y + '" width="30" height="' + (84 - y) + '" rx="0" fill="' + (v < COACH.SLEEP_LOW ? 'var(--bad)' : 'var(--good)') + '"/><text x="' + x + '" y="' + (inb ? y + 13 : y - 4) + '" text-anchor="middle" class="sv' + (inb ? ' in' : '') + '">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
+      if (v != null) { const y = Math.min(Y(v), 82); strip += '<rect x="' + (x - 7) + '" y="' + y + '" width="14" height="' + (84 - y) + '" rx="5" fill="' + (v < COACH.SLEEP_LOW ? 'var(--bad)' : 'var(--good)') + '"/><rect x="' + (x - 8) + '" y="' + (y + 4) + '" width="16" height="' + (81 - y) + '" fill="url(#sonme)"/><text x="' + x + '" y="' + (y - 6) + '" text-anchor="middle" class="sv">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
       if (V7.size) { const hv = V7.get(k); strip += '<text x="' + x + '" y="146" text-anchor="middle" class="rv hv' + (hv != null && Hv.low1 != null && hv < Hv.low1 ? ' warn' : '') + '">' + (hv != null ? hv : '–') + '</text>'; }
       strip += '<text x="' + x + '" y="100" text-anchor="middle" class="dl">' + (i === 6 ? 'Bugün' : t.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</text><text x="' + x + '" y="123" text-anchor="middle" class="rv hr' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
     }
-    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' ' + (V7.size ? 150 : 127) + '"><line x1="' + L0 + '" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink)" stroke-dasharray="4 4"/><text x="0" y="60" class="rl">Uyku</text><text x="0" y="122" class="rl hr">Nabız</text>' + (V7.size ? '<text x="0" y="145" class="rl hv">HRV</text>' : '') + strip + '</svg><p class="sub">Son 7 gün. Uyku: çubuk, ölçek 4–10 saat, kesikli çizgi 7 saat. Nabız: dinlenik nabız, atım/dk' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '.' + (V7.size ? ' HRV: gece ortalaması, ms.' : '') + ' Kırmızı: normalinden belirgin kötü.</p>';
+    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' ' + (V7.size ? 150 : 127) + '"><line x1="' + L0 + '" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink-2)" stroke-width="1.4" stroke-dasharray=".1 5" stroke-linecap="round"/><text x="0" y="60" class="rl">Uyku</text><text x="0" y="122" class="rl hr">Nabız</text>' + (V7.size ? '<text x="0" y="145" class="rl hv">HRV</text>' : '') + strip + '</svg><p class="sub">Son 7 gün. Uyku: çubuk, ölçek 4–10 saat, noktalı çizgi 7 saat. Nabız: dinlenik nabız, atım/dk' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '.' + (V7.size ? ' HRV: gece ortalaması, ms.' : '') + ' Kırmızı: normalinden belirgin kötü.</p>';
   }
   const today = Hv && Hv.drop && Hv.both ? 'HRV düştü, dinlenik nabzın yükseldi: toparlanamamışsın ya da hastalık başlıyor olabilir. Bugün dinlen.' : R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : Hv && Hv.drop ? 'HRV\'n ani düştü: bugün kolay koş ya da dinlen, bu gece erken yat.' : Hv && Hv.low7 ? 'HRV\'nin haftalık ortalaması normalin altında: normal aralığına dönene kadar sert antrenman yok, kolay koş.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Dinlenik nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
   box.innerHTML = '<h3>Toparlanma ' + inf('rec') + '</h3><div class="zone"><span>Durum</span><b class="' + lv[1] + '">' + lv[0] + '</b></div>' + askBox + rows + strip + '<p class="verdict">' + esc(today) + '</p>'; hook();
@@ -959,17 +1003,22 @@ function renderAntrenor() {
   const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), S0 = st.runs[0] ? COACH.session(A, st.runs[0]) : null, last = S0 && S0.main; // bölünmüş koşu: ana kayıt ve toplam
   kRecord();
   safe(renderRec);
-  $('today').innerHTML = '<div class="k">Bugün</div><div class="n">' + esc(w.type) + '</div><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'uyarı yok' : 'veri sınırlı') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
+  sahne.yol = w.kind !== 'rest' && w.kind !== 'done'; sahne(); // koşu günü önündeki yol, dinlenme günü bank
+  $('today').innerHTML = '<span class="gun">Bugün</span><h1>' + esc(w.type) + '</h1><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'uyarı yok' : 'veri sınırlı') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3>Antrenörün notu ' + inf('note') + '</h3>' + pp.filter(x => x !== nt.side).map(x => '<p class="lead">' + esc(x) + '</p>').join('') + (nt.side ? more('Başka neler var?', '<p>' + esc(nt.side) + '</p>') : '');
   const ak = COACH.ask(A); // antrenörün sorusu, notun hemen altında; cevaplanınca o günün sonuna kadar cevap ve karşılığı görünür
   if (ak) $('note').insertAdjacentHTML('beforeend', '<div class="ask" data-ask="' + esc(ak.key) + '" data-f="' + ak.f + '"><p class="q" id="askQ">' + esc(ak.q) + '</p>' + (ak.say ? '<p class="me">' + esc(ak.opts.find(o => o[0] === ak.a)?.[1] || ak.a + ' puan') + '<button type="button" data-ans="">Değiştir</button></p><p class="lead" role="status">' + esc(ak.say) + '</p>' : '<div class="opts" role="group" aria-labelledby="askQ">' + ak.opts.map(o => '<button type="button" data-ans="' + o[0] + '">' + esc(o[1]) + '</button>').join('') + '</div>') + '</div>');
   $('today').insertAdjacentHTML('beforeend', kJournal(null) + (last && !ak && !S.journal?.['run' + last.id]?.effort ? '<a class="btn" href="#kosu/' + esc(last.id) + '">Son koşuna efor ekle</a>' : ''));
-  if (last) { const c = COACH.classify(last, A), hr = S0.hr; $('lastRun').innerHTML = '<a class="run solo" href="#kosu/' + esc(last.id) + '"><div class="dt"><b>' + new Date(last.t).getDate() + '</b><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {month: 'short'})) + '</span></div><div><div class="mute">Son koşun' + (S0.runs.length > 1 ? ', ' + S0.runs.length + ' kayıt birlikte' : '') + '</div><div class="row" style="gap:8px">' + chip(c) + '<b>' + num(S0.dist / 1000, 2) + ' km</b><span class="mute">' + F(S0.time / S0.dist * 1000) + '/km' + (hr ? ', nabız ' + Math.round(hr) : '') + '</span></div></div><span class="go">İncele</span></a>'; }
+  $('lastRun').hidden = !last;
+  if (last) { const c = COACH.classify(last, A), hr = S0.hr; $('lastRun').innerHTML = '<a class="sonk" href="#kosu/' + esc(last.id) + '"><div class="bas"><h3>Son koşun</h3><span>' + esc(new Date(last.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', weekday: 'long'})) + '</span></div><svg class="rota" role="img" aria-label="Koşunun rotası, nabız yükseldikçe çizgi ısınıyor"></svg><div class="vitals six">' +
+    [[num(S0.dist / 1000, 2), 'km'], [F(S0.time / S0.dist * 1000), '/km'], [hr ? Math.round(hr) : '–', 'nabız']].map(([v, l]) => '<div><div class="n">' + v + '</div><span>' + l + '</span></div>').join('') + '</div><div class="row">' + chip(c) + '<span class="git">' + (S0.runs.length > 1 ? S0.runs.length + ' kayıt birlikte, incele' : 'İncele') + '</span></div></a>'; rotaIz($('lastRun').querySelector('.rota'), last.id); }
   // haftalık plan
   const WP = COACH.weekPlan(A), CAL = COACH.calendar(A, WP);
   const calDow = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'], calToday = CAL.days[0] ? CAL.days[0].d : null;
   // satırlar gün sırasıyla: yapılanlar, sonra takvimdeki gününe göre, sonra sığmayanlar
   const pDay = (s, i) => s.done ? COACH.lday(s.done.t) : (CAL.days.find(x => x.si === i && !s.opt) || {d: 1e9}).d;
+  // sıradaki tekrarlı antrenmanın temposu çizilir (haftada en çok bir tane)
+  const nq = WP.ses.findIndex(s => !s.done && !s.opt && s.dose);
   $('plan').innerHTML = (WP.deload ? '<p class="sub">Hafifletme haftası: dört haftadır planı tam koştun. Koşu sayısı aynı, koşular yaklaşık dörtte bir daha kısa.</p>' : '') + COACH.planView(WP, w).map((s, i) => [pDay(s, i), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i, s]) => {
     const cd = !s.done && !s.opt ? CAL.days.find(x => x.si === i) : null;
     const sk = !s.done && !s.opt ? CAL.skip.find(x => x.si === i) : null;
@@ -977,7 +1026,7 @@ function renderAntrenor() {
     // tek satır başlık: ne, hangi gün; altında ne yapılacağı
     const when = s.done ? '✓ ' + new Date(COACH.dayStart(s.done.t)).toLocaleDateString('tr-TR', {weekday: 'long'}) + ', ' + num(s.done.dist / 1000, 1) + ' km' : (isNow || cd && cd.d === calToday ? 'Bugün' : cd ? calDow[cd.dow] : sk ? 'bu hafta sığmadı' : '') + (cd ? ', ' + String(cd.at).padStart(2, '0') + ':00 civarı' : '');
     const sub = cd ? (isNow && w.cut ? '' : cd.why) : sk ? sk.why : '';
-    return '<div class="plan' + (s.done || s.opt || sk ? ' done' : '') + (isNow ? ' now' : '') + '"><div class="ph"><b>' + esc(s.name) + '</b><span>' + esc(when) + '</span></div>' + (s.done ? '' : '<div>' + (isNow && !w.cut || sk ? '' : esc(s.text)) + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') + '</div>') + '</div>';
+    return '<div class="plan' + (s.done || s.opt || sk ? ' done' : '') + (isNow ? ' now' : '') + '"><div class="ph"><b>' + esc(s.name) + '</b><span>' + esc(when) + '</span></div>' + (s.done ? '' : '<div>' + (isNow && !w.cut || sk ? '' : esc(s.text)) + (nq === i ? temIz(s, WP.ses[i].dose) : '') + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') + '</div>') + '</div>';
   }).join('') + (WP.lim.hard ? '' : '<p class="sub">Bu hafta önce kolay: ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Hedef haftada ' + WP.n + ' koşu, toplam ' + num(WP.targetKm, WP.targetKm % 1 ? 1 : 0) + ' km.' + (!WP.k4 ? ' Bu bir başlangıç önerisi.' : ' Olağan haftan ' + num(WP.k4, 1) + ' km' + (WP.targetKm > WP.k4 + Math.min(WP.k4 * 0.2, 2.5) + 0.5 ? '; koşular çok kısalmasın diye toplam bunun üstünde.' : '.')) + (WP.doneKm ? ' Bu hafta ' + num(WP.doneKm, 1) + ' km koştun.' : '') + ' Koşu sayısını Ayarlar\'dan değiştirebilirsin.</p>';
   safe(renderGoal, renderDetr, renderWeek);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
@@ -985,18 +1034,39 @@ function renderAntrenor() {
   const ins = COACH.insights(A, A30).filter(i => !told.includes(i.k)), row = i => '<div class="ins"><b>' + esc(i.k) + '</b><p>' + esc(i.t) + '</p></div>';
   $('ins').innerHTML = ins.slice(0, 4).map(row).join('') + (ins.length > 4 ? more('Diğer gözlemler (' + (ins.length - 4) + ')', ins.slice(4).map(row).join('')) : '');
 }
+// Son koşunun rotası: yalnız biçim (harita yok); nabız yükseldikçe iz soğuktan sıcağa döner
+const isi = z => { const q = Math.round(Math.max(0, Math.min(3.99, z)) * 4) / 4, i = Math.min(3, Math.floor(q)); return 'color-mix(in oklab,' + ZCOL[i + 1] + ' ' + (q - i) * 100 + '%,' + ZCOL[i] + ')'; };
+function rotaIz(svg, id) {
+  const p = decoded(id), W = svg.clientWidth || 342; if (!p || p.length < 3) return svg.remove();
+  const c = Math.cos(p[0][0] * Math.PI / 180), q = p.filter((_, i) => i % Math.ceil(p.length / 140) === 0 || i === p.length - 1).map(a => [a[1] * c, -a[0]]), mn = i => Math.min(...q.map(a => a[i])), mx = i => Math.max(...q.map(a => a[i]));
+  const x0 = mn(0), y0 = mn(1), w = mx(0) - x0 || 1e-9, h = mx(1) - y0, k = Math.min((W - 28) / w, 210 / (h || 1e-9)), H = h * k + 28, dx = (W - w * k) / 2, P = q.map(a => [dx + (a[0] - x0) * k, 14 + (a[1] - y0) * k]);
+  const hs = (st.dec || {})[id]?.hs?.filter(x => x > 40), Z = RM.hrZones(A.lthr), zn = v => { const i = Z.findIndex(z => v <= z.hi + .5), z = Z[i < 0 ? Z.length - 1 : i]; return i < 0 ? 4 : i + (v - z.lo) / (z.hi - z.lo + 1); };
+  // aynı ısıdaki parçalar tek çizgi: hem az öğe hem kesiksiz ışık
+  const L = []; for (let i = 1; i < P.length; i++) { const v = hs?.length > 4 && hs[Math.round(i / P.length * (hs.length - 1))], col = v ? isi(zn(v)) : 'var(--data)', l = L[L.length - 1]; if (l && l.c === col) l.p.push(P[i]); else L.push({c: col, p: [P[i - 1], P[i]]}); }
+  const seg = (sw, o) => L.map(l => '<path d="M' + l.p.map(a => a.map(f1).join(' ')).join('L') + '" fill="none" stroke="' + l.c + '" stroke-width="' + sw + '" stroke-opacity="' + o + '" stroke-linecap="round" stroke-linejoin="round"/>').join('');
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + f1(H)); svg.style.height = f1(H) + 'px';
+  svg.innerHTML = '<g filter="url(#pus)" opacity=".7">' + seg(7, .8) + '</g><g filter="url(#pus2)">' + seg(3.6, .8) + '</g>' + seg(1.8, 1) + '<circle cx="' + f1(P[0][0]) + '" cy="' + f1(P[0][1]) + '" r="3.4" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>' + nur(...P[P.length - 1], 18, 'nur', 2.4);
+}
+// Tekrarlı antrenmanın temposu: ısınma, tekrarlar, aralar, soğuma (COACH.fitSession ile aynı süreler: 10 dk, 2 dk ara, 8 dk)
+function temIz(s, d) {
+  const n = d.count, t = (d.minutes - 18 - 2 * (n - 1)) / n, u = 342 / d.minutes, pace = (s.text.match(/(\d:\d\d)\/km/) || [])[1] || '', ad = s.k === 'spd' ? '1 km' : num(t) + ' dk';
+  const S = [[10, 92]]; for (let i = 0; i < n; i++) { if (i) S.push([2, 104]); S.push([t, 36]); } S.push([8, 96]);
+  let x = 0; const p = []; S.forEach(([m, y], i) => { const g = Math.min(8, m * u * .24); p.push([x + (i ? g : 0), y], [x + m * u - (i < S.length - 1 ? g : 0), y]); x += m * u; });
+  const c = p.slice(1).map((b, i) => { const a = p[i], m = f1((a[0] + b[0]) / 2); return i % 2 ? 'C' + m + ' ' + a[1] + ' ' + m + ' ' + b[1] + ' ' + f1(b[0]) + ' ' + b[1] : 'L' + f1(b[0]) + ' ' + b[1]; }).join(''), line = 'M' + f1(p[0][0]) + ' ' + p[0][1] + c, mid = (10 + (d.minutes - 18) / 2) * u;
+  return '<svg class="tem" viewBox="0 0 342 140" role="img" aria-label="' + esc('10 dakika ısınma, ' + n + ' kez ' + ad.replace('dk', 'dakika') + (pace ? ', kilometresi ' + pace : '') + ', arada 2 dakika yavaş, 8 dakika soğuma') + '"><path d="' + line + 'V118H0Z" fill="url(#temA)"/>' + iz(line, 'url(#temC)', 2) +
+    (pace ? '<text class="t" x="' + f1(mid) + '" y="16">' + pace + '/km</text>' : '') + '<text x="0" y="136" style="text-anchor:start">10 dk ısınma</text><text x="' + f1(mid) + '" y="136">' + n + ' × ' + ad + '</text><text x="342" y="136" style="text-anchor:end">8 dk soğuma</text></svg>';
+}
 function gauge(tsb) {
   // −40…+30 aralığı: yüklenme / verimli / nötr / taze / form kaybı (Coggan)
-  const lo = -40, hi = 30, a = v => Math.PI * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)), R = 90;
-  const arc = (v1, v2, c) => { const p = v => [Math.cos(a(v)) * R, -Math.sin(a(v)) * R]; const [x1, y1] = p(v1), [x2, y2] = p(v2); return '<path d="M' + x1 + ',' + y1 + ' A' + R + ',' + R + ' 0 0 1 ' + x2 + ',' + y2 + '" stroke="' + c + '" stroke-width="16" fill="none"/>'; };
-  const zones = [[-40, -30, 'var(--bad)'], [-30, -10, 'var(--caution)'], [-10, 5, 'var(--rule)'], [5, 25, 'var(--good)'], [25, 30, 'var(--caution)']]; // 10.3 renk = anlam
-  const lab = tsb < -30 ? 'Aşırı yük' : tsb < -10 ? 'Gelişim bölgesi' : tsb < 5 ? 'Dengede' : tsb < 25 ? 'Taze, yarışa hazır' : 'Form kaybı riski';
-  const ang = a(tsb) * 180 / Math.PI;
-  $('gauge').innerHTML = zones.map(z => arc(z[0], z[1], z[2])).join('') + '<g id="ndl" style="transform:rotate(' + (reduce ? -ang : 0) + 'deg);transition:transform 1.2s cubic-bezier(.3,1.4,.5,1)"><line x1="0" y1="0" x2="' + (R - 22) + '" y2="0" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></g><circle r="7" fill="var(--ink)"/><text y="38" text-anchor="middle" style="font:28px var(--num);fill:var(--ink)">' + num(tsb) + '</text><text y="56" text-anchor="middle" style="fill:var(--mute)">' + esc(lab) + '</text>';
+  const lo = -40, hi = 30, a = v => Math.PI * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)), R = 104, g = 1.1, P = v => [Math.cos(a(v)) * R, -Math.sin(a(v)) * R].map(f1).join(' ');
+  const zones = [[-40, -30, 'var(--bad)'], [-30, -10, 'var(--caution)'], [-10, 5, 'var(--ink-2)'], [5, 25, 'var(--good)'], [25, 30, 'var(--caution)']]; // 10.3 renk = anlam
+  const lab = tsb < -30 ? 'Aşırı yük' : tsb < -10 ? 'Gelişim bölgesi' : tsb < 5 ? 'Dengede' : tsb < 25 ? 'Taze, yarışa hazır' : 'Form kaybı riski', at = zones.find(z => tsb < z[1]) || zones[4], ang = 180 - a(tsb) * 180 / Math.PI;
+  $('gauge').innerHTML = zones.map(z => { const d = 'M' + P(z[0] + g) + 'A' + R + ' ' + R + ' 0 0 1 ' + P(z[1] - g); return z === at ? iz(d, z[2], 3) : '<path d="' + d + '" fill="none" stroke="' + z[2] + '" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>'; }).join('') +
+    '<g id="ndl" style="transform:rotate(' + (reduce ? ang : 0) + 'deg);transition:transform 1.3s cubic-bezier(.3,1.2,.5,1)">' + nur(-R, 0, 24, 'nur', 4) + '</g><text class="n" y="-26" text-anchor="middle">' + num(tsb) + '</text><text y="-2" text-anchor="middle">' + esc(lab) + '</text>';
   // 5.7 renk dilimlerinin anlamı (aralıklar form puanı)
   const zl = [['Aşırı yük', '−30 altı'], ['Gelişim', '−30…−10'], ['Dengede', '−10…+5'], ['Taze', '+5…+25'], ['Form kaybı', '+25 üstü']];
   if ($('gaugeLeg')) $('gaugeLeg').innerHTML = zones.map((z, i) => '<span><i style="background:' + z[2] + '"></i>' + zl[i][0] + ' ' + zl[i][1] + '</span>').join('');
-  if (!reduce) requestAnimationFrame(() => requestAnimationFrame(() => { const n = $('ndl'); if (n) n.style.transform = 'rotate(' + -ang + 'deg)'; }));
+  if (!reduce) requestAnimationFrame(() => requestAnimationFrame(() => { const n = $('ndl'); if (n) n.style.transform = 'rotate(' + ang + 'deg)'; }));
 }
 
 /* ---------- hedef yarış ---------- */
@@ -1025,7 +1095,7 @@ function renderDetr() {
   const L = COACH.LIT, last = A.runs[A.runs.length - 1], d0 = COACH.dayStart(Date.now());
   const g = Math.max(0, Math.round((d0 - COACH.dayStart(last.t)) / DAY)), D = COACH.detraining(A), hrE = 0.875 * A.lthr;
   const stg = DSTAGE.find(s => g <= s[0]);
-  // son 12 hafta takvimi (pazartesi başlar), km'ye göre koyulaşır
+  // son 12 hafta takvimi (pazartesi başlar), km'ye göre büyüyen ışık
   const w0 = new Date(COACH.weekStart(+d0)); w0.setDate(w0.getDate() - 11 * 7);
   const km = new Map(), rid = new Map(); for (const r of A.runs) { const k = COACH.dayStart(r.t); km.set(k, (km.get(k) || 0) + r.dist / 1000); if (!rid.has(k) || !A.part?.[r.id]) rid.set(k, r.id); }
   // en uzun ara: iki koşu günü arasındaki gün farkı (ara verme kartının "N gün ara"sıyla aynı tanım), son 12 haftada; süren ara da sayılır
@@ -1041,7 +1111,7 @@ function renderDetr() {
   // nabız satırı: verin yeterliyse senin etkin (model beklentisinin kullandığı değer), değilse literatür
   const G = COACH.gapEff(A, Date.now()), me = D && g <= D.maxGap ? G.off : null;
   let h = '<div class="calw"><div class="calm">' + mTx.map(t => '<span>' + t + '</span>').join('') + '</div><div class="cald">' + ['Pzt', '', 'Çar', '', 'Cum', '', 'Paz'].map(t => '<span>' + t + '</span>').join('') + '</div><div class="cal">' + cal + '</div></div><p class="calk">12 haftada en uzun ara ' + gMax + ' gün. Koştuğun güne dokununca o koşu açılır.</p>' +
-    '<div class="legend"><span><i style="background:var(--sunk)"></i>koşu yok</span><span><i style="background:var(--data);opacity:.35"></i>6 km altı</span><span><i style="background:var(--data);opacity:.65"></i>6–10 km</span><span><i style="background:var(--data)"></i>10 km ve üstü</span></div>' + // 5.7 takvimin renk anlamı
+    '<div class="legend"><span><i class="kk" style="background:var(--edge)"></i>koşu yok</span><span><i class="kk" style="background:var(--data);transform:scale(.6)"></i>6 km altı</span><span><i class="kk" style="background:var(--data);transform:scale(.8)"></i>6–10 km</span><span><i class="kk" style="background:var(--data)"></i>10 km ve üstü</span></div>' + // 5.7 takvimin renk anlamı
     '<div class="dnow"><div><div class="n">' + g + '</div><span>gün ara</span></div><div><b>' + esc(stg[1]) + '</b><p>' + esc(stg[2]) + '</p></div></div>' +
     bar('Plazma hacmi', pv, 0.12, '−%' + num(-pv * 100, 1)) + (me != null ? bar('Aynı tempoda nabız, sende', me / hrE, 0.11, Math.abs(me) < 0.5 ? 'değişmiyor' : (me > 0 ? '+' : '−') + num(Math.abs(me), 1) + ' atım') : bar('Aynı tempoda nabız', hr, 0.11, '+' + Math.round(hr * hrE) + ' atım')) + bar('VO2max', vo, 0.16, '−%' + num(-vo * 100, 1)) + bar('Kas enzimleri', en, 1, '−%' + Math.round(-en * 100));
   // kişisel karşılaştırma: ara gruplarına göre aradan sonraki koşuda nabız farkı, sen ve literatür yan yana
@@ -1074,14 +1144,20 @@ function renderWeek() {
   const wr = A.runs.filter(r => COACH.dayStart(r.t) >= ws), km = wr.reduce((s, r) => s + r.dist, 0) / 1000;
   const nS = wr.filter(r => !A.part?.[r.id]).length, P = COACH.weekPlan(A), tKm = P.targetKm, tN = P.n; // bölünmüş koşu tek sayılır
   // haftalık plan kartıyla aynı hedef
-  const ring = (v, mx, lab, sub) => { const f = Math.min(1, v / mx), C = 2 * Math.PI * 26; return '<div class="ring"><svg viewBox="-32 -32 64 64"><circle r="26" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle r="26" fill="none" stroke="' + (f >= 1 ? 'var(--good)' : 'var(--data)') + '" stroke-width="8" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90)"/></svg><div><b>' + lab + '</b><span>' + sub + '</span></div></div>'; };
-  // gün şeridi: koşulan günler dolu (koşuya gider), takvimin koyduğu günler kesik çerçeveli
+  const olc = (v, mx, lab, sub) => '<div><div class="n">' + lab + '</div><span>' + sub + '</span><div class="zb izb" style="--c:' + (v >= mx ? 'var(--good)' : 'var(--data)') + '"><i style="width:' + Math.min(100, v / mx * 100).toFixed(1) + '%"></i></div></div>';
+  // gün şeridi: koşulan gün karşı kıyıda yanan ışık (koşuya gider), takvimin koyduğu gün boş halka
   const V = COACH.planView(P, COACH.coach(A)), CAL = COACH.calendar(A, P), d0L = COACH.lday(ws + 12 * 36e5), today = COACH.lday(Date.now());
-  const strip = '<div class="wk">' + ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((n, i) => {
+  const gun = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((n, i) => {
     const d = d0L + i, rs = wr.filter(r => COACH.lday(r.t) === d), m = rs.length ? rs.reduce((a, r) => r.time > a.time ? r : a) : null, k = m && COACH.classify(m, A), c = m ? null : CAL.days.find(x => x.d === d && x.si != null), s = c && V[c.si];
     const v = m ? rs.reduce((t, r) => t + r.dist, 0) / 1000 : s ? s.km : null, kd = m ? k.k : s && s.k, nm = m ? k.name : s && s.name, tx = v == null ? '–' : num(v, v < 10 ? 1 : 0);
-    return '<' + (m ? 'a href="#kosu/' + esc(m.id) + '"' : 'div') + ' class="' + (m ? 'did' : s ? 'pl' : '') + (d === today ? ' now' : '') + '" style="--k:' + (KCOL[kd] || 'var(--rule)') + '" aria-label="' + esc(n + (v == null ? ': koşu yok' : ': ' + tx + ' km ' + nm + (m ? ', koşuldu' : ', planlanan'))) + '"><span>' + (d === today ? 'Bugün' : n) + '</span><b>' + tx + '</b></' + (m ? 'a' : 'div') + '>'; }).join('') + '</div><div class="legend"><span><i style="background:var(--z2);outline:1.5px solid var(--edge)"></i>koşuldu, km</span><span><i style="outline:1.5px dashed var(--ink-2)"></i>planlanan</span></div>';
-  box.innerHTML = '<div class="rings">' + ring(nS, tN, nS + '/' + tN, 'koşu') + ring(km, tKm, num(km, km ? 1 : 0) + '/' + num(tKm, tKm % 1 ? 1 : 0), 'km') + '</div>' + strip + '<p class="sub">' + (new Date().getHours() < 4 ? 'Pazara kadar ' + left + ' gün var, bu gece dahil: 04:00\'e kadar koşarsan önceki güne sayılır.' : left === 1 ? 'Bugün haftanın son günü.' : 'Pazara kadar ' + left + ' gün var, bugün dahil.') + (nS >= tN ? ' Koşu hedefi tamam!' : '') + '</p>';
+    return {n, d, m, s, v, tx, nm, c: KCOL[kd] || 'var(--ink-2)'}; }), mx = Math.max(12, ...gun.map(g => g.v || 0));
+  const isik = (g, i) => { const X = 23, Y = 18, b = (g.v || 0) / mx * 96, y = k => f1(Y + b * k); // yansıma aşağı indikçe genişleyip söner
+    const yol = (w, k) => 'M' + (X - 1) + ' ' + Y + 'C' + (X - w * .5) + ' ' + y(k * .35) + ' ' + (X - w) + ' ' + y(k * .7) + ' ' + (X - w) + ' ' + y(k) + 'H' + (X + w) + 'C' + (X + w) + ' ' + y(k * .7) + ' ' + (X + w * .5) + ' ' + y(k * .35) + ' ' + (X + 1) + ' ' + Y + 'Z';
+    if (g.v == null) return '<circle cx="23" cy="18.5" r="' + (g.d === today ? 3 : 1.8) + '" fill="var(--' + (g.d === today ? 'ink' : 'ink-2') + ')"/>';
+    if (!g.m) return '<path d="M23 25V' + y(1) + '" stroke="' + g.c + '" stroke-width="1.6" stroke-linecap="round" stroke-dasharray=".1 5" opacity=".7"/><circle cx="23" cy="18.5" r="4.5" fill="var(--bg)" stroke="' + g.c + '" stroke-width="1.6"/>';
+    return '<defs><linearGradient id="yk' + i + '" x1="0" x2="0" y1="0" y2="1"><stop stop-color="' + g.c + '" stop-opacity=".95"/><stop offset=".5" stop-color="' + g.c + '" stop-opacity=".42"/><stop offset="1" stop-color="' + g.c + '" stop-opacity="0"/></linearGradient></defs><path d="' + yol(13, 1.05) + '" fill="url(#yk' + i + ')" filter="url(#kpus)" opacity=".75"/><path d="' + yol(6.5, 1) + '" fill="url(#yk' + i + ')" filter="url(#kpus2)"/><path d="' + yol(1.6, .62) + '" fill="url(#yk' + i + ')"/><circle cx="23" cy="18.5" r="7" fill="' + g.c + '" filter="url(#kpus2)"/><circle cx="23" cy="18.5" r="2.7" fill="var(--cek)"/>'; };
+  const strip = '<div class="wk">' + gun.map((g, i) => '<' + (g.m ? 'a href="#kosu/' + esc(g.m.id) + '"' : 'div') + ' class="' + (g.m ? 'did' : g.s ? 'pl' : '') + (g.d === today ? ' now' : '') + '" aria-label="' + esc(g.n + (g.v == null ? ': koşu yok' : ': ' + g.tx + ' km ' + g.nm + (g.m ? ', koşuldu' : ', planlanan'))) + '"><b>' + g.tx + '</b><svg viewBox="0 0 46 122" aria-hidden="true">' + isik(g, i) + '</svg><span>' + (g.d === today ? 'Bugün' : g.n) + '</span></' + (g.m ? 'a' : 'div') + '>').join('') + '</div><p class="sub">Yanan ışık koştuğun gün, halka planlanan. Sayılar km; ışık uzadıkça koşu uzun, renk ısındıkça sert.</p>';
+  box.innerHTML = '<div class="olc">' + olc(nS, tN, nS + '<small> / ' + tN + '</small>', 'koşu') + olc(km, tKm, num(km, km ? 1 : 0) + '<small> / ' + num(tKm, tKm % 1 ? 1 : 0) + '</small>', 'km') + '</div>' + strip + '<p class="sub">' + (new Date().getHours() < 4 ? 'Pazara kadar ' + left + ' gün var, bu gece dahil: 04:00\'e kadar koşarsan önceki güne sayılır.' : left === 1 ? 'Bugün haftanın son günü.' : 'Pazara kadar ' + left + ' gün var, bugün dahil.') + (nS >= tN ? ' Koşu hedefi tamam!' : '') + '</p>';
 }
 // Monotonluk (Foster 1998): haftalık zorlanma çubukları + bu haftanın monotonluğu
 function renderMono() {
@@ -1134,20 +1210,19 @@ function draw(id) {
   for (let i = 0; i < nx; i++) { const v = own ? data[Math.round((data.length - 1) * i / (nx - 1))].x : x0 + (x1 - x0) * i / 3, edge = i === 0 ? 'start' : i === nx - 1 ? 'end' : 'middle', px = X(v), at = !own ? edge : px < L + 18 ? 'start' : px > W - Rr - 18 ? 'end' : 'middle'; g += '<text x="' + (at === 'start' ? L : at === 'end' ? W - Rr : px) + '" y="' + (H - 4) + '" text-anchor="' + at + '">' + esc((o.xa || dshort)(v)) + '</text>'; }
   const cols = o.cols || ['var(--data)', 'var(--ink-2)']; // veri serisi kendi renginde (mürekkep metne kalır); kırmızı yalnız eşik/dikkat
   if (o.band) g += '<rect x="' + L + '" width="' + (W - L - Rr) + '" y="' + Y(o.band[1]) + '" height="' + Math.max(1, Y(o.band[0]) - Y(o.band[1])) + '" fill="var(--ink-2)" fill-opacity=".13"/>';
-  if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="0" fill="' + (o.barCol ? o.barCol(p) : 'var(--data)') + '"/>').join(''); }
+  if (o.type === 'bar') { const bw = Math.max(3, (W - L - Rr) / data.length * 0.72); g += data.map(p => '<rect x="' + (X(p.x) - bw / 2) + '" y="' + Y(p.y) + '" width="' + bw + '" height="' + Math.max(0, Y(y0) - Y(p.y)) + '" rx="' + Math.min(5, bw / 3).toFixed(1) + '" fill="' + (o.barCol ? o.barCol(p) : 'var(--data)') + '"/>').join('') + '<rect x="' + L + '" y="' + Tp + '" width="' + (W - L - Rr) + '" height="' + (H - Tp - B) + '" fill="url(#sonme)"/>'; }
   else series.forEach((pts, k) => {
     if (!pts.length) return; // ör. 1–3 dinlenik nabzında 7 günlük ortalama serisi boş
     const dOnly = o.dotOnly && o.dotOnly[k];
     if (o.dots || dOnly) g += pts.map(p => '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (p.x === o.hl ? 6 : 3) + '" fill="' + (p.x === o.hl ? 'var(--brand)' : 'var(--mute)') + '" fill-opacity="' + (p.x === o.hl ? 1 : .5) + '"/>').join('');
     if (dOnly) return;
     const line = o.smooth ? pts.map((p, i) => ({x: p.x, y: pts.slice(Math.max(0, i - 4), i + 1).reduce((s, q) => s + q.y, 0) / Math.min(i + 1, 5)})) : pts;
-    g += '<polyline fill="none" stroke="' + cols[k] + '" stroke-width="2.5" stroke-linejoin="round" points="' + line.map(p => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
-    const l = line[line.length - 1]; g += '<circle cx="' + X(l.x) + '" cy="' + Y(l.y) + '" r="4" fill="' + cols[k] + '"/>';
+    const l = line[line.length - 1]; g += iz(line.length < 90 ? egri(line.map(p => [X(p.x), Y(p.y)])) : 'M' + line.map(p => f1(X(p.x)) + ' ' + f1(Y(p.y))).join('L'), cols[k], 2) + (cols[k] === 'var(--data)' ? nur(X(l.x), Y(l.y), 13, 'nurD', 2.2) : '<circle cx="' + X(l.x) + '" cy="' + Y(l.y) + '" r="3.4" fill="' + cols[k] + '"/>');
     if (o.names) g += '<text class="lg" x="' + (L + 6 + k * 90) + '" y="' + (Tp + 10) + '" style="fill:' + cols[k] + ';font-weight:600">' + esc(o.names[k]) + ' ' + num(l.y) + '</text>';
   });
-  if (o.ref != null) g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(o.ref) + '" y2="' + Y(o.ref) + '" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="5 4"/>';
+  if (o.ref != null) g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(o.ref) + '" y2="' + Y(o.ref) + '" stroke="var(--ink-2)" stroke-width="1.4" stroke-dasharray=".1 5" stroke-linecap="round"/>';
   // dokun/sürükle: en yakın noktanın tarihi ve değeri (koşu grafiğindeki imleçle aynı görünüm)
-  g += '<g class="cur" visibility="hidden"><line y1="' + Tp + '" y2="' + (H - B) + '" stroke="var(--ink)" stroke-dasharray="3 3"/>' + series.map((_, k) => '<circle r="5" fill="' + cols[k] + '" stroke="var(--surface)" stroke-width="2"/>').join('') + '<rect y="0" height="17" fill="var(--surface)" stroke="var(--edge)" stroke-width="1.5"/><text y="12.5" style="fill:var(--ink);font-weight:600"></text></g>';
+  g += '<g class="cur" visibility="hidden"><line y1="' + Tp + '" y2="' + (H - B) + '" stroke="var(--ink)" stroke-opacity=".5"/>' + series.map((_, k) => '<circle r="5" fill="' + cols[k] + '" stroke="var(--surface)" stroke-width="2"/>').join('') + '<rect y="-4" height="24" rx="8" fill="var(--surface)" stroke="var(--line)"/><text y="12.5" style="fill:var(--ink);font-weight:560"></text></g>';
   svg.innerHTML = g;
   svg._ch = {X, Y, series, o, W};
   if (!svg._chOn) {
@@ -1160,8 +1235,8 @@ function draw(id) {
       tx.textContent = (c.o.xf || dshort)(anchor.x) + ' · ' + hits.flatMap((p, k) => p ? [(c.o.names ? c.o.names[k] + ' ' : '') + f(p.y) + (c.o.unit ? ' ' + c.o.unit : '')] : []).join(' · '); // boş seri atlanır
       cur.querySelector('line').setAttribute('x1', xx); cur.querySelector('line').setAttribute('x2', xx);
       cur.querySelectorAll('circle').forEach((ci, k) => { const p = hits[k]; ci.setAttribute('visibility', p && c.o.type !== 'bar' ? 'visible' : 'hidden'); if (p) { ci.setAttribute('cx', c.X(p.x)); ci.setAttribute('cy', c.Y(p.y)); } });
-      const tw = tx.getComputedTextLength() + 12, bx = Math.min(c.W - tw - 1, Math.max(1, xx - tw / 2));
-      rc.setAttribute('x', bx); rc.setAttribute('width', tw); tx.setAttribute('x', bx + 6); cur.setAttribute('visibility', 'visible'); svg.querySelectorAll('.lg').forEach(t => t.setAttribute('visibility', 'hidden'));
+      const tw = tx.getComputedTextLength() + 18, bx = Math.min(c.W - tw - 1, Math.max(1, xx - tw / 2));
+      rc.setAttribute('x', bx); rc.setAttribute('width', tw); tx.setAttribute('x', bx + 9); cur.setAttribute('visibility', 'visible'); svg.querySelectorAll('.lg').forEach(t => t.setAttribute('visibility', 'hidden'));
     };
     svg.addEventListener('pointerdown', show); svg.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) show(e); });
     const hide = () => { const cur = svg.querySelector('.cur'); if (cur) cur.setAttribute('visibility', 'hidden'); svg.querySelectorAll('.lg').forEach(t => t.setAttribute('visibility', 'visible')); };
@@ -1179,7 +1254,7 @@ function efSeries() { return A ? A.withHr.filter(r => r.t > Date.now() - 365 * D
 
 // Analiz > Model beklentisi: her ay sonunda kurulan nabız modeli, bugünkü Z2/Z3/Z4 tempolarında kaç nabız bekliyordu.
 // Bölgeler aynı anda değil, seçiciden tek tek: grafik, yorum ve ay ızgarası seçilen bölgenin. Açılışta en çok koştuğun bölge.
-// Kartın düzeni diğer Analiz kartlarıyla aynı: grafik, tek paragraf yorum, sayılar (Anton) ızgarada, yöntem "Nasıl okunur?" altında.
+// Kartın düzeni diğer Analiz kartlarıyla aynı: grafik, tek paragraf yorum, sayılar ızgarada, yöntem "Nasıl okunur?" altında.
 let hrZ = null;
 function renderHrTrend() {
   const H = COACH.hrTrend(A), box = $('hrTr'), seg = $('hrZ'); if (!box) return;
@@ -1210,7 +1285,7 @@ function renderLoad() {
   const pc = (COACH.mixOf(A.recent, A.measuredHr, A.lthr) || [0, 0, 0]).map(x => Math.round(x * 100));
   $('splitTxt').textContent = 'Son ' + COACH.WIN.recent / 7 + ' hafta, ' + A.recent.filter(A.measuredHr).length + '/' + A.recent.length + ' koşuda ölçülen nabza göre süre dağılımı. %' + pc[0] + ' kolay, %' + pc[1] + ' orta, %' + pc[2] + ' sert';
   if (A.easyShare == null) $('splitTxt').textContent='Yoğunluk dağılımı için ölçülmüş nabız gerekiyor.';
-  const splitBar = q => [[1, q[0], 'Kolay'], [3, q[1], 'Orta'], [4, q[2], 'Sert']].map(([c, p, l]) => '<i' + (c >= ZLT ? ' class="lt"' : '') + ' style="background:' + ZCOL[c] + ';width:0" data-w="' + p + '">' + (p >= 12 ? l + ' %' + p : '') + '</i>').join('');
+  const splitBar = q => [[1, q[0], 'Kolay'], [3, q[1], 'Orta'], [4, q[2], 'Sert']].map(([c, p, l]) => '<i style="--k:' + ZCOL[c] + ';width:0" data-w="' + p + '">' + (p >= 20 ? l + ' %' + p : '') + '</i>').join('');
   $('split').innerHTML = splitBar(pc);
   // dakika dakika: her 30 sn kendi nabız bölgesinde (COACH.timeMix); index.html'e dokunmadan üstteki çubuğun altına
   const TM = COACH.timeMix(A); let tb = $('splitMin'); if (!tb) { $('split').insertAdjacentHTML('afterend', '<div id="splitMin"></div>'); tb = $('splitMin'); }
@@ -1235,7 +1310,7 @@ function renderAnaliz() {
   const btMae = BT.length ? BT.reduce((s, b) => s + Math.abs(b.err), 0) / BT.length : null;
   const d50 = RM.danielsTime(50, 5000);
   const WC = COACH.windCheck(A, decoded, kgOf());
-  const tile = (t, v, ok, txt, k) => '<div class="tile">' + inf(k) + '<span>' + LAT(t) + '</span><div class="n">' + v + '</div><b class="' + (ok ? 'ok">' : 'warn">') + txt + '</b></div>';
+  const tile = (t, v, ok, txt, k) => '<div class="tile"><span>' + LAT(t) + ' ' + inf(k) + '</span><div class="n">' + v + '</div><b class="' + (ok ? 'ok">' : 'warn">') + txt + '</b></div>';
   $('valid').innerHTML = '<h3>Sayılara ne kadar güvenilir?</h3>' + (full ? '' : '<p class="sub">Koşular işleniyor: ' + doneN + '/' + st.runs.length + '. Bitene kadar sayılar değişebilir.</p>') + '<div class="tiles">' +
     tile('Nabız modeli', A.reg ? '±' + num(A.regMAE, 1) : '–', A.regMAE != null && A.regMAE < 5, A.reg ? 'atım ortalama mutlak hata (basit model), R² ' + num(A.reg.r2, 2) : 'veri az', 'm_reg') +
     tile('Eşik nabzı', Math.round(A.lthr), spread == null || spread <= 4, (A.manual ? 'senin yazdığın' : lt.length > 1 ? lt.length + ' yöntemin ortalaması' : lt.length ? '1 yöntem' : 'maks. nabzın %92\'si') + (spread != null ? ', fark ' + num(spread, 1) : ''), 'm_lthr') +
@@ -1391,12 +1466,12 @@ function renderCn() { for (const [id, f] of Object.entries(CN)) { let r = null; 
    Arka plan: tüm koşularının rota çizgilerinden kişisel bir yol haritası. APK'da yerine OSM karoları gelir. */
 const decoded = id => { if (!polyCache.has(id)) polyCache.set(id, PS.p[id] ? RM.decode(PS.p[id]) : null); return polyCache.get(id); };
 // Yakınlaştırma durumu svg._z = {z, dx, dy}: taban izdüşüm ekrana sığdırır, z/dx/dy onun üstüne uygulanır
-function mapFrame(svg, pts, pad = 26) {
+function mapFrame(svg, pts, pad = 26, ust = 62) { // ust: pusula ve rüzgâr kutusu rotanın üstüne binmesin
   // svg görünen kutunun (mapbox) üç katı: her yana bir ekran fazladan çizilir, sürüklerken boşluk görünmez
   const W = svg.parentNode.clientWidth, H = svg.parentNode.clientHeight, c = Math.cos(pts[0][0] * Math.PI / 180), Z = svg._z || {z: 1, dx: 0, dy: 0};
   svg.setAttribute('viewBox', -W + ' ' + -H + ' ' + 3 * W + ' ' + 3 * H);
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [la, lo] of pts) { x0 = Math.min(x0, lo * c); x1 = Math.max(x1, lo * c); y0 = Math.min(y0, la); y1 = Math.max(y1, la); }
-  const k0 = Math.min((W - 2 * pad) / (x1 - x0 || 1e-4), (H - 2 * pad) / (y1 - y0 || 1e-4)), ox = (W - (x1 - x0) * k0) / 2, oy = (H - (y1 - y0) * k0) / 2;
+  const k0 = Math.min((W - 2 * pad) / (x1 - x0 || 1e-4), (H - pad - ust) / (y1 - y0 || 1e-4)), ox = (W - (x1 - x0) * k0) / 2, oy = (H + pad - ust - (y1 - y0) * k0) / 2;
   const X = p => (ox + (p[1] * c - x0) * k0 - W / 2) * Z.z + W / 2 + Z.dx, Y = p => (H - oy - (p[0] - y0) * k0 - H / 2) * Z.z + H / 2 + Z.dy;
   const lonAt = x => ((x - W / 2 - Z.dx) / Z.z + W / 2 - ox) / k0 / c + x0 / c, latAt = y => y0 + (H / 2 - oy - (y - H / 2 - Z.dy) / Z.z) / k0;
   return {W, H, k: k0 * Z.z, z: Z.z, moved: Z.z !== 1 || Z.dx || Z.dy, c, X, Y, lonAt, latAt};
@@ -1504,8 +1579,8 @@ function overlay(svg, html) { let o = svg.nextElementSibling; if (!o || !o.class
 function mapOver(f) {
   const mpp = 111320 / f.k, nice = [20, 50, 100, 200, 250, 500, 1000, 2000, 5000].find(m => m / mpp >= 60) || 5000, L = nice / mpp;
   return '<g transform="translate(14,' + (f.H - 16) + ')"><path d="M0,-5V0H' + L + 'V-5" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="' + (L + 6) + '" y="0" style="fill:var(--ink)">' + (nice >= 1000 ? nice / 1000 + ' km' : nice + ' m') + '</text></g>' +
-    '<g transform="translate(26,30)"><rect x="-16" y="-20" width="32" height="40" fill="var(--surface)" stroke="var(--edge)" stroke-width="1.5"/><path d="M0,-13 L5.5,3 L0,0 L-5.5,3Z" fill="var(--ink)"/><text y="15" text-anchor="middle" style="fill:var(--ink);font:600 11px var(--mono)">K</text></g>' +
-    (NATIVE ? '<text x="' + (f.W - 4) + '" y="' + (f.H - 4) + '" text-anchor="end" style="fill:var(--mute);font:500 9px var(--mono)">' + esc(BASE.d ? '© OpenStreetMap' : BASE.busy ? 'harita indiriliyor…' : '') + '</text>' : '') + (f.moved ? '<g class="mreset" transform="translate(' + (f.W - 14) + ',' + (f.H - 20) + ')"><rect x="-64" y="-22" width="64" height="26" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="-32" y="-4" text-anchor="middle" style="fill:var(--ink);font-weight:600">Sığdır</text></g>' : '');
+    '<g transform="translate(30,34)"><rect class="kut" x="-18" y="-22" width="36" height="44" rx="12"/><path d="M0,-14 L5,2 L0,-1 L-5,2Z" fill="var(--ink)"/><text y="15" text-anchor="middle" style="fill:var(--ink);font-weight:560">K</text></g>' +
+    (NATIVE ? '<text x="' + (f.W - 12) + '" y="' + (f.H - 12) + '" text-anchor="end" opacity=".8">' + esc(BASE.d ? '© OpenStreetMap' : BASE.busy ? 'harita indiriliyor…' : '') + '</text>' : '') + (f.moved ? '<g class="mreset" transform="translate(' + (f.W - 14) + ',' + (f.H - 36) + ')"><rect class="kut" x="-72" y="-26" width="72" height="34" rx="12"/><text x="-32" y="-4" text-anchor="middle" style="fill:var(--ink);font-weight:600">Sığdır</text></g>' : '');
 }
 // Yatay sürükle (dikey hareket sayfayı kaydırır), iki parmakla / tekerle yakınlaştır. Hareket sırasında bütün <svg> kendi katmanında CSS ile kayar
 // (iç <g>'ye dönüşüm vermek her karede karoları ve yolları yeniden boyatıyordu), bırakınca yeniden çizilir (keskin).
@@ -1526,21 +1601,21 @@ function attachZoom(svg, redraw) {
   svg.addEventListener('dblclick', e => { const [x, y] = pt(e); commit(2, x, y, 0, 0); });
 }
 
-// Rota çizimi: önce bütün rota mürekkep kenarla, sonra aynı renkteki ardışık parçalar tek bir yol olarak (benekli/kesik görünmez)
+// Rota çizimi: altındaki yolları söndüren koyu zemin, üstünde aynı renkteki ardışık parçalar tek bir ışık izi olarak (benekli/kesik görünmez)
 function routeInk(f, segs, w) {
   const P = p => f.X(p).toFixed(1) + ',' + f.Y(p).toFixed(1); let all = '', d = '', c = null, g = '', last = null;
   const flush = () => { if (d) g += '<path d="' + d + '" stroke="' + c + '"/>'; };
   for (const s of segs) { const a = P(s.a), b = P(s.b); all += (a === last ? '' : 'M' + a) + 'L' + b; if (s.c !== c || a !== last) { flush(); c = s.c; d = 'M' + a; } d += 'L' + b; last = b; }
   flush();
-  return '<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="' + all + '" stroke="var(--edge)" stroke-width="' + (9 * w).toFixed(1) + '"/><g stroke-width="' + (5.5 * w).toFixed(1) + '">' + g + '</g></g>';
+  return '<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="' + all + '" stroke="var(--map)" stroke-opacity=".8" stroke-width="' + (13 * w).toFixed(1) + '"/>' + [[12, .16], [7, .3], [3, 1]].map(([k, o]) => '<g opacity="' + o + '" stroke-width="' + (k * w).toFixed(1) + '">' + g + '</g>').join('') + '</g>'; // hâle geniş saydam çizgi: harita kaydırılırken bulanıklık süzgeci telefonu yorar
 }
 function kmMarks(f, pts) {
   let g = '', acc = 0, nxt = 1000;
-  for (const s of RM.segments(pts)) { acc += s.len; if (acc >= nxt) { const x = f.X(s.b), y = f.Y(s.b); g += '<circle cx="' + x + '" cy="' + y + '" r="8" fill="var(--card)" stroke="var(--ink)" stroke-width="1"/><text x="' + x + '" y="' + (y + 3.5) + '" text-anchor="middle" style="font-size:9px;fill:var(--ink);font-weight:700">' + nxt / 1000 + '</text>'; nxt += 1000; } }
+  for (const s of RM.segments(pts)) { acc += s.len; if (acc >= nxt) { const x = f.X(s.b), y = f.Y(s.b); g += '<circle cx="' + x + '" cy="' + y + '" r="8.5" fill="var(--map)" stroke="var(--ink)" stroke-opacity=".45" stroke-width="1"/><text x="' + x + '" y="' + (y + 3.5) + '" text-anchor="middle" style="font-size:10px;fill:var(--ink);font-weight:600">' + nxt / 1000 + '</text>'; nxt += 1000; } }
   return g;
 }
-const startMark = (f, p) => '<circle cx="' + f.X(p) + '" cy="' + f.Y(p) + '" r="7" fill="var(--good)" stroke="var(--card)" stroke-width="2"/>';
-const endMark = (f, p) => '<rect x="' + (f.X(p) - 6) + '" y="' + (f.Y(p) - 6) + '" width="12" height="12" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/>';
+const startMark = (f, p) => '<circle cx="' + f.X(p) + '" cy="' + f.Y(p) + '" r="6" fill="var(--map)" stroke="var(--ink)" stroke-width="2.2"/>';
+const endMark = (f, p) => '<circle cx="' + f.X(p) + '" cy="' + f.Y(p) + '" r="24" fill="url(#nur)"/><circle cx="' + f.X(p) + '" cy="' + f.Y(p) + '" r="6.5" fill="var(--brand)" stroke="var(--map)" stroke-width="2"/>';
 
 /* ---------- RÜZGÂR (otomatik) ---------- */
 // Rotalar: aynı başlangıç ve benzer mesafedeki koşular tek rota sayılır
@@ -1737,15 +1812,15 @@ function renderMap() {
   const w = Math.min(2, Math.sqrt(f.z));
   if (res) {
     // karşı / arka rüzgâr: koşucu boyunda ≥ 0,5 m/s bileşen; arası yan rüzgâr
-    const col = h => h > 0.5 ? 'var(--bad)' : h < -0.5 ? 'var(--good)' : 'var(--surface)';
+    const col = h => h > 0.5 ? 'var(--bad)' : h < -0.5 ? 'var(--good)' : 'var(--ink-2)';
     g += routeInk(f, res.segs.map(s => ({a: s.a, b: s.b, c: col(s.head)})), w);
-    // koşu yönü: her km'nin ortasında küçük mürekkep ok
+    // koşu yönü: her km'nin ortasında küçük ok
     let acc = 0, nxt = 500;
-    for (const s of res.segs) { acc += s.len; if (acc >= nxt) { nxt += 1000; g += '<path d="M-4.5,3.5 L0,-5 L4.5,3.5Z" fill="var(--edge)" transform="translate(' + ((f.X(s.a) + f.X(s.b)) / 2).toFixed(1) + ',' + ((f.Y(s.a) + f.Y(s.b)) / 2).toFixed(1) + ') rotate(' + s.brg.toFixed(0) + ')"/>'; } }
-  } else g += routeInk(f, RM.segments(pts).map(s => ({a: s.a, b: s.b, c: 'var(--paper-1)'})), w);
+    for (const s of res.segs) { acc += s.len; if (acc >= nxt) { nxt += 1000; g += '<path d="M-4.5,3.5 L0,-5 L4.5,3.5Z" fill="var(--ink)" stroke="var(--map)" stroke-width="2" paint-order="stroke" transform="translate(' + ((f.X(s.a) + f.X(s.b)) / 2).toFixed(1) + ',' + ((f.Y(s.a) + f.Y(s.b)) / 2).toFixed(1) + ') rotate(' + s.brg.toFixed(0) + ')"/>'; } }
+  } else g += routeInk(f, RM.segments(pts).map(s => ({a: s.a, b: s.b, c: 'var(--data)'})), w);
   g += startMark(f, pts[0]) + '</g>'; let ov = mapOver(f);
   // rüzgâr rozeti: okun yönü rüzgârın estiği yer
-  if (par) { const bw = 104; ov += '<g transform="translate(' + (f.W - bw - 10) + ',10)"><rect x="3" y="3" width="' + bw + '" height="46" fill="var(--edge)"/><rect width="' + bw + '" height="46" fill="var(--surface)" stroke="var(--edge)" stroke-width="2"/><g transform="translate(23,23) rotate(' + (par.windFrom + 180) + ')"><path d="M0,12 L0,-10 M-6,-4 L0,-11 L6,-4" fill="none" stroke="var(--data)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="44" y="20" style="fill:var(--ink);font:600 13px var(--mono)">' + esc(COMPASS[Math.round(par.windFrom / 22.5) % 16]) + '</text><text x="44" y="37" style="fill:var(--mute);font:500 11px var(--mono)">' + Math.round(par.u10 * 3.6) + ' km/sa</text></g>'; }
+  if (par) ov += '<g transform="translate(' + (f.W - 114) + ',12)"><rect class="kut" width="102" height="46" rx="14"/><g transform="translate(22,23) rotate(' + (par.windFrom + 180) + ')"><path d="M0,10 L0,-9 M-5,-4 L0,-9.5 L5,-4" fill="none" stroke="var(--data)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="42" y="20" style="fill:var(--ink);font-weight:560;font-size:14px">' + esc(COMPASS[Math.round(par.windFrom / 22.5) % 16]) + '</text><text x="42" y="36">' + Math.round(par.u10 * 3.6) + ' km/sa</text></g>';
   svg.innerHTML = g; overlay(svg, ov);
 }
 
@@ -1774,7 +1849,7 @@ function renderKosular() {
       h += '<div class="yr"><div class="mhead"><b>' + y + '</b><span>' + say(y) + '</span></div><div class="ybar">' + Array.from({length: 12}, (_, i) => { const t = tot.get(y + '-' + i); return '<button type="button" data-m="' + y + '-' + i + '"' + (t ? '' : ' disabled') + ' aria-label="' + esc(ay(i) + ': ' + (t ? say(y + '-' + i) : 'koşu yok')) + '"><i style="height:' + (t ? Math.max(4, t.km / mx * 100).toFixed(0) : 0) + '%"></i><span>' + ay(i)[0] + '</span></button>'; }).join('') + '</div></div>'; }
     const mk = y + '-' + rm; if (mk !== m) { m = mk; h += '<div class="mhead" id="ay-' + mk + '"><b>' + esc(ay(rm)) + '</b><span>' + say(mk) + '</span></div>'; }
     const c = kindOf(r), hr = hOf(r), d = new Date(r.t);
-    h += '<a class="run" href="#kosu/' + esc(r.id) + '"><div class="dt"><b>' + d.getDate() + '</b><span>' + esc(d.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</span></div><div><div class="rh">' + chip(A.part?.[r.id] ? {k: c.k, name: 'Ek kayıt'} : c) + '<span>' + esc(d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})) + '</span></div><div class="rm"><b>' + num(r.dist / 1000, 2) + ' km</b><b>' + F(r.time / r.dist * 1000) + '<small>/km</small></b></div><div class="rs2">' + fmtT(r.time) + (hr ? ' · nabız ' + Math.round(hr) : '') + '</div></div>' + thumb(r.id) + '</a>';
+    h += '<a class="run" style="--k:' + KCOL[c.k] + '" href="#kosu/' + esc(r.id) + '"><div class="dt"><b>' + d.getDate() + '</b><span>' + esc(d.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</span></div><div><div class="rh">' + chip(A.part?.[r.id] ? {k: c.k, name: 'Ek kayıt'} : c) + '<span>' + esc(d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})) + '</span></div><div class="rm"><b>' + num(r.dist / 1000, 2) + ' km</b><b>' + F(r.time / r.dist * 1000) + '<small>/km</small></b></div><div class="rs2">' + fmtT(r.time) + (hr ? ' · nabız ' + Math.round(hr) : '') + '</div></div>' + thumb(r.id) + '</a>';
   }
   if (all.length > listN) h += '<button type="button" class="more" id="more">Daha fazla göster (' + (all.length - listN) + ' koşu daha)</button>';
   $('runList').innerHTML = h;
@@ -1791,7 +1866,7 @@ async function renderRun(id) {
   if (!r || !A) { box.innerHTML = '<a class="back" href="#kosular">‹ Koşular</a><p class="mute">Koşu bulunamadı.</p>'; return; }
   const d = new Date(r.t), p = st.perf[r.id], c0 = COACH.classify(r, A);
   const at = st.runs.indexOf(r), nav = (x, t, p) => x ? '<a class="icon" href="#kosu/' + esc(x.id) + '" aria-label="' + t + '"><svg viewBox="0 0 24 24"><path d="' + p + '"/></svg></a>' : '<span class="icon off"><svg viewBox="0 0 24 24"><path d="' + p + '"/></svg></span>';
-  box.innerHTML = '<div class="rnav"><a class="back" href="#kosular">‹ Koşular</a>' + nav(st.runs[at + 1], 'Önceki koşu', 'm15 5-7 7 7 7') + nav(st.runs[at - 1], 'Sonraki koşu', 'm9 5 7 7-7 7') + '<button type="button" class="icon" id="rdShare" aria-label="Paylaşım kartı"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8"/></svg></button></div><div class="fade"><div class="mute">' + esc(d.toLocaleDateString('tr-TR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}) + ', ' + d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})) + '</div><h2 style="margin:4px 0 8px" id="rdTitle">' + esc(runTitle(c0.k)) + '</h2>' +
+  box.innerHTML = '<div class="rnav"><a class="back" href="#kosular">‹ Koşular</a>' + nav(st.runs[at + 1], 'Önceki koşu', 'm15 5-7 7 7 7') + nav(st.runs[at - 1], 'Sonraki koşu', 'm9 5 7 7-7 7') + '<button type="button" class="icon" id="rdShare" aria-label="Paylaşım kartı"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8"/></svg></button></div><div class="fade"><div class="gun">' + esc(d.toLocaleDateString('tr-TR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}) + ', ' + d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})) + '</div><h1 id="rdTitle">' + esc(runTitle(c0.k)) + '</h1>' +
     '<div class="vitals six">' + [[num(r.dist / 1000, 2), 'km'], [fmtT(r.time), 'süre'], [F(r.time / r.dist * 1000), '/km'], [hOf(r) ? Math.round(hOf(r)) : '–', 'ort. nabız'], [r.cad ? Math.round(r.cad) : '–', 'adım/dk'], [r.elev != null ? Math.round(r.elev) + ' m' : '–', 'tırmanış']].map(([v, l]) => '<div><div class="n">' + esc(v) + '</div><span>' + l + '</span></div>').join('') + '</div>' +
     '<div class="card"><h3>Antrenör yorumu</h3><div id="rdRep"><p class="mute">Koşunun saniye saniye verisi Strava\'dan alınıyor…</p></div></div>' +
     '<div class="card"><div class="mapbox"><svg class="map" id="rdMap" role="img" aria-label="Nabız bölgesine göre renklendirilmiş rota"></svg></div><div class="legend" id="rdLeg"></div></div>' +
@@ -1820,29 +1895,29 @@ async function renderRun(id) {
   if($('retryStream'))$('retryStream').onclick=()=>{SCACHE.delete(id);renderRun(id)};
   RD = {s, pts, rep, r}; drawRun(); sameRoute(r); runReview(r, s, rep);
 }
-// Paylaşım kartı: koşunun Saha Kartı görünümünde görseli. Rota yalnız çizgi olarak; harita ve yer adı yok.
+// Paylaşım kartı: kıyı yolunun fotoğrafı, göğünde koşunun rotası. Rota yalnız çizgi; harita ve yer adı yok.
 async function runCard(r) {
-  openSheet('Paylaşım kartı', '<canvas id="rcv" width="1080" height="1350" role="img" aria-label="Koşu kartı önizlemesi"></canvas><p class="sub">Rota yalnız çizgi olarak görünür; harita ve yer adı yok.</p><button type="button" id="rcGo" style="width:100%" disabled>Paylaş</button><p class="mute" id="rcSt"></p>');
-  const cv = $('rcv'), g = cv.getContext('2d'), cs = getComputedStyle(document.body), c = n => cs.getPropertyValue('--' + n).trim(), W = 1080, H = 1350, M = 60;
-  const num1 = px => { g.font = px + 'px Anton'; }, mono = px => { g.font = '600 ' + px + 'px "IBM Plex Mono"'; };
-  await Promise.all(['20px Anton', '600 20px "IBM Plex Mono"'].map(f => document.fonts.load(f, 'ğışİ0'))).catch(() => {});
-  const box = (x, y, w, h, fill) => { g.fillStyle = c('edge'); g.fillRect(x + 12, y + 12, w, h); g.fillStyle = fill; g.fillRect(x, y, w, h); g.strokeStyle = c('edge'); g.lineWidth = 6; g.strokeRect(x, y, w, h); };
-  g.fillStyle = c('paper-0'); g.fillRect(0, 0, W, H);
-  box(M, M, W - 2 * M - 12, 190, c('brand-fill')); g.fillStyle = c('on-deep'); g.textBaseline = 'alphabetic';
-  num1(76); g.fillText(runTitle(kindOf(r).k).toLocaleUpperCase('tr'), M + 36, M + 104, W - 2 * M - 84);
-  mono(36); g.fillText(new Date(r.t).toLocaleDateString('tr-TR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}), M + 38, M + 154);
+  openSheet('Paylaşım kartı', '<canvas id="rcv" width="1080" height="1920" role="img" aria-label="Koşu kartı önizlemesi"></canvas><p class="sub">Rota yalnız çizgi olarak görünür; harita ve yer adı yok.</p><button type="button" class="go" id="rcGo" style="width:100%" disabled>Paylaş</button><p class="mute" id="rcSt"></p>');
+  const cv = $('rcv'), g = cv.getContext('2d'), cs = getComputedStyle(document.body), c = n => cs.getPropertyValue('--' + n).trim(), W = 1080, H = 1920, M = 76;
+  const yaz = (px, w) => { g.font = w + ' ' + px + 'px Mona'; g.letterSpacing = -px * .03 + 'px'; }, img = new Image(); img.src = 'medya/' + (isDark() ? 'gece' : 'gunduz') + '-kos.webp';
+  await Promise.all([img.decode().catch(() => {}), document.fonts.load('500 20px Mona', 'ğışİ0').catch(() => {})]);
+  g.fillStyle = c('paper-0'); g.fillRect(0, 0, W, H); if (img.naturalWidth) g.drawImage(img, 0, -350, W, W * img.naturalHeight / img.naturalWidth);
+  const kar = g.createLinearGradient(0, 1100, 0, H), bg = n => 'color-mix(in srgb,' + c('paper-0') + ' ' + n + '%,transparent)'; kar.addColorStop(0, bg(0)); kar.addColorStop(.45, bg(74)); kar.addColorStop(1, bg(96)); g.fillStyle = kar; g.fillRect(0, 1100, W, H - 1100);
   // rota: nabız akışı varsa bölge renginde, yoksa tek renk
-  const p = RD && RD.r === r && RD.pts || decoded(r.id), hr = RD && RD.r === r && RD.s && RD.s.location === p && RD.s.heart_rate, y0 = 300, hB = 610; box(M, y0, W - 2 * M - 12, hB, c('paper-1'));
+  const p = RD && RD.r === r && RD.pts || decoded(r.id), hr = RD && RD.r === r && RD.s && RD.s.location === p && RD.s.heart_rate;
   if (p && p.length > 2) {
-    const k = Math.cos(p[0][0] * Math.PI / 180), xs = p.map(a => a[1] * k), ys = p.map(a => -a[0]), ax = Math.min(...xs), ay = Math.min(...ys), w = Math.max(...xs) - ax, h = Math.max(...ys) - ay, z = Math.min((W - 2 * M - 132) / (w || 1e-6), (hB - 120) / (h || 1e-6));
-    const X = i => (W - 12) / 2 + (xs[i] - ax - w / 2) * z, Y = i => y0 + hB / 2 + (ys[i] - ay - h / 2) * z, zi = v => { const q = [.85, RM.EASY_MAX, .95, 1, 1.03, 1.07].findIndex(q => v < q * A.lthr); return q < 0 ? 6 : q; };
+    const k = Math.cos(p[0][0] * Math.PI / 180), xs = p.map(a => a[1] * k), ys = p.map(a => -a[0]), ax = Math.min(...xs), ay = Math.min(...ys), w = Math.max(...xs) - ax, h = Math.max(...ys) - ay, z = Math.min((W - 2 * M - 60) / (w || 1e-6), 380 / (h || 1e-6));
+    const X = i => W / 2 + (xs[i] - ax - w / 2) * z, Y = i => 285 + (ys[i] - ay - h / 2) * z, zi = v => { const q = [.85, RM.EASY_MAX, .95, 1, 1.03].findIndex(q => v < q * A.lthr); return q < 0 ? 5 : q; }, col = i => hr && hr[i] ? c(['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b'][zi(hr[i])]) : c('data');
+    const L = []; for (let i = 1; i < p.length; i++) { const q = col(i), l = L[L.length - 1]; if (l && l[0] === q) l[1].push(i); else L.push([q, [i - 1, i]]); }
     g.lineCap = g.lineJoin = 'round';
-    for (const [lw, col] of [[22, c('edge')], [13, null]]) { g.lineWidth = lw; if (col) { g.strokeStyle = col; g.beginPath(); p.forEach((_, i) => g[i ? 'lineTo' : 'moveTo'](X(i), Y(i))); g.stroke(); } else for (let i = 1; i < p.length; i++) { g.strokeStyle = hr && hr[i] ? c(['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b', 'z5c'][zi(hr[i])]) : c('data'); g.beginPath(); g.moveTo(X(i - 1), Y(i - 1)); g.lineTo(X(i), Y(i)); g.stroke(); } }
-  } else { num1(200); g.fillStyle = c('ink'); g.textAlign = 'center'; g.fillText(num(r.dist / 1000, 2) + ' KM', (W - 12) / 2, y0 + hB / 2 + 70); g.textAlign = 'left'; }
-  const hrA = hOf(r), cells = [[num(r.dist / 1000, 2), 'KM'], [fmtT(r.time), 'SÜRE'], [F(r.time / r.dist * 1000), 'DK/KM'], ...(hrA ? [[String(Math.round(hrA)), 'NABIZ']] : [])], cw = (W - 2 * M - 12) / cells.length, y1 = 960;
-  box(M, y1, W - 2 * M - 12, 240, c('paper-1')); g.textAlign = 'center';
-  cells.forEach(([v, l], i) => { const x = M + cw * i; if (i) { g.fillStyle = c('edge'); g.fillRect(x - 3, y1, 6, 240); } g.fillStyle = c('ink'); num1(84); g.fillText(v, x + cw / 2, y1 + 130, cw - 30); g.fillStyle = c('ink-2'); mono(34); g.fillText(l, x + cw / 2, y1 + 190); });
-  g.textAlign = 'left'; g.fillStyle = c('ink-2'); mono(32); g.fillText('K.A.U · Koşu Analiz Uygulaması', M, H - 60);
+    for (const [lw, o, bl] of [[22, .4, 18], [11, .55, 7], [6, 1, 0]]) { g.lineWidth = lw; g.globalAlpha = o; g.filter = bl ? 'blur(' + bl + 'px)' : 'none'; for (const [q, ix] of L) { g.strokeStyle = q; g.beginPath(); ix.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](X(i), Y(i))); g.stroke(); } }
+    g.globalAlpha = 1; g.filter = 'none'; const uc = (i, f, s) => { g.beginPath(); g.arc(X(i), Y(i), 11, 0, 7); g.fillStyle = f; g.fill(); g.lineWidth = 5; g.strokeStyle = s; g.stroke(); }; uc(0, c('paper-0'), c('ink')); uc(p.length - 1, c('cek'), c('hale'));
+  }
+  const hrA = hOf(r), cells = [[num(r.dist / 1000, 2), 'km'], [fmtT(r.time), 'süre'], [F(r.time / r.dist * 1000), 'dk/km'], ...(hrA ? [[String(Math.round(hrA)), 'nabız']] : [])], cw = (W - 2 * M) / cells.length;
+  g.textBaseline = 'alphabetic'; g.fillStyle = c('ink'); yaz(108, 560); g.fillText(runTitle(kindOf(r).k), M, 1560, W - 2 * M);
+  g.fillStyle = c('ink-2'); yaz(38, 440); g.fillText(new Date(r.t).toLocaleDateString('tr-TR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}), M, 1622);
+  cells.forEach(([v, l], i) => { g.fillStyle = c('ink'); yaz(76, 500); g.fillText(v, M + cw * i, 1752, cw - 24); g.fillStyle = c('ink-2'); yaz(36, 440); g.fillText(l, M + cw * i, 1802); });
+  yaz(30, 440); g.fillText('K.A.U · Koşu Analiz Uygulaması', M, H - 52);
   const go = $('rcGo'); if (!go) return; go.disabled = false;
   go.onclick = async () => { go.disabled = true; try { const b = await new Promise(ok => cv.toBlob(ok, 'image/png')); await shareFile(new Uint8Array(await b.arrayBuffer()), 'kau-kosu-' + new Date(r.t).toLocaleDateString('sv-SE') + '.png', 'image/png', 'Koşum'); } catch (e) { if (!/cancel|abort/i.test((e && (e.name + e.message)) || '')) $('rcSt').textContent = 'Paylaşılamadı: ' + ((e && e.message) || e); } finally { go.disabled = false; } };
 }
@@ -1857,7 +1932,7 @@ function runReview(r, s, rep) {
   if (FT) h.push('<p><b>Takip:</b> ' + esc(FT.obs + ' ' + (FT.act || FT.why)) + '</p>');
   if (V.drift) h.push('<p><b>Nabız kayması:</b> ' + (V.drift.steady ? 'ikinci yarıda hız ÷ nabız oranı ilk yarıya göre %' + num(Math.abs(V.drift.pct), 1) + (V.drift.pct > 0 ? ' düştü' : ' arttı') + (V.drift.pct < 5 ? '; %5\'in altında, aerobik taban bu süreyi rahat taşıyor.' : '; %5\'in üstü, bu süre aerobik tabanının biraz üstünde.') : 'tempo yarılar arasında %5\'ten fazla değiştiği için kayma ölçülemedi (sabit tempolu koşu gerekir).') + '</p>');
   if (V.km.length >= 2) h.push('<p class="sub">Grafik: her km\'de hız ÷ nabız (m/atım); yükseliyorsa o km\'de aynı nabızla daha hızlıydın.</p>');
-  if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). ' + (V.similar.adjusted ? 'Bu tempoya göre düzeltilmiş nabzın' : 'Nabzın') + ' bu koşulardaki her zamanki değerinden ' + (Math.abs(V.similar.d) < 1 ? 'farksız.' : Math.round(Math.abs(V.similar.d)) + ' atım ' + (V.similar.d < 0 ? 'düşük: aynı tempo daha kolay geldi.' : 'yüksek.')) + '</p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dyear(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div><svg class="ch" id="rdSim"></svg><p class="sub">Grafik: her benzer koşunda bu tempoya düzeltilmiş nabız; büyük kırmızı nokta bu koşu. Düşüyorsa aynı tempo daha az nabızla koşuluyor.</p>');
+  if (V.similar) c.push('<h4 class="mh">Benzer koşular</h4><p>Mesafesi ve temposu buna yakın (±%20, ±%6) ' + (V.similar.rows.length - 1) + ' koşun var (en alttaki bu koşu). ' + (V.similar.adjusted ? 'Bu tempoya göre düzeltilmiş nabzın' : 'Nabzın') + ' bu koşulardaki her zamanki değerinden ' + (Math.abs(V.similar.d) < 1 ? 'farksız.' : Math.round(Math.abs(V.similar.d)) + ' atım ' + (V.similar.d < 0 ? 'düşük: aynı tempo daha kolay geldi.' : 'yüksek.')) + '</p><div class="scroll"><table class="nums"><tr><th>Tarih</th><th class="r">Tempo</th><th class="r">Nabız</th><th class="r">Bu tempoda</th></tr>' + V.similar.rows.map(x => '<tr' + (x.id === r.id ? ' class="hl"' : '') + '><td>' + dyear(x.t) + '</td><td class="r">' + F(x.pace) + '</td><td class="r">' + Math.round(x.hr) + '</td><td class="r">' + Math.round(x.adj) + '</td></tr>').join('') + '</table></div><svg class="ch" id="rdSim"></svg><p class="sub">Grafik: her benzer koşunda bu tempoya düzeltilmiş nabız; büyük nokta bu koşu. Düşüyorsa aynı tempo daha az nabızla koşuluyor.</p>');
   if (V.gain) c.push('<h4 class="mh">Bu koşu neyi çalıştırdı?</h4>' + ['Aerobik taban (Z1–Z3)', 'Eşik (Z4–Z5a)', 'Anaerobik kapasite (Z5b–Z5c)'].map((n, i) => '<div class="dbar"><span>' + n + '</span><b>' + Math.round(V.gain.min[i]) + ' dk</b><div class="zb"><i style="left:0;width:0;background:' + [ZCOL[1], ZCOL[3], ZCOL[5]][i] + '" data-w="' + Math.min(100, V.gain.min[i] / Math.max(...V.gain.min) * 100).toFixed(1) + '"></i></div></div>').join('') + '<p class="sub">Asıl uyaran: ' + ['aerobik taban (kılcal damar, mitokondri, kalbin atım hacmi)', 'eşik (laktatı temizleme, eşik temposunu uzun taşıma)', 'anaerobik kapasite ve VO2max'][V.gain.main] + '. Nabız bölgesinde geçen süreden; kısa hızlanmalar dahil.</p>');
   if (V.next) c.push('<p><b>Sonraki koşu:</b> ' + esc(V.next.type) + '. ' + esc(V.next.text) + '</p>');
   const box = $('rdRev'); if (!box) return; box.hidden = !(h.length || c.length); $('rdRevB').innerHTML = h.join(''); $('rdRevC').innerHTML = c.join(''); bars(box);
@@ -1886,22 +1961,22 @@ function drawRun() {
     attachZoom(svg, drawRun);
     const f = mapFrame(svg, pts), w = Math.min(2, Math.sqrt(f.z)); let g = '<g class="vp">' + mapBase(f);
     const hrs = s && s.location && s.heart_rate ? s.heart_rate : null;
-    g += routeInk(f, pts.slice(1).map((p, i) => ({a: pts[i], b: p, c: hrs ? ZCOL[zi(hrs[i + 1])] : 'var(--paper-1)'})), w);
+    g += routeInk(f, pts.slice(1).map((p, i) => ({a: pts[i], b: p, c: hrs ? ZCOL[zi(hrs[i + 1])] : 'var(--data)'})), w);
     g += kmMarks(f, pts) + endMark(f, pts[pts.length - 1]) + startMark(f, pts[0]) + '</g>';
     svg.innerHTML = g; overlay(svg, mapOver(f));
-    $('rdLeg').innerHTML = s && s.heart_rate ? z.map((q, i) => '<span><i style="background:' + ZCOL[i] + '"></i>' + esc(q.name.split(' ')[0]) + '</span>').join('') + '<span>● başlangıç ■ bitiş</span>' : '<span>Nabız akışı yok</span>';
+    $('rdLeg').innerHTML = s && s.heart_rate ? z.map((q, i) => '<span><i style="background:' + ZCOL[i] + '"></i>' + esc(q.name.split(' ')[0]) + '</span>').join('') + '<span><i class="kk" style="box-shadow:inset 0 0 0 2px var(--ink)"></i>başlangıç</span><span><i class="kk" style="background:var(--brand)"></i>bitiş</span>' : '<span>Nabız akışı yok</span>';
   } else if (svg && !pts) (svg.parentNode.classList.contains('mapbox') ? svg.parentNode : svg).outerHTML = empty('Bu koşuda GPS verisi yok.').replace('<p ', '<p id="rdMap" ');
   trace();
   if (rep.zt) {
     const T = rep.zt.reduce((a, b) => a + b, 0) || 1;
-    // 10.5 etiket bölge adından (önce Z6, Z7 yazıyordu); 10.4 Z5b/Z5c üstünde açık yazı
-    $('rdZbar').innerHTML = rep.zt.map((t, i) => '<i' + (i >= ZLT ? ' class="lt"' : '') + ' style="background:' + ZCOL[i] + ';width:' + (t / T * 100).toFixed(1) + '%">' + (t / T >= 0.12 ? esc(z[i].name.split(' ')[0]) : '') + '</i>').join('');
+    // 10.5 etiket bölge adından (önce Z6, Z7 yazıyordu)
+    $('rdZbar').innerHTML = rep.zt.map((t, i) => '<i style="--k:' + ZCOL[i] + ';width:' + (t / T * 100).toFixed(1) + '%">' + (t / T >= 0.08 ? esc(z[i].name.split(' ')[0]) : '') + '</i>').join('');
     $('rdZ').innerHTML = rep.zt.map((t, i) => t > 0 ? '<div class="zone"><span>' + esc(z[i].name) + '</span><b>' + fmtT(t) + ' · %' + Math.round(t / T * 100) + '</b><div class="zb"><i style="left:0;width:' + (t / T * 100).toFixed(1) + '%;background:' + ZCOL[i] + '"></i></div></div>' : '').join('');
   } else { $('rdZbar').style.display = 'none'; $('rdZ').innerHTML = empty('Bu koşuda nabız akışı yok.'); }
   const sp = rep.splits;
   if (sp.length) {
     const fast = Math.min(...sp.map(x => x.pace)), slow = Math.max(...sp.map(x => x.pace));
-    $('rdKm').innerHTML = '<tr><th>Km</th><th>Tempo</th><th class="r">Nabız</th><th class="r">Adım</th><th class="r">Yük.</th></tr>' + sp.map(x => '<tr><td>' + (x.len < 950 ? num(x.len / 1000, 2) : x.km) + '</td><td><div class="pbar' + (!x.hr ? ' nz' : zi(x.hr) >= ZLT ? ' lt' : '') + '"><i style="width:' + (100 - (x.pace - fast) / ((slow - fast) || 1) * 55).toFixed(0) + '%;background:' + (x.hr ? ZCOL[zi(x.hr)] : 'var(--paper-2)') + '"></i><b>' + F(x.pace) + '</b></div></td><td class="r">' + (x.hr ? Math.round(x.hr) : '–') + '</td><td class="r">' + (x.cad ? Math.round(x.cad) : '–') + '</td><td class="r">' + (x.dAlt != null ? (Math.round(x.dAlt) > 0 ? '+' : Math.round(x.dAlt) < 0 ? '−' : '') + Math.abs(Math.round(x.dAlt)) : '–') + '</td></tr>').join('');
+    $('rdKm').innerHTML = '<tr><th>Km</th><th>Tempo</th><th class="r">Nabız</th><th class="r">Adım</th><th class="r">Yük.</th></tr>' + sp.map(x => '<tr><td>' + (x.len < 950 ? num(x.len / 1000, 2) : x.km) + '</td><td><div class="pbar"><b>' + F(x.pace) + '</b><i style="width:' + (100 - (x.pace - fast) / ((slow - fast) || 1) * 55).toFixed(0) + '%;background:' + (x.hr ? ZCOL[zi(x.hr)] : 'var(--edge)') + '"></i></div></td><td class="r">' + (x.hr ? Math.round(x.hr) : '–') + '</td><td class="r">' + (x.cad ? Math.round(x.cad) : '–') + '</td><td class="r">' + (x.dAlt != null ? (Math.round(x.dAlt) > 0 ? '+' : Math.round(x.dAlt) < 0 ? '−' : '') + Math.abs(Math.round(x.dAlt)) : '–') + '</td></tr>').join('');
   } else $('rdKm').innerHTML = '<tr><td class="mute">Kilometre verisi yok.</td></tr>';
 }
 function trace() {
@@ -1919,10 +1994,10 @@ function trace() {
   for (const e of (RD.rep && RD.rep.ev) || []) { const a = X(d[ix(e.t0)]), b = Math.max(a + 3, X(d[ix(e.t1)])), c = e.k === 'hr' ? 'var(--hr)' : e.k === 'stop' || e.k === 'lo' ? 'var(--mute)' : 'var(--data)'; g += '<rect x="' + a.toFixed(1) + '" width="' + (b - a).toFixed(1) + '" y="' + T + '" height="' + (H - T - B) + '" fill="' + c + '" fill-opacity=".14"/><text x="' + (b > W - R - 40 ? b : (a + b) / 2).toFixed(1) + '" y="' + (H - B - 4) + '" text-anchor="' + (b > W - R - 40 ? 'end' : 'middle') + '" style="fill:' + c + ';font-weight:600">' + (e.k === 'hr' ? 'nabız' : e.k === 'stop' ? 'duruş' : e.k === 'lo' ? 'bant' : 'hızlanma') + '</text>'; }
   if (al.length) g += '<path d="M' + X(d[0]) + ',' + (H - B) + al.map((a, i) => 'L' + X(d[i]).toFixed(1) + ',' + YA(a).toFixed(1)).join('') + 'L' + X(d[n - 1]) + ',' + (H - B) + 'Z" fill="var(--mute)" fill-opacity=".18"/><text x="' + (W - R + 4) + '" y="' + (H - B - 2) + '">' + Math.round(a1 - a0) + ' m</text>';
   for (let k = 0; k <= Math.floor(dx); k += Math.max(1, Math.ceil(dx / 6))) g += '<line x1="' + X(k * 1000) + '" x2="' + X(k * 1000) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--line)"/><text x="' + X(k * 1000) + '" y="' + (H - 5) + '" text-anchor="middle">' + k + ' km</text>';
-  const line = (vals, Y, col) => { let p = '', on = false; vals.forEach((y, i) => { if (y == null || !(y > 0)) { on = false; return; } p += (on ? 'L' : 'M') + X(d[i]).toFixed(1) + ',' + Y(y).toFixed(1); on = true; }); return '<path d="' + p + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>'; };
+  const line = (vals, Y, col) => { let p = '', on = false; vals.forEach((y, i) => { if (y == null || !(y > 0)) { on = false; return; } p += (on ? 'L' : 'M') + X(d[i]).toFixed(1) + ',' + Y(y).toFixed(1); on = true; }); return iz(p, col, 1.8, '', .8); };
   if (pc.length) g += line(pc, YP, 'var(--data)') + '<text x="' + (L - 4) + '" y="' + (T + 4) + '" text-anchor="end" style="fill:var(--data)">' + F(p0) + '</text><text x="' + (L - 4) + '" y="' + (YP(p1) + 4) + '" text-anchor="end" style="fill:var(--data)">' + F(p1) + '</text>';
   if (hv.length) g += line(hr.map(x => x > 40 ? x : null), YH, 'var(--hr)') + '<text x="' + (W - R + 4) + '" y="' + (T + 4) + '" style="fill:var(--hr)">' + h1 + '</text><text x="' + (W - R + 4) + '" y="' + (YH(h0) + 4) + '" style="fill:var(--hr)">' + h0 + '</text>';
-  g += '<g id="trCur" visibility="hidden"><line id="trL" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink)" stroke-dasharray="3 3"/><rect id="trB" y="0" height="17" fill="var(--surface)" stroke="var(--edge)" stroke-width="1.5"/><text id="trT" y="12.5" style="fill:var(--ink);font-weight:600"></text></g>';
+  g += '<g id="trCur" visibility="hidden"><line id="trL" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink)" stroke-opacity=".5"/><rect id="trB" y="-4" height="24" rx="8" fill="var(--surface)" stroke="var(--line)"/><text id="trT" y="12.5" style="fill:var(--ink);font-weight:560"></text></g>';
   // başlık etiketleri; imleç kutusu görünürken gizlenir (üst üste binmesin)
   g = '<g id="trLeg"><text x="' + L + '" y="10" style="fill:var(--data);font-weight:600">tempo</text><text x="' + (L + 48) + '" y="10" style="fill:var(--hr);font-weight:600">nabız</text><text x="' + (L + 92) + '" y="10" style="font-weight:600">yükselti</text></g>' + g;
   svg.innerHTML = g;
@@ -1931,8 +2006,8 @@ function trace() {
     let i = d.findIndex(y => y >= m); if (i < 0) i = n - 1;
     const t = num(d[i] / 1000, 2) + ' km, ' + (pc[i] ? F(pc[i]) + '/km' : '–') + (hr[i] ? ', nabız ' + hr[i] : '') + (al.length ? ', ' + Math.round(al[i]) + ' m' : '');
     $('trT').textContent = t;
-    const xx = X(d[i]), tw = $('trT').getComputedTextLength() + 12, bx = Math.min(W - tw - 1, Math.max(1, xx - tw / 2));
-    $('trCur').setAttribute('visibility', 'visible'); $('trLeg').setAttribute('visibility', 'hidden'); $('trL').setAttribute('x1', xx); $('trL').setAttribute('x2', xx); $('trB').setAttribute('x', bx); $('trB').setAttribute('width', tw); $('trT').setAttribute('x', bx + 6);
+    const xx = X(d[i]), tw = $('trT').getComputedTextLength() + 18, bx = Math.min(W - tw - 1, Math.max(1, xx - tw / 2));
+    $('trCur').setAttribute('visibility', 'visible'); $('trLeg').setAttribute('visibility', 'hidden'); $('trL').setAttribute('x1', xx); $('trL').setAttribute('x2', xx); $('trB').setAttribute('x', bx); $('trB').setAttribute('width', tw); $('trT').setAttribute('x', bx + 9);
   };
   svg.onpointermove = svg.onpointerdown = show; svg.onpointerleave = () => { if ($('trCur')) { $('trCur').setAttribute('visibility', 'hidden'); $('trLeg').setAttribute('visibility', 'visible'); } };
 }
@@ -2032,7 +2107,6 @@ if (NATIVE && Capacitor.Plugins.LocalNotifications) Capacitor.Plugins.LocalNotif
 function renderHeader() {
   const name = st.profile ? ((st.profile.first_name || '') + ' ' + (st.profile.last_name || '')).trim() : '';
   $('who').textContent = name || 'Koşucu';
-  $('ava').textContent = name ? name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() : 'K';
 }
 // Her sekme veri değişince bir kez çizilir (animasyonlar tekrar oynar)
 function render() {
@@ -2066,7 +2140,7 @@ function setupScreen(msg) {
   const c = AUTH.c;
   $('banner').innerHTML = '<div class="setup"><h2>Strava\'ya bağlan</h2><p>Bir kez yapılır. <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> sayfasındaki Client ID ve Client Secret\'ı gir. Authorization Callback Domain orada <b>localhost</b> olmalı.</p>' +
     (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + (INFO ? '<p>' + esc(INFO) + ' Strava anahtarları yedeğe girmediği için bağlantıyı yeniden kur.</p>' : '') +
-    '<label>Client ID<input id="cId" inputmode="numeric" autocomplete="off" value="' + esc(c.id || '') + '"></label><label>Client Secret<input id="cSec" type="password" autocomplete="off" value="' + esc(c.secret || '') + '"></label><button type="button" id="cGo">Strava ile bağlan</button></div>';
+    '<label>Client ID<input id="cId" inputmode="numeric" autocomplete="off" value="' + esc(c.id || '') + '"></label><label>Client Secret<input id="cSec" type="password" autocomplete="off" value="' + esc(c.secret || '') + '"></label><button type="button" class="go" id="cGo">Strava ile bağlan</button></div>';
   scrollTo(0, 0);
   $('banner').querySelector('a').onclick = e => { e.preventDefault(); Capacitor.Plugins.Browser.open({url: e.currentTarget.href}); };
   $('cGo').onclick = () => {

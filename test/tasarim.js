@@ -11,7 +11,8 @@ const NOW = new Date('2026-12-18T19:00:00+03:00').getTime(), iso = t => new Date
 for (let k = 0; k < 120; k++) { const lg = k % 4 === 1, v = lg ? 2.5 : 2.6 + (k % 3) * 0.25, T = lg ? 4500 : 2400; acts.push({ id: 9000 + k, name: 'Run', sport_type: 'Run', start_local: iso(NOW - (1 + k * 3) * 864e5), summary: { distance: v * T, moving_time: T, elapsed_time: T, avg_speed: v } }); perf[9000 + k] = 60 + 38 * v + (k % 3); }
 (async () => {
   const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 340, height: 760 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.route(/^https?:/, r => r.abort()); await p.clock.setFixedTime(NOW);
+  await p.route(/^https?:/, r => r.abort()); const KOK = 'https://localhost/'; // telefondaki gibi https://localhost: file:// altında tuvale çizilen fotoğraf PNG'ye dönüştürülemez
+  await p.route(KOK + '**', r => r.fulfill({ path: path.join(SRC, new URL(r.request().url()).pathname) })); await p.clock.setFixedTime(NOW);
   await p.addInitScript(([acts, perf]) => { localStorage.setItem('kl.set', JSON.stringify({ by: '1995' }));
     window.claude = { use: async n => n !== 'mcp' ? null : { callTool: async (s, t, i) => {
       if (t === 'search_activities') { const o = i.offset || 0, sl = acts.slice(o, o + i.first); return { payload: { activities: sl, has_next_page: o + i.first < acts.length, next_offset: o + i.first, total_count: acts.length } }; }
@@ -21,12 +22,12 @@ for (let k = 0; k < 120; k++) { const lg = k % 4 === 1, v = lg ? 2.5 : 2.6 + (k 
       throw Object.assign(new Error('no'), { code: 'tool_error' }); } } };
   }, [acts, perf]);
   const go = async h => { await p.evaluate(x => { location.hash = x; }, h); await p.waitForTimeout(500); }, over = () => p.evaluate(() => { const s = document.querySelector('main section:not([hidden])'); return [...s.querySelectorAll('.card,.vitals,.hero,.run,table,.seg')].filter(e => !e.closest('.scroll') && e.offsetWidth && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.id || e.className).join(); });
-  await p.goto('file://' + SRC + '/index.html'); await p.waitForFunction(() => document.querySelectorAll('#stats .spk polyline').length >= 3, null, { timeout: 15000 }).catch(() => {});
-  chk('karakter: statların 12 aylık çizgisi', await p.evaluate(() => document.querySelectorAll('#stats .spk polyline').length) >= 3);
+  await p.goto(KOK + 'index.html'); await p.waitForFunction(() => document.querySelectorAll('#stats .spk path').length >= 3, null, { timeout: 15000 }).catch(() => {});
+  chk('karakter: statların 12 aylık çizgisi', await p.evaluate(() => document.querySelectorAll('#stats .spk path').length) >= 3);
   chk('başlıkta uzun ad tek satır', await p.evaluate(() => document.getElementById('who').offsetHeight) < 34);
   // pencere: baştan açılır, telefonun geri tuşu yalnız pencereyi kapatır, düğmeyle kapanınca geçmişte iz kalmaz
   await p.evaluate(() => document.querySelector('#stats .info[data-info="end"]').click()); await p.waitForTimeout(400);
-  const sh = await p.evaluate(() => { const d = document.querySelector('.sheet>div'); return [d.scrollTop, !!document.querySelector('#chStat polyline')]; });
+  const sh = await p.evaluate(() => { const d = document.querySelector('.sheet>div'); return [d.scrollTop, !!document.querySelector('#chStat path')]; });
   chk('pencere baştan açılır, statın yıllık grafiği var', sh[0] === 0 && sh[1], sh.join());
   await p.goBack(); await p.waitForTimeout(400); chk('geri tuşu pencereyi kapatır, sayfa kalır', await p.evaluate(() => !document.querySelector('.sheet') && !document.getElementById('karakter').hidden));
   const hl = await p.evaluate(() => location.hash); await p.evaluate(() => document.querySelector('#stats .info').click()); await p.waitForTimeout(300); await p.click('.sheet .x'); await p.waitForTimeout(400);
