@@ -4,14 +4,15 @@ global.RM = require('../app/model.js'); const C = require('../app/coach.js');
 const D = 864e5, now = Date.parse('2026-12-23T18:00:00+03:00'), fails = [], chk = (n, ok, x) => { if (!ok) fails.push(n + (x !== undefined ? ': ' + x : '')); }; // çarşamba
 const data = (skip, hr0) => { const runs = [], perf = {}; for (let i = skip; i < 60; i++) { const id = 'r' + i, long = i % 4 === 0, v = 2.5 + (i % 9) * 0.05; runs.push({ id, t: now - i * 2 * D - 36e5, dist: long ? 8800 : 6000, time: (long ? 8800 : 6000) / v, v, sport: 'Run', name: 'Koşu' }); perf[id] = { hr: i === skip && hr0 || 145 + (i % 9), mx: 196, be: {} }; } return { runs, perf, dec: {}, lt: {} }; };
 const run = (journal = {}, o = {}) => C.analyze(o.D || data(1, o.hr), { rest: 55, max: 197, lthr: 180, wkN: 3, journal, ...(o.s || {}) }, o.at || now);
-const row = (t, kind) => ({ d: C.dayStart(t), at: C.dayStart(t) + 8 * 36e5, kind, type: 'Koşu', text: 'x', e2: 157 }), day = C.lday(now);
+const row = (t, kind) => ({ d: C.dayStart(t), at: C.dayStart(t) + 8 * 36e5, kind, type: 'Koşu', text: 'x', e2: 161 }), day = C.lday(now);
 
 // 1. koşudan sonra: soru, cevap, karşılığı
-{ const at = now - D, A = run({}, { at }), q = C.ask(A), id = q && q.key, say = (e, o) => C.ask(run({ [id]: { effort: e, chat: 1 } }, { at, ...o }));
+{ const at = now - D, A = run({}, { at }), q = C.ask(A), id = q && q.key, say = (e, o) => C.ask(run({ [id]: { effort: e, chat: 1 } }, { at, ...o })),
+    hot = easy => C.ask({ ...run({ [id]: { effort: 3, chat: 1 } }, { at, hr: 166 }), adv: easy ? [{ ...row(A.runs.at(-1).t, 'easy'), at: A.runs.at(-1).t - 36e5 }] : [] }).say;
   chk('koşudan ertesi gün sorar', q && /^Dünkü [\d,]+ km sana nasıl geldi\?$/.test(q.q) && q.f === 'effort' && !q.say && q.opts.length === 4, JSON.stringify(q));
   const all = [3, 5, 7, 9].map(e => say(e).say); chk('dört cevaba dört ayrı söz', new Set(all).size === 4 && all.every(x => x.length > 30), all.join(' | '));
   chk('çok zordu: iki gün hafif, plan da öyle', /İki gün boyunca/.test(all[3]) && C.contextOf(run({ [id]: { effort: 9, chat: 1 } }, { at })).soft);
-  chk('kolay günde nabız yüksekse söyler', /161 olmuş/.test(say(3, { hr: 161 }).say), say(3, { hr: 161 }).say);
+  chk('kolay günde nabız yüksekse söyler', /166 olmuş/.test(hot(true)) && /Sert bir koşu/.test(hot(false)), hot(true));
   chk('sert koşuda sert günün sözü', /Sert/.test(say(7, { hr: 178 }).say), say(7, { hr: 178 }).say);
   chk('efor koşu sayfasından yazılmışsa sormaz', C.ask(run({ [id]: { effort: 6 } }, { at })) === null);
   const B = run({ [id]: { effort: 8, chat: 1 } }, { at }), K = run({ [id]: { effort: 8 } }, { at }), his = A => C.topics(A, A, null, {}).some(t => t.k === 'His');
@@ -54,6 +55,6 @@ const T = x => new Date(x.at), hh = x => T(x).getHours() + T(x).getMinutes() / 6
 
 // 5. arka plan taslağı (KosuJob.java okur)
 { const R = C.runPings(run({}, { at: now - 2 * D })), ds = Object.keys(R.days); chk('gelecek haftanın sonuna kadar günler', ds.length === 14 && ds[0] === '2026-12-21' && ds.every(d => ['easy', 'long', 'hard', 'rest'].includes(R.days[d])), JSON.stringify(R.days));
-  chk('her tür için başlık ve gövde', ['easy', 'easyHot', 'long', 'longHot', 'hard', 'rest', 'other'].every(k => R.t[k] && R.t[k].length === 2 && /\{km\}/.test(R.t[k][0])) && R.cap === 157, JSON.stringify(R)); }
+  chk('her tür için başlık ve gövde', ['easy', 'easyHot', 'long', 'longHot', 'hard', 'rest', 'other'].every(k => R.t[k] && R.t[k].length === 2 && /\{km\}/.test(R.t[k][0])) && R.cap === 161, JSON.stringify(R)); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('sohbet tamam');

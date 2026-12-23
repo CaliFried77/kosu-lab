@@ -79,7 +79,7 @@ function addTestRun(D, id, { dist, hs, k = null, hr = null, time = null, withHs 
 }
 
 // D: 45 dk, %85'i easyHi altında ama son 6 dk %99 bitiş.
-// Gerekçe: 45 dk = 90 dilim; 77 dilim (%85,6 ≥ %80) easyHi (156) altında, 1 geçiş, son 12 dilim (6 dk) %99 (180).
+// Gerekçe: 45 dk = 90 dilim; 77 dilim (%85,6 ≥ %80) easyHi (163) altında, 1 geçiş, son 12 dilim (6 dk) %99 (180).
 // Ana blok ilk 10 dk (20) ve son 5 dk (10) çıkarılarak alınır; son 6 dk'nın 5 dk'sı soğumaya gittiği için ana blokta
 // yalnız 1 dk ≥ %94 kalır (yarış/eşik/tempo tutmaz) ve koşunun ≥ %80'i easyHi altında olduğundan akış k'sı yoksa
 // kural gereği 'easy' çıkar. Hız akışı progresif (dec.k = 'prog') bulduysa dec.k en son öncelikle 'prog' verir.
@@ -169,10 +169,10 @@ function addTestRun(D, id, { dist, hs, k = null, hr = null, time = null, withHs 
   const cri = C.classify(rri, C.analyze(Dri, S, NOW));
   chk('ek: dec.k=int ama 20 dk kesintisiz yarış nabzı → race', cri.k === 'race', cri.k);
 
-  // rec: ≥ %80 < easyLo - 1 (147)
+  // rec: ≥ %80 < %81 LTHR (147)
   const hsR = rep(60, 140);
   const Dr = mkBase(), rr = addTestRun(Dr, 'R', { dist: 5000, hs: hsR });
-  chk('ek: ≥ %80 easyLo-1 altında → rec', C.classify(rr, C.analyze(Dr, S, NOW)).k === 'rec');
+  chk('ek: ≥ %80 %81 LTHR altında → rec', C.classify(rr, C.analyze(Dr, S, NOW)).k === 'rec');
 
   // L30 %80 kuralı: 50 dk (< 60 dk) ama 10 km ≥ %80 × 12 km (9,6 km) → long
   const hsL30 = rep(100, bpm(0.84));
