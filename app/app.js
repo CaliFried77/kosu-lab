@@ -76,11 +76,11 @@ function sahne() {
   setImg($('sahneK'), 'medya/' + g + '-kos.webp'); setImg($('sahneA'), 'medya/' + g + '-' + (sahne.yol ? 'yol' : 'bank') + '.webp');
   if (reduce || v.dataset.g === g) return oyna();
   v.dataset.g = g; v.classList.remove('var'); v.hidden = true; havaCiz();
-  (VID[g] ||= sahneVid(VIDEO[g])).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.classList.add('var'); oyna(); }).catch(() => { delete VID[g]; });
+  (VID[g] ||= sahneVid(VIDEO[g])).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => v.classList.add('var')) : v.classList.add('var'); oyna(); }).catch(() => { delete VID[g]; });
 }
-// yalnız ekrandayken oynar
+// yalnız ekrandayken oynar. Ekrandan çıkınca başa sarıp gizlenir: dönüşte ilk kare çizilene dek altındaki aynı fotoğraf görünür, tarayıcının oynat işareti değil
 const sahnede = () => !document.hidden && !$('karakter').hidden && scrollY < $('sahne').clientHeight * 0.9;
-function oyna() { havaCiz(); const v = $('sahneV'); if (!v.src || reduce) return; const on = sahnede(); if (on && v.paused) v.play().catch(() => {}); else if (!on && !v.paused) v.pause(); }
+function oyna() { havaCiz(); const v = $('sahneV'); if (!v.src || reduce) return; const on = sahnede(); if (on && v.paused) v.play().catch(() => {}); else if (!on && !v.paused) { v.pause(); v.classList.remove('var'); v.currentTime = 0; } }
 const havaAl = kam => () => ({hava: HAVA.kos(HV?.code), ruzgar: HV?.kmh, gece: isDark(), kam: kam(),
   t: kam() === 'kos' && $('sahneV').classList.contains('var') && !$('sahneV').paused ? $('sahneV').currentTime : null, acik: kam() === 'kos' ? sahnede() : !document.hidden && !$('antrenor').hidden && scrollY < $('havaA').clientHeight});
 const HAVALAR = [HAVA.bag($('havaK'), havaAl(() => 'kos'), reduce), HAVA.bag($('havaA'), havaAl(() => sahne.yol ? 'yol' : 'bank'), reduce)], havaCiz = () => HAVALAR.forEach(h => h.yenile());
