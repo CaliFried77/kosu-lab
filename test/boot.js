@@ -55,13 +55,13 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     // gizli (hidden) grafik SVG'si yer kaplamamalı (koşu incelemesinde nabız kayması yokken boş alan kalıyordu)
     const hs = await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<svg class="ch" id="hsv" hidden></svg>'); const h = document.getElementById('hsv').getBoundingClientRect().height; document.getElementById('hsv').remove(); return h; });
     chk('gizli grafik SVG yer kaplamıyor', hs === 0, hs);
-    // 5.1 Antrenör: bugün, sonra kartlar (sırayla); Form ve diğerleri Analiz › Gelişim ve yük'te
+    // 5.1 Antrenör: bugün, sonra kartlar (sırayla); Form ve diğerleri Analiz › Yük'te
     const ac = await p.evaluate(() => [...document.querySelectorAll('#antrenor > .card,#antrenor > .today')].map(c => c.id || c.querySelector('h3').textContent.trim()));
     chk('5.1 Antrenör: önce bugün, sonra kartlar sırayla', ac.join() === 'today,note,Bu hafta,lastRun,rec,Hedef yarış,Gözlemler,detr', ac.join());
     await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(600);
-    await p.evaluate(() => document.querySelector('#anSeg [data-p=anGel]').click()); await p.waitForTimeout(600);
-    const an = await p.evaluate(() => ['anModel', 'anGel', 'anTop'].map(id => document.getElementById(id).hidden).concat(document.getElementById('gauge').closest('.anp').id, document.getElementById('chLoad').getBoundingClientRect().width > 0, localStorage.getItem('kl.an')));
-    chk('5.1 alt sayfa Gelişim ve yük açıldı, form orada ve çizildi, seçim hatırlandı', an.join() === 'true,false,true,anGel,true,"anGel"', an.join());
+    await p.evaluate(() => document.querySelector('#anSeg [data-p=anYuk]').click()); await p.waitForTimeout(600);
+    const an = await p.evaluate(() => ['anModel', 'anYuk', 'anGel', 'anTop'].map(id => document.getElementById(id).hidden).concat(document.getElementById('gauge').closest('.anp').id, document.getElementById('chLoad').getBoundingClientRect().width > 0, localStorage.getItem('kl.an')));
+    chk('5.1 alt sayfa Yük açıldı, form orada ve çizildi, seçim hatırlandı', an.join() === 'true,false,true,true,anYuk,true,"anYuk"', an.join());
     // 5.1 Ayarlar dişliden açılan ayrı sayfa; sekme çubuğunda yok
     await p.evaluate(() => document.getElementById('gear').click()); await p.waitForTimeout(600);
     const ay = await p.evaluate(() => [location.hash, !document.getElementById('ayarlar').hidden, document.getElementById('setCard').closest('section').id, document.getElementById('gear').getAttribute('aria-current'), document.querySelectorAll('nav.tabs a[aria-current]').length, !!document.getElementById('sWkN').offsetHeight]);
@@ -76,10 +76,10 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('5.7 dokunma ipucu açılır ve 2,5 sn sonra kapanır', tip[0] === 'visible' && tip[1] === 'hidden', tip.join(' → '));
     // 5.8 gizli sekmedeki grafik sekme açılınca çizilir; sayfa uzayınca yeniden çizilmez, genişlik değişince çizilir
     await p.evaluate(() => { location.hash = '#analiz'; document.querySelector('#anSeg [data-p=anModel]').click(); }); await p.waitForTimeout(800);
-    // 5.2 eşik nabzı yöntemleri tabloda ve VDOT şeması kartta görünür (ayrıntı kapalıyken)
+    // 5.2 eşik nabzı yöntemleri açılır bölümdeki tabloda; VDOT şeması kartta görünür (ayrıntı kapalıyken)
     const v52 = await p.evaluate(() => { const v = document.getElementById('valid'); return [v.querySelectorAll('table.lt3 tr').length, (v.querySelector('.flow') || {}).textContent || '', v.querySelector('.flow') ? v.querySelector('.flow').offsetHeight : 0]; });
     chk('5.2 üç yöntem tablosu ve görünür VDOT şeması', v52[0] === 4 && /Daniels formülü.*VDOT/.test(v52[1]) && v52[2] > 0, JSON.stringify(v52));
-    await p.evaluate(() => document.querySelector('#anSeg [data-p=anGel]').click()); await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector('#anSeg [data-p=anYuk]').click()); await p.waitForTimeout(400);
     const g1 = await p.evaluate(() => { const s = document.getElementById('chWeek'); const n = s.querySelectorAll('path,rect,circle').length; if (s.firstElementChild) s.firstElementChild.setAttribute('data-m', '1'); document.querySelector('main').insertAdjacentHTML('beforeend', '<div id="tall" style="height:900px"></div>'); return n; });
     await p.waitForTimeout(400); const g2 = await p.evaluate(() => !!document.querySelector('#chWeek [data-m]'));
     await p.setViewportSize({ width: 400, height: 800 }); await p.waitForTimeout(400); const g3 = await p.evaluate(() => !!document.querySelector('#chWeek [data-m]'));
@@ -178,12 +178,13 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     for (let i = 0; i < 40 && !(await p.evaluate(() => document.querySelectorAll('.rec7 .dl').length)); i++) { await p.clock.runFor(100); await new Promise(f => setTimeout(f, 50)); }
     await p.clock.runFor(2000);
     const dl = await p.evaluate(() => [...document.querySelectorAll('.rec7 .dl')].map(t => t.textContent));
+    const bg = await p.evaluate(() => [...document.querySelectorAll('.rec7 .dl.bg')].map(t => t.textContent).join()); // koyu yazılan gün bugün
     const wk = await p.evaluate(() => [...document.querySelectorAll('#week .sub')].map(e => e.textContent).find(t => t.startsWith('Pazara')) || '');
     chk('2.15 saat ' + hh + ':00 hafta sonuna kalan gün (Çar ' + (hh < 4 ? 'gece → antrenman günü Salı, 6' : '→ 5') + ')', wk.startsWith('Pazara kadar ' + (hh < 4 ? 6 : 5) + ' gün var, ' + (hh < 4 ? 'bu gece dahil' : 'bugün dahil')), wk);
     console.log({ saat: hh, gunler: dl.join(' ') });
     const bar = await p.evaluate(() => { const r = document.querySelector('.rec7 rect'), t = document.querySelector('.rec7 .sv'); return r && t ? [+r.getAttribute('height'), t.textContent] : null; });
     chk('5.7 uyku çubuğu 4–10 saat ölçeğinde, saat üstünde yazar (7 sa = 40 birim)', bar && bar[0] === 40 && bar[1] === '7:00', JSON.stringify(bar));
-    chk('1.9 saat ' + hh + ':00 dünün adı ' + want, dl[6] === 'Bugün' && dl[5] === want, dl.join(' ') + (errs.length ? ' | ' + errs[0] : ''));
+    chk('1.9 saat ' + hh + ':00 dünün adı ' + want, bg === dl[6] && dl[5] === want, dl.join(' ') + (errs.length ? ' | ' + errs[0] : ''));
     await br.close(); }
   // 4.1 kalıcı kayıt: eski localStorage kaydı IndexedDB'ye taşınır ve silinir; yeniden açılışta veri IndexedDB'den gelir;
   // yazma başarısızsa ekranda uyarı çıkar ve eski kayıt silinmez

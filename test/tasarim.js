@@ -33,6 +33,16 @@ for (let k = 0; k < 120; k++) { const lg = k % 4 === 1, v = lg ? 2.5 : 2.6 + (k 
   const hl = await p.evaluate(() => location.hash); await p.evaluate(() => document.querySelector('#stats .info').click()); await p.waitForTimeout(300); await p.click('.sheet .x'); await p.waitForTimeout(400);
   chk('Tamam ile kapanınca aynı sayfadayız', await p.evaluate(h => !document.querySelector('.sheet') && location.hash === h && !(history.state && history.state.sheet), hl));
   for (const h of ['karakter', 'antrenor', 'kosular', 'analiz', 'ayarlar']) { await go(h); const o = await over(); chk('340 px taşma yok: ' + h, !o, o); }
+  // ekran düzeni: seçici tek satır, komşu bölümler ayrı zeminde, dar dilimin adı da yazar, radarın üst yazısı başlığa binmez (çentikli telefon)
+  await go('analiz'); await p.click('#anSeg [data-p=anYuk]'); await p.waitForTimeout(400);
+  const dz = await p.evaluate(() => ({ sec: [...document.querySelectorAll('#anSeg button')].map(b => b.offsetTop + ':' + (b.offsetHeight < 60)), zemin: [...document.querySelectorAll('#anYuk>.card')].filter(e => e.offsetHeight).map(e => getComputedStyle(e).backgroundColor),
+    pay: [...document.querySelectorAll('#anYuk .pay')].map(e => e.offsetHeight > 0 && e.textContent) }));
+  chk('Analiz seçicisi tek satır', dz.sec.length === 4 && new Set(dz.sec).size === 1 && /true/.test(dz.sec[0]), dz.sec.join());
+  chk('komşu bölümlerin zemini farklı', dz.zemin.length > 3 && dz.zemin.every((z, i) => !i || z !== dz.zemin[i - 1]), dz.zemin.join(' '));
+  chk('yoğunluk dilimlerinin üçü de adıyla ve payıyla yazar', dz.pay.length && dz.pay.every(t => /Kolay\s*%\d+.*Orta\s*%\d+.*Sert\s*%\d+/.test(t)), JSON.stringify(dz.pay));
+  await go('karakter'); await p.evaluate(() => document.documentElement.style.setProperty('--safe-area-inset-top', '37px')); await p.waitForTimeout(200);
+  const rd = await p.evaluate(() => [document.getElementById('syncTxt').getBoundingClientRect().bottom, Math.min(...[...document.querySelectorAll('.radar text')].map(t => t.getBoundingClientRect().top))]);
+  chk('radarın üst yazısı başlığın altında', rd[1] >= rd[0] - 1, rd.map(Math.round).join()); await p.evaluate(() => document.documentElement.style.removeProperty('--safe-area-inset-top'));
   await go('antrenor'); const wk = await p.evaluate(() => [...document.querySelectorAll('.wk>*')].map(e => (e.className + ':' + e.getAttribute('aria-label') + ':' + (e.getAttribute('href') || ''))));
   chk('hafta şeridi 7 gün, perşembe koşusu dolu ve bağlantılı, cuma bugün', wk.length === 7 && /^did.*Per: .* km .*koşuldu:#kosu\/9000$/.test(wk[3]) && / now/.test(wk[4].split(':')[0]), wk.join(' | '));
   chk('planlanan gün şeritte ve plan satırında aynı gün', await p.evaluate(() => { const n = document.querySelectorAll('.wk .pl').length; return n === [...document.querySelectorAll('#plan .plan:not(.done)')].length; }), wk.join(' | '));

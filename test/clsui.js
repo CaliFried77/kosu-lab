@@ -44,8 +44,8 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   chk('7.3 Verimlilik ve Kondisyon okla, Eşik işaretsiz', b.ok === 2, b.ok);
   chk('7.4 geçen yıl karşılaştırması (Dayanıklılık E → D)', /E → D\s*\+9,6 puan/.test(b.cls), b.cls);
   chk('Aerobik motor "yaklaşık"', /yaklaşık/.test(b.cls));
-  const ar = await p.evaluate(() => [...document.querySelectorAll('#stats .cl.ar')].map(e => { const c = getComputedStyle(e); return [e.getBoundingClientRect().height, c.maskImage || c.webkitMaskImage, c.backgroundColor]; }));
-  chk('7.6.1 "3 ayda" yazısı çubuk deseni altında değil (tam yükseklik, maske ve zemin yok)', ar.length === 2 && ar.every(([h, m, bg]) => h >= 12 && (!m || m === 'none') && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)), JSON.stringify(ar));
+  const ar = await p.evaluate(() => document.querySelectorAll('#stats .cl.ar').length);
+  chk('7.6.1 satırda "3 ayda" oku yok (yalnız altıgende; 30 günlük okla çelişiyordu)', ar === 0, ar);
   chk('7.5 Demir Kalp uyandı (sabit akışlı koşular)', /Demir Kalp[ I]*\s+10 koşuda 10 kez/.test(b.abil), b.abil);
   const G = await p.evaluate(() => ({ big: [...document.querySelectorAll('#cls .clsBig img.mdl')].map(i => i.getAttribute('src') + ':' + i.alt + ':' + (i.naturalWidth > 0)).join(), st: [...document.querySelectorAll('#stats .cl .hx')].map(h => h.getAttribute('class') + ':' + h.textContent),
     red: [...document.querySelectorAll('#stats .cl, #cls .clsBig h3')].filter(e => getComputedStyle(e).color === getComputedStyle(document.body).getPropertyValue('--brand').trim()).length,
