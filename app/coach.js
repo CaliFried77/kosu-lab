@@ -327,7 +327,7 @@
       const n94 = main.filter(x => x >= 0.94 * lt).length;
       const n90 = main.filter(x => x >= RM.EASY_MAX * lt).length;
       const valid = hs.filter(x => x > 40), vn = valid.length;
-      const eHi = easyHi(A), rHi = easyLo(A) - 1;
+      const eHi = easyHi(A), rHi = 0.81 * lt; // toparlanma: Z1'in üst ucunun belirgin altı; hemen altı sıradan kolay koşudur
       const isRec = vn > 0 && valid.filter(x => x < rHi).length / vn >= 0.8;
       const isEasy = vn > 0 && valid.filter(x => x <= eHi).length / vn >= 0.8;
       const L30 = A.runs.filter(x => x.t > r.t - 30 * DAY && x.t <= r.t).reduce((m, x) => Math.max(m, x.dist), 0);
@@ -486,7 +486,7 @@
       int: k => num1(k) + ' km: 15 dk ısınma, ' + RM.clamp(Math.round(k - 4), 3, 6) + ' × 3 dk' + (pz ? ' (' + fmtPace(1000 / pz[3].slow) + '/km)' : ' VO2max temposunda') + ', aralarda 2 dk yavaş koşu, kalanı kolay.',
       long: k => num1(k) + ' km uzun koşu, nabız ' + easyHi(A) + ' altında.',
       spd: k => num1(k) + ' km: 15 dk ısınma, ' + RM.clamp(Math.round(k - 4), 2, 5) + ' × 1 km 5K temposunda' + p5 + ', aralarda 2 dk yavaş koşu.',
-      rec: k => num1(k) + ' km toparlanma, nabız ' + Math.min(z[0].hi, easyLo(A) - 1) + ' altında.' };
+      rec: k => num1(k) + ' km toparlanma, nabız ' + z[0].hi + ' altında.' };
     const NM = { easy: 'Kolay', thr: 'Eşik', int: 'VO2max interval', long: 'Uzun', spd: '5K temposu', rec: 'Toparlanma' };
     const ks = kinds.map(k => k === 'long' && shortLong ? 'easy' : k);
     const ses = ks.map((k, i) => ({ k, name: NM[k], km: kms[i], text: T[k](kms[i]), done: null, opt: false }));
@@ -544,12 +544,13 @@
     return m && m.b > 5 && m.r2 > 0.3 ? Math.max(1.2, (hr - m.a) / m.b) : null; };
   // Kolay tempo, tek tanım: Z2 (Friel, %85–90 LTHR) nabız aralığının kişisel modeldeki karşılığı. v = orta nabız, vLo/vHi = yavaş/hızlı uç.
   // Model yoksa Daniels kolay (E) aralığı. Haftalık plan, antrenör, Hava sayfası, Verimlilik ve Model beklentisi hep bunu okur.
-  // Kolay koşu tavanı (Kerem'in kararı, 20 Ara): eşiğin %89'u (Friel Z2 üstü) ile azami nabzın %80'inden düşük olanı. Sabit yüzdeler LT1'i
-  // kişiye göre 5–7 atım hatayla tahmin eder (Nuuttila 2025); eşiği azami nabzına çok yakın olanlarda %89 LTHR orta şiddete düşüyordu.
-  // Yalnız öneri ve takip bunu kullanır; bölge çizelgeleri ve koşu türü sınıflaması Friel bölgelerinde kalır.
-  const easyHi = A => Math.min(RM.hrZones(A.lthr)[1].hi, A.hrmax ? Math.floor(0.8 * A.hrmax) : 999), easyLo = A => Math.min(RM.hrZones(A.lthr)[1].lo, easyHi(A) - 8);
-  // Kolay ya da uzun önerilen günde nabız sınırı aşıldı mı (tek ölçüt: not, takip, koşu incelemesi). 3 atım pay: ortalama nabzın günlük oynaması
-  const easyCap = (A, a) => a && a.e2 || easyHi(A), easyOver = (A, a, hr) => hr > easyCap(A, a) + 3;
+  // Kolay koşu aralığı = Z2 (Friel, %85–90 LTHR): öneri, takip, yoğunluk dağılımı ve bölge çizelgesi aynı sınırı söyler (Kerem, 23 Ara).
+  // 20–23 Ara arasında ayrıca azami nabzın %80'iyle sınırlıydı; o oran, ikinci eşiği azaminin %90'ında olan koşucuya göre. 1411 koşucuda ikinci eşik
+  // azaminin %93,5'i, birincisi %85,1'i (Sports 2026, 14:29): birinci/ikinci ≈ 0,91, Z2 üstüyle aynı yer. Eşiğe göre sınır iki koşucuya da uyar.
+  const easyHi = A => RM.hrZones(A.lthr)[1].hi, easyLo = A => RM.hrZones(A.lthr)[1].lo;
+  // Kolay ya da uzun önerilen günde nabız sınırı aşıldı mı (tek ölçüt: not, takip, koşu incelemesi). 3 atım pay: ortalama nabzın günlük oynaması.
+  // Önerinin kaydettiği sınır (a.e2) bugünkünden düşükse bugünkü geçerli: sınır sonradan yükseldiyse o koşu geriye dönük hızlı sayılmaz.
+  const easyCap = (A, a) => Math.max(a && a.e2 || 0, easyHi(A)), easyOver = (A, a, hr) => hr > easyCap(A, a) + 3;
   // Son 5 kolay/uzun öneri gününün 3'ü ya da fazlası sınırın üstünde mi: tek koşuluk uyarı yetmiyor demektir, somut başlangıç temposu verilir
   function easyPattern(A, adv) {
     const D = A.runs.filter(r => r.t > A.now - 60 * DAY && r.t <= A.now && !isPart(A, r)).map(r => ({ a: advOn(adv, r.t), hr: (A.perf[r.id] || {}).hr })).filter(x => x.hr && x.a && ['easy', 'rec', 'long'].includes(x.a.kind)).slice(-5), n = D.filter(x => easyOver(A, x.a, x.hr)).length, EZ = easyZone(A);
@@ -767,7 +768,7 @@
       ['Dayanıklılığın en çok bu koşudan beslenir.', 'Kılcal damarları ve kasların oksijen kullanımını en çok bu koşu geliştirir.', 'Uzun ve rahat koşu, aynı nabızda daha hızlı koşabilmenin temelini atar.'].map(x => pos + (lastL ? 'Son uzun koşun ' + sinceL + ' gün önceydi (' + num1(session(A, lastL.r).dist / 1000) + ' km). ' : '') + x));
     if (CAL_Q.includes(s.k)) { const weak = WP.q.weak; return T(s.name === 'Eşik' ? 'Eşik antrenmanı' : s.name, s.k, [s.say ? KM + ' km. ' + s.say : s.text], G && G.phase === 'Azaltma' ? pos + 'Yarışa az kaldı: hacmi azaltıyorum ama yoğunluğu koruyorum. Kısa tekrarlar bacaklara yarış temposunu hatırlatır, yorgunluk biriktirmez.' :
       pos + (sinceQ <= 30 ? 'Son sert koşun ' + sinceQ + ' gün önceydi. ' : 'Bir aydan uzun süredir sert koşmadın. ') + (s.k !== WP.q.k && WP.n < 5 ? cap1(CAL_SES_NAME[WP.q.k]) + ' bu haftanın mesafesine sığmadı, daha kısasını koydum.' : weak ? 'Şu an en çok yol alabileceğin yer ' + lc1(weak.name) + '; bu antrenman tam onu çalıştırıyor.' : G ? 'Tekrarlar bacaklarını yarış temposuna alıştırmak için.' : '')); }
-    if (s.k === 'rec' || cd === 1 && st.hard) return T('Toparlanma koşusu', 'rec', [KM + ' km çok hafif koşu, nabız ' + Math.min(RM.hrZones(A.lthr)[0].hi, easyLo(A) - 1) + ' altında.'], pos + (cd === 1 && st.hard ? lastTxt + ' Bugün amaç yalnız bacakları açmak.' : 'Sert koşuyla uzun koşunun arasında hafif bir gün.'));
+    if (s.k === 'rec' || cd === 1 && st.hard) return T('Toparlanma koşusu', 'rec', [KM + ' km çok hafif koşu, nabız ' + RM.hrZones(A.lthr)[0].hi + ' altında.'], pos + (cd === 1 && st.hard ? lastTxt + ' Bugün amaç yalnız bacakları açmak.' : 'Sert koşuyla uzun koşunun arasında hafif bir gün.'));
     // kolay koşu: kısıt varsa sebebi, uzun aradan dönülüyorsa dönüş kuralı, yoksa son koşu
     const walk = A.longest < 5 ? ' Gerekirse yürüyüşle böl.' : '', G0 = gapEff(A, A.now), me = G0.k > 0 && G0.DT && cd <= G0.DT.maxGap ? G0.off : null, ret = LM.ret;
     // sayı yerine aralık: 8–14 günlük arada kayıp kişiden kişiye değişir (Gemini denetimi, 20 Ara); nabız payı Ara konusuyla aynı kaynaktan (gapEff)
@@ -1880,7 +1881,8 @@
     return x ? (i === 1 ? 'Yarın ' : cap1(CAL_DOW[x.dow]) + ' günü ') + num1(x.km) + ' km ' + CAL_SES_NAME[x.k] + ' var.' : '';
   }
   function runSay(A, last, e) {
-    const c = classify(last, A), hard = c.f >= 0.95 || isQ(c) || c.k === 'int', hi = easyHi(A), over = c.measured && c.hr > hi + 3, nx = nextSay(A), end = x => x + (nx ? ' ' + nx : '');
+    // kolay önerilen günde ortalaması tempoya kaçan koşu sert gün değil, hızlı kaçmış kolay gündür
+    const c = classify(last, A), av = advOn(A.adv, last.t), slip = c.k === 'tempo' && av && ['easy', 'rec'].includes(av.kind), hard = !slip && (c.f >= 0.95 || isQ(c) || c.k === 'int'), hi = easyHi(A), over = c.measured && c.hr > hi + 3, nx = nextSay(A), end = x => x + (nx ? ' ' + nx : '');
     if (e >= 9) return (hard ? 'Sonuna kadar gitmişsin, eline sağlık.' : 'Bu kadar zorlanmanı beklemiyordum; genelde uykusuzluktan ya da birikmiş yorgunluktan olur.') + ' İki gün boyunca yalnız kısa ve rahat koşu veririm. Bu gece uykuna özen göster.';
     if (hard) return e >= 7 ? end('Sert gün zor gelir, doğrusu bu. Şimdi iş toparlanmada.') : e >= 5 ? end('Tam ayarında: sert günde kontrolü bırakmamışsın.') : end('Sert bir koşuyu rahat bulmak güzel işaret. Birkaç kez üst üste böyle gelirse formun yükseliyor demektir.');
     if (e >= 7) return end(c.measured && !over ? 'Nabzın sakinmiş ama bacakların öyle dememiş. His çoğu zaman nabızdan önce haber verir; bu gece iyi uyu, bir dahakine daha yavaş başla.' : 'Kolay günün zor gelmesini istemeyiz. Bir dahakine ilk iki kilometreyi bilerek ağır al.');

@@ -42,11 +42,11 @@ const say = (a, fu) => C.fuSay(a, fu, a.runs.at(-1));
   const a3 = A([[5, 10, 3900, 150, { s: 1, p: 0.09 }], [1, 10, 3950, 148, { s: 1, p: 0.065 }]]), f3 = C.follow(a3, C.follow(A([[5, 10, 3900, 150, { s: 1, p: 0.09 }]], NOW - 4 * DAY), [], []), []);
   chk('drift daha iyi', f3[0].res.ok === 'better', JSON.stringify(f3[0].res)); }
 // 3 kolay/uzun gün sınırın üstünde: yalnız o güne kolay ya da uzun önerildiyse; "maraton temposunda bitir" önerisinde sayılmaz
-{ const adv = [{ d: day(3), at: day(3) + 3600e3, kind: 'long', type: 'Uzun koşu', text: '10 km uzun koşu, nabız 157 altında.', e2: 157 }];
+{ const adv = [{ d: day(3), at: day(3) + 3600e3, kind: 'long', type: 'Uzun koşu', text: '10 km uzun koşu, nabız 157 altında.', e2: 157 }]; // eski, düşük sınırla verilmiş öneri: bugünkü sınır (163) geçerli
   const a1 = A([[3, 10, 3800, 170, { l: -0.2 }]], NOW - 2 * DAY), f1 = C.follow(a1, [], adv);
-  chk('hot öneri doğar', f1.length === 1 && f1[0].k === 'hot' && f1[0].cap === 157, JSON.stringify(f1));
-  const t1 = say(a1, f1); chk('hot metni', t1 && /^Dün uzun koşu demiştim; son kilometrede hızlanmışsın, nabız ortalaman 170 oldu, sınır 157 atımdı\./.test(t1.obs), t1 && t1.obs);
-  const adv2 = adv.concat({ d: day(1), at: day(1) + 3600e3, kind: 'easy', type: 'Kolay koşu', text: '6 km kolay.', e2: 157 });
+  chk('hot öneri doğar', f1.length === 1 && f1[0].k === 'hot' && f1[0].cap === 163, JSON.stringify(f1));
+  const t1 = say(a1, f1); chk('hot metni', t1 && /^Dün uzun koşu demiştim; son kilometrede hızlanmışsın, nabız ortalaman 170 oldu, sınır 163 atımdı\./.test(t1.obs), t1 && t1.obs);
+  const adv2 = adv.concat({ d: day(1), at: day(1) + 3600e3, kind: 'easy', type: 'Kolay koşu', text: '6 km kolay.', e2: 163 });
   const a2 = A([[3, 10, 3800, 170, { l: -0.2 }], [1, 6, 2500, 152, { l: -0.01 }]]), f2 = C.follow(a2, f1, adv2);
   chk('hot sonucu evet', f2[0].res && f2[0].res.ok === 'yes', JSON.stringify(f2));
   const adv3 = [{ ...adv[0], text: '10 km uzun koşu; son 2 km\'yi maraton temposunda (5:40/km) bitirebilirsin.' }];
@@ -58,7 +58,7 @@ const say = (a, fu) => C.fuSay(a, fu, a.runs.at(-1));
   const it = [{ k: 'fade', id: 'old', t: NOW - 70 * DAY, b: 0.07, dist: 8000, time: 2900 }];
   chk('60 gün geçen madde silinir', !C.follow(A([]), it, []).length); }
 // 5 not: takip varken aynı koşunun Uyum konusu tekrar edilmez
-{ const adv = [{ d: day(1), at: day(1) + 3600e3, kind: 'long', type: 'Uzun koşu', text: '10 km uzun koşu, nabız 157 altında.', e2: 157 }];
+{ const adv = [{ d: day(1), at: day(1) + 3600e3, kind: 'long', type: 'Uzun koşu', text: '10 km uzun koşu, nabız 163 altında.', e2: 163 }];
   const a = A([[1, 10, 3800, 170, { l: -0.2 }]]), fu = C.follow(a, [], adv), n = C.note(a, a, { mem: { adv, fu } });
   const ks = n.topics.map(t => t.k);
   chk('notta Takip var, Uyum yok', ks.includes('Takip') && !ks.includes('Uyum'), ks.join(','));
