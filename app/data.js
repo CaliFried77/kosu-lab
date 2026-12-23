@@ -119,7 +119,7 @@
           const t = new Date(ts).getTime(), ahead = (t - now) / 36e5; if (ahead < -1 || ahead > 60) return;
           if(![h.wind_direction_10m[i],h.wind_speed_10m[i],h.temperature_2m[i]].every(Number.isFinite))return;
           const coarse = ahead > 24; if (coarse && new Date(t).getHours() % 3) return;
-          out.push({ t, lab: new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), day: new Date(t).toLocaleDateString('tr-TR', { weekday: 'short' }), dir: h.wind_direction_10m[i], kmh: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], temp: h.temperature_2m[i], feel: h.apparent_temperature?.[i] ?? h.temperature_2m[i], rain: h.precipitation_probability?.[i] ?? null, phrase: WMO(h.weather_code[i]), coarse });
+          out.push({ t, lab: new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), day: new Date(t).toLocaleDateString('tr-TR', { weekday: 'short' }), dir: h.wind_direction_10m[i], kmh: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], temp: h.temperature_2m[i], feel: h.apparent_temperature?.[i] ?? h.temperature_2m[i], rain: h.precipitation_probability?.[i] ?? null, phrase: WMO(h.weather_code[i]), code: h.weather_code[i], coarse });
         });
         return out.filter(s => s.t > now - 36e5);
       }

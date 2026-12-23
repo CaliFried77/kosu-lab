@@ -1,4 +1,5 @@
 Görsel dosyalar
-- gece-*.webp, gunduz-*.webp, *-1.mp4, m-*.webp, d-*.webp: bu uygulama için çizildi (Blender Cycles). Koşan figürün duruşları runner.js'ten.
-  *-1.mp4 pakete girmez; uygulama bir kez GitHub'dan indirip telefonda saklar. Sahne değişirse dosya adındaki sayı büyütülmeli, yoksa eskisi oynar.
+- gece-*.webp, gunduz-*.webp, kapali-*.webp, *-2.mp4, m-*.webp, d-*.webp: bu uygulama için çizildi (Blender Cycles). Koşan figürün duruşları runner.js'ten.
+  *-2.mp4 pakete girmez; uygulama bir kez GitHub'dan indirip telefonda saklar. Sahne değişirse dosya adındaki sayı büyütülmeli, yoksa eskisi oynar.
+- kosucu.bin: "Koşu biçimin" figürünün üç boyutlu gövdesi (runner.js çizer). Beden, saç ve ayakkabı MakeHuman'ın CC0 modellerinden (makehumancommunity.org), forma ve şort bu uygulama için dikildi (Blender kumaş benzetimi). Videodaki koşucu da aynı beden.
 - mona.woff2, mona-ext.woff2: Mona Sans (GitHub), npm @fontsource-variable/mona-sans 5.3.1, SIL Open Font License 1.1 (OFL.txt).

@@ -40,7 +40,7 @@ const PS = DATA.polyStore(), polyCache = new Map();
 /* ---------- tema: gece / gündüz / telefon gibi ---------- */
 const isDark = () => document.body.classList.contains('t-dark') || (!document.body.classList.contains('t-light') && matchMedia('(prefers-color-scheme: dark)').matches);
 function applyTheme(t) {
-  document.body.classList.toggle('t-light', t === 'light'); document.body.classList.toggle('t-dark', t === 'dark');
+  document.body.classList.toggle('t-light', t === 'light'); document.body.classList.toggle('t-dark', t === 'dark'); document.body.classList.toggle('gunduz', !isDark());
   for (const b of $('theme').children) b.setAttribute('aria-pressed', b.dataset.t === t);
   try { window.Capacitor?.Plugins?.SystemBars?.setStyle({style: isDark() ? 'DARK' : 'LIGHT'})?.catch?.(() => {}); } catch (e) {} // saat ve pil yazısı sahnenin üstünde okunsun
 }
@@ -56,23 +56,38 @@ const MEDYA = NATIVE ? 'https://raw.githubusercontent.com/CaliFried77/kosu-lab/m
 async function sahneVid(ad) {
   const url = MEDYA + ad, box = window.caches && await caches.open('medya').catch(() => null);
   let r = box && await box.match(url);
-  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); if (box) await box.put(url, r.clone()); }
+  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); if (box) { await box.put(url, r.clone()); for (const k of await box.keys()) if (!Object.values(VIDEO).some(x => k.url.endsWith('/' + x))) box.delete(k); } }
   return URL.createObjectURL(new Blob([await r.arrayBuffer()], {type: 'video/mp4'}));
 }
 function setImg(el, src) { if (el.getAttribute('src') !== src) el.src = src; }
+const WX = {key: LS.get('kl.lockey', null), place: LS.get('kl.locname', ''), q: LS.get('kl.locq', ''), slots: [], sel: null};
+// Sahnenin havası: bulunduğun saatin tahmini. Tahmin henüz gelmediyse son bilinen (3 saatten eskiyse açık hava).
+const havaKodu = s => s.code ?? (p => /gürültü|fırtına/i.test(p) ? 95 : /kar/i.test(p) ? 73 : /yağmur|sağanak|çisenti/i.test(p) ? 63 : /sis|pus/i.test(p) ? 45 : /az bulut|parçalı/i.test(p) ? 2 : /kapalı|bulut/i.test(p) ? 3 : 0)(s.phrase || '');
+function havaSimdi() {
+  const now = Date.now(), s = WX.slots.filter(x => !x.coarse && x.t <= now + 20 * 60e3).pop(), o = LS.get('kl.hava', null);
+  if (s && now - s.t < 2 * 36e5) { const n = {t: s.t, code: havaKodu(s), kmh: s.kmh}; if (!o || o.t !== n.t || o.code !== n.code) LS.set('kl.hava', n); return n; }
+  return o && now - o.t < 3 * 36e5 ? o : null;
+}
+const VIDEO = {gece: 'gece-2.mp4', gunduz: 'gunduz-2.mp4', kapali: 'kapali-2.mp4'};
+let HV = null; // {code, kmh}
 function sahne() {
-  const g = isDark() ? 'gece' : 'gunduz', v = $('sahneV');
+  HV = havaSimdi();
+  const g = isDark() ? 'gece' : HAVA.kos(HV?.code).bulut === 1 ? 'kapali' : 'gunduz', v = $('sahneV');
   setImg($('sahneK'), 'medya/' + g + '-kos.webp'); setImg($('sahneA'), 'medya/' + g + '-' + (sahne.yol ? 'yol' : 'bank') + '.webp');
   if (reduce || v.dataset.g === g) return oyna();
-  v.dataset.g = g; v.classList.remove('var'); v.hidden = true;
-  (VID[g] ||= sahneVid(g + '-1.mp4')).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.classList.add('var'); oyna(); }).catch(() => { delete VID[g]; });
+  v.dataset.g = g; v.classList.remove('var'); v.hidden = true; havaCiz();
+  (VID[g] ||= sahneVid(VIDEO[g])).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.classList.add('var'); oyna(); }).catch(() => { delete VID[g]; });
 }
 // yalnız ekrandayken oynar
-function oyna() { const v = $('sahneV'); if (!v.src || reduce) return; const on = !document.hidden && !$('karakter').hidden && scrollY < v.clientHeight * 0.9; if (on && v.paused) v.play().catch(() => {}); else if (!on && !v.paused) v.pause(); }
+const sahnede = () => !document.hidden && !$('karakter').hidden && scrollY < $('sahne').clientHeight * 0.9;
+function oyna() { havaCiz(); const v = $('sahneV'); if (!v.src || reduce) return; const on = sahnede(); if (on && v.paused) v.play().catch(() => {}); else if (!on && !v.paused) v.pause(); }
+const havaAl = kam => () => ({hava: HAVA.kos(HV?.code), ruzgar: HV?.kmh, gece: isDark(), kam: kam(),
+  t: kam() === 'kos' && $('sahneV').classList.contains('var') && !$('sahneV').paused ? $('sahneV').currentTime : null, acik: kam() === 'kos' ? sahnede() : !document.hidden && !$('antrenor').hidden && scrollY < $('havaA').clientHeight});
+const HAVALAR = [HAVA.bag($('havaK'), havaAl(() => 'kos'), reduce), HAVA.bag($('havaA'), havaAl(() => sahne.yol ? 'yol' : 'bank'), reduce)], havaCiz = () => HAVALAR.forEach(h => h.yenile());
 // kısa ekranda sahne yukarı kayar, takımyıldız o kadar küçülür: puan ve ad her telefonda ilk ekranda kalır
 function sahneBoy() { const el = $('sahne'), W = el.clientWidth; if (!W) return; const k = W / 400, e = Math.max(0, Math.min(70 * k, 868 * k - innerHeight)); el.style.setProperty('--kay', -e + 'px'); el.style.setProperty('--gokk', 1 - e / (260 * k)); }
 const kaydi = () => { document.body.classList.toggle('kaydi', scrollY > 12); oyna(); };
-addEventListener('scroll', kaydi, {passive: true}); addEventListener('resize', sahneBoy); document.addEventListener('visibilitychange', oyna);
+addEventListener('scroll', kaydi, {passive: true}); addEventListener('resize', sahneBoy); document.addEventListener('visibilitychange', sahne);
 sahne(); sahneBoy();
 
 /* ---------- ışık çizimi ---------- */
@@ -1607,7 +1622,7 @@ function routeInk(f, segs, w) {
   const flush = () => { if (d) g += '<path d="' + d + '" stroke="' + c + '"/>'; };
   for (const s of segs) { const a = P(s.a), b = P(s.b); all += (a === last ? '' : 'M' + a) + 'L' + b; if (s.c !== c || a !== last) { flush(); c = s.c; d = 'M' + a; } d += 'L' + b; last = b; }
   flush();
-  return '<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="' + all + '" stroke="var(--map)" stroke-opacity=".8" stroke-width="' + (13 * w).toFixed(1) + '"/>' + [[12, .16], [7, .3], [3, 1]].map(([k, o]) => '<g opacity="' + o + '" stroke-width="' + (k * w).toFixed(1) + '">' + g + '</g>').join('') + '</g>'; // hâle geniş saydam çizgi: harita kaydırılırken bulanıklık süzgeci telefonu yorar
+  return '<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="' + all + '" stroke="var(--map)" stroke-opacity=".8" stroke-width="' + ((isDark() ? 13 : 8) * w).toFixed(1) + '"/>' + (isDark() ? [[12, .16], [7, .3], [3, 1]] : [[4, 1]]).map(([k, o]) => '<g opacity="' + o + '" stroke-width="' + (k * w).toFixed(1) + '">' + g + '</g>').join('') + '</g>'; // hâle geniş saydam çizgi: harita kaydırılırken bulanıklık süzgeci telefonu yorar
 }
 function kmMarks(f, pts) {
   let g = '', acc = 0, nxt = 1000;
@@ -1666,7 +1681,6 @@ $('wType').addEventListener('click', e => { const b = e.target.closest('button')
 $('wDir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wDir = b.dataset.k; renderRoute(); });
 
 // AccuWeather
-const WX = {key: LS.get('kl.lockey', null), place: LS.get('kl.locname', ''), q: LS.get('kl.locq', ''), slots: [], sel: null};
 async function loadWx(query) {
   if (!src) return; const msg = $('fMsg');
   try {
@@ -1678,7 +1692,7 @@ async function loadWx(query) {
       Object.assign(WX, {key: f.key, place: f.name, q}); LS.set('kl.lockey', f.key); LS.set('kl.locname', f.name); LS.set('kl.locq', q);
     }
     msg.textContent = 'Tahmin alınıyor…';
-    WX.slots = await src.wxForecast(WX.key); WX.sel = null; WX.at = Date.now(); ensureWxHist();
+    WX.slots = await src.wxForecast(WX.key); WX.sel = null; WX.at = Date.now(); ensureWxHist(); sahne();
     msg.textContent = '';
     $('locName').textContent = WX.place; $('fLoc').value = WX.q;
     if (!$('ruzgar').hidden) renderRoute(); if (!$('antrenor').hidden) renderAntrenor();
@@ -1910,7 +1924,7 @@ async function runCard(r) {
     const X = i => W / 2 + (xs[i] - ax - w / 2) * z, Y = i => 285 + (ys[i] - ay - h / 2) * z, zi = v => { const q = [.85, RM.EASY_MAX, .95, 1, 1.03].findIndex(q => v < q * A.lthr); return q < 0 ? 5 : q; }, col = i => hr && hr[i] ? c(['z1', 'z2', 'z3', 'z4', 'z5a', 'z5b'][zi(hr[i])]) : c('data');
     const L = []; for (let i = 1; i < p.length; i++) { const q = col(i), l = L[L.length - 1]; if (l && l[0] === q) l[1].push(i); else L.push([q, [i - 1, i]]); }
     g.lineCap = g.lineJoin = 'round';
-    for (const [lw, o, bl] of [[22, .4, 18], [11, .55, 7], [6, 1, 0]]) { g.lineWidth = lw; g.globalAlpha = o; g.filter = bl ? 'blur(' + bl + 'px)' : 'none'; for (const [q, ix] of L) { g.strokeStyle = q; g.beginPath(); ix.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](X(i), Y(i))); g.stroke(); } }
+    for (const [lw, o, bl, tek] of isDark() ? [[22, .4, 18], [11, .55, 7], [6, 1, 0]] : [[17, .9, 0, '#fff'], [9, 1, 0]]) { g.lineWidth = lw; g.globalAlpha = o; g.filter = bl ? 'blur(' + bl + 'px)' : 'none'; for (const [q, ix] of L) { g.strokeStyle = tek || q; g.beginPath(); ix.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](X(i), Y(i))); g.stroke(); } }
     g.globalAlpha = 1; g.filter = 'none'; const uc = (i, f, s) => { g.beginPath(); g.arc(X(i), Y(i), 11, 0, 7); g.fillStyle = f; g.fill(); g.lineWidth = 5; g.strokeStyle = s; g.stroke(); }; uc(0, c('paper-0'), c('ink')); uc(p.length - 1, c('cek'), c('hale'));
   }
   const hrA = hOf(r), cells = [[num(r.dist / 1000, 2), 'km'], [fmtT(r.time), 'süre'], [F(r.time / r.dist * 1000), 'dk/km'], ...(hrA ? [[String(Math.round(hrA)), 'nabız']] : [])], cw = (W - 2 * M) / cells.length;
