@@ -210,24 +210,69 @@
     const sg=segments(pts), n=sg.reduce((s,g)=>s+g.len,0);
     return sg.map(g=>({...g,len:n&&dist?g.len*dist/n:g.len}));
   }
-  // Tekrar (interval) tespiti: alt çeyrek hızın %15 üstünde ≥ 30 sn süren ve en az 3 kez tekrarlanan bölümler.
-  // o.hr + o.cap (kolay nabız sınırı) verilirse tekrar sayılması için nabız tekrar içinde ya da 30 sn sonrasında sınıra varmalı:
-  // yavaş biriyle koşarken araya giren yürüyüşler de alt çeyreği düşürüp sıradan koşuyu "tekrar" gösteriyordu (Kerem, 19 Ara).
-  function reps(time, v, o = {}) {
-    const sorted = v.filter(x => x > 0.5).sort((a, b) => a - b), baseline = sorted[Math.floor(sorted.length / 4)] || 0;
-    let out = []; let st = null;
-    v.forEach((x, i) => { if (x > 1.15 * baseline) { if (st == null) st = i; } else if (st != null) { if (time[i] - time[st] >= 30) out.push([time[st], time[i]]); st = null; } });
-    if (st != null && time.at(-1) - time[st] >= 30) out.push([time[st], time.at(-1)]);
-    if (o.hr && o.cap > 0) out = out.filter(([t0, t1]) => o.hr.some((h, i) => time[i] >= t0 && time[i] <= t1 + 30 && h >= o.cap));
-    return out.length >= 3 ? out : [];
+  // Koşunun saniye saniye hızı ve biçimi (0 duruş, 1 yürüyüş, 2 koşu). Hız mesafeden, ±7 sn yumuşatılmış; saat duraklatınca kalan boşluk duruştur.
+  // Yürüyüş: kadans < 140 adım/dk (Chase ve ark. 2023: yürüyüş ile koşuyu %91 doğrulukla ayırır); kadans yoksa hız < 1,9 m/s.
+  function gait(s) {
+    const { time: t, velocity_smooth: v, distance: d, cadence: c, heart_rate: h } = s, n = t.length, t0 = t[0], N = Math.min(4e4, Math.round(t[n - 1] - t0));
+    const raw = new Array(N).fill(0), cad = new Array(N).fill(0), hr = h ? new Array(N).fill(0) : null;
+    for (let i = 1; i < n; i++) {
+      const dt = t[i] - t[i - 1]; if (!(dt > 0)) continue;
+      const x = d && d[i] >= d[i - 1] ? (d[i] - d[i - 1]) / dt : dt > 30 && !d ? 0 : v[i - 1];
+      for (let k = Math.round(t[i - 1] - t0); k < Math.min(N, Math.round(t[i] - t0)); k++) { raw[k] = x > 0 ? Math.min(x, 9) : 0; cad[k] = c && c[i - 1] || 0; if (hr) hr[k] = h[i - 1] > 40 ? h[i - 1] : 0; }
+    }
+    const sum = [0], sc = [0]; for (let k = 0; k < N; k++) { sum.push(sum[k] + raw[k]); sc.push(sc[k] + cad[k]); }
+    const roll = (S, k, w) => { const a = Math.max(0, k - w), b = Math.min(N, k + w + 1); return (S[b] - S[a]) / (b - a); };
+    const sp = raw.map((_, k) => roll(sum, k, 7)), hasC = c && c.filter(x => x > 0).length > n / 2;
+    return { t0, N, raw, sp, hr, cad, at: k => sum[Math.min(N, Math.max(0, k))], g: sp.map((x, k) => x < 0.7 ? 0 : (hasC ? roll(sc, k, 4) < 140 : x < 1.9) ? 1 : 2) };
+  }
+  // Tekrar (interval) tespiti. Koşu hızları iki kümeye ayrılır (Otsu): hızlı küme yavaştan ≥ %15 hızlıysa ve en az 3 kez dönüşümlü geliyorsa tekrardır.
+  // Koşular tek hızdaysa ama araları yürüyüşse yürüyüşler böler. 25 sn'den kısa kesinti tekrarı bölmez, 25 sn'den kısa hızlanma sayılmaz.
+  // o.cap (kolay nabız sınırı) verilirse her tekrarda ya da 30 sn sonrasında nabız sınıra varmalı: yavaş koşuya giren yürüyüş molaları tekrar değildir (Kerem, 19 Ara).
+  // Tekrarın sonunda nabız, aranın sonundakinden yüksek olmalı: inişli çıkışlı yolda hız yokuş aşağı artar ama nabız düşer, o tekrar değildir.
+  // Dönüş null ya da { reps: [{t0, t1, dur, dist, v, hr, pk}], recs: [{t0, t1, dur, v, mode, vRun, lo, drop, d60}], fin, sum }.
+  // recs[i] i. tekrardan sonraki ara; fin sondaki depar (tekrarlardan belirgin kısa ve hızlı); sum kalıcı özete (st.dec[id].iv) yazılan kısa hâli.
+  function intervals(s, o = {}) {
+    if (!s || !s.time || !s.velocity_smooth || s.time.length < 20 || s.time.at(-1) - s.time[0] < 480) return null;
+    const G = gait(s), { N, sp, g, hr, at } = G, T = k => G.t0 + k;
+    const hrAt = (a, b, f) => { let x = null; if (hr) for (let k = Math.max(0, a); k < Math.min(N, b); k++) if (hr[k] && (x == null || f(hr[k], x))) x = hr[k]; return x; };
+    const find = on => {
+      const out = []; let st = null;
+      for (let k = 0; k <= N; k++) { const y = k < N && on(k); if (y && st == null) st = k; if (!y && st != null) { const p = out.at(-1); if (p && st - p[1] < 25) p[1] = k; else out.push([st, k]); st = null; } }
+      return out.filter(([a, b]) => b - a >= 25).filter(([a, b]) => !(hr && o.cap > 0) || hrAt(a, b + 30, (x, y) => x > y) >= o.cap);
+    };
+    const mv = (a, b) => (at(b) - at(a)) / Math.max(1, b - a), med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+    // Otsu eşiği: 0,05 m/s'lik dilimler
+    const H = new Array(180).fill(0); let n = 0, tot = 0; for (let k = 0; k < N; k++) if (g[k] === 2) { const i = Math.min(179, Math.floor(sp[k] / 0.05)); H[i]++; n++; tot += i; }
+    let best = 0, th = 0, lo = 0, hi = 0; for (let i = 0, c = 0, m = 0; i < 179; i++) { c += H[i]; m += i * H[i]; if (!c || c === n) continue; const a = m / c, b = (tot - m) / (n - c), q = c * (n - c) * (b - a) ** 2; if (q > best) { best = q; th = (i + 1) * 0.05; lo = a; hi = b; } }
+    // komşu aralardan da en az %12 hızlı olmayan bölüm (yokuş, dalgalanma) tekrar değildir
+    const real = L => L.filter(([a, b], i) => { const p = L[i - 1], q = L[i + 1], x = p ? mv(p[1], a) : mv(Math.max(0, a - 120), a), y = q ? mv(b, q[0]) : b < N - 25 ? mv(b, Math.min(N, b + 120)) : x; return mv(a, b) >= 1.12 * Math.max(x, y); });
+    const ok = L => L.length >= 3 || L.length === 2 && L.every(([a, b]) => b - a >= 100) && L[1][0] - L[0][1] <= 300 && Math.abs(Math.log((L[0][1] - L[0][0]) / (L[1][1] - L[1][0]))) < 0.3 && Math.abs(mv(...L[0]) / mv(...L[1]) - 1) < 0.08; // iki tekrar ancak ikizse sayılır
+    let R = hi >= 1.15 * lo ? real(find(k => g[k] === 2 && sp[k] > th)) : [];
+    if (!ok(R)) { R = real(find(k => g[k] === 2)); if (R.length < 3 || med(R.map(([a, b]) => b - a)) > 360) return null; }
+    const half = (a, b) => { let x = 0, w = 0; for (let k = (a + b) >> 1; k < b; k++) if (hr[k]) { x += hr[k]; w++; } return w ? x / w : null; };
+    if (hr) { const a = R.map(x => half(...x)).filter(Boolean), b = R.slice(1).map((x, i) => half(R[i][1], x[0])).filter(Boolean); if (a.length && b.length && med(a) < med(b) + 3) return null; }
+    let fin = null; const L = R.at(-1), O = R.slice(0, -1);
+    if (O.length >= 3 && L[1] - L[0] < 0.6 * med(O.map(([a, b]) => b - a)) && mv(...L) > 1.1 * med(O.map(x => mv(...x)))) { fin = L; R = O; }
+    const seg = ([a, b]) => { let h = 0, w = 0; if (hr) for (let k = a; k < b; k++) if (hr[k]) { h += hr[k]; w++; } return { t0: T(a), t1: T(b), dur: b - a, dist: at(b) - at(a), v: mv(a, b), hr: w ? h / w : null, pk: hrAt(a, b + 15, (x, y) => x > y) }; };
+    const reps = R.map(seg), recs = [...R.slice(1), ...(fin ? [fin] : [])].map(([b], i) => {
+      const a = R[i][1], D = b - a, c = [0, 0, 0]; let x = 0, m = 0; for (let k = a; k < b; k++) { c[g[k]]++; if (g[k] === 2 && k >= a + 10 && k < b - 10) { x += sp[k]; m++; } }
+      const lo = hrAt(a, b + 10, (p, q) => p < q), pk = reps[i].pk; // nabız gecikir: en düşük değer çoğu zaman yeni tekrarın ilk saniyelerinde
+      return { t0: T(a), t1: T(b), dur: D, v: mv(a, b), mode: c[2] >= 0.75 * D ? 'run' : c[1] >= 0.6 * D ? 'walk' : c[0] >= 0.6 * D ? 'stop' : 'mix', vRun: m >= 15 ? x / m : null, lo, drop: pk && lo ? pk - lo : null, d60: D >= 60 && pk && hr[a + 59] ? pk - hr[a + 59] : null };
+    });
+    const avg = (L, f) => { const q = L.map(f).filter(x => x != null); return q.length ? q.reduce((x, y) => x + y, 0) / q.length : null; }, pace = L => L.reduce((x, r) => x + r.dur, 0) / L.reduce((x, r) => x + r.dist, 0) * 1000;
+    // baştaki ve sondaki üçte bir: tempo ve ara nabzının antrenman boyunca nereye gittiği
+    const ends = L => { const k = Math.max(1, Math.round(L.length / 3)); return [L.slice(0, k), L.slice(-k)]; }, [r1, r2] = ends(reps), [c1, c2] = ends(recs), md = new Set(recs.map(c => c.mode));
+    return { reps, recs, fin: fin && seg(fin), sum: { n: reps.length, dur: med(reps.map(r => r.dur)), hiz: reps.reduce((x, r) => x + r.dur, 0), p: pace(reps), p1: pace(r1), p2: pace(r2), pk: avg(reps, r => r.pk), md: md.size === 1 ? recs[0].mode : 'mix',
+      rd: med(recs.map(c => c.dur)), rd1: avg(c1, c => c.dur), rd2: avg(c2, c => c.dur), vr: avg(recs, c => c.vRun), lo: avg(recs, c => c.lo), min: hr ? Math.min(...recs.map(c => c.lo || 999)) : null, lo1: avg(c1, c => c.lo), lo2: avg(c2, c => c.lo), d60: avg(recs, c => c.d60) } };
   }
 
-  // Akıştan tür: hızlanarak biten (progresif) ya da tekrarlı (interval) koşu, değilse null. Koşu raporu ve kalıcı özet (DATA.decOf) aynı kuralı kullanır.
+  // Akıştan tür: tekrarlı (interval) ya da hızlanarak biten (progresif) koşu, değilse null. Koşu raporu ve kalıcı özet (DATA.decOf) aynı kuralı kullanır.
   function streamKind(s, o = {}) {
     if (!s || !s.time || !s.velocity_smooth) return null;
+    const iv = intervals(s, o); if (iv) return { k: 'int', iv };
     const full = kmSplits(s).filter(x => x.len >= 900);
     if (full.length >= 5) { const n = Math.max(2, Math.floor(full.length / 3)), p1 = full.slice(0, n).reduce((a, x) => a + x.pace, 0) / n, p2 = full.slice(-n).reduce((a, x) => a + x.pace, 0) / n; if (p2 <= 0.93 * p1) return { k: 'prog', prog: [p1, p2] }; }
-    return reps(s.time, s.velocity_smooth, { hr: s.heart_rate, cap: o.cap }).length ? { k: 'int' } : null;
+    return null;
   }
 
   // Göğüs bandı teması koptuğunda nabız koşu temposunda olamayacak kadar düşük yazılır (ör. 68), temas gelince birkaç saniyede 80 atım sıçrar.
@@ -335,6 +380,6 @@
   }
   const friendGrade = q => !q ? null : q.p >= 90 ? 'S' : q.p >= 75 ? 'A' : q.p >= 50 ? 'B' : q.p >= 25 ? 'C' : q.p >= 10 ? 'D' : 'E';
 
-  const api = { pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, friendPct, friendGrade, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, reps, streamKind, strapFault, events };
+  const api = { pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, friendPct, friendGrade, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);

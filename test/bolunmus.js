@@ -40,11 +40,11 @@ chk('saatler arası koşular ayrı', !Object.keys(A2.part).length, JSON.stringif
 const strm = segs => { const time = [], v = [], hr = []; let t = 0; for (const [sec, sp, h] of segs) for (let i = 0; i < sec; i += 5) { time.push(t); v.push(sp + 0.15 * Math.sin(t * 1.7) + 0.2 * Math.sin(t * 0.02)); hr.push(h); t += 5; } return { time, v, hr }; };
 const walk = strm([[600, 2.4, 152], [120, 1.4, 120], [480, 2.4, 156], [150, 1.4, 118], [300, 2.35, 150], [160, 1.3, 118], [540, 2.4, 158], [180, 1.4, 120], [600, 2.4, 160], [120, 1.4, 125], [300, 2.4, 158], [60, 4, 183]]);
 const cap = RM.hrZones(S.lthr)[1].hi;
-chk('nabız şartı olmadan eski kural yürüme molalı koşuyu tekrar sanıyordu', RM.reps(walk.time, walk.v).length >= 3, RM.reps(walk.time, walk.v).length);
-chk('yürüme molalı koşu interval değil', RM.reps(walk.time, walk.v, { hr: walk.hr, cap }).length === 0, RM.reps(walk.time, walk.v, { hr: walk.hr, cap }).length);
+const ivOf = s => RM.intervals({ time: s.time, velocity_smooth: s.v, heart_rate: s.hr }, { cap });
+chk('yürüme molalı koşu interval değil', !ivOf(walk), JSON.stringify(ivOf(walk)));
 const segI = [[600, 2.5, 140]]; for (let i = 0; i < 5; i++) segI.push([180, 3.9, cap + 8], [120, 2.2, 145]); segI.push([600, 2.5, 140]);
 const iv = strm(segI);
-chk('gerçek interval nabız şartıyla da bulunur', RM.reps(iv.time, iv.v, { hr: iv.hr, cap }).length === 5, RM.reps(iv.time, iv.v, { hr: iv.hr, cap }).length);
+chk('gerçek interval nabız şartıyla da bulunur', ivOf(iv)?.reps.length === 5, ivOf(iv)?.reps.length);
 chk('streamKind nabız şartını kullanır', !RM.streamKind({ time: walk.time, velocity_smooth: walk.v, heart_rate: walk.hr }, { cap }) && RM.streamKind({ time: iv.time, velocity_smooth: iv.v, heart_rate: iv.hr }, { cap }).k === 'int');
 
 console.log('koşu tamam:', w.text);

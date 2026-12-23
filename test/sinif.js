@@ -184,12 +184,12 @@ function addTestRun(D, id, { dist, hs, k = null, hr = null, time = null, withHs 
   const Ds = mkBase(), rs = addTestRun(Ds, 'SH', { dist: 4000, hs: hsS });
   chk('ek: <25 dk koşuda 5+2 dk kırpma → thr', C.classify(rs, C.analyze(Ds, S, NOW)).k === 'thr');
 
-  // DATA.decOf: 2 saatlik koşuda 240 tam sayı, duruş çıkarılır, nabız yoksa hs yok, algo 5, decCur algo 3'ü yeniden işler
+  // DATA.decOf: 2 saatlik koşuda 240 tam sayı, duruş çıkarılır, nabız yoksa hs yok, algo 6, decCur algo 3'ü yeniden işler
   const t2 = [], d2 = [], v2 = [], h2 = [];
   for (let i = 0; i <= 7200; i += 5) { t2.push(i); d2.push(i * 2.8); v2.push(2.8); h2.push(155.4); }
   const q2 = DATA.decOf(RM, { time: t2, distance: d2, velocity_smooth: v2, heart_rate: h2 }, { time: 7200 }, 35, 163);
   chk('decOf: 2 saatlik koşuda hs 240 tam sayı', Array.isArray(q2.hs) && q2.hs.length === 240 && q2.hs.every(x => Number.isInteger(x) && x === 155), q2.hs && q2.hs.length);
-  chk('decOf: algo 5 ve decCur güncel', q2.algo === 5 && DATA.decCur(q2) === true, q2.algo);
+  chk('decOf: algo 6 ve decCur güncel', q2.algo === 6 && DATA.decCur(q2) === true, q2.algo);
   chk('decCur: algo 3 kayıtları yeniden işlenir', DATA.decCur({ ...q2, algo: 3 }) === false);
 
   // duruş çıkarımı: 3000 sn hareket (150 bpm) + ortada 240 sn duruş (100 bpm) → 100 dilim, hepsi 150
@@ -205,7 +205,7 @@ function addTestRun(D, id, { dist, hs, k = null, hr = null, time = null, withHs 
 
   // nabız akışı yoksa hs yok
   const qNoHr = DATA.decOf(RM, { time: t2, distance: d2, velocity_smooth: v2 }, { time: 7200 }, 35, 163);
-  chk('decOf: nabız akışı yoksa hs yok', !('hs' in qNoHr) && qNoHr.algo === 5 && DATA.decCur(qNoHr) === true);
+  chk('decOf: nabız akışı yoksa hs yok', !('hs' in qNoHr) && qNoHr.algo === 6 && DATA.decCur(qNoHr) === true);
 }
 
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
