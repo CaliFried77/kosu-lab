@@ -7,7 +7,7 @@ bpy.ops.mesh.primitive_cube_add(size=1);o=bpy.context.object;o.scale=(70000,7000
 m=bpy.data.materials.new('bulut');m.use_nodes=True;t=m.node_tree;t.nodes.clear();q=G.__new__(G);q.t=t;ou=t.nodes.new('ShaderNodeOutputMaterial');v=t.nodes.new('ShaderNodeVolumePrincipled');t.links.new(v.outputs[0],ou.inputs['Volume']);v.inputs['Anisotropy'].default_value=.45;v.inputs['Color'].default_value=(1,1,1,1)
 P=q.n('TexCoord').outputs[3];hz=q.m('DIVIDE',q.m('SUBTRACT',q.n('SeparateXYZ',{0:P}).outputs[2],z0),z1-z0)
 nz=lambda sc,d,loc,r=.55:q.n('TexNoise',{'Vector':q.n('Mapping',{0:P,1:loc}).outputs[0],'Scale':sc,'Detail':d,'Roughness':r}).outputs[0]
-kap=nz(1/gf('oba',3000 if OV else 3200),2.,(gf('tx',900 if OV else 9000),gf('ty',300 if OV else 4000),0));iri=nz(1/gf('kum',1100),3.,(0,5000,0));ince=nz(1/330,6.,(700,0,90),.62)
+kap=nz(1/gf('oba',3000 if OV else 3200),2.,(gf('tx',900 if OV else 9000),gf('ty',300 if OV else 4000),0));iri=nz(1/gf('kum',1100),3.,(0,5000,0));uzk=q.n('VectorMath',{0:P},operation='LENGTH').outputs[1];ince=nz(1/330,q.m('SUBTRACT',6.,q.m('MAXIMUM',0.,q.m('LOGARITHM',q.m('DIVIDE',uzk,9000.),2.))),(700,0,90),.62) # uzakta ince ayrıntı azalır: ufukta yatay çizgi yapıyordu
 if OV: # kapalı: kesintisiz tabaka, altı kabarık
     s=q.m('ADD',q.m('MULTIPLY',kap,1.),q.m('ADD',q.m('MULTIPLY',iri,.9),q.m('MULTIPLY',ince,.35)));pr=q.m('SUBTRACT',s,q.m('SUBTRACT',gf('esik',1.27),q.m('MULTIPLY',hz,gf('kal',.7))));d=q.m('MULTIPLY',q.step(pr,0.,.12),gf('yog',.03))
 else: # tabanı düz, tepesi karnabahar

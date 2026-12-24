@@ -240,6 +240,9 @@ if NIGHT: # tepelerdeki köy ışıkları
 # ------------------------------------------------ yol hareketi
 ROAD.location.x=gf('kay',216)*L0/1280 if AN_ else 0
 RIG=bpy.data.objects.new('kamera_takimi',None);C.objects.link(RIG) # yol durur, kamera takımı (kamera, koşucular, dağlar, dolgu ışığı) ilerler: her karede yalnız birkaç nesne değişir
+def bulutkay(u): # son %14'te başa kaymamış kopyaya yumuşak geçer: döngü ekinde sıçrama yok
+    if not os.path.exists(LEV):return
+    w=min(max((u-.86)/.14,0),1);KAY[0].outputs[0].default_value=LK*u;KAY[1].outputs[0].default_value=LK*(u-1);KAY[2].outputs[0].default_value=w*w*(3-2*w)
 def egri(o):a=o.animation_data.action;return a.fcurves if hasattr(a,'fcurves') else a.layers[0].strips[0].channelbags[0].fcurves
 def dogru(o,i,f):
     """o.location[i] = f(kare): doğrusal, sonsuza uzar"""
@@ -275,10 +278,15 @@ LEV=A.get('gok',D+'/gok_%s%s.exr'%(ISIK,'_an' if AN_ else ''))
 if os.path.exists(LEV): # hacimli bulut levhası (gok.py): kamera ve yansıma ışınları görür; yön → levhadaki yer, ufka doğru pus
     yw=math.radians(gf('yaw',-40 if AN_ else -57));tv=math.tan(math.radians(gf('fov',37 if AN_ else 71))/2);ix_,iy_,iz_=sp_[0],sp_[1],sp_[2]
     il=q.m('ADD',q.m('MULTIPLY',ix_,math.sin(yw)),q.m('MULTIPLY',iy_,math.cos(yw)));yn_=q.m('ADD',q.m('MULTIPLY',ix_,math.cos(yw)),q.m('MULTIPLY',iy_,-math.sin(yw)));im_=bpy.data.images.load(LEV);im_.colorspace_settings.name='Linear Rec.709';asp_=im_.size[0]/im_.size[1]
-    uu=q.m('ADD',.5,q.m('DIVIDE',yn_,q.m('MULTIPLY',il,2*tv*asp_)));vv=q.m('ADD',.5,q.m('DIVIDE',q.m('MAXIMUM',iz_,.012),q.m('MULTIPLY',il,2*tv)));tl=t.nodes.new('ShaderNodeTexImage');tl.image=im_;tl.extension='EXTEND';t.links.new(q.n('CombineXYZ',{0:uu,1:vv}).outputs[0],tl.inputs[0])
-    on_=q.m('MULTIPLY',q.step(il,.15,.35),q.m('MULTIPLY',q.step(uu,-.6,-.1),q.step(uu,1.6,1.1)));lp=q.n('LightPath').outputs;gorur=q.m('MAXIMUM',lp['Is Camera Ray'],lp['Is Glossy Ray']);pus=q.step(iz_,.0,.10 if DAY else .13);ufk=(.60,.75,.90) if DAY else (.50,.54,.57) if WET else (.030,.032,.038);gkl=q.mix(q.m('ADD',.12,q.m('MULTIPLY',pus,.88)),ufk,q.mix(0.,tl.outputs[0],(0,0,0)))
+    uu=q.m('ADD',.5,q.m('DIVIDE',yn_,q.m('MULTIPLY',il,2*tv*asp_)));vv=q.m('ADD',.5,q.m('DIVIDE',q.m('MAXIMUM',iz_,.012),q.m('MULTIPLY',il,2*tv)));LK=.055/asp_ if asp_>.57 else 0. # tur boyunca görüntü eninin ~%12’si kadar kayar (gerçek rüzgâr hızı); levha w=1400 h=2380 olmalı, dar levhada durur
+    KAY=[t.nodes.new('ShaderNodeValue') for _ in range(3)] # iki kopyanın kayması ve aralarındaki geçiş (bulutkay)
+    def lev(k):tl=t.nodes.new('ShaderNodeTexImage');tl.image=im_;tl.extension='EXTEND';t.links.new(q.n('CombineXYZ',{0:q.m('ADD',uu,k.outputs[0]),1:vv}).outputs[0],tl.inputs[0]);return tl.outputs[0]
+    lv_=q.mix(KAY[2].outputs[0],lev(KAY[0]),lev(KAY[1]))
+    on_=q.m('MULTIPLY',q.step(il,.15,.35),q.m('MULTIPLY',q.step(uu,-.6,-.1),q.step(uu,1.6,1.1)));lp=q.n('LightPath').outputs;gorur=q.m('MAXIMUM',lp['Is Camera Ray'],lp['Is Glossy Ray']);pus=q.step(iz_,.0,.10 if DAY else .13);ufk=(.60,.75,.90) if DAY else (.50,.54,.57) if WET else (.030,.032,.038);gkl=q.mix(q.m('ADD',.12,q.m('MULTIPLY',pus,.88)),ufk,lv_)
     if NIGHT:gkl=q.mix(q.m('MULTIPLY',s1,.5),gkl,(.45,.5,.6))
     gc=1/gf('gokb',1.25 if NIGHT else .80 if DAY else .80);ob=[l_.from_socket for l_ in bg.inputs[0].links][0];gk2=q.n('Mix',{0:1.,6:gkl,7:(gc,gc,gc,1)},data_type='RGBA',blend_type='MULTIPLY').outputs[2];q.t.links.new(q.mix(q.m('MULTIPLY',on_,gorur),ob,gk2),bg.inputs[0])
+if DAY: # açık gölge: gerçekte ağaç, duvar ve yoldan yansıyan ışık da doldurur; yalnız mavi gökle gölge koyu ve mavi kalıyordu
+    dr=q.n('LightPath').outputs['Is Diffuse Ray'];ob=bg.inputs[0].links[0].from_socket;t.links.new(q.mix(q.m('MULTIPLY',dr,gf('golr',.45)),ob,(.62,.60,.56)),bg.inputs[0]);t.links.new(q.m('MULTIPLY',gf('sky',.80),q.m('ADD',1.,q.m('MULTIPLY',dr,gf('gol',.8)))),bg.inputs[1])
 sun=bpy.data.lights.new('gunes','SUN');o=bpy.data.objects.new('gunes',sun);C.objects.link(o)
 def gun(az,el):a,e_=math.radians(az),math.radians(el);d=Vector((math.cos(a)*math.cos(e_),math.sin(a)*math.cos(e_),math.sin(e_)));o.rotation_euler=d.to_track_quat('Z','Y').to_euler() # az: kuzeyden batıya
 if NIGHT:sun.energy=.03;sun.color=(.55,.75,1);sun.angle=.02;gun(30,45)
@@ -288,7 +296,7 @@ if NIGHT: # park tarafındaki lambaların yumuşak dolgusu
     l=bpy.data.lights.new('dolgu','AREA');l.size=6;l.energy=gf('dolgu',60);l.color=(.80,.90,1);o=bpy.data.objects.new('dolgu',l);C.objects.link(o);o.parent=RIG;o.location=(3,-13,5.5);o.rotation_euler=(Vector((0,0,1.))-o.location).to_track_quat('-Z','Y').to_euler();o.visible_glossy=False;o.visible_camera=False
 # ------------------------------------------------ koşucu ve kamera
 OB=[];KS_=[];KK=None;KED=None;ry=gf('ry',1.22 if AN_ else .25);yon_=0 if (YON>0 or AN_) else math.pi;kim_=A.get('kim','er,ka' if RUN else '')
-def kosan(kim,x,y,faz,s_=1.):e=bpy.data.objects.new(kim,None);C.objects.link(e);e.parent=RIG;e.location=(x,y,0);e.rotation_euler[2]=yon_;e.scale=(s_,)*3;OB.extend(IN.build({},kim,faz,parent=e));KS_.append((e,x))
+def kosan(kim,x,y,faz,s_=1.):e=bpy.data.objects.new(kim,None);C.objects.link(e);e.parent=RIG;e.location=(x,y,0);e.rotation_euler[2]=yon_;e.scale=(s_,)*3;OB.extend(IN.build(dict(tis=(.38,.395,.41)) if NIGHT and kim=='er' else {},kim,faz,parent=e));KS_.append((e,x))
 if MOD not in('arka','geo','sal'):
     if 'er' in kim_:kosan('er',gf('ex',.30 if AN_ else -.12),gf('ey',.05 if AN_ else .92),0)
     if 'ka' in kim_:kosan('ka',gf('kx',-.55 if AN_ else .12),gf('ky',-1.05 if AN_ else -.40),13,.935)
@@ -354,7 +362,7 @@ for n in FR:
         if not any(gor(a_[0]) for a_ in ARB):continue
     t0=time.time()
     if OB:IN.setframe(OB,n)
-    u=(n%NF)/NF;T=NF/60;wv[0].inputs['W'].default_value=u*T*.5+10;wv[1].inputs['W'].default_value=(u-1)*T*.5+10;WM.outputs[0].default_value=u;bayrak(n);ilerle(n);arabalar(n)
+    u=(n%NF)/NF;T=NF/60;wv[0].inputs['W'].default_value=u*T*.5+10;wv[1].inputs['W'].default_value=(u-1)*T*.5+10;WM.outputs[0].default_value=u;bulutkay(u);bayrak(n);ilerle(n);arabalar(n)
     if AN_:
         for e,x0 in KS_:e.location.x=x0+(n-NC_)*CYC/40
         if KK:anb.setf(KK,FR.index(n))
