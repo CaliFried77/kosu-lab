@@ -1,5 +1,5 @@
 # Uzun çizim sırası: internetsiz, tek başına yürür; çökerse ya da bilgisayar kapanırsa kaldığı kareden sürer. Yalnız kendi başlattığı Blender'ı durdurur.
-# python sira.py <kau-sahne> <blender.exe> <sahne/k4 kopyası>     sınama: python sira.py sina
+# python sira.py <kau-sahne> <blender.exe> <sahne/k4 kopyası> [OPTIX|HIP] [iş adları, virgülle, bu sırayla]     sınama: python sira.py sina
 import sys,os,time,subprocess,shutil,ctypes,socket,glob
 ISLER=[('kapali',200,437,'deneme-kapali'),('gece',200,437,'deneme-gece'),('gunduz',0,2560,'gunduz-kos-5'),('gece',0,2560,'gece-kos-5'),('kapali',0,2560,'kapali-kos-5'),('gunduz-an',0,960,'gunduz-an-5'),('gece-an',0,960,'gece-an-5'),('kapali-an',0,960,'kapali-an-5')] # -an: antrenör ekranı
 PARCA=640;TAKILMA=900;DENEME=6;BEKLE=60;BOS=8e9 # tek Blender'ın en çok karesi (bellek şişmesin); sn; ilerlemesiz deneme; sn; bayt
@@ -66,7 +66,9 @@ def yurut(R,cizici,kodla,isler=ISLER):
         if kodla(kl,a,b,R+'/yarim-'+ad+'.mp4')==0 and tasi(R+'/yarim-'+ad+'.mp4',mp):say(ad+'.mp4 hazır');sonuc.append(ad+' hazır')
         else:say(ad+' videoya çevrilemedi');sonuc.append(ad+' ÇEVRİLEMEDİ')
     durum('BİTTİ. '+', '.join(sonuc));say('BİTTİ. '+', '.join(sonuc));return 0
-def ana(R,blender,k4):
+def sec(adlar):v={x[3]:x for x in ISLER};return [v[a] for a in adlar.split(',')] if adlar else ISLER
+def ana(R,blender,k4,gpu='OPTIX',adlar=''):
+    isler=sec(adlar)
     kilit=socket.socket();kilit.bind(('127.0.0.1',41873)) # ikinci kopya açılırsa burada durur
     if os.name=='nt':
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001) # yalnız bu program çalışırken uyutma; ayar değişmez
@@ -74,10 +76,10 @@ def ana(R,blender,k4):
         b=ctypes.create_unicode_buffer(600);assert ctypes.windll.kernel32.GetShortPathNameW(R,b,600);R=b.value # cv2 "ş"li yola yazamıyor
     R=R.replace('\\','/');sys.path.insert(0,R+'/py');import imageio_ffmpeg;ff=imageio_ffmpeg.get_ffmpeg_exe();cev={**os.environ,'PYTHONPATH':os.pathsep.join([R+'/py',k4])}
     def cizici(isik,kl,s,t):
-        with open(R+'/blender-son.txt','ab') as g:return subprocess.Popen([blender,'-b','--python-use-system-env','--python-exit-code','3','--python',k4+'/scene3.py','--','mod=tam','isik='+isik.split('-')[0],*(['var=an','h=1716'] if isik.endswith('-an') else ['h=2380']),'gpu=OPTIX','w=1080','sp=64','mb=1','shut=.4','png=1','f=%d:%d'%(s,t),'out='+kl+'/%04d'],cwd=k4,env=cev,stdout=g,stderr=g)
+        with open(R+'/blender-son.txt','ab') as g:return subprocess.Popen([blender,'-b','--python-use-system-env','--python-exit-code','3','--python',k4+'/scene3.py','--','mod=tam','isik='+isik.split('-')[0],*(['var=an','h=1716'] if isik.endswith('-an') else ['h=2380']),'gpu='+gpu,'w=1080','sp=64','mb=1','shut=.4','png=1','f=%d:%d'%(s,t),'out='+kl+'/%04d'],cwd=k4,env=cev,stdout=g,stderr=g)
     def kodla(kl,a,b,ck):return subprocess.call([ff,'-nostdin','-y','-loglevel','error','-framerate','178/3','-start_number',str(a),'-i',kl+'/%04d.png','-frames:v',str(b-a),'-vf','scale=out_color_matrix=bt709:out_range=tv','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-crf','16','-preset','slow','-pix_fmt','yuv420p','-movflags','+faststart',ck])
-    yok=[x for x in['gok_%s%s.exr'%(i,s) for i in('gunduz','gece','kapali') for s in('','_an')]+['ceket_sim_an.npy','esofman_sim_an.npy'] if not os.path.exists(k4+'/'+x)];assert not yok,yok # eksikse sahne sessizce daha kötü çizilir
-    return yurut(R,cizici,kodla,ISLER*3) # atlanan iş sona kalıp yeniden denenir
+    yok=[x for x in['gok_%s%s.exr'%(i,s) for i,s in{(x[0].split('-')[0],'_an' if x[0].endswith('-an') else '') for x in isler}]+['ceket_sim_an.npy','esofman_sim_an.npy'] if not os.path.exists(k4+'/'+x)];assert not yok,yok # eksikse sahne sessizce daha kötü çizilir
+    return yurut(R,cizici,kodla,isler*3) # atlanan iş sona kalıp yeniden denenir
 def sina():
     import tempfile;global TAKILMA,BEKLE,BOS,PARCA;TAKILMA=2;BEKLE=0;BOS=0;PARCA=10;R=tempfile.mkdtemp();c=[];os.makedirs(R+'/kare/a');open(R+'/kare/a/0003.png','wb').write(b'yarim')
     kod="import sys,time,os\nkl,s,t,k=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4])\nfor i in range(s,t):\n    p=kl+'/%04d.png'%i\n    if os.path.exists(p):continue\n    if k==0 and i==5:sys.exit(3)\n    if k==1 and i==7:time.sleep(60)\n    open(p,'wb').write(b'x'*20+b'\\0\\0\\0\\0IENDabcd')\n"
@@ -88,5 +90,6 @@ def sina():
     assert c[:4]==[('a',0,10),('a',5,15),('a',7,17),('a',17,25)] and [x[0] for x in c[4:]]==['b']*DENEME,c # çöktü, takıldı, sürdü; umutsuz iş sırayı durdurmadı
     assert open(R+'/bir.mp4').read()=='25' and os.path.exists(R+'/uc.mp4') and not os.path.exists(R+'/iki.mp4') and 'iki EKSİK' in open(R+'/durum.txt',encoding='utf-8').read()
     x=satir(R,isler,'a',0,25,'uc');assert '%100  25/25' in x and 'HEPSİ %89.3' in x and '█'*20 in x,x;x=satir(R,isler,'b',0,3,'iki');assert '░'*20+' %0  0/3' in x,x;assert sure(3600*19.5)=='19 sa 30 dk'
+    assert [x[0] for x in sec('kapali-kos-5,gece-an-5')]==['kapali','gece-an'] and sec('')==ISLER
     n=len(c);yurut(R,ciz,kodla,isler);assert [x[0] for x in c[n:]]==['b']*DENEME;shutil.rmtree(R);print('TAMAM')
-if __name__=='__main__':sys.exit(sina() if sys.argv[1:]==['sina'] else ana(*sys.argv[1:4]))
+if __name__=='__main__':sys.exit(sina() if sys.argv[1:]==['sina'] else ana(*sys.argv[1:6]))
