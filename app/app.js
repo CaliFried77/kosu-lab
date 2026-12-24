@@ -468,10 +468,10 @@ function statMark(k) {
   const d = a - b; return {d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
 }
 const dat = n => ['', '\'e', '\'ye', '\'e', '\'e', '\'e', '\'ya', '\'ye', '\'e', '\'a'][n % 10] || ['', '\'a', '\'ye', '\'a', '\'a', '\'ye', '\'a', '\'e', '\'e', '\'a'][n / 10 % 10] || '\'e'; // sayının yönelme eki: 10'a, 12'ye
-// 12 Oyun katmanı: derece metali. S altın, A gümüş, B ve C çelik, D bronz, E ve F demir. Büyüğü madalya (medya/d-*.webp), küçüğü aynı metalin altıgeni
+// 12 Oyun katmanı: derece metali. S altın, A gümüş, B ve C çelik, D bronz, E ve F demir. Büyüğü madalya (medya/d-*.webp), küçüğü aynı renkte altıgen
 const RAR = g => ({S: 's', A: 'a', B: 'b', C: 'c', D: 'd', E: 'e'})[String(g).replace(/[≈+]/g, '')[0]] || 'f';
 const mdl = (ad, px, lbl, cls = '') => '<img class="mdl' + (cls ? ' ' + cls : '') + '" src="medya/' + ad + '.webp" width="' + px + '" height="' + px + '" alt="' + esc(lbl || '') + '" loading="lazy">';
-const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><path d="M-40 23V-23L0 -46L40 -23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:' + (String(t).length > 2 ? 27 : 36) + 'px"' : '') + '>' + esc(t) + '</text></svg>';
+const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:' + (String(t).length > 2 ? 27 : 36) + 'px"' : '') + '>' + esc(t) + '</text></svg>';
 const rarB = (g, px) => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + hexB(String(g).replace('≈', ''), RAR(g), px, 'Derece ' + g);
 // 7.5–7.6 Yetenekler: kartta en fazla 3 açık yetenek (en yüksek seviyeli), tamamı "Yetenek kitabı"nda durumuna göre
 const ROM = ['', 'I', 'II', 'III'], AB_ST = {open: 'Uyanmış', sleep: 'Uykuda', lock: 'Kilitli', wait: 'Veri birikiyor', none: 'Ölçülemiyor'};
@@ -483,7 +483,7 @@ function abState(a) {
   if (a.state === 'wait') return 'Veri birikiyor (' + a.n + '/' + a.need + (a.unit === 'uygun koşu' ? '' : ' ' + a.unit) + ')';
   return 'Ölçülemiyor: ' + (a.na || 'uygun ' + a.unit + ' yok');
 }
-// yetenek madalyası: seviye I bronz, II gümüş, III altın, alt kenarda seviye kadar taş; uykuda ya da kilitliyse sönük
+// yetenek madalyası: seviye I kiremit, II beyaz, III sarı tebeşir ve seviye kadar çetele; uykuda ya da kilitliyse silik
 const AB_M = {iron: 'kalp', clock: 'saat', neg: 'ok', kick: 'simsek', owl: 'ay', lark: 'safak', range: 'zirve', calm: 'sakin', chain: 'zincir'};
 const abM = (a, px) => mdl('m-' + AB_M[a.key] + '-' + (a.state === 'open' || a.state === 'sleep' ? a.lvl || 1 : 1), px, '', a.state === 'open' ? '' : 'sonuk');
 const abProg = a => a.state === 'open' || a.state === 'sleep' ? (a.lvl || 0) / 3 : a.state === 'wait' && a.need ? Math.min(1, a.n / a.need) : a.state === 'lock' && a.type === 'run' && a.wake && !a.oppBy ? Math.min(1, a.np / a.wake) : null;

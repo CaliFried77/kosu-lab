@@ -38,9 +38,9 @@ public class OvrWidget extends AppWidgetProvider {
 
     static final int[] RAKAM = { R.drawable.rakam_0, R.drawable.rakam_1, R.drawable.rakam_2, R.drawable.rakam_3, R.drawable.rakam_4,
         R.drawable.rakam_5, R.drawable.rakam_6, R.drawable.rakam_7, R.drawable.rakam_8, R.drawable.rakam_9 };
-    static final int PAY = 12; // rakam_*.png kenarındaki gölge payı
+    static final int PAY = 12; // rakam_*.png kenarındaki toz payı
 
-    /** widget_medal.png'nin ortasına kabartma rakamlar; puan yoksa altıgen boş kalır. */
+    /** widget_medal.png'nin ortasına tebeşir rakamlar; puan yoksa altıgen boş kalır. */
     static Bitmap medal(Context ctx, int ovr) {
         Bitmap bmp = resim(ctx, R.drawable.widget_medal).copy(Bitmap.Config.ARGB_8888, true);
         if (ovr < 0) return bmp;
