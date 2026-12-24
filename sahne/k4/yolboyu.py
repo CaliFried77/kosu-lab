@@ -173,3 +173,5 @@ def karsi(g):
     # park yanındaki ağaçlar: kamera görmez, gölgeleri yola düşer; aralıklı, güneş bir açılıp bir kapanır
     if s.DAY or NIGHT is False:
         for i,x,y,sc in((0,8.,-6.4,.92),(2,15.5,-7.2,1.),(4,22.,-5.6,1.5),(2,50.,-6.6,1.),(0,57.,-7.2,.95),(4,63.5,-5.7,1.45),(2,91.,-6.4,1.02),(1,97.,-6.8,.85),(4,103.,-5.6,1.5)):s2(i,x,y,sc)
+        for o in bpy.data.objects: # yalnız gölgeleri: dallar kameranın önünden geçip ekranı kapatıyordu
+            if o.name.startswith('agac') and o.location.y<0:o.visible_camera=False
