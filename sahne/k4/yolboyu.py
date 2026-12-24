@@ -79,8 +79,8 @@ def kenar(g):
     for x,y,yn in((11.,-.33,-1),(41.,.93,1),(71.,-.33,-1),(101.,.93,1)): # işaret sürüş yönünde uzatılmış, giden okur
         T=lambda u,v_:(x+yn*v_*1.7,y-yn*u);q=[hal((0,0),.17),hal((0,0),.17)];w0,w1=(-.27,0.),(.27,0.);c0,c1,c2,c3=(-.10,.30),(.17,.30),(-.02,0.),(.19,.40)
         L_=[ser(w0,c0),ser(c0,c1),ser(c1,c2),ser(c0,c2),ser(w0,c2),ser(c3,w1),ser((.12,.42),(.24,.42)),ser((-.17,.34),(-.05,.34)),hal(w0,.17),hal(w1,.17)]
-        for v,f in L_:P.append(([(*T(a,b),.0035) for a,b,_ in v],f))
-        P.append(([(*T(a,b),.0035) for a,b in((-.03,.75),(.03,.75),(.03,1.15),(-.03,1.15))],[(0,1,2,3)]));P.append(([(*T(a,b),.0035) for a,b in((-.12,1.12),(.12,1.12),(0,1.42))],[(0,1,2)]))
+        for i_,(v,f) in enumerate(L_):P.append(([(*T(a,b),.0035+i_*.0003) for a,b,_ in v],f)) # aynı yükseklikte üst üste binen parçalar HIP'te siyah leke yapıyordu
+        P.append(([(*T(a,b),.0035) for a,b in((-.03,.75),(.03,.75),(.03,1.15),(-.03,1.15))],[(0,1,2,3)]));P.append(([(*T(a,b),.0038) for a,b in((-.12,1.12),(.12,1.12),(0,1.42))],[(0,1,2)]))
     v,f=join(P);road(mesh_('bisiklet',v,f,wh))
     dm=mat('mazgal',(.022,.022,.024),.55,Metallic=.5);v,f=join([boxg(x+i*.045,x+i*.045+.022,1.27,1.53,0,.006) for x in(5.,20.,35.,50.) for i in range(11)]+[boxg(x-.03,x+.53,y0,y0+.02,0,.007) for x in(5.,20.,35.,50.) for y0 in(1.25,1.53)]);s.road0(mesh_('mazgal',v,f,dm))
     n=2600;x=R.uniform(0,L,n);y=np.where(R.random(n)<.6,1.5-np.abs(R.normal(0,.35,n)),R.uniform(-4.5,1.5,n));P=np.stack([x,y,R.uniform(.004,.012,n)],1);A=np.stack([R.normal(0,1,n),R.normal(0,1,n),R.normal(0,.12,n)],1);v,f=B_.leaves(P,A,R.uniform(.022,.055,n),R,w=.6,spread=.05,up=[0,0,1.]);s.bput('dokulen',(v,f,np.repeat(R.random(n),6)),yap('kuru_yaprak',(.12,.055,.015),(.34,.22,.045),.7,.1))

@@ -276,7 +276,7 @@ q.t.links.new(c,bg.inputs[0]);bg.inputs[1].default_value=gf('sky',1.25 if NIGHT 
 if WET:t.links.new(q.m('MULTIPLY',gf('sky',.80),q.m('ADD',1.,q.m('MULTIPLY',q.n('LightPath').outputs['Is Diffuse Ray'],gf('dol',.9)))),bg.inputs[1]) # kapalı hava: göğün gerçek parlaklığı yolu aydınlatır, görüntüde patlamaz
 LEV=A.get('gok',D+'/gok_%s%s.exr'%(ISIK,'_an' if AN_ else ''))
 if os.path.exists(LEV): # hacimli bulut levhası (gok.py): kamera ve yansıma ışınları görür; yön → levhadaki yer, ufka doğru pus
-    yw=math.radians(gf('yaw',-40 if AN_ else -57));tv=math.tan(math.radians(gf('fov',37 if AN_ else 71))/2);ix_,iy_,iz_=sp_[0],sp_[1],sp_[2]
+    yw=math.radians(gf('yaw',-40 if AN_ else -57));tv=math.tan(math.radians(gf('fov',38 if AN_ else 71))/2);ix_,iy_,iz_=sp_[0],sp_[1],sp_[2] # antrenörde 38 (kamera 37): görüntü %1 yukarı kayık, levha tepede yetmeyip çizgi çizgi uzuyordu
     il=q.m('ADD',q.m('MULTIPLY',ix_,math.sin(yw)),q.m('MULTIPLY',iy_,math.cos(yw)));yn_=q.m('ADD',q.m('MULTIPLY',ix_,math.cos(yw)),q.m('MULTIPLY',iy_,-math.sin(yw)));im_=bpy.data.images.load(LEV);im_.colorspace_settings.name='Linear Rec.709';asp_=im_.size[0]/im_.size[1]
     uu=q.m('ADD',.5,q.m('DIVIDE',yn_,q.m('MULTIPLY',il,2*tv*asp_)));vv=q.m('ADD',.5,q.m('DIVIDE',q.m('MAXIMUM',iz_,.012),q.m('MULTIPLY',il,2*tv)));LK=.044 if AN_ else .055;LK=LK/asp_ if asp_-W/Hh>2*LK else 0. # bulutlar gerçek rüzgâr hızında kayar; levha görüntüden geniş değilse durur (yol 1400x2380, antrenör 1280x1716)
     KAY=[t.nodes.new('ShaderNodeValue') for _ in range(3)] # iki kopyanın kayması ve aralarındaki geçiş (bulutkay)
