@@ -9,7 +9,7 @@ def rx(p,c,ax,ay):
 def frames(kim,MS=None,sim=True,poz=''):
     """parça → (dinlenme köşeleri, yüzler, uv, kareler)"""
     R,P=pickle.load(open(K+'/%s.pkl'%kim,'rb'));out={};BN=rig.BONES
-    if MS is None:MS=[rig.pose(R,p,lift=.02) for p in json.load(open(K+'/%s.json'%kim))['poses']]
+    if MS is None:import hareket;MS=hareket.kemikler(kim)
     v,f,W=P['ten'];w=lambda *b:W[:,[BN.index(q) for q in b]].sum(1)
     ft=w('ayak.R','ayak.L','parmak.R','parmak.L');hid=(ft>.35)|(v[:,2]<.2)&(ft+w('baldir.R','baldir.L')>.9);arm=w('okol.R','okol.L','el.R','el.L','ukol.R','ukol.L')
     hid|=(v[:,2]>(.86 if kim=='er' else .27))&(v[:,2]<1.40)&(arm<.3)&(np.abs(v[:,1])<.3)

@@ -1,9 +1,8 @@
 # kumaş benzetimi: tişört ve şort, koşan gövdenin üstünde; son döngü dikişsiz hâle getirilir. cloth.py gomlek|sort
 import bpy,sys,json,pickle,struct,os,time,numpy as np;os.chdir(os.path.dirname(os.path.abspath(__file__)));sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import rig,insan as mesh
 from scipy.spatial import cKDTree
-KIM=sys.argv[1];K=sys.argv[2];NC=int(sys.argv[3]) if len(sys.argv)>3 else 3;PF=KIM+'.json';SUF='_'+KIM
-R,P=pickle.load(open(KIM+'.pkl','rb'));PO=json.load(open(PF))['poses'];N=len(PO);PRE=24;SET=8
-MS=[rig.pose(R,p,lift=.02) for p in PO]
+KIM=sys.argv[1];K=sys.argv[2];NC=int(sys.argv[3]) if len(sys.argv)>3 else 3;SUF='_'+KIM
+import hareket;R,P=pickle.load(open(KIM+'.pkl','rb'));MS=hareket.kemikler(KIM);N=len(MS);PRE=24;SET=8
 def pc2(fn,fr):
     a=np.asarray(fr,'<f4')
     with open(fn,'wb') as h:h.write(struct.pack('<12siiffi',b'POINTCACHE2\0',1,a.shape[1],0.,1.,a.shape[0]));h.write(a.tobytes())

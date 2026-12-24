@@ -12,7 +12,7 @@ def air(w,h,n,yaw=-40,cx=0,cy=-6.,cz=1.6,fov=52,sh=.13,lx=3.2,yon=-1):
     q=6;ww,hh=w//q,h//q;yy,xx=np.mgrid[0:hh,0:ww].astype('f4');t=math.tan(math.radians(fov/2));u=((xx+.5)/ww-.5)*2*t*w/h;v=((.5-(yy+.5)/hh)*2+2*sh)*t;a=math.radians(yaw);d=np.stack([math.sin(a)+u*math.cos(a),math.cos(a)-u*math.sin(a),v],-1);d/=np.linalg.norm(d,axis=-1,keepdims=True)
     o=np.array([cx,cy,cz],'f4');out=np.zeros((hh,ww),'f4')
     for k in range(-9,6):
-        p=np.array([lx+k*L/4-yon*n/1280*L,-.35,6.98],'f4')
+        p=np.array([lx+k*L/4-yon*(n%1280)/1280*L,-.35,6.98],'f4')
         if np.linalg.norm(p-o)>45:continue
         T=np.linspace(1.5,45,100,dtype='f4');dt=T[1]-T[0]
         for s in T:x=o+d*s;r=x-p;r2=(r*r).sum(-1)+.05;c=np.clip(-r[...,2]/np.sqrt(r2)+.15,0,1.15)/1.15;out+=np.where(x[...,2]>0,c/r2,0)*dt*np.exp(-s*.02)
