@@ -40,7 +40,7 @@ const day = (i, v) => ({ ['day' + (k - i)]: v });
   chk('hastalıktan 4 gün sonra plan normal', !/Hastalıktan/.test(C.coach(run(sick2)).why));
   chk('hastalık girişi limits\'e girer', C.limits(run(day(0, { ill: 'up' }))).why.some(x => /soğuk algınlığı/.test(x))); }
 // Dinlenik nabız sıçramasında hastalık sorusu
-{ const A = run({}); A.rec = { level: 1, flags: ['dinlenik nabzın normalinden 8 atım yüksek'], good: [], rhr: { fresh: true, d: 8, thr1: 5 } };
+{ const A = run({}); A.rec = { level: 1, flags: ['dinlenik nabzın normalinden 8 atım yüksek'], good: [], rhr: { up: true, d: 8, thr1: 5 } };
   const w = C.coach(A); chk('nabız sıçraması → hastalık sorusu', /ateş var mı/.test(w.why) && w.ask === 'ill', w.why);
   const B = run(day(0, { ill: 'no' })); B.rec = A.rec; chk('hastalık "Yok" girilmişse soru yok', !/ateş var mı/.test(C.coach(B).why)); }
 // Kuvvet: bir hafta boyunca, uygun dinlenme günlerinde, en çok 2 kez, art arda değil, sert/uzun koşunun ertesinde değil

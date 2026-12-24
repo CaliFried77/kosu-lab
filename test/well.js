@@ -104,6 +104,32 @@ const fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' 
 chk('boş veri null', C.wellness(null) === null && C.wellness({ days: [] }) === null);
 { const W = C.wellness({ days: [{ d: ymd(NOW), sl: 7.2 }] }, null, NOW); chk('yalnız uyku çalışır', W && W.sleep && W.sleep.h === 7.2 && !W.rhr); }
 { const W = C.wellness({ days: [{ d: ymd(NOW - DAY), rhr: 70 }] }, null, NOW); chk('tek sabah: normal yok, uyarı yok', W && W.rhr.base == null && W.level === 0); }
-{ const W = C.wellness({ days: [{ d: ymd(NOW - DAY), rhr: 50 }, { d: ymd(NOW), rhr: 70 }] }, null, NOW); chk('bugünün dinlenik nabzı kesin sayılmaz', W.rhr.now === 50 && W.rhr.prov === 70 && W.rhr.fresh, JSON.stringify(W.rhr)); }
+{ const W = C.wellness({ days: [{ d: ymd(NOW - DAY), rhr: 50 }, { d: ymd(NOW), rhr: 70 }] }, null, NOW); chk('bugünün şu ana kadarki dinlenik nabzı gösterilir, geçmişe yazılmaz', W.rhr.now === 70 && W.rhr.live.v === 70 && W.rhr.n === 1 && W.rest === 50, JSON.stringify(W.rhr)); }
+// 4) gün içindeki dinlenik nabız: ara değer gün sonundan ortalama 6 atım yüksek (0–12). Aynı saatlerin geçmişinden gün sonu tahmini doğru mu,
+// normal günde yalancı uyarı az mı, gerçekten yüksek gün yakalanıyor mu? (nw: günün saati; up: gerçek yükselme)
+{
+  const at = NOW - 8 * 36e5; // 15:00
+  const gun = (s, up, o = {}) => { seed = s; const days = []; for (let d = 80; d >= 0; d--) { const son = Math.round(50 + gauss(2.5) + (d ? 0 : up)), ara = son + Math.max(0, Math.round(6 + gauss(2.5))); const x = { d: ymd(at - d * DAY), rhr: d ? son : ara, sl: 7.5 }; if (d <= (o.gi ?? 30)) x.gi = [[9, ara + 2], [15 + rnd(), ara]]; if (o.hrv && d) x.hrv = Math.round(60 + gauss(8)); if (o.hrv && !d) x.hrv = o.hrv; x.son = son; days.push(x); } return { h: C.wellness({ days }, null, at).rhr, son: days[80].son, W: C.wellness({ days }, null, at) }; };
+  let yal = 0, yak = 0, ham = 0, hata = 0; const N = 200;
+  for (let s = 1; s <= N; s++) { const a = gun(s, 0), b = gun(s, 12); yal += a.h.up; yak += b.h.up; ham += a.h.now - a.h.base >= 5; hata += a.h.live.est - a.son; }
+  console.log({ gunIci: { yalanci: yal / N, yakalanan: yak / N, hamDegerleYalanci: ham / N, tahminHatasi: +(hata / N).toFixed(2) } });
+  chk('gün sonu tahmini yansız (±0,6 atım)', Math.abs(hata / N) < 0.6, hata / N); chk('normal günde yalancı uyarı ≤ %10 (1,5 SD sınırının kendi oranı %6,7; ham değerle ' + Math.round(ham / N * 100) + ')', yal / N <= 0.1 && ham / N > 0.4, yal / N);
+  chk('12 atım yüksek gün ≥ %90 yakalanır', yak / N >= 0.9, yak / N);
+  const y = gun(3, 4, { gi: 3 }), z = gun(3, 4, { gi: 3, hrv: 50 }), t = gun(3, 4, { gi: 3, hrv: 62 });
+  chk('bir haftadan az okuma: tahmin yok, yüksek ara değer tek başına uyarı değil', y.h.live.est == null && y.h.d >= y.h.thr1 && !y.h.up && y.W.level === 0, JSON.stringify(y.h.live));
+  chk('HRV de normal aralığın altındaysa iki gösterge birden', z.h.up && z.W.hrv.both && z.W.level === 2, z.W.flags.join('|')); chk('HRV normalse uyarı yok', !t.h.up && t.W.level === 0, t.W.flags.join('|'));
+}
+// 5) işaretin olası sebebi: sert koşunun ertesi günü beklenen kadar yükselme → koşu; beklenenin çok üstü ya da HRV koşudan önce düşük → tek sebep koşu değil;
+// kısa gece → uyku; yakında sert koşu ve kısa gece yoksa → başka sebep
+{
+  const { D, H, rest } = athlete(7, { m1: 6, m2: 1, sl: 0, rh: 0, night: 0 }), at = NOW + 60 * 36e5; // bugünün (12 Aralık, takvimde sonrası) kesin değeri yok: aşağıda yazılır
+  const son = D.runs[D.runs.length - 1], kos = (gunOnce, yuk) => ({ ...D, runs: [...D.runs.filter(r => r.t < at - 6 * DAY), ...(gunOnce ? [{ ...son, id: 'x', t: at - gunOnce * DAY, v: 3.6, dist: 10000, time: 2778 }] : [])], perf: { ...D.perf, x: { hr: 174, mx: 186, be: {}, v: 2 } } });
+  const bak = (gunOnce, r, o = {}) => { const days = []; for (let d = 200; d >= 0; d--) { const g = ymd(at - d * DAY), e = H.days.find(x => x.d === g); days.push({ d: g, rhr: d ? (d > 6 && e ? e.rhr : 50 + d % 2) : r, sl: d ? 7.5 : o.sl || 7.5, ...(o.hrv ? { hrv: o.hrv[d] ?? 58 + d * 7 % 9 } : {}), ...(d && d < 40 ? { gi: [[11, e && d > 6 ? e.rhr : 50 + d % 2]] } : d ? {} : { gi: [[11, r]] }) }); } const A = C.analyze(kos(gunOnce), { rest, max: 192 }, at), W = C.wellness({ days }, A, at); return { W, c: W.cause, say: C.causeSay(W) }; };
+  const a = bak(1, 57), b = bak(1, 72), c = bak(0, 60), d = bak(0, 60, { sl: 4.8 }), e = bak(1, 57, { hrv: { 0: 48, 1: 47 } }), f = bak(1, 51);
+  console.log({ sebep: [a, b, c, d, e].map(x => x.c && x.c.k + ' ' + x.say) });
+  chk('beklenen kadar yükselme: koşu', a.c && a.c.k === 'run' && /Dünkü sert koşudan/.test(a.say), JSON.stringify(a.c)); chk('beklenenin çok üstü: koşu tek sebep değil', b.c && b.c.k === 'part' && !b.c.pre, JSON.stringify(b.c));
+  chk('yakında sert koşu yok: başka sebep', c.c && c.c.k === 'none', JSON.stringify(c.c)); chk('kısa gece: uyku', d.c && d.c.k === 'sleep', JSON.stringify(d.c));
+  chk('HRV koşudan önce de düşük: koşu tek sebep değil', e.c && e.c.k === 'part' && e.c.pre, JSON.stringify(e.c)); chk('işaret yoksa sebep yok', !f.c && f.say === '', JSON.stringify(f.c));
+}
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('well tamam');

@@ -73,7 +73,7 @@ for (const [i,[label,female,dh]] of cases.entries()){
  let res; try {res=C.wellness(H,A,Date.parse('2026-12-19T01:00:00+03:00'));} catch(e){res=e.message}
  check('T18','01.00, yalnız bugünün Huawei verisi',res===null,res,'Eski gün verisi yoksa null, istisna yok');
  const n=C.wellness({days:[{d:'2026-12-17',rhr:51},{d:'2026-12-18',rhr:95}]},A);
- check('T19','Gün içi dinlenik nabzı hesaptan çıkar',n.rest===51&&n.rhr.prov===95,[n.rest,n.rhr.prov],'51 hesapta, 95 geçici');
+ check('T19','Gün içi dinlenik nabzı kesin değerlere karışmaz',n.rest===51&&n.rhr.live.v===95&&!n.rhr.up,[n.rest,n.rhr.live],'51 hesapta, 95 bugünün ara değeri');
 }
 {
  const t=Date.parse('2026-12-14T03:59:59+03:00'),pre=C.lday(t),post=C.lday(t+1000);
