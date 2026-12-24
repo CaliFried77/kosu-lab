@@ -1,0 +1,7 @@
+# Ana ekran sahnesi
+
+Uygulamadaki koşu ve antrenör videolarının Blender 5.3 kaynağı. Çizimler ve kodlar bu projeye ait; insan bedeni ve kıyafetler MakeHuman'dan (CC0).
+
+    blender -b --python-use-system-env --python k4/scene3.py -- mod=tam isik=gunduz gpu=HIP rt=1 w=1080 h=2380 sp=64 f=0,1 out=E:/kau-sahne/deneme/gunduz-%04d
+
+Gerekenler: scipy, opencv-python-headless, pillow (PYTHONPATH ile). `mhdata/targets.npz` yalnız yeni beden kurarken gerekir, depoda yok.
