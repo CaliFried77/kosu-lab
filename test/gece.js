@@ -12,12 +12,15 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), KOK = 'https
 { const m = {}; Function('window', fs.readFileSync(SRC + '/hava.js', 'utf8').replace('})(this)', '})(window)'))(m); const k = m.HAVA.kos, t = c => { const h = k(c); return [h.yag > 0 && 'yag', h.kar > 0 && 'kar', h.sis > 0 && 'sis', h.bulut === 1 && 'bulut', h.simsek && 'simsek'].filter(Boolean).join('+'); };
   const w = { 0: '', 1: '', 2: '', 3: 'bulut', 45: 'sis+bulut', 53: 'yag+bulut', 65: 'yag+bulut', 73: 'kar+bulut', 82: 'yag+bulut', 86: 'kar+bulut', 95: 'yag+bulut+simsek' }, y = Object.keys(w).filter(c => t(+c) !== w[c]);
   chk('hava kodları', !y.length, y.map(c => c + ':' + t(+c)).join()); chk('hava bilinmiyorsa açık', t(undefined) === '' && t(null) === ''); chk('şiddet sırası', k(51).yag < k(61).yag && k(61).yag < k(65).yag && k(71).kar < k(75).kar); }
+const vAd = Function(/const (VNO = .*?\.mp4')/.exec(fs.readFileSync(SRC + '/app.js', 'utf8'))[0] + ';return vAd')();
+{ const y = ['gece', 'gunduz', 'kapali'].flatMap(g => [vAd(g + '-kos'), vAd(g + '-an')]).filter(f => !fs.existsSync(SRC + '/medya/' + f)); chk('oynatılacak videolar depoda', !y.length, y.join()); }
 (async () => {
   const br = await chromium.launch(), errs = [];
   const ac = async (o = {}) => { const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: o.az ? 'reduce' : 'no-preference' }), say = { vid: 0 };
     await ctx.route(/^https?:/, r => { const u = r.request().url();
       if (u.startsWith(KOK)) return r.fulfill({ path: path.join(SRC, new URL(u).pathname) });
       const m = /raw\.githubusercontent\.com.*\/app\/medya\/(gece-(kos|an)-\d+\.mp4)$/.exec(u); if (m && !o.az) { say.vid++; return o.kopuk ? r.abort() : r.fulfill({ path: SRC + '/medya/' + m[1], headers: { 'access-control-allow-origin': '*' } }); }
+      if (/gunduz-\w+-\d+\.mp4$/.test(u) && !o.kopuk) return r.fulfill({ body: 'x', headers: { 'access-control-allow-origin': '*' } });
       if (/\.mp4/.test(u)) say.vid++; return r.abort(); });
     if (o.app) await ctx.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener() {} } } }; });
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); return { ctx, p, say }; };
@@ -28,7 +31,9 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), KOK = 'https
     await git(p); const a = await bak(p); chk('ilk açılış gece, veri yokken de sahne resmi var', a.dark && a.k === 780 && a.src === 'medya/gece-kos.webp' && /gece-/.test(a.a), JSON.stringify(a));
     chk('iki hareketli sahne indi', a.v === 'blob:' && a.av === 'blob:' && !a.gizli && say.vid === 2, JSON.stringify([a, say]));
     await git(p); const b = await bak(p); chk('ikinci açılışta yeniden inmez', b.v === 'blob:' && say.vid === 2, JSON.stringify([b, say]));
-    await p.evaluate(() => document.querySelector('#theme [data-t=light]').click()); await git(p); const c = await bak(p); chk('gündüz seçimi yeniden açılışta kalır', !c.dark && /gunduz-kos/.test(c.src) && c.k === 780, JSON.stringify(c)); await ctx.close(); }
+    await p.evaluate(async () => { await (await caches.open('medya')).put('https://raw.githubusercontent.com/CaliFried77/kosu-lab/main/app/medya/gunduz-kos-1.mp4', new Response('eski')); document.querySelector('#theme [data-t=light]').click(); });
+    { const w = ['gece-an', 'gece-kos', 'gunduz-an', 'gunduz-kos'].map(vAd).sort().join(); let v; for (let i = 0; i < 40 && v !== w; i++) { await p.waitForTimeout(200); v = await p.evaluate(async () => (await (await caches.open('medya')).keys()).map(k => k.url.split('/').pop()).sort().join()); } chk('yeni video inince yalnız eskisi silinir', v === w, v); }
+    await git(p);const c = await bak(p); chk('gündüz seçimi yeniden açılışta kalır', !c.dark && /gunduz-kos/.test(c.src) && c.k === 780, JSON.stringify(c)); await ctx.close(); }
   { const { ctx, p, say } = await ac({ app: 1, kopuk: 1 }); await git(p); const a = await bak(p); chk('sahne inmezse resim kalır', say.vid === 2 && a.k === 780 && a.gizli && !a.v, JSON.stringify([a, say])); await ctx.close(); }
   { const { ctx, p, say } = await ac({ app: 1, az: 1 }); await git(p); chk('hareketi azalt açıkken video hiç inmez', say.vid === 0, say.vid); await ctx.close(); }
   // app.js yüklenmeden önceki ilk çizim: telefon gündüzdeyken gece seçiliyse açık zemin görünmez (ve tersi)

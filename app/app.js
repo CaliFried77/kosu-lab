@@ -57,7 +57,7 @@ const MEDYA = NATIVE ? 'https://raw.githubusercontent.com/CaliFried77/kosu-lab/m
 async function sahneVid(ad) {
   const url = MEDYA + ad, box = window.caches && await caches.open('medya').catch(() => null);
   let r = box && await box.match(url);
-  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); if (box) { await box.put(url, r.clone()); for (const k of await box.keys()) if (!k.url.endsWith(VSON)) box.delete(k); } }
+  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); if (box) { await box.put(url, r.clone()); for (const k of await box.keys()) if (!k.url.endsWith('/' + vAd(k.url.split('/').pop().replace(/-\d+\.mp4$/, '')))) box.delete(k); } }
   return URL.createObjectURL(new Blob([await r.arrayBuffer()], {type: 'video/mp4'}));
 }
 function setImg(el, src) { if (el.getAttribute('src') !== src) el.src = src; }
@@ -69,7 +69,7 @@ function havaSimdi() {
   if (s && now - s.t < 2 * 36e5) { const n = {t: s.t, code: havaKodu(s), kmh: s.kmh}; if (!o || o.t !== n.t || o.code !== n.code) LS.set('kl.hava', n); return n; }
   return o && now - o.t < 3 * 36e5 ? o : null;
 }
-const VSON = '-4.mp4', SAHNE = {kos: ['sahneK', 'sahneV', 'karakter'], an: ['sahneA', 'sahneAV', 'antrenor']}; // çizim değişirse sayı büyür, eskisi telefondan silinir
+const VNO = {'gunduz-kos': 5}, vAd = ad => ad + '-' + (VNO[ad] || 4) + '.mp4', SAHNE = {kos: ['sahneK', 'sahneV', 'karakter'], an: ['sahneA', 'sahneAV', 'antrenor']}; // çizim değişirse sayı büyür, eskisi telefondan silinir
 let HV = null; // {code, kmh}
 function sahne() {
   HV = havaSimdi();
@@ -78,7 +78,7 @@ function sahne() {
     const v = $(vid), ad = g + '-' + s; setImg($(k), 'medya/' + ad + '.webp');
     if (reduce || v.dataset.g === g) continue;
     v.dataset.g = g; v.classList.remove('var'); v.hidden = true;
-    (VID[ad] ||= sahneVid(ad + VSON)).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => v.classList.add('var')) : v.classList.add('var'); oyna(); }).catch(() => { delete VID[ad]; });
+    (VID[ad] ||= sahneVid(vAd(ad))).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => v.classList.add('var')) : v.classList.add('var'); oyna(); }).catch(() => { delete VID[ad]; });
   }
   oyna();
 }
