@@ -415,6 +415,29 @@
     const goal=goalContext(A);
     return {ws,k4,km:goal?.scale<1 ? Math.floor(target*goal.scale*10)/10||target*goal.scale : target};
   }
+  const planN = (A, km = weekKm(A).km) => Math.min(A.wkN, Math.max(1, Math.floor(km / 3))); // haftanın hedef koşu sayısı
+  // Seviye (oyun kuralı, bilimsel iddia yok). Dakika başına 1 XP: sert koşmak fazladan kazandırmaz. Primler planın istediği üç alışkanlığa ve rekora:
+  // e kolay koşu kolay geçti, l haftanın uzun koşusu, w haftanın koşu sayısı tamam, r 5K ve üstünde ilk derece ya da rekor.
+  // Bir seviye hep 200 XP, yaklaşık üç koşu. led: id → verilmiş primler; 14 günden eski koşununki donar, eşik nabzı değişince seviye oynamasın.
+  const XP = { level: 200, e: 25, l: 30, w: 50, r: 50 }, XP_REC = ['Fastest5k', 'Fastest10k', 'FastestHalfMarathon', 'FastestMarathon'];
+  function levels(A, led = {}) {
+    const wk = {}, pb = {}; let xp = 0;
+    const rows = A.runs.map(r => {
+      const ws = weekStart(r.t), at = ws + 12 * 36e5, w = wk[ws] ||= { n: 0, b: '', goal: planN({ ...A, now: at, wkN: weekN(A, at) }) }, p = A.perf[r.id], old = led[r.id];
+      const rec = XP_REC.filter(k => p?.be?.[k] && !(pb[k] <= p.be[k]) && (pb[k] = p.be[k])).length; let b = '';
+      if (!isPart(A, r)) {
+        const c = classify(r, A); w.n++;
+        if (r.time >= 1200 && c.measured && ['rec', 'easy', 'long', 'prog'].includes(c.k) && !easyOver(A, null, c.hr)) b += 'e';
+        if (!w.b.includes('l') && (isL(c) || r.time >= 3600)) b += 'l';
+        if (!w.b.includes('w') && w.n >= w.goal) b += 'w';
+      }
+      if (rec) b += 'r';
+      if (old != null && A.now - r.t > 14 * DAY) b = old;
+      w.b += b; const min = Math.round(r.time / 60), x = [...b].reduce((s, k) => s + XP[k], min); xp += x;
+      return { r, min, b, xp: x, sum: xp };
+    });
+    return { xp, L: Math.floor(xp / XP.level) + 1, into: xp % XP.level, rows, week: wk[weekStart(A.now)] || { n: 0, b: '', goal: planN(A) } };
+  }
   // Kalite türü: en zayıf iki kalite statı haftadan haftaya dönüşümlü (Bugün kartı ve plan aynı türü söyler)
   function qualKind(A) {
     // yarışa 5–3 hafta kala ve azaltmada kalite, en zayıf stat yerine yarışa özgü (5K'da 5K temposu, daha uzunda eşik)
@@ -426,7 +449,7 @@
   const isInt = (A, c, r) => c.k === 'int' || !!(A.dec && A.dec[r.id] && A.dec[r.id].k === 'int'); // tekrarlı koşuda ortalama nabız, ortalama tempoya göre beklenenle kıyaslanmaz
   const isDoneQ = (c, A) => isQ(c) || (A.dec && A.dec[c.r.id] && A.dec[c.r.id].k === 'int');
   function weekPlan(A) {
-    const { ws, k4, km } = weekKm(A), n = Math.min(A.wkN, Math.max(1, Math.floor(km / 3))), Q = qualKind(A);
+    const { ws, k4, km } = weekKm(A), n = planN(A, km), Q = qualKind(A);
     // Azaltma döneminde (yarışa 5K'da 7, yarı maratonda 14, maratonda 21 gün) kalite seansı yarışa özgü kısa tekrarlar olur; yarış haftasında uzun koşu yok
     // (Bosquet ve ark. 2007: hacim %40–60 azalır, yoğunluk ve sıklık korunur). Hacmi weekKm (goal.scale) düşürür.
     const G = goalContext(A), taper = G && G.phase === 'Azaltma';
@@ -2398,6 +2421,6 @@
     return when + ' ' + hh + ' civarı ' + (Number.isFinite(row.km) && row.km > 0 ? num1(row.km) + ' km ' : '') + label + ' var.';
   }
 
-  const api = { causeSay, ask, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { levels, XP, causeSay, ask, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

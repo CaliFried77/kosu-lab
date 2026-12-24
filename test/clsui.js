@@ -54,6 +54,12 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   chk('12 derece madalyası: C, resmi yüklü', G.big === 'medya/d-C.webp:Derece C:true', JSON.stringify(G));
   chk('12 stat harfleri nadirlik rozetinde (D kesikli), kırmızı yazı yok', G.st.length === 3 && G.st.some(x => /hx-d.*:D/.test(x)) && G.st.some(x => /hx-c.*:C/.test(x)), JSON.stringify(G.st));
   chk('12 yetenek kartı: madalya + ad + tek satır durum, paragraf yok', G.ab.length && G.ab.every(Boolean), JSON.stringify(G.ab));
+  // Seviye: rozet şimdiki, satır sıradaki seviyeyi söyler; pencere haftanın işlerini gösterir; atlama anı bir kez, ilk açılışta sessiz
+  const lv = await p.evaluate(() => { const L = +document.querySelector('#lvlH .hx').textContent, n = document.querySelectorAll('.sheet').length, row = document.getElementById('lvl').textContent; document.querySelector('.lvl').click(); const d = document.querySelector('.sheet'), t = d.innerText; d.querySelector('.x').click(); return { L, n, row, t, seen: JSON.parse(localStorage.getItem('kl.xp')).seen }; }); await p.waitForTimeout(400);
+  chk('seviye satırı ve rozeti', !lv.n && lv.L > 1 && lv.seen === lv.L && new RegExp('^Seviye ' + (lv.L + 1) + "'\\S+ \\d+ koşu$").test(lv.row), JSON.stringify(lv));
+  chk('seviye penceresi: haftanın işleri ve son koşular', /Haftanın koşuları\s+\d \/ \d koşu\s+50 XP/.test(lv.t.replace(/✓ /g, '')) && /Son koşuların/.test(lv.t) && !/NaN|undefined/.test(lv.t), lv.t);
+  const up = await p.evaluate(async () => { const x = JSON.parse(localStorage.getItem('kl.xp')); x.seen--; localStorage.setItem('kl.xp', JSON.stringify(x)); const go = async () => { document.getElementById('refresh').click(); await new Promise(r => setTimeout(r, 2500)); const d = document.querySelector('.sheet'), t = d && d.innerText; if (d) d.querySelector('.x').click(); await new Promise(r => setTimeout(r, 400)); return t; }; return [await go(), await go()]; });
+  chk('seviye atlayınca pencere bir kez açılır', up[0] && up[0].startsWith('Seviye ' + lv.L) && /XP kazandırdı/.test(up[0]) && !up[1], JSON.stringify(up));
   // 13 "?" alt sayfası tek kalıp: Ne ölçer, Sende şu an, Hesap, Kaynak
   await p.click('#vitals .info[data-info="vdot"]'); await p.waitForTimeout(400);
   const gl = await p.evaluate(() => { const d = document.querySelector('.sheet'); const r = { h: [...d.querySelectorAll('.glh')].map(h => h.textContent), v: (d.querySelector('.glv') || {}).textContent, t: d.innerText }; d.querySelector('.x').click(); return r; }); await p.waitForTimeout(400);

@@ -368,7 +368,7 @@
 
   // 4.2 Yedek: tek JSON. Strava ve Intervals.icu anahtarları (kl.strava, kl.icu) yedeğe girmez.
   const NO_BACKUP = ['kl.strava', 'kl.icu'];
-  const ALLOW=['kl.set','kl.theme','kl.cm','kl.ledger','kl.an','kl.route'];
+  const ALLOW=['kl.set','kl.theme','kl.cm','kl.ledger','kl.xp','kl.an','kl.route'];
   function checkImport(b,st,well){
     if(!b||b.kau!==1||!Array.isArray(b.st?.runs))throw Error('Bu dosya K.A.U yedeği değil');
     if(b.units&&b.units!=='m-s-bpm')throw Error('Beklenmeyen birimler');
@@ -396,7 +396,7 @@
     for(const [k,v] of Object.entries(b.ls||{}))if(ALLOW.includes(k)){
       if(typeof v!=='string')throw Error('Ayar kaydı geçersiz');
       const parsed=JSON.parse(v);
-      if(['kl.cm','kl.set','kl.ledger'].includes(k)&&!obj(parsed))throw Error('Ayar grubu geçersiz');
+      if(['kl.cm','kl.set','kl.ledger','kl.xp'].includes(k)&&!obj(parsed))throw Error('Ayar grubu geçersiz');
       if(k==='kl.cm')for(const n of ['adv','plans','focus'])if(parsed[n]!=null&&(!Array.isArray(parsed[n])||parsed[n].some(x=>!obj(x)||n==='plans'&&!Array.isArray(x.rows))))throw Error('Antrenör geçmişi geçersiz');
       if(k==='kl.set'){
         if(parsed.weekGoals!=null&&(!obj(parsed.weekGoals)||Object.values(parsed.weekGoals).some(x=>!Number.isInteger(x)||x<1||x>5)))throw Error('Hafta hedefi geçersiz');
