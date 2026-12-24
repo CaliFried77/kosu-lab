@@ -107,7 +107,7 @@ def bayrak(n):
         for i in range(nu+1):
             u=i/nu;w=j/nv;a=P0-dv*w*g_;s_=u*g_*1.5;ph=u*6.5+w*1.2-t*9;am=.085*u**.8*(1+.25*math.sin(t*2+1));V.append(tuple(a+np.array([-(s_*.80)*1.0,-.10*s_+am*math.sin(ph)*.9,-.52*s_-.10*s_*s_+am*.30*math.cos(ph*.7+t*0)])))
     FL[0].data.vertices.foreach_set('co',np.array(V,'f4').ravel());FL[0].data.update()
-uy=img('uyari','uyari.png',.5);x=LX[0]+5.6;n=28;v=[(x+.21*math.cos(2*math.pi*i/n),YF-.032,.80+.30*math.sin(2*math.pi*i/n)) for i in range(n)];o=mesh_('uyari',v,[tuple(range(n))],uy);o.data.uv_layers.new(name='uv').data.foreach_set('uv',sum([[.5+.5*math.cos(2*math.pi*i/n),.5+.5*math.sin(2*math.pi*i/n)] for i in range(n)],[]));road(o)
+uy=img('uyari','uyari.png',.5);x=26.4;n=28;v=[(x+.21*math.cos(2*math.pi*i/n),YF-.032,.80+.30*math.sin(2*math.pi*i/n)) for i in range(n)];o=mesh_('uyari',v,[tuple(range(n))],uy);o.data.uv_layers.new(name='uv').data.foreach_set('uv',sum([[.5+.5*math.cos(2*math.pi*i/n),.5+.5*math.sin(2*math.pi*i/n)] for i in range(n)],[]));road(o)
 # ------------------------------------------------ dere
 sm=mat('su',(.2,.15,.09),.05,Specular_IOR_Level=.5);q=G(sm);cv,s=per(q,(1,1,1));Y=s[1];kum=nz(q,cv,.32,5.,.6);kiyi=q.m('MAXIMUM',q.step(Y,YK-2.4,YK-.2),q.step(Y,4.6,3.0));kx=q.m('ADD',kum,q.m('MULTIPLY',kiyi,.30));ks_=q.step(kx,.665,.69)
 wv=[];mp=q.n('Mapping',{0:cv});mp.inputs['Scale'].default_value=(1.,1.,1.)

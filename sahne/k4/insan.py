@@ -1,6 +1,13 @@
 # Koşucular: er (tişört, dize kadar bol şort), ka (tişört, uzun tayt, at kuyruğu). Dinlenme pozundaki parçalar + ağırlıklar → <kim>.pkl
 import sys,os;K=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,K);import mh,rig,numpy as np,pickle;from scipy.spatial import cKDTree
 KIM=dict(er=dict(mus=.45,wt=.38,cins='male',ek=()),ka=dict(mus=.45,wt=.30,cins='female',ek=(('breast/female-young-averagemuscle-minweight-mincup-maxfirmness',.6),)))
+def pabuc(R,v,f,W,uv,fu):
+    """ayakkabı sert: tabanı ve sayası ayakla, burnu parmakla, çorabı bilekten yukarı baldırla döner (kıyafet aktarımı topuğu baldıra ve parmağa bağlıyordu)"""
+    W=np.zeros_like(W);y3=lambda t:(lambda t:t*t*(3-2*t))(np.clip(t,0,1))
+    for q,k in(('R',v[:,1]<0),('L',v[:,1]>0)):
+        a,b=R.J['ank'+q],R.J['ball'+q];p=y3((v[k,0]-b[0]+.035)/.07);l=y3((v[k,2]-a[2]-.01)/.07)
+        for n,w in(('ayak',(1-l)*(1-p)),('parmak',(1-l)*p),('baldir',l)):W[k,rig.BONES.index(n+'.'+q)]=w
+    assert np.allclose(W.sum(1),1);return v,f,W,uv,fu
 def compact(v,f,W):u,i=np.unique(f,return_inverse=True);return v[u],i.reshape(f.shape),W[u],u
 def comp(v,f):
     from scipy.sparse import coo_matrix;from scipy.sparse.csgraph import connected_components as cc
@@ -42,7 +49,7 @@ def build(kim):
         z=tv[:,2];tf=tf[(z[tf]<1.2).all(1)&(np.abs(tv[tf][:,:,1])<.3).all(1)];tf,e=kes(tv,tf,z,1.05);tv[e,2]=1.05;tf,e=kes(tv,tf,-z,-.245);tv[e,2]=.245;P['tayt']=(tv,tf,W)
     for n,p in(('ayakkabi',ay),('sac','hair/short02/short02' if kim=='er' else 'hair/ponytail01/ponytail01'),('kas','eyebrows/eyebrow001/eyebrow001' if kim=='er' else 'eyebrows/eyebrow006/eyebrow006')):
         q=mh.cloth(p,c0);P[n]=(R.g(q['co']),q['f'],q['W'],q['uv'],q['fu'])
-    P.update(giysi(R,c0,kim,P['ten']));return R,P
+    P['ayakkabi']=pabuc(R,*P['ayakkabi']);P.update(giysi(R,c0,kim,P['ten']));return R,P
 if __name__=='__main__':
     for kim in sys.argv[1:] or KIM:
         R,P=build(kim);assert abs(P['ten'][0][np.unique(P['ten'][1]),2].max()-1.78)<.04;del R.g;pickle.dump((R,P),open(K+'/%s.pkl'%kim,'wb'));print(kim,{k:(v[0].shape,v[1].shape) for k,v in P.items()},{k:np.round(R.J[k],2).tolist() for k in('hipR','kneeR','shoR','elbR','boy')})
