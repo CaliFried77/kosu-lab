@@ -5,7 +5,9 @@ smin=lambda a,b,k:np.minimum(a,b)-np.maximum(k-np.abs(a-b),0)**2/(4*k)
 def el(p,c,r):q=(p-np.array(c))/np.array(r);n=np.linalg.norm(q,axis=-1);return (n-1)*min(r)*np.where(n<1,1,1.)
 def kap(p,a,b,ra,rb):a,b=np.array(a,float),np.array(b,float);d=b-a;t=np.clip(((p-a)@d)/(d@d),0,1);return np.linalg.norm(p-a-t[...,None]*d,axis=-1)-(ra+(rb-ra)*t)
 def yuz(fn,lo,hi,s=.0035):
-    from skimage.measure import marching_cubes;ax=[np.arange(a,b,s) for a,b in zip(lo,hi)];g=np.stack(np.meshgrid(*ax,indexing='ij'),-1);v,f,_,_=marching_cubes(fn(g),0,spacing=(s,)*3);return v+np.array(lo),f[:,::-1]
+    p=K+'/kedi_%s.npz'%fn.__name__ # hazır ağ varsa skimage gerekmez; biçim değişirse dosyayı sil
+    if os.path.exists(p):z=np.load(p);return z['v'].astype(float),z['f']
+    from skimage.measure import marching_cubes;ax=[np.arange(a,b,s) for a,b in zip(lo,hi)];g=np.stack(np.meshgrid(*ax,indexing='ij'),-1);v,f,_,_=marching_cubes(fn(g),0,spacing=(s,)*3);v=v+np.array(lo);f=f[:,::-1];np.savez_compressed(p,v=v.astype('f4'),f=f.astype('i4'));return v,f
 def govde(p):
     y=np.abs(p[...,1:2]);q=np.concatenate([p[...,:1],y,p[...,2:]],-1);d=kap(p,(-.055,0,.095),(.030,0,.200),.060,.045);d=smin(d,el(p,(.046,0,.172),(.034,.040,.055)),.03);d=smin(d,kap(p,(.035,0,.205),(.052,0,.262),.038,.031),.03)
     d=smin(d,el(q,(-.050,.044,.066),(.072,.040,.066)),.025);d=smin(d,kap(q,(.052,.026,.150),(.066,.025,.020),.021,.0125),.018);d=smin(d,el(q,(.078,.025,.011),(.021,.0135,.0115)),.012);return smin(d,el(q,(.028,.056,.012),(.036,.0145,.0125)),.015)

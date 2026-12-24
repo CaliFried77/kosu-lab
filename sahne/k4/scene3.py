@@ -278,7 +278,7 @@ LEV=A.get('gok',D+'/gok_%s%s.exr'%(ISIK,'_an' if AN_ else ''))
 if os.path.exists(LEV): # hacimli bulut levhası (gok.py): kamera ve yansıma ışınları görür; yön → levhadaki yer, ufka doğru pus
     yw=math.radians(gf('yaw',-40 if AN_ else -57));tv=math.tan(math.radians(gf('fov',37 if AN_ else 71))/2);ix_,iy_,iz_=sp_[0],sp_[1],sp_[2]
     il=q.m('ADD',q.m('MULTIPLY',ix_,math.sin(yw)),q.m('MULTIPLY',iy_,math.cos(yw)));yn_=q.m('ADD',q.m('MULTIPLY',ix_,math.cos(yw)),q.m('MULTIPLY',iy_,-math.sin(yw)));im_=bpy.data.images.load(LEV);im_.colorspace_settings.name='Linear Rec.709';asp_=im_.size[0]/im_.size[1]
-    uu=q.m('ADD',.5,q.m('DIVIDE',yn_,q.m('MULTIPLY',il,2*tv*asp_)));vv=q.m('ADD',.5,q.m('DIVIDE',q.m('MAXIMUM',iz_,.012),q.m('MULTIPLY',il,2*tv)));LK=.055/asp_ if asp_>.57 else 0. # tur boyunca görüntü eninin ~%12’si kadar kayar (gerçek rüzgâr hızı); levha w=1400 h=2380 olmalı, dar levhada durur
+    uu=q.m('ADD',.5,q.m('DIVIDE',yn_,q.m('MULTIPLY',il,2*tv*asp_)));vv=q.m('ADD',.5,q.m('DIVIDE',q.m('MAXIMUM',iz_,.012),q.m('MULTIPLY',il,2*tv)));LK=.044 if AN_ else .055;LK=LK/asp_ if asp_-W/Hh>2*LK else 0. # bulutlar gerçek rüzgâr hızında kayar; levha görüntüden geniş değilse durur (yol 1400x2380, antrenör 1280x1716)
     KAY=[t.nodes.new('ShaderNodeValue') for _ in range(3)] # iki kopyanın kayması ve aralarındaki geçiş (bulutkay)
     def lev(k):tl=t.nodes.new('ShaderNodeTexImage');tl.image=im_;tl.extension='EXTEND';t.links.new(q.n('CombineXYZ',{0:q.m('ADD',uu,k.outputs[0]),1:vv}).outputs[0],tl.inputs[0]);return tl.outputs[0]
     lv_=q.mix(KAY[2].outputs[0],lev(KAY[0]),lev(KAY[1]))

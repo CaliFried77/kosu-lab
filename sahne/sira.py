@@ -1,7 +1,7 @@
 # Uzun çizim sırası: internetsiz, tek başına yürür; çökerse ya da bilgisayar kapanırsa kaldığı kareden sürer. Yalnız kendi başlattığı Blender'ı durdurur.
 # python sira.py <kau-sahne> <blender.exe> <sahne/k4 kopyası>     sınama: python sira.py sina
 import sys,os,time,subprocess,shutil,ctypes,socket,glob
-ISLER=[('kapali',200,437,'deneme-kapali'),('gece',200,437,'deneme-gece'),('gunduz',0,2560,'gunduz-kos-5'),('gece',0,2560,'gece-kos-5'),('kapali',0,2560,'kapali-kos-5')]
+ISLER=[('kapali',200,437,'deneme-kapali'),('gece',200,437,'deneme-gece'),('gunduz',0,2560,'gunduz-kos-5'),('gece',0,2560,'gece-kos-5'),('kapali',0,2560,'kapali-kos-5'),('gunduz-an',0,960,'gunduz-an-5'),('gece-an',0,960,'gece-an-5'),('kapali-an',0,960,'kapali-an-5')] # -an: antrenör ekranı
 PARCA=640;TAKILMA=900;DENEME=6;BEKLE=60;BOS=8e9 # tek Blender'ın en çok karesi (bellek şişmesin); sn; ilerlemesiz deneme; sn; bayt
 def tam(p):
     """yazımı yarıda kalmış (elektrik kesintisi) PNG sayılmaz"""
@@ -46,7 +46,7 @@ def ana(R,blender,k4):
         b=ctypes.create_unicode_buffer(600);assert ctypes.windll.kernel32.GetShortPathNameW(R,b,600);R=b.value # cv2 "ş"li yola yazamıyor
     R=R.replace('\\','/');sys.path.insert(0,R+'/py');import imageio_ffmpeg;ff=imageio_ffmpeg.get_ffmpeg_exe();cev={**os.environ,'PYTHONPATH':os.pathsep.join([R+'/py',k4])}
     def cizici(isik,kl,s,t):
-        with open(R+'/blender-son.txt','ab') as g:return subprocess.Popen([blender,'-b','--python-use-system-env','--python-exit-code','3','--python',k4+'/scene3.py','--','mod=tam','isik='+isik,'gpu=OPTIX','w=1080','h=2380','sp=64','mb=1','shut=.4','png=1','f=%d:%d'%(s,t),'out='+kl+'/%04d'],cwd=k4,env=cev,stdout=g,stderr=g)
+        with open(R+'/blender-son.txt','ab') as g:return subprocess.Popen([blender,'-b','--python-use-system-env','--python-exit-code','3','--python',k4+'/scene3.py','--','mod=tam','isik='+isik.split('-')[0],*(['var=an','h=1716'] if isik.endswith('-an') else ['h=2380']),'gpu=OPTIX','w=1080','sp=64','mb=1','shut=.4','png=1','f=%d:%d'%(s,t),'out='+kl+'/%04d'],cwd=k4,env=cev,stdout=g,stderr=g)
     def kodla(kl,a,b,ck):return subprocess.call([ff,'-y','-loglevel','error','-framerate','178/3','-start_number',str(a),'-i',kl+'/%04d.png','-frames:v',str(b-a),'-c:v','libx264','-crf','16','-preset','slow','-pix_fmt','yuv420p','-movflags','+faststart',ck])
     return yurut(R,cizici,kodla)
 def sina():
