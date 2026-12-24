@@ -27,7 +27,7 @@ def coz(R,ad,vur=1.,kol=(0,0),oz=0.):
         while lo[(b+1)%NP] and b-n0<20:b+=1
         st=np.arange(a,b+1);duz=np.median(eg[st[len(st)//4:len(st)//2+1]%NP]);out['ayak'][q]=dict(eg=eg-duz,yan=yan,st=st)
     out['P']=P;out['t']=t;return out
-def pozlar(R,ad,yanay=.055,vur=.9,acik=None,bas=.35,dik=0.,dz=None,alc=0.):
+def pozlar(R,ad,yanay=.055,vur=.9,acik=None,bas=.35,dik=0.,dz=None,alc=0.,om=.17):
     """→ 40 kemik sözlüğü"""
     J=R.J;F=R.F;C=coz(R,ad);P=C['P'];s=C['s'];AN={}
     fl=min(P['lfoot'][C['ayak']['L']['st'][len(C['ayak']['L']['st'])//3]%NP,2],P['rfoot'][C['ayak']['R']['st'][len(C['ayak']['R']['st'])//3]%NP,2]) # basan bileğin kayıttaki yüksekliği
@@ -66,7 +66,7 @@ def pozlar(R,ad,yanay=.055,vur=.9,acik=None,bas=.35,dik=0.,dz=None,alc=0.):
             u=d/D;kd=N(P[c+'tibia'][i]-P[c+'femur'][i]);kd=kd*[1,.55,1]+[.15,sg*.02,0];side=N(kd-u*(kd@u));m=(l1*l1+D*D-l2*l2)/(2*D);h=np.sqrt(max(0,l1*l1-m*m));kn=hip+u*m+side*h
             put('but'+S,hip,fr(kn-hip,side),J['hip'+q]);put('baldir'+S,kn,fr(a-kn,side),J['knee'+q])
             yn=sg*.07;put('ayak'+S,a,rz(yn)@ry(eg[i])@F['ayak'+S],J['ank'+q]);put('parmak'+S,f('ayak'+S,J['ball'+q]),rz(yn)@ry(ta[i])@F['ayak'+S],J['ball'+q])
-            put('omuz'+S,f('gogus',J['cla'+q]),g_@F['omuz'+S],J['cla'+q]);sh=f('omuz'+S,J['sho'+q])
+            put('omuz'+S,f('gogus',J['cla'+q]),g_@rx(sg*-om)@F['omuz'+S],J['cla'+q]);sh=f('omuz'+S,J['sho'+q])
             lu=np.linalg.norm(J['elb'+q]-J['sho'+q]);lf=np.linalg.norm(J['wri'+q]-J['elb'+q]);ud=N(P[c+'radius'][i]-P[c+'humerus'][i]);fd=N(P[c+'wrist'][i]-P[c+'radius'][i])
             ac=0 if acik is None else acik[q][i];Q=g_@rx(sg*ac)@g_.T;ud=Q@ud;fd=N(Q@fd*(1-.5*min(ac,.6))+fd*.5*min(ac,.6)) # açılma: göğsün ileri ekseni çevresinde
             el=sh+ud*lu;wr=el+fd*lf;put('ukol'+S,sh,fr(ud,fd),J['sho'+q]);Fo=fr(fd,fd*(ud@fd)-ud);put('okol'+S,el,Fo,J['elb'+q]);put('el'+S,wr,Fo,J['wri'+q])
@@ -84,7 +84,7 @@ def aralik(R,G,MS):
             x=rig.dq(v[a],W[a],M);g=rig.dq(gv,gW,M);n=insan.nrm(g,gf);k=np.where(tor)[0];dd,j=cKDTree(g[k]).query(x);j=k[j];s=((x-g[j])*n[j]).sum(1);d1=np.where((s<0)&(dd<.12),s,dd).min()
             b=np.where(kal)[0];g2=rig.dq(v,W,M);n2=insan.nrm(g2,f);dd,j=cKDTree(g2[b]).query(x);j=b[j];s=((x-g2[j])*n2[j]).sum(1);o[q][i]=min(d1,np.where((s<0)&(dd<.12),s,dd).min()-.012)
     return o
-AY=dict(er=dict(ad='k002',yanay=.050),ka=dict(ad='k108',yanay=.045,alc=.012))
+AY=dict(er=dict(ad='k002',yanay=.050),ka=dict(ad='k108',yanay=.045,alc=.012,om=.09))
 def kemikler(kim,R=None,G=None,pay=.030,**kw):
     """hazır dosya varsa oku; yoksa çöz: kollar gövdeden pay kadar uzaklaşana dek açılır"""
     fn=K+'/%s_kemik.npz'%kim

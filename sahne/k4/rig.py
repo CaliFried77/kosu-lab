@@ -82,6 +82,7 @@ def pose(R,P,lift=0.,opt={}):
     return M
 def skin(v,W,M):
     A=np.stack([M[b] for b in BONES]);T=np.einsum('vb,bij->vij',W,A);return np.einsum('vij,vj->vi',T[:,:3,:3],v)+T[:,:3,3]
+OMUZ=.6
 def dq(v,W,M):
     """çift dördey: eklem yerinde hacim korunur; uzama LBS'ten"""
     from scipy.spatial.transform import Rotation as Ro
@@ -93,4 +94,6 @@ def dq(v,W,M):
     def mul(a,b):return np.stack([a[...,0]*b[...,0]-a[...,1]*b[...,1]-a[...,2]*b[...,2]-a[...,3]*b[...,3],a[...,0]*b[...,1]+a[...,1]*b[...,0]+a[...,2]*b[...,3]-a[...,3]*b[...,2],a[...,0]*b[...,2]-a[...,1]*b[...,3]+a[...,2]*b[...,0]+a[...,3]*b[...,1],a[...,0]*b[...,3]+a[...,1]*b[...,2]-a[...,2]*b[...,1]+a[...,3]*b[...,0]],-1)
     e=.5*mul(np.c_[np.zeros(len(t)),t],q);s_=np.sign(np.einsum('vi,bi->vb',(q[W.argmax(1)]),q));w=W*np.where(s_==0,1,s_)
     Q=w@q;E_=w@e;n=np.linalg.norm(Q,axis=1,keepdims=True);Q/=n;E_/=n
-    r=Q[:,1:];a=Q[:,:1];o=vv+2*np.cross(r,np.cross(r,vv)+a*vv);tr=2*(a*E_[:,1:]-E_[:,:1]*r+np.cross(r,E_[:,1:]));return o+tr
+    r=Q[:,1:];a=Q[:,:1];o=vv+2*np.cross(r,np.cross(r,vv)+a*vv);tr=2*(a*E_[:,1:]-E_[:,:1]*r+np.cross(r,E_[:,1:]));o=o+tr
+    wk=W[:,[i for i,b in enumerate(BONES) if b.startswith('ukol')]].sum(1);m=np.clip(4*wk*(1-wk),0,1)*OMUZ # omuzda çift dördey şişer: düz karışımla dengele
+    return o+(skin(v,W,M)-o)*m[:,None]

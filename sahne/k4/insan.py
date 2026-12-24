@@ -35,7 +35,7 @@ def giysi(R,c0,kim,ten):
         out['sort']=compact(sv,F,W)[:3]
     return out
 def build(kim):
-    o=KIM[kim];c0=mh.shape(**o);ay='clothes/shoes05/shoes05';sh=mh.cloth(ay,c0);R=rig.Rest(c0,sh['co'][:,1].min());c=mh.curl(c0,.82);W=mh.weights();P={};B=mh.B;f=B['fvert']
+    o=KIM[kim];c0=mh.shape(**o);ay='clothes/shoes05/shoes05';sh=mh.cloth(ay,c0);R=rig.Rest(c0,sh['co'][:,1].min());c=mh.curl(c0,1.12);W=mh.weights();P={};B=mh.B;f=B['fvert']
     P['ten']=(R.g(c),f[mh.quads(B,['body'])],W);P['goz']=(R.g(c),f[mh.quads(B,['helper-l-eye','helper-r-eye'])],W)
     tv,tf=R.g(c),f[mh.quads(B,['helper-tights'])]
     if kim=='ka': # tayt: bacak ve kalça, bileğin üstünde biter

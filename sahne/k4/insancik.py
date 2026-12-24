@@ -51,7 +51,7 @@ def ustte(fr,f,alt,af,d,sec,son=1.):
     """üst giysi alt giysinin en az d dışında kalsın; sec: hangi köşeler. İtme komşulara yumuşar"""
     from scipy.spatial import cKDTree;out=fr.copy();e=np.concatenate([f[:,[i,(i+1)%4]] for i in range(4)]);cn=np.bincount(e.ravel(),minlength=fr.shape[1])[:,None]
     for i,p in enumerate(fr):
-        q=alt[i];n=nrml(q,af);dd,j=cKDTree(q).query(p);s=((p-q[j])*n[j]).sum(1);k=np.where(sec&(dd<.07),np.maximum(0,d-s),0.)[:,None];k=k*(son[j][:,None] if np.ndim(son) else son);w=k*n[j]
+        q=alt[i];n=nrml(q,af);dd,j=cKDTree(q).query(p);s=((p-q[j])*n[j]).sum(1);k=np.where(sec&(dd<.07),np.maximum(0,d-s),0.)[:,None];k=k*(son[j][:,None] if np.ndim(son) else son)*np.clip(((n[j]*nrml(p,f)).sum(1)-.3)/.4,0,1)[:,None];w=k*n[j] # alttaki kumaşın kıvrımı ters bakıyorsa itme: kanca gibi iz bırakıyordu
         for _ in range(3):
             a=np.zeros_like(w);np.add.at(a,e[:,0],w[e[:,1]]);np.add.at(a,e[:,1],w[e[:,0]]);y=.5*w+.5*a/cn;w=np.where(k>0,np.where((np.linalg.norm(y,axis=1)>np.linalg.norm(w,axis=1))[:,None],y,w),y)
         out[i]=p+w

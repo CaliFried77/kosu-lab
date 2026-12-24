@@ -18,7 +18,7 @@ def cache(o,fr,n):
 v,f,W=P['ten'];ex=[rig.BONES.index(b) for b in rig.BONES if b[:3] in('oko','el.','bas','aya','par')];keep=W[:,ex].sum(1)<.5
 if K=='sort':keep&=(v[:,2]<1.2)&(v[:,2]>.49)
 else:keep&=v[:,2]>.82
-if K=='gomlek' and KIM=='er':v=v+mesh.nrm(v,f)*(np.clip((1.09-v[:,2])/.05,0,1)*.016)[:,None] # şortun kalınlığı kadar şişir: etek belin üstünde takılmadan aksın
+if K=='gomlek' and KIM=='er':v=v+mesh.nrm(v,f)*(np.clip((1.20-v[:,2])/.17,0,1)*.016)[:,None] # şortun kalınlığı kadar şişir: etek belin üstünde takılmadan aksın
 F=f[keep[f].all(1)];bv,bf,bW,_=mesh.compact(v,F,W);b=obj('govde',bv,bf);cache(b,track(bv,bW),'c_govde_'+K+SUF)
 c=b.modifiers.new('col','COLLISION');b.collision.thickness_outer=.006;b.collision.thickness_inner=.02;b.collision.cloth_friction=6
 # kumaş: bir kez böl, ağırlıkları aktar
@@ -63,4 +63,6 @@ drift=np.abs(out[-1]-out[-1-N]).max();x=6;res=L.copy()
 prev=out[-N-x:-N]  # döngünün başından hemen önceki kareler
 for i in range(x):
     k=(i+1)/(x+1);k=k*k*(3-2*k);res[N-x+i]=L[N-x+i]*(1-k)+prev[i]*k
+import kirisik
+if K=='gomlek':res=kirisik.yumusat(res,v,f)
 np.save(K+'_tum%s.npy'%SUF,out);np.save(K+'_sim%s.npy'%SUF,res);np.save(K+'_f%s.npy'%SUF,f);np.save(K+'_w%s.npy'%SUF,W);np.save(K+'_r%s.npy'%SUF,v);print('bitti',K,res.shape,'fark',drift,round(time.time()-t0))
