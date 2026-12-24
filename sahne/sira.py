@@ -78,7 +78,7 @@ def ana(R,blender,k4,gpu='OPTIX',adlar=''):
     def cizici(isik,kl,s,t):
         with open(R+'/blender-son.txt','ab') as g:return subprocess.Popen([blender,'-b','--python-use-system-env','--python-exit-code','3','--python',k4+'/scene3.py','--','mod=tam','isik='+isik.split('-')[0],*(['var=an','h=1716'] if isik.endswith('-an') else ['h=2380']),'gpu='+gpu,'w=1080','sp=64','mb=1','shut=.4','png=1','f=%d:%d'%(s,t),'out='+kl+'/%04d'],cwd=k4,env=cev,stdout=g,stderr=g)
     def kodla(kl,a,b,ck):return subprocess.call([ff,'-nostdin','-y','-loglevel','error','-framerate','178/3','-start_number',str(a),'-i',kl+'/%04d.png','-frames:v',str(b-a),'-vf','scale=out_color_matrix=bt709:out_range=tv','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-crf','16','-preset','slow','-pix_fmt','yuv420p','-movflags','+faststart',ck])
-    yok=[x for x in['gok_%s%s.exr'%(i,s) for i,s in{(x[0].split('-')[0],'_an' if x[0].endswith('-an') else '') for x in isler}]+['ceket_sim_an.npy','esofman_sim_an.npy'] if not os.path.exists(k4+'/'+x)];assert not yok,yok # eksikse sahne sessizce daha kötü çizilir
+    yok=[x for x in['gok_%s%s.exr'%(i,s) for i,s in{(x[0].split('-')[0],'_an' if x[0].endswith('-an') else '') for x in isler}]+['ceket_sim_an.npy','esofman_sim_an.npy']*any(x[0].endswith('-an') for x in isler) if not os.path.exists(k4+'/'+x)];assert not yok,yok # eksikse sahne sessizce daha kötü çizilir
     return yurut(R,cizici,kodla,isler*3) # atlanan iş sona kalıp yeniden denenir
 def sina():
     import tempfile;global TAKILMA,BEKLE,BOS,PARCA;TAKILMA=2;BEKLE=0;BOS=0;PARCA=10;R=tempfile.mkdtemp();c=[];os.makedirs(R+'/kare/a');open(R+'/kare/a/0003.png','wb').write(b'yarim')
