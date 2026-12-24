@@ -17,19 +17,19 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), KOK = 'https
   const ac = async (o = {}) => { const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: o.az ? 'reduce' : 'no-preference' }), say = { vid: 0 };
     await ctx.route(/^https?:/, r => { const u = r.request().url();
       if (u.startsWith(KOK)) return r.fulfill({ path: path.join(SRC, new URL(u).pathname) });
-      if (/raw\.githubusercontent\.com.*\/app\/medya\/gece-2\.mp4$/.test(u) && !o.az) { say.vid++; return o.kopuk ? r.abort() : r.fulfill({ path: SRC + '/medya/gece-2.mp4', headers: { 'access-control-allow-origin': '*' } }); }
+      const m = /raw\.githubusercontent\.com.*\/app\/medya\/(gece-(kos|an)-3\.mp4)$/.exec(u); if (m && !o.az) { say.vid++; return o.kopuk ? r.abort() : r.fulfill({ path: SRC + '/medya/' + m[1], headers: { 'access-control-allow-origin': '*' } }); }
       if (/\.mp4/.test(u)) say.vid++; return r.abort(); });
     if (o.app) await ctx.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener() {} } } }; });
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); return { ctx, p, say }; };
-  const git = async p => { await p.goto(KOK + 'index.html'); await p.waitForTimeout(1200); }, bak = p => p.evaluate(() => ({ dark: document.body.classList.contains('t-dark'), k: sahneK.naturalWidth, src: sahneK.getAttribute('src'), a: sahneA.getAttribute('src'), v: (sahneV.src || '').slice(0, 5), gizli: sahneV.hidden }));
+  const git = async p => { await p.goto(KOK + 'index.html'); await p.waitForTimeout(1200); }, bak = p => p.evaluate(() => ({ dark: document.body.classList.contains('t-dark'), k: sahneK.naturalWidth, src: sahneK.getAttribute('src'), a: sahneA.getAttribute('src'), v: (sahneV.src || '').slice(0, 5), gizli: sahneV.hidden, av: (sahneAV.src || '').slice(0, 5) }));
   // eski sürümde gündüz seçmiş biri: yeni görünüm bir kez geceyle gelir, sonra seçtiği kalır
   { const { ctx, p, say } = await ac({ app: 1 });
     await ctx.addInitScript(() => { if (!localStorage.getItem('dene')) { localStorage.setItem('dene', '1'); localStorage.setItem('kl.theme', '"light"'); } });
     await git(p); const a = await bak(p); chk('ilk açılış gece, veri yokken de sahne resmi var', a.dark && a.k === 780 && a.src === 'medya/gece-kos.webp' && /gece-/.test(a.a), JSON.stringify(a));
-    chk('hareketli sahne indi', a.v === 'blob:' && !a.gizli && say.vid === 1, JSON.stringify([a, say]));
-    await git(p); const b = await bak(p); chk('ikinci açılışta yeniden inmez', b.v === 'blob:' && say.vid === 1, JSON.stringify([b, say]));
+    chk('iki hareketli sahne indi', a.v === 'blob:' && a.av === 'blob:' && !a.gizli && say.vid === 2, JSON.stringify([a, say]));
+    await git(p); const b = await bak(p); chk('ikinci açılışta yeniden inmez', b.v === 'blob:' && say.vid === 2, JSON.stringify([b, say]));
     await p.evaluate(() => document.querySelector('#theme [data-t=light]').click()); await git(p); const c = await bak(p); chk('gündüz seçimi yeniden açılışta kalır', !c.dark && /gunduz-kos/.test(c.src) && c.k === 780, JSON.stringify(c)); await ctx.close(); }
-  { const { ctx, p, say } = await ac({ app: 1, kopuk: 1 }); await git(p); const a = await bak(p); chk('sahne inmezse resim kalır', say.vid === 1 && a.k === 780 && a.gizli && !a.v, JSON.stringify([a, say])); await ctx.close(); }
+  { const { ctx, p, say } = await ac({ app: 1, kopuk: 1 }); await git(p); const a = await bak(p); chk('sahne inmezse resim kalır', say.vid === 2 && a.k === 780 && a.gizli && !a.v, JSON.stringify([a, say])); await ctx.close(); }
   { const { ctx, p, say } = await ac({ app: 1, az: 1 }); await git(p); chk('hareketi azalt açıkken video hiç inmez', say.vid === 0, say.vid); await ctx.close(); }
   // son bilinen hava: yağmurda gündüz sahnesi kapalı havaya döner ve yağmur çizilir; eski kayıt sayılmaz; açık havada tuval kapalı
   for (const [ad, h, src, gizli] of [['yağmur', { t: Date.now(), code: 63, kmh: 12 }, 'kapali', false], ['eski kayıt', { t: Date.now() - 5 * 36e5, code: 63 }, 'gunduz', true], ['açık', { t: Date.now(), code: 0 }, 'gunduz', true]]) { const { ctx, p } = await ac({ app: 1 }); await ctx.addInitScript(h => { localStorage.setItem('kl.look', '"gece"'); localStorage.setItem('kl.theme', '"light"'); localStorage.setItem('kl.hava', JSON.stringify(h)); }, h); await git(p);

@@ -10,11 +10,10 @@
   }
   // sahne fotoğraflarının kameraları (Blender'daki değerler); en: en/boy oranı
   const KAM = {
-    kos: { yaw: 28, x: -3.85, y: -8.6, z: 1, fov: 44, sh: .15, en: 780 / 1720, lamba: 2.2 },
-    bank: { yaw: 58, x: -3.6, y: -4.6, z: 1, fov: 34, sh: .12, en: 780 / 1240, lamba: 6 },
-    yol: { yaw: 71, x: -3.6, y: -3.2, z: 1, fov: 38, sh: .12, en: 780 / 1240, lamba: 2.5 }
+    kos: { yaw: -57, x: 4.19, y: -2.47, z: 1.9, fov: 71, sh: 0, en: 780 / 1720, lamba: 3.2, v: 2.77 },
+    an: { yaw: -40, x: 4.97, y: -5.3, z: 1.6, fov: 37, sh: .01, en: 780 / 1240, lamba: 13.28, v: 0 } // duran kamera
   };
-  const HIZ = 2.77, ARA = 6 * HIZ * 120 / 178; // sahnedeki koşu hızı (m/sn) ve lambaların arası (m)
+  const HIZ = 2.77, ARA = 8 * HIZ * 120 / 178; // sahnedeki koşu hızı (m/sn, koşucular −x yönüne gider) ve lambaların arası (m)
   // cv: sahnenin üstündeki tuval; al(): {hava, gece, kam, t (videonun saniyesi, duruyorsa null), acik (ekranda mı), ruzgar (km/sa)}
   function bag(cv, al, reduce) {
     const c = cv.getContext('2d'), D = [], halka = [], sicra = [], rnd = (a, b) => a + Math.random() * (b - a);
@@ -37,10 +36,10 @@
       if (!run) return; const o = al(), h = o.hava; if (!o.acik) { run = false; return; }
       const dt = Math.min(.05, (now - son) / 1000), K = kamera(o.kam); son = now; c.clearRect(0, 0, W, H);
       agir = Math.max(0, agir + (dt > .026 ? 1 : -1)); if (agir > 40) { agir = 0; D.length >>= 1; } // telefon yetişemiyorsa damla yarıya iner
-      const v = o.t == null ? 0 : HIZ, w = Math.min(4.2, (o.ruzgar || 0) / 3.6 * .4), vz = h.kar ? -1.15 : -7.2, vx = -v - w * (h.kar ? .5 : 1), du = vx * K.c, df = vx * K.s, gu = -v * K.c * dt, gf = -v * K.s * dt;
+      const v = o.t == null ? 0 : K.v, w = Math.min(4.2, (o.ruzgar || 0) / 3.6 * .4), vz = h.kar ? -1.15 : -7.2, vx = v + w * (h.kar ? .5 : 1), du = vx * K.c, df = vx * K.s, gu = v * K.c * dt, gf = v * K.s * dt;
       if (h.sis && sisler) for (const [j, s] of sisler.entries()) { const y = Y(K.z, 1, K), hh = H * (.26 - .06 * j), ww = W * (2.6 - .7 * j), x = ((now / 1000 * (9 + 8 * j) + (o.t || 0) * 26) % ww + ww) % ww; for (let q = -x; q < W; q += ww) c.drawImage(s, q, y - hh * (.62 - .16 * j), ww, hh); }
       // lamba ışığı: yanından geçen damla parlar
-      const dist = (o.t || 0) * HIZ, L = o.gece ? [0, 1, 2].map(i => { const lx = K.lamba + (i - 1) * ARA - dist % ARA - K.x, ly = .78 - K.y; return [lx * K.c - ly * K.s, lx * K.s + ly * K.c]; }) : [], isik = p => { let s = 0; for (const [u, f] of L) s += 1 / ((p.u - u) ** 2 + (p.f - f) ** 2 + (p.z - 3.6) ** 2 * .6 + .5); return Math.min(1, s); };
+      const dist = (o.t || 0) * K.v, L = o.gece ? [0, 1, 2].map(i => { const lx = K.lamba - i * ARA + dist % ARA - K.x, ly = -.35 - K.y; return [lx * K.c - ly * K.s, lx * K.s + ly * K.c]; }) : [], isik = p => { let s = 0; for (const [u, f] of L) s += 1 / ((p.u - u) ** 2 + (p.f - f) ** 2 + (p.z - 6.7) ** 2 * .16 + .5); return Math.min(1, s); };
       const kova = new Map(), ekle = (k, p) => { let q = kova.get(k); if (!q) kova.set(k, q = new Path2D()); p(q); };
       for (const p of D) {
         p.s += dt * 1.7; const su = h.kar ? Math.sin(p.s) * .35 : 0; p.u += (du + su) * dt; p.f += df * dt; p.z += vz * p.r * dt;
@@ -53,16 +52,16 @@
       }
       c.globalAlpha = 1; const px = H / 860;
       for (const [k, q] of kova) {
-        const d = k >> 2, e = (k & 3) / 3, renk = o.gece ? [Math.round(150 + 105 * e), Math.round(172 + 46 * e), Math.round(194 - 34 * e)] : [236, 243, 247];
+        const d = k >> 2, e = (k & 3) / 3, renk = o.gece ? [Math.round(150 + 88 * e), Math.round(172 + 72 * e), Math.round(194 + 61 * e)] : [236, 243, 247];
         c.strokeStyle = 'rgba(' + renk + ',' + (o.gece ? [.10, .18, .15][d] + .55 * e : [.20, .34, .26][d]) + ')'; c.lineWidth = [1.7, 1.15, .8][d] * px; c.lineCap = 'round'; c.stroke(q);
       }
       if (h.yag) {
         // koşucunun bastığı yerden sıçrayan su
-        if (o.kam === 'kos' && o.t != null) { const a = Math.floor(o.t * HIZ / ARA * 12), b = Math.floor(tOnce * HIZ / ARA * 12); if (a !== b) for (let i = 0; i < 9; i++) { const dx = .30 - K.x + rnd(-.12, .12), dy = -.4 - K.y; sicra.push({ u: dx * K.c - dy * K.s, f: dx * K.s + dy * K.c, z: .02, vu: rnd(-1.5, .5), vz: rnd(.7, 1.9) }); } }
+        if (o.kam === 'kos' && o.t != null) for (const [y, on] of [[.95, 0], [-.4, .65]]) { const a = Math.floor(o.t * HIZ / ARA * 16 + on), b = Math.floor(tOnce * HIZ / ARA * 16 + on); if (a !== b) for (let i = 0; i < 9; i++) { const dx = -.35 - K.x + rnd(-.12, .12), dy = y - K.y; sicra.push({ u: dx * K.c - dy * K.s, f: dx * K.s + dy * K.c, z: .02, vu: rnd(-1.5, .5), vz: rnd(.7, 1.9) }); } }
         const yas = [new Path2D(), new Path2D(), new Path2D()]; // halka büyüdükçe söner
-        for (let i = halka.length; i--;) { const r = halka[i]; r.a += dt / .38; r.u += gu; r.f += gf; if (r.a >= 1 || r.f < 1.8) { halka.splice(i, 1); continue; } const rr = (.008 + .055 * r.a) / (r.f * 2 * K.T) * H, x = X(r.u, r.f, K), y = Y(0, r.f, K), q = yas[Math.floor(r.a * 3)]; q.moveTo(x + rr, y); q.ellipse(x, y, rr, rr * Math.min(.6, 1.15 / r.f), 0, 0, TAU); if (r.a < .33) { q.moveTo(x - rr * .3, y - rr * .5); q.lineTo(x - rr * .5, y - rr * 1.1); q.moveTo(x + rr * .3, y - rr * .5); q.lineTo(x + rr * .6, y - rr * 1.2); } }
-        yas.forEach((q, i) => { c.strokeStyle = (o.gece ? 'rgba(222,212,194,' : 'rgba(255,255,255,') + (o.gece ? [.55, .30, .12] : [.8, .5, .22])[i] + ')'; c.lineWidth = .8 * px; c.stroke(q); });
-        c.fillStyle = o.gece ? 'rgba(236,216,186,.7)' : 'rgba(255,255,255,.85)'; c.beginPath();
+        for (let i = halka.length; i--;) { const r = halka[i]; r.a += dt / .38; r.u += gu; r.f += gf; if (r.a >= 1 || r.f < 1.8) { halka.splice(i, 1); continue; } const rr = (.008 + .055 * r.a) / (r.f * 2 * K.T) * H, x = X(r.u, r.f, K), y = Y(0, r.f, K), q = yas[Math.floor(r.a * 3)]; q.moveTo(x + rr, y); q.ellipse(x, y, rr, rr * Math.min(.6, 1.15 * K.z / r.f), 0, 0, TAU); if (r.a < .33) { q.moveTo(x - rr * .3, y - rr * .5); q.lineTo(x - rr * .5, y - rr * 1.1); q.moveTo(x + rr * .3, y - rr * .5); q.lineTo(x + rr * .6, y - rr * 1.2); } }
+        yas.forEach((q, i) => { c.strokeStyle = (o.gece ? 'rgba(206,218,232,' : 'rgba(255,255,255,') + (o.gece ? [.55, .30, .12] : [.8, .5, .22])[i] + ')'; c.lineWidth = .8 * px; c.stroke(q); });
+        c.fillStyle = o.gece ? 'rgba(214,226,240,.7)' : 'rgba(255,255,255,.85)'; c.beginPath();
         for (let i = sicra.length; i--;) { const r = sicra[i]; r.vz -= 9.8 * dt; r.z += r.vz * dt; r.u += r.vu * dt + gu; r.f += gf; if (r.z < 0) { sicra.splice(i, 1); continue; } const x = X(r.u, r.f, K), y = Y(r.z, r.f, K); c.moveTo(x + px, y); c.arc(x, y, px, 0, TAU); }
         c.fill();
       }

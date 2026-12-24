@@ -138,12 +138,12 @@ section.in-r{animation:inR .28s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .icon.spin svg{animation:spin 1s linear infinite}.icon.off{opacity:.3}#gear[aria-current=page]{color:var(--brand)}
 @keyframes pulse{50%{opacity:.3}}@keyframes spin{to{transform:rotate(360deg)}}
 
-/* sahne: gerçek ışıklı kıyı yolu; gece lambanın altında, gündüz sabah sisinde */
+/* sahne: Yalova Kadıköy yürüyüş yolu; gece beyaz lambaların altında */
 .sahne{position:relative;overflow:hidden;margin:calc(-1*var(--ust)) calc(-1*var(--yan)) 0}
 .sahne>img,.sahne>video{display:block;width:100%;height:auto;margin-top:var(--kay,0px)}.sahne>video{position:absolute;inset:0 0 auto;opacity:0;transition:opacity .5s}.sahne>video.var{opacity:1}.sahne>canvas{position:absolute;inset:0 0 auto;width:100%;margin-top:var(--kay,0px);pointer-events:none}.sahne>canvas[hidden]{display:none}#havaK{aspect-ratio:780/1720}#havaA{aspect-ratio:780/1240}
 .sahne::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 35%,transparent) 0,transparent 16%,transparent 66%,color-mix(in srgb,var(--bg) 62%,transparent) 84%,var(--bg) 100%)}
 .radar{position:absolute;z-index:2;inset:calc(var(--ust) - 78px + 2em) 0 auto;width:100%;display:block;overflow:visible;transform:scale(var(--gokk,1));transform-origin:50% 60px}
-.radar text{font-size:13px;fill:color-mix(in srgb,var(--ink) 82%,transparent);font-weight:450}.radar text.v{font-size:16px;fill:var(--ink);font-weight:560;font-stretch:112%}
+.radar text{font-size:13px;fill:color-mix(in srgb,var(--ink) 82%,transparent);font-weight:450;paint-order:stroke;stroke:color-mix(in srgb,var(--bg) 50%,transparent);stroke-width:3px;stroke-linejoin:round}.radar text.v{font-size:16px;fill:var(--ink);font-weight:560;font-stretch:112%}
 .radar tspan{font-size:13px;font-weight:560;font-stretch:100%}.radar tspan.g{fill:var(--ink)}.radar tspan.up{fill:var(--good)}.radar tspan.down{fill:var(--bad)}
 .genel{position:absolute;z-index:3;left:24px;right:24px;bottom:12.4%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:end}
 #ovr{font-size:88px;line-height:.74;font-weight:480;font-stretch:112%;letter-spacing:-.055em;margin-left:-5px}
@@ -329,7 +329,7 @@ tr.hl td{color:var(--brand);font-weight:560}td a{color:inherit}
   <div id="banner"></div>
 
   <section id="karakter">
-    <div class="sahne" id="sahne"><img id="sahneK" width="780" height="1720" alt="Deniz kıyısındaki yolda, sokak lambasının altından koşan figür"><video id="sahneV" width="780" height="1720" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted loop playsinline hidden aria-hidden="true"></video><canvas id="havaK" hidden aria-hidden="true"></canvas>
+    <div class="sahne" id="sahne"><img id="sahneK" width="780" height="1720" alt="Yalova Kadıköy yürüyüş yolunda, dere boyunca koşan bir kadın ve bir erkek"><video id="sahneV" width="780" height="1720" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted loop playsinline hidden aria-hidden="true"></video><canvas id="havaK" hidden aria-hidden="true"></canvas>
       <svg class="radar" id="radar" viewBox="0 0 390 860" role="img" aria-label="Altı stat takımyıldızı"></svg>
       <div class="genel"><div class="n" id="ovr" role="img" aria-label="Genel puan">––</div><div><h1 class="title" id="title">Koşucu</h1><div class="lvl"><div class="row"><span id="lvl">Seviye hesaplanıyor</span><span data-k-info="lvl"></span></div><div class="zb izb" id="xp" role="img"><i></i></div></div></div></div>
     </div>
@@ -348,7 +348,7 @@ tr.hl td{color:var(--brand);font-weight:560}td a{color:inherit}
   </section>
 
   <section id="antrenor" hidden>
-    <div class="sahne"><img id="sahneA" width="780" height="1240" alt=""><canvas id="havaA" hidden aria-hidden="true"></canvas></div>
+    <div class="sahne"><img id="sahneA" width="780" height="1240" alt="Yol kenarında klasörü ve kronometresiyle koşucuları izleyen antrenör"><video id="sahneAV" width="780" height="1240" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted loop playsinline hidden aria-hidden="true"></video><canvas id="havaA" hidden aria-hidden="true"></canvas></div>
     <div class="today" id="today"><h1>Hesaplanıyor</h1></div>
     <div class="card coach" id="note"><h3 data-ik="soz">Antrenörünün notu</h3><p class="mute">Hazırlanıyor…</p></div>
     <div class="card"><h3 data-ik="takvim">Bu hafta</h3><div id="week"></div><div id="plan"></div></div>
