@@ -88,7 +88,7 @@ b=L/30;P=[boxg(i*b-.04,i*b+.04,YF-.04,YF+.04,0,1.24) for i in range(30)]+[boxg(i
 # ------------------------------------------------ yay lambalar
 dark=mat('direk',(.030,.036,.044),.42,Metallic=.3,Specular_IOR_Level=.5);blk=mat('ferforje',(.008,.008,.009),.5);wht=mat('harf',(.75,.75,.72),.6);YL=2.06
 led=emis('led',(.86,.93,1),gf('led',60)) if NIGHT else mat('led',(.85,.85,.82),.3)
-fnt=bpy.data.fonts.load('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
+fnt=bpy.data.fonts.load(D+'/DejaVuSans-Bold.ttf')
 def img(n,p,r=.6,e=0.):m=mat(n,(1,1,1),r);q=G(m);t=q.n('TexImage',{0:q.n('UVMap').outputs[0]});t.image=bpy.data.images.load(D+'/'+p);q.set('Base Color',q.mix(0.,t.outputs[0],(0,0,0)) if DAY else q.mix(.25,t.outputs[0],(0,0,0)));return m
 def quad(n,p0,ux,uz,m,nu=1,uv=True):
     p0,ux,uz=map(np.array,(p0,ux,uz));o=npm(n,[p0,p0+ux,p0+ux+uz,p0+uz],[(0,1,2,3)],m);o.data.uv_layers.new(name='uv').data.foreach_set('uv',[0,0,1,0,1,1,0,1]);return o
