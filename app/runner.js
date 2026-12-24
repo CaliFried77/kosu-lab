@@ -99,9 +99,9 @@
     const ssh = -lerp(.016, .032, m.sn) * Math.cos(TAU * (ph + .05)), armA = 1 - .3 * m.fat;
     const arm = (lp, sh) => {
       const c = TAU * (lp - lerp(.36, .31, m.sn)), vel = -Math.sin(c), s = clamp(Math.cos(c) + .08 * Math.sin(2 * c), -1.05, 1.05);
-      const ua = -Math.PI / 2 + (s >= 0 ? s * lerp(18, 48, Math.pow(m.sn, .92)) : s * lerp(30, 58, Math.pow(m.sn, .9))) * armA * D2R;
+      const ua = -Math.PI / 2 + (lerp(-16, -8, m.sn) + s * lerp(19, 46, Math.pow(m.sn, .9)) * armA) * D2R; // rahat koşuda dirsek gövdenin önüne geçmez, el bel ile göğüs altı arasında gider
       const elbow = { x: sh.x + Math.cos(ua) * AN.ua, y: sh.y + Math.sin(ua) * AN.ua };
-      const fl = s >= 0 ? lerp(86, lerp(74, 64, m.sn), clamp(s, 0, 1)) : lerp(86, lerp(98, 114, m.sn), clamp(-s, 0, 1)), fa = ua + (180 - fl) * D2R;
+      const fl = s >= 0 ? lerp(88, lerp(82, 66, m.sn), clamp(s, 0, 1)) : lerp(88, lerp(95, 112, m.sn), clamp(-s, 0, 1)), fa = ua + (180 - fl) * D2R;
       const fs = s >= 0 ? lerp(.96, .85, clamp(s, 0, 1)) : lerp(.96, 1, clamp(-s, 0, 1)), wrist = { x: elbow.x + Math.cos(fa) * AN.fa * fs, y: elbow.y + Math.sin(fa) * AN.fa * fs };
       const ha = fa + .06 - vel * .09;
       return { shoulder: sh, elbow, wrist, hand: { x: wrist.x + Math.cos(ha) * AN.hand, y: wrist.y + Math.sin(ha) * AN.hand } };
@@ -146,8 +146,8 @@
       put('but' + S, hip, rotF(fr(V.sub(kn, hip), side), F['but' + S]), J['hip' + q]); put('baldir' + S, kn, rotF(fr(V.sub(an, kn), h > .02 ? side : X), F['baldir' + S]), J['knee' + q]);
       put('ayak' + S, an, mm(RZ(sg * .06), RY(-L.fa)), J['ank' + q]); put('parmak' + S, f('ayak' + S, J['ball' + q]), mm(RZ(sg * .06), RY(-L.ta)), J['ball' + q]);
       put('omuz' + S, f('gogus', J['cla' + q]), mm(mm(RZ(ys * 1.15), RX(-sg * .1)), RY(ln * 1.15)), J['cla' + q]);
-      const sh = f('omuz' + S, J['sho' + q]), ud = V.n(V.add(V.n([A.elbow.x - A.shoulder.x, 0, A.elbow.y - A.shoulder.y]), [0, sg * .24, 0])), el = V.add(sh, ud, len('elb' + q, 'sho' + q)), w2 = V.n([A.wrist.x - A.elbow.x, 0, A.wrist.y - A.elbow.y]);
-      const fd = V.n(V.add(w2, [0, -sg * .42 * (.35 + .65 * clamp((w2[0] + .2) / 1.2, 0, 1)), 0])), wr = V.add(el, fd, len('wri' + q, 'elb' + q)), Fo = rotF(fr(fd, V.sub(fd.map(x => x * V.dot(ud, fd)), ud)), F['okol' + S]);
+      const sh = f('omuz' + S, J['sho' + q]), u0 = V.n([A.elbow.x - A.shoulder.x, 0, A.elbow.y - A.shoulder.y]), ud = V.n(V.add(u0, [0, sg * .20, 0])), el = V.add(sh, ud, len('elb' + q, 'sho' + q)), w2 = V.n([A.wrist.x - A.elbow.x, 0, A.wrist.y - A.elbow.y]);
+      const fd = V.n(V.add(w2, [0, -sg * .36 * (.35 + .65 * clamp((w2[0] + .2) / 1.2, 0, 1)) * (1 - 1.25 * clamp(-u0[0] / .45, 0, 1)), 0])), wr = V.add(el, fd, len('wri' + q, 'elb' + q)), Fo = rotF(fr(fd, V.sub(fd.map(x => x * V.dot(ud, fd)), ud)), F['okol' + S]);
       put('ukol' + S, sh, rotF(fr(ud, fd), F['ukol' + S]), J['sho' + q]); put('okol' + S, el, Fo, J['elb' + q]); put('el' + S, wr, Fo, J['wri' + q]);
     }
     return M;
@@ -193,8 +193,9 @@ void main() {
     if (rp.x - .35 * rp.z < -.064) A = vec3(.04, .04, .05); float tp = .030 + .010 * smoothstep(.05, -.04, rp.x);
     A = mix(vec3(.84, .83, .80), A, smoothstep(tp - .0015, tp + .0015, rp.z)); if (rp.z < .0065) A = vec3(.03, .03, .035); }
   else if (mt == 4) { A = vec3(.70, .71, .72); wr = .15; }
-  else if (mt == 5) { float s = y + .55 * rp.z - 1.045; A = vec3(.52, .55, .58); A = mix(A, vec3(.80, .09, .02), smoothstep(-.007, -.004, s) * smoothstep(.011, .008, s)); if (rp.z > 1.546) A = vec3(.80, .09, .02); wr = .18; sp = .08; }
-  else { A = vec3(.020, .030, .055); if (abs(rp.x - .03) < .012 && y > .12) A = vec3(.50, .52, .55); wr = .1; sp = .12; }
+  else if (mt == 5) { A = vec3(.62, .645, .67); float tk = ((y - .2057) * .1731 - (rp.z - 1.4511) * .1983) / .0693; // kol boyunca 0 omuz, 1 dirsek
+    if (y > .215 && abs(tk - .535) < .008 || abs(rp.z - .907) < .0016) A *= .6; if (rp.z > 1.48 && length(vec2((rp.x - .030) / .052, y / .069)) < 1.2) A = vec3(.80, .16, .04); wr = .18; sp = .08; }
+  else { A = vec3(.020, .030, .055); if (abs(rp.x - .0076) < .0065 && y > .145) A = vec3(.55, .57, .60); if (abs(rp.z - .616) < .0016) A = vec3(.05, .07, .11); wr = .1; sp = .12; }
   if (!gl_FrontFacing && mt > 4) A *= .45;
   float nl = dot(N, L), s = golge(wp * vec3(1, 1, ay) + N * vec3(1, 1, ay) * .006), k = ao * ao * .5 + ao * .5;
   vec3 D = max(0., (nl + wr) / (1. + wr)) * s * Lc; if (mt == 0) D += vec3(.35, .09, .04) * Lc * s * max(0., .22 - abs(nl)) * 1.2;

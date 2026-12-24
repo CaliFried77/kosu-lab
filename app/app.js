@@ -50,13 +50,13 @@ const reTheme = () => { applyTheme(theme); for (const k in shown) shown[k] = fal
 $('theme').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; theme = b.dataset.t; LS.set('kl.theme', theme); reTheme(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (theme === 'auto') reTheme(); });
 
-/* ---------- sahne: kıyı yolu ----------
-   Fotoğraf pakette gelir. Hareketli hâli (~1 MB) pakete girmez, her güncellemede yeniden inmesin: bir kez indirilip telefonda saklanır; inene kadar fotoğraf durur. */
+/* ---------- sahne: Yalova Kadıköy yürüyüş yolu ----------
+   Karakter'de koşucular, Antrenör'de antrenör. Fotoğraf pakette gelir. Hareketli hâli pakete girmez, her güncellemede yeniden inmesin: bir kez indirilip telefonda saklanır; inene kadar fotoğraf durur. */
 const MEDYA = NATIVE ? 'https://raw.githubusercontent.com/CaliFried77/kosu-lab/main/app/medya/' : 'medya/', VID = {};
 async function sahneVid(ad) {
   const url = MEDYA + ad, box = window.caches && await caches.open('medya').catch(() => null);
   let r = box && await box.match(url);
-  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); if (box) { await box.put(url, r.clone()); for (const k of await box.keys()) if (!Object.values(VIDEO).some(x => k.url.endsWith('/' + x))) box.delete(k); } }
+  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); if (box) { await box.put(url, r.clone()); for (const k of await box.keys()) if (!k.url.endsWith(VSON)) box.delete(k); } }
   return URL.createObjectURL(new Blob([await r.arrayBuffer()], {type: 'video/mp4'}));
 }
 function setImg(el, src) { if (el.getAttribute('src') !== src) el.src = src; }
@@ -68,22 +68,26 @@ function havaSimdi() {
   if (s && now - s.t < 2 * 36e5) { const n = {t: s.t, code: havaKodu(s), kmh: s.kmh}; if (!o || o.t !== n.t || o.code !== n.code) LS.set('kl.hava', n); return n; }
   return o && now - o.t < 3 * 36e5 ? o : null;
 }
-const VIDEO = {gece: 'gece-2.mp4', gunduz: 'gunduz-2.mp4', kapali: 'kapali-2.mp4'};
+const VSON = '-3.mp4', SAHNE = {kos: ['sahneK', 'sahneV', 'karakter'], an: ['sahneA', 'sahneAV', 'antrenor']}; // çizim değişirse sayı büyür, eskisi telefondan silinir
 let HV = null; // {code, kmh}
 function sahne() {
   HV = havaSimdi();
-  const g = isDark() ? 'gece' : HAVA.kos(HV?.code).bulut === 1 ? 'kapali' : 'gunduz', v = $('sahneV');
-  setImg($('sahneK'), 'medya/' + g + '-kos.webp'); setImg($('sahneA'), 'medya/' + g + '-' + (sahne.yol ? 'yol' : 'bank') + '.webp');
-  if (reduce || v.dataset.g === g) return oyna();
-  v.dataset.g = g; v.classList.remove('var'); v.hidden = true; havaCiz();
-  (VID[g] ||= sahneVid(VIDEO[g])).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => v.classList.add('var')) : v.classList.add('var'); oyna(); }).catch(() => { delete VID[g]; });
+  const g = isDark() ? 'gece' : HAVA.kos(HV?.code).bulut === 1 ? 'kapali' : 'gunduz';
+  for (const [s, [k, vid]] of Object.entries(SAHNE)) {
+    const v = $(vid), ad = g + '-' + s; setImg($(k), 'medya/' + ad + '.webp');
+    if (reduce || v.dataset.g === g) continue;
+    v.dataset.g = g; v.classList.remove('var'); v.hidden = true;
+    (VID[ad] ||= sahneVid(ad + VSON)).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => v.classList.add('var')) : v.classList.add('var'); oyna(); }).catch(() => { delete VID[ad]; });
+  }
+  oyna();
 }
 // yalnız ekrandayken oynar. Ekrandan çıkınca başa sarıp gizlenir: dönüşte ilk kare çizilene dek altındaki aynı fotoğraf görünür, tarayıcının oynat işareti değil
-const sahnede = () => !document.hidden && !$('karakter').hidden && scrollY < $('sahne').clientHeight * 0.9;
-function oyna() { havaCiz(); const v = $('sahneV'); if (!v.src || reduce) return; const on = sahnede(); if (on && v.paused) v.play().catch(() => {}); else if (!on && !v.paused) { v.pause(); v.classList.remove('var'); v.currentTime = 0; } }
-const havaAl = kam => () => ({hava: HAVA.kos(HV?.code), ruzgar: HV?.kmh, gece: isDark(), kam: kam(),
-  t: kam() === 'kos' && $('sahneV').classList.contains('var') && !$('sahneV').paused ? $('sahneV').currentTime : null, acik: kam() === 'kos' ? sahnede() : !document.hidden && !$('antrenor').hidden && scrollY < $('havaA').clientHeight});
-const HAVALAR = [HAVA.bag($('havaK'), havaAl(() => 'kos'), reduce), HAVA.bag($('havaA'), havaAl(() => sahne.yol ? 'yol' : 'bank'), reduce)], havaCiz = () => HAVALAR.forEach(h => h.yenile());
+const sahnede = s => !document.hidden && !$(SAHNE[s][2]).hidden && scrollY < $(SAHNE[s][0]).parentNode.clientHeight * 0.9;
+function oyna() {
+  havaCiz(); if (reduce) return;
+  for (const s in SAHNE) { const v = $(SAHNE[s][1]); if (!v.src) continue; const on = sahnede(s); if (on && v.paused) v.play().catch(() => {}); else if (!on && !v.paused) { v.pause(); v.classList.remove('var'); v.currentTime = 0; } }
+}
+const HAVALAR = [['havaK', 'kos'], ['havaA', 'an']].map(([cv, s]) => HAVA.bag($(cv), () => { const v = $(SAHNE[s][1]); return {hava: HAVA.kos(HV?.code), ruzgar: HV?.kmh, gece: isDark(), kam: s, t: v.classList.contains('var') && !v.paused ? v.currentTime : null, acik: sahnede(s)}; }, reduce)), havaCiz = () => HAVALAR.forEach(h => h.yenile());
 // kısa ekranda sahne yukarı kayar, takımyıldız o kadar küçülür: puan ve ad her telefonda ilk ekranda kalır
 function sahneBoy() { const el = $('sahne'), W = el.clientWidth; if (!W) return; const k = W / 400, e = Math.max(0, Math.min(70 * k, 868 * k - innerHeight)); el.style.setProperty('--kay', -e + 'px'); el.style.setProperty('--gokk', 1 - e / (260 * k)); }
 const kaydi = () => { document.body.classList.toggle('kaydi', scrollY > 12); oyna(); };
@@ -1079,7 +1083,6 @@ function renderAntrenor() {
   const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), S0 = st.runs[0] ? COACH.session(A, st.runs[0]) : null, last = S0 && S0.main; // bölünmüş koşu: ana kayıt ve toplam
   kRecord();
   safe(renderRec);
-  sahne.yol = w.kind !== 'rest' && w.kind !== 'done'; sahne(); // koşu günü önündeki yol, dinlenme günü bank
   $('today').innerHTML = '<span class="gun">Bugün</span><h1>' + esc(w.type) + '</h1><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'uyarı yok' : 'veri sınırlı') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3 data-ik="soz">Antrenörün notu ' + inf('note') + '</h3>' + '<div class="cn ses">' + pp.filter(x => x !== nt.side).map(x => '<p class="lead">' + esc(x) + '</p>').join('') + '</div>' + (nt.side ? more('Başka neler var?', '<p>' + esc(nt.side) + '</p>') : '');
   const ak = COACH.ask(A); // antrenörün sorusu, notun hemen altında; cevaplanınca o günün sonuna kadar cevap ve karşılığı görünür
@@ -2002,13 +2005,13 @@ async function renderRun(id) {
   if($('retryStream'))$('retryStream').onclick=()=>{SCACHE.delete(id);renderRun(id)};
   RD = {s, pts, rep, r}; drawRun(); sameRoute(r); runReview(r, s, rep);
 }
-// Paylaşım kartı: kıyı yolunun fotoğrafı, göğünde koşunun rotası. Rota yalnız çizgi; harita ve yer adı yok.
+// Paylaşım kartı: yürüyüş yolunun fotoğrafı, göğünde koşunun rotası. Rota yalnız çizgi; harita ve yer adı yok.
 async function runCard(r) {
   openSheet('Paylaşım kartı', '<canvas id="rcv" width="1080" height="1920" role="img" aria-label="Koşu kartı önizlemesi"></canvas><p class="sub">Rota yalnız çizgi olarak görünür; harita ve yer adı yok.</p><button type="button" class="go" id="rcGo" style="width:100%" disabled>Paylaş</button><p class="mute" id="rcSt"></p>');
   const cv = $('rcv'), g = cv.getContext('2d'), cs = getComputedStyle(document.body), c = n => cs.getPropertyValue('--' + n).trim(), W = 1080, H = 1920, M = 76;
   const yaz = (px, w) => { g.font = w + ' ' + px + 'px Mona'; g.letterSpacing = -px * .03 + 'px'; }, img = new Image(); img.src = 'medya/' + (isDark() ? 'gece' : 'gunduz') + '-kos.webp';
   await Promise.all([img.decode().catch(() => {}), document.fonts.load('500 20px Mona', 'ğışİ0').catch(() => {})]);
-  g.fillStyle = c('paper-0'); g.fillRect(0, 0, W, H); if (img.naturalWidth) g.drawImage(img, 0, -350, W, W * img.naturalHeight / img.naturalWidth);
+  g.fillStyle = c('paper-0'); g.fillRect(0, 0, W, H); if (img.naturalWidth) g.drawImage(img, 0, -410, W, W * img.naturalHeight / img.naturalWidth);
   const kar = g.createLinearGradient(0, 1100, 0, H), bg = n => 'color-mix(in srgb,' + c('paper-0') + ' ' + n + '%,transparent)'; kar.addColorStop(0, bg(0)); kar.addColorStop(.45, bg(74)); kar.addColorStop(1, bg(96)); g.fillStyle = kar; g.fillRect(0, 1100, W, H - 1100);
   // rota: nabız akışı varsa bölge renginde, yoksa tek renk
   const p = RD && RD.r === r && RD.pts || decoded(r.id), hr = RD && RD.r === r && RD.s && RD.s.location === p && RD.s.heart_rate;
