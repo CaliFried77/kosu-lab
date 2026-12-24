@@ -22,10 +22,9 @@ def tam(p):
     except OSError:return False
 def tasi(a,b):
     for i in range(30):
-        try:return os.replace(a,b)
-        except PermissionError:
-            if i==29:raise
-            time.sleep(2)
+        try:os.replace(a,b);return True
+        except PermissionError:time.sleep(2)
+    return False # kilitli kalan tek video sırayı durdurmasın
 def eksik(kl,a,b):
     e=[]
     for n in range(a,b):
@@ -64,7 +63,7 @@ def yurut(R,cizici,kodla,isler=ISLER):
             if bos>=DENEME:break
             if bos:time.sleep(BEKLE)
         if eksik(kl,a,b):say(ad+' ATLANDI: %d denemede ilerlemedi'%DENEME);sonuc.append(ad+' EKSİK');continue
-        if kodla(kl,a,b,R+'/yarim-'+ad+'.mp4')==0:tasi(R+'/yarim-'+ad+'.mp4',mp);say(ad+'.mp4 hazır');sonuc.append(ad+' hazır')
+        if kodla(kl,a,b,R+'/yarim-'+ad+'.mp4')==0 and tasi(R+'/yarim-'+ad+'.mp4',mp):say(ad+'.mp4 hazır');sonuc.append(ad+' hazır')
         else:say(ad+' videoya çevrilemedi');sonuc.append(ad+' ÇEVRİLEMEDİ')
     durum('BİTTİ. '+', '.join(sonuc));say('BİTTİ. '+', '.join(sonuc));return 0
 def ana(R,blender,k4):
@@ -76,7 +75,7 @@ def ana(R,blender,k4):
     R=R.replace('\\','/');sys.path.insert(0,R+'/py');import imageio_ffmpeg;ff=imageio_ffmpeg.get_ffmpeg_exe();cev={**os.environ,'PYTHONPATH':os.pathsep.join([R+'/py',k4])}
     def cizici(isik,kl,s,t):
         with open(R+'/blender-son.txt','ab') as g:return subprocess.Popen([blender,'-b','--python-use-system-env','--python-exit-code','3','--python',k4+'/scene3.py','--','mod=tam','isik='+isik.split('-')[0],*(['var=an','h=1716'] if isik.endswith('-an') else ['h=2380']),'gpu=OPTIX','w=1080','sp=64','mb=1','shut=.4','png=1','f=%d:%d'%(s,t),'out='+kl+'/%04d'],cwd=k4,env=cev,stdout=g,stderr=g)
-    def kodla(kl,a,b,ck):return subprocess.call([ff,'-nostdin','-y','-loglevel','error','-framerate','178/3','-start_number',str(a),'-i',kl+'/%04d.png','-frames:v',str(b-a),'-vf','scale=out_color_matrix=bt709:out_range=tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-crf','16','-preset','slow','-pix_fmt','yuv420p','-movflags','+faststart',ck])
+    def kodla(kl,a,b,ck):return subprocess.call([ff,'-nostdin','-y','-loglevel','error','-framerate','178/3','-start_number',str(a),'-i',kl+'/%04d.png','-frames:v',str(b-a),'-vf','scale=out_color_matrix=bt709:out_range=tv','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-crf','16','-preset','slow','-pix_fmt','yuv420p','-movflags','+faststart',ck])
     yok=[x for x in['gok_%s%s.exr'%(i,s) for i in('gunduz','gece','kapali') for s in('','_an')]+['ceket_sim_an.npy','esofman_sim_an.npy'] if not os.path.exists(k4+'/'+x)];assert not yok,yok # eksikse sahne sessizce daha kötü çizilir
     return yurut(R,cizici,kodla,ISLER*3) # atlanan iş sona kalıp yeniden denenir
 def sina():
