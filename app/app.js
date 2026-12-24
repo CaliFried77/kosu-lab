@@ -73,9 +73,10 @@ const VNO = {'gunduz-kos': 5}, vAd = ad => ad + '-' + (VNO[ad] || 4) + '.mp4', S
 let HV = null; // {code, kmh}
 function sahne() {
   HV = havaSimdi();
-  const g = isDark() ? 'gece' : HAVA.kos(HV?.code).bulut === 1 ? 'kapali' : 'gunduz';
+  const isik = isDark() ? 'gece' : HAVA.kos(HV?.code).bulut === 1 ? 'kapali' : 'gunduz';
   for (const [s, [k, vid]] of Object.entries(SAHNE)) {
-    const v = $(vid), ad = g + '-' + s; setImg($(k), 'medya/' + ad + '.webp');
+    // shortcut: kapalı havada koşucular gündüz videosunda; kapali-kos-5 gelince kaldır
+    const v = $(vid), g = s === 'kos' && isik === 'kapali' ? 'gunduz' : isik, ad = g + '-' + s; setImg($(k), 'medya/' + ad + '.webp');
     if (reduce || v.dataset.g === g) continue;
     v.dataset.g = g; v.classList.remove('var'); v.hidden = true;
     (VID[ad] ||= sahneVid(vAd(ad))).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => v.classList.add('var')) : v.classList.add('var'); oyna(); }).catch(() => { delete VID[ad]; });
