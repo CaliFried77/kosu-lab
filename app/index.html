@@ -164,9 +164,9 @@ section.in-r{animation:inR .28s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .stat .cl{font-size:13px;font-weight:540;display:inline-flex;align-items:center;white-space:nowrap}.stat .cl.up{color:var(--good)}.stat .cl.down{color:var(--bad)}
 .dl{font-size:13px;font-weight:540;display:block;margin-top:3px;white-space:nowrap}.dl.up{color:var(--good)}.dl.down{color:var(--bad)}.dl.eq{color:var(--mute)}
 
-/* madalyalar: yontulmuş metal; küçük altıgen aynı metalin çizimi (S altın, A gümüş, B–C çelik, D bronz, E–F demir) */
-.mdl{display:block;height:auto}.mdl.sonuk{filter:grayscale(1) brightness(.62);opacity:.7}.t-light .mdl.sonuk{filter:grayscale(1);opacity:.42}
-.hx{display:inline-block;vertical-align:middle;overflow:visible;flex:none;color:var(--demir)}.hx polygon{fill:color-mix(in srgb,currentColor 14%,var(--zem,var(--bg)));stroke:currentColor;stroke-width:7;stroke-linejoin:round}.hx text{font:600 44px var(--txt);text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+/* madalyalar: kabartma metal ve cam mine; dereceler altıgen, yetenekler yuvarlak (I bronz, II gümüş defneli, III altın yıldızlı); küçük altıgen aynı metalin çizimi (S altın, A gümüş, B–C çelik, D bronz, E–F demir) */
+.mdl{display:block;height:auto}.mdl.sonuk{filter:grayscale(.9) brightness(.9);opacity:.5}.t-light .mdl.sonuk{filter:grayscale(1);opacity:.42}
+.hx{display:inline-block;vertical-align:middle;overflow:visible;flex:none;color:var(--demir)}.hx polygon{fill:color-mix(in srgb,currentColor 20%,var(--zem,var(--bg)));stroke:color-mix(in srgb,currentColor 82%,black);stroke-width:9;stroke-linejoin:round}.hx path{fill:none;stroke:color-mix(in srgb,currentColor 62%,white);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.hx text{font:600 44px var(--txt);text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
 .hx-s{color:var(--altin)}.hx-a{color:var(--gumus)}.hx-b,.hx-c{color:var(--celik)}.hx-d{color:var(--bronz)}.apx{font-size:16px;color:var(--ink-2);margin-right:2px}
 .clsBig{display:grid;grid-template-columns:118px minmax(0,1fr);gap:20px;align-items:center}.clsBig .mdl{width:142px;margin:-8px -8px -8px -14px}.clsBig p{margin-top:7px;color:color-mix(in srgb,var(--ink) 80%,var(--bg))}#cls td:first-child{white-space:normal}
 .mad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px -10px 0;text-align:center}.mad .mdl{width:124px;max-width:none;margin:0 50% -2px;transform:translateX(-50%)}.mad b{display:block;font-size:16px;font-weight:560;line-height:1.25}.mad span{display:block;font-size:13px;line-height:1.35;color:var(--mute);margin-top:3px}
@@ -319,6 +319,8 @@ tr.hl td{color:var(--brand);font-weight:560}td a{color:inherit}
 </style>
 </head>
 <body>
+<script>/* seçilen tema ilk çizimden önce: app.js yüklenene kadar öbür temanın zemini görünmesin */
+try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t === 'light' || t === 'auto' && !matchMedia('(prefers-color-scheme: dark)').matches; document.body.className = (t === 'auto' ? '' : 't-' + t) + (g ? ' gunduz' : ''); } catch (e) { document.body.className = 't-dark'; }</script>
 <header class="bar"><div class="wrap">
   <div class="who"><b id="who">Koşucu</b><span class="sync"><i id="syncDot"></i><span id="syncTxt">Bağlanıyor…</span></span></div>
   <button class="icon" id="refresh" type="button" aria-label="Yenile"><svg viewBox="0 0 24 24"><path d="M19.6 12a7.6 7.6 0 1 1-2.2-5.4M19.6 3.6v4h-4"/></svg></button>

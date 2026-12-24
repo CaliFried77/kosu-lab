@@ -109,7 +109,7 @@ public class KosuJob extends JobService {
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Antrenör", NotificationManager.IMPORTANCE_HIGH); // uygulama kurduysa olduğu gibi kalır
         nm.createNotificationChannel(ch);
         Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("kosulab://antrenor"), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        nm.notify(NOTE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_kosu).setColor(0xFFC9361E).setContentTitle(k.title).setContentText(k.body)
+        nm.notify(NOTE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_kosu).setColor(0xFFF2B056).setContentTitle(k.title).setContentText(k.body)
             .setStyle(new Notification.BigTextStyle().bigText(k.body)).setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(c, NOTE, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
     }

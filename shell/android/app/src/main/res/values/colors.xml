@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- index.html'deki gece ve gündüz zeminiyle (paper-0) aynı; acilis telefonun temasına uyar -->
+<resources>
+    <color name="gece">#080D13</color>
+    <color name="gunduz">#F7F8F7</color>
+    <color name="acilis">@color/gunduz</color>
+</resources>

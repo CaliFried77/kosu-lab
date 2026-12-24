@@ -9,13 +9,9 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.widget.RemoteViews;
-import androidx.core.content.res.ResourcesCompat;
 
-/** Ana ekran bileşeni: uygulama simgesiyle aynı madalya, ortasında güncel genel puan. */
+/** Ana ekran bileşeni: uygulama simgesiyle aynı altıgen, ortasında güncel genel puan. */
 public class OvrWidget extends AppWidgetProvider {
     static final String PREFS = "kl_widget";
 
@@ -40,26 +36,27 @@ public class OvrWidget extends AppWidgetProvider {
         return v;
     }
 
-    // widget_medal.png 288 px; altıgenin merkezi (144, 176), yazı tabanı 197 (çizimdeki 15/72 ölçüyle)
+    static final int[] RAKAM = { R.drawable.rakam_0, R.drawable.rakam_1, R.drawable.rakam_2, R.drawable.rakam_3, R.drawable.rakam_4,
+        R.drawable.rakam_5, R.drawable.rakam_6, R.drawable.rakam_7, R.drawable.rakam_8, R.drawable.rakam_9 };
+    static final int PAY = 12; // rakam_*.png kenarındaki gölge payı
+
+    /** widget_medal.png'nin ortasına kabartma rakamlar; puan yoksa altıgen boş kalır. */
     static Bitmap medal(Context ctx, int ovr) {
+        Bitmap bmp = resim(ctx, R.drawable.widget_medal).copy(Bitmap.Config.ARGB_8888, true);
+        if (ovr < 0) return bmp;
+        String t = String.valueOf(Math.min(99, ovr));
+        Bitmap[] r = new Bitmap[t.length()];
+        int x = bmp.getWidth();
+        for (int i = 0; i < r.length; i++) { r[i] = resim(ctx, RAKAM[t.charAt(i) - '0']); x -= r[i].getWidth() - 2 * PAY; }
+        x = x / 2 - PAY;
+        Canvas c = new Canvas(bmp);
+        for (Bitmap b : r) { c.drawBitmap(b, x, (bmp.getHeight() - b.getHeight()) / 2f, null); x += b.getWidth() - 2 * PAY; }
+        return bmp;
+    }
+
+    static Bitmap resim(Context ctx, int id) {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inScaled = false;
-        Bitmap bmp = BitmapFactory.decodeResource(ctx.getResources(), R.drawable.widget_medal, o).copy(Bitmap.Config.ARGB_8888, true);
-        String txt = ovr >= 0 ? String.valueOf(Math.min(99, ovr)) : "–";
-        Typeface tf = ResourcesCompat.getFont(ctx, R.font.anton);
-        Canvas c = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setTypeface(tf);
-        p.setTextSize(60f);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(4f);
-        p.setStrokeJoin(Paint.Join.ROUND);
-        p.setColor(Color.parseColor("#171512"));
-        c.drawText(txt, 144f, 197f, p);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(Color.parseColor("#EAE3D4"));
-        c.drawText(txt, 144f, 197f, p);
-        return bmp;
+        return BitmapFactory.decodeResource(ctx.getResources(), id, o);
     }
 }

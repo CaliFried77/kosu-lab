@@ -16,9 +16,15 @@
     </style>
 
 
+    <!-- Açılış ekranı: gece hazır gelir, uygulamada seçilen görünüme göre OvrPlugin.tema değiştirir. Adları değiştirme: Android seçimi adıyla saklar. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
-        <item name="windowSplashScreenBackground">#EAE3D4</item>
+        <item name="windowSplashScreenBackground">@color/gece</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+    <style name="AppTheme.NoActionBarLaunch.Gunduz">
+        <item name="windowSplashScreenBackground">@color/gunduz</item>
+    </style>
+    <style name="AppTheme.NoActionBarLaunch.Telefon">
+        <item name="windowSplashScreenBackground">@color/acilis</item>
     </style>
 </resources>

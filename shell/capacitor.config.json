@@ -20,7 +20,7 @@
     },
     "LocalNotifications": {
       "smallIcon": "ic_stat_kosu",
-      "iconColor": "#C9361E"
+      "iconColor": "#F2B056"
     }
   }
 }
