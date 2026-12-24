@@ -886,20 +886,24 @@ if ($('icuKey')) {
   hcMsg(hcText());
 }
 localStorage.removeItem('kl.hc'); // eski Health Connect önbelleği (1.4) artık kullanılmıyor
-// Ana ekran madalyası (APK 1.6+): bileşenin ortasındaki sayı genel puan; değişince yenilenir
+// Ana ekran widget'ları: genel puan (APK 1.6+), koşu derecesi ve seviye (1.14+); biri değişince yenilenir
 // recompute bu satırdan önce çalışabilir: eklentiyi her çağrıda bul (const TDZ hatası olmasın)
 function ovrP() { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Ovr; }
 function medalSync() {
   const OVR = ovrP(); if (!OVR || !A || A.ovr == null) return;
-  const v = Math.round(A.ovr); if (medalSync.sent && LS.get('kl.ovrW') === v) return;
-  OVR.set({ovr: v}).then(() => {medalSync.sent=true;LS.set('kl.ovrW', v)}).catch(() => {});
+  const w = {ovr: Math.round(A.ovr), derece: CL && CL.g ? CL.g[0] : '', seviye: LV.L, metal: lvlM(LV.L)[1], xp: LV.into / COACH.XP.level}, v = JSON.stringify(w); if (medalSync.sent && LS.get('kl.ovrW') === v) return;
+  OVR.set(w).then(() => {medalSync.sent=true;LS.set('kl.ovrW', v)}).catch(() => {});
 }
 async function medalState() {
   const OVR = ovrP(), el = $('medalSt'); if (!OVR || !el) return;
   $('medalBox').hidden = false;
-  try { const r = await OVR.status(); el.textContent = r.placed ? 'Ana ekranda ' + r.placed + ' madalya var; genel puan değişince sayı kendiliğinden güncellenir.' : r.canPin ? 'Ana ekranda henüz yok.' : 'Ana ekranı basılı tut › Bileşenler › K.A.U madalyası.'; $('medalGo').hidden = !!r.placed || !r.canPin; } catch (e) { el.textContent = ''; }
+  try {
+    const r = await OVR.status(), b = [...$('medalGo').children].filter(x => x.dataset.w === 'ovr' || r.derece != null), yok = b.filter(x => !(r[x.dataset.w] ?? r.placed)); // 1.13 ve öncesi yalnız genel puanı bilir
+    for (const x of $('medalGo').children) x.hidden = !r.canPin || !yok.includes(x);
+    el.textContent = !yok.length ? 'Hepsi ana ekranında; değerler değişince kendiliğinden yenilenir.' : r.canPin ? 'Eklemek istediğine dokun.' : 'Ana ekranı basılı tut, Widget\'lar listesinden K.A.U\'yu seç.';
+  } catch (e) { el.textContent = ''; }
 }
-if ($('medalGo')) { $('medalGo').addEventListener('click', async () => { try { await ovrP().pin(); } catch (e) {} setTimeout(medalState, 4000); }); medalState(); }
+if ($('medalGo')) { $('medalGo').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; try { await ovrP().pin({w: b.dataset.w}); } catch (e) {} setTimeout(medalState, 4000); }); medalState(); }
 function renderRec(w) {
   const box = $('rec'); if (!box) return; const R = REC, hd = hrvToday(), ask = hrvOf(hd) == null && (S.hrvAt || (R && R.hrv));
   // bugünün HRV'si girilmediyse kartta giriş kutusu (Ayarlar'da sabah HRV açıksa ya da daha önce HRV girildiyse)
