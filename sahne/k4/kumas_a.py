@@ -58,4 +58,5 @@ for fr in range(1,T+1):
     if fr%60==0:print(fr,round(time.time()-t0,1),flush=True)
 out=np.array(out);res=out[-N:].copy();prev=out[-N-ON:-N];drift=np.abs(out[-1]-prev[-1]).max()
 for i in range(ON):k=(i+1)/ON;k=k*k*(3-2*k);res[N-ON+i]=res[N-ON+i]*(1-k)+prev[i]*k
+res=(np.roll(res,1,0)+2*res+np.roll(res,-1,0))/4 # tek karelik titreşimi alır; döngü olduğu için baş ve son da karışır
 np.save(K+'_sim%s.npy'%SUF,res.astype('f4'));np.save(K+'_f%s.npy'%SUF,f);np.save(K+'_w%s.npy'%SUF,W);np.save(K+'_r%s.npy'%SUF,v);print('bitti',K,res.shape,'fark',drift,round(time.time()-t0))
