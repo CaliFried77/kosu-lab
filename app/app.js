@@ -34,7 +34,7 @@ const EN = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const st = DATA.store(), S = LS.get('kl.set', {});
-let LVL = '', src = null, A = null, A30 = null, A90 = null, CL = null, BT = [], busy = false, shown = {}, PROF = null, PROF30 = null, NOTE = null;
+let LV = null, src = null, A = null, A30 = null, A90 = null, CL = null, BT = [], busy = false, shown = {}, PROF = null, PROF30 = null, NOTE = null;
 const PS = DATA.polyStore(), polyCache = new Map();
 
 /* ---------- tema: gece / gündüz / telefon gibi ---------- */
@@ -196,7 +196,7 @@ const GLOSS = {
   abil: ['Yetenekler', 'Yetenek verilmez, verinden ortaya çıkar. Her yeteneğin kendi uygun koşu filtresi, ölçüsü ve eşiği var; en az 10 uygun koşu birikmeden değerlendirilmez. Kartta en yüksek seviyeli 3 açık yetenek görünür, tamamı Yetenek kitabında: uyanmış, uykuda, kilitli, veri birikiyor, ölçülemiyor. Her eşiğin dayanağı kitaptaki Kurallar bölümünde etiketli: [Bilim] makaleden, [Kural] antrenörlükte yaygın kural, [Kişisel] kendi geçmişinle karşılaştırma, [Oyun] oyun tasarımı.', 'açık = son 10 uygun koşunun ≥ 7\'sinde eşik ya da art arda N koşu'],
   cls: ['Koşu derecesi', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, yaşın ve cinsiyetin için o mesafedeki dünya standardıyla karşılaştırılır (WMA yaş derecesi, Alan Jones 2025 yol tabloları). %60, %70, %80 ve %90 WMA\'nın resmi basamakları (yerel, bölgesel, ulusal, dünya klasmanı); C, D, E ve F aynı 10 puanlık adımın aşağı uzatılmasıdır. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'de. Sürat 1 mil ya da 5K, Dayanıklılık yarı maraton (yoksa 15K–20K, yoksa 10K) yaş derecesinden. Aerobik motor VDOT\'unu FRIEND laboratuvar yüzdelikleriyle karşılaştırır (Kaminsky 2015): ölçüm değil tahmin olduğu için yaklaşık.', 'yaş derecesi = standart(yaş, cinsiyet, mesafe) ÷ süre × 100'],
   ovr: ['Genel puan', 'Altı statın ortalaması. Her stat kendi bilimsel ölçüsünden 0–99 ölçeğine çevrilir; ham değer statın altında yazar.', 'genel = ortalama(aerobik, eşik, dayanıklılık, sürat, verimlilik, kondisyon)'],
-  lvl: ['Seviye ve XP', 'XP, tüm koşularının toplam antrenman yüküdür (TRIMP). Uzun ve sert koşu daha çok, kısa kolay koşu daha az XP verir. Seviyeler gittikçe uzar.', 'seviye = ⌊√(XP / 300)⌋ + 1'],
+  lvl: ['Seviye', ''], // penceresi lvlSheet'te
   aero: ['Aerobik motor', 'VO2max\'ın koşu karşılığı (Daniels VDOT). Son 120 günde 1 milden uzun en iyi eforundan hesaplanır.', 'puan: VDOT 20 → 0, VDOT 70 → 99'],
   thr: ['Eşik', 'Laktat eşiği hızının VO2max hızına oranı. Yüksekse yorulmadan uzun süre hızlı koşabiliyorsun demektir.', 'oran = MLSS hızı / vVO2max\npuan: %70 → 0, %95 → 99'],
   end: ['Dayanıklılık', 'İki parçanın ortalaması: son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT\'unun ne kadar düştüğü (yarış benzeri eforlardan).', 'uzun koşu: 5 km → 0, 25 km → 99\neğim: VDOT ~ ln(mesafe), −4 → 0, 0 → 99'],
@@ -254,7 +254,7 @@ function glVal(k) {
   if (!A) return null;
   const s = A.stats.find(x => x.key === k); if (s) return (s.score != null ? s.score + ' puan' : 'henüz yok') + (s.raw ? ' · ' + s.raw : '');
   return {vdot: () => A.V.v ? num(A.V.v, 1) : null, tpace: () => A.mlss ? F(1000 / A.mlss) + '/km' : null, lthr: () => Math.round(A.lthr) + ' atım/dk', hrmax: () => Math.round(A.hrmax) + ' atım/dk',
-    form: () => 'Form ' + num(A.L.tsb), lvl: () => LVL, cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
+    form: () => 'Form ' + num(A.L.tsb), cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
 }
 // Renk sözlüğü (Kerem 18 Ara: her rengin tek anlamı olsun, kullanıcı anlamına ulaşabilsin). Yeni renk eklemeden önce buraya bak: anlamı olmayan renk yok.
 const RENK = [
@@ -273,7 +273,7 @@ function renkSheet() {
     '<p class="sub">Haritanın su, park ve yol renkleri yalnız haritadadır.</p></div>');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-renk]')) renkSheet(); });
-function sheet(k) { if (k === 'renk') return renkSheet(); const g = GLOSS[k]; if (!g) return; const v = glVal(k), hs = A && A.stats.some(s => s.key === k) ? statHist()(k) : [], src = glSrc(g[1] + ' ' + (g[2] || ''));
+function sheet(k) { if (k === 'renk') return renkSheet(); if (k === 'lvl') return lvlSheet(); const g = GLOSS[k]; if (!g) return; const v = glVal(k), hs = A && A.stats.some(s => s.key === k) ? statHist()(k) : [], src = glSrc(g[1] + ' ' + (g[2] || ''));
   openSheet(g[0], '<h4 class="glh">Ne ölçer</h4><p>' + esc(g[1]) + '</p>' + (v ? '<h4 class="glh">Sende şu an</h4><p class="glv">' + esc(v) + '</p>' : '') + (g[2] ? '<h4 class="glh">Hesap</h4><div class="f">' + esc(g[2]) + '</div>' : '') + (src.length ? '<h4 class="glh">Kaynak</h4><p class="sub">' + esc(src.join(' · ')) + '</p>' : '') + (hs.length > 2 ? '<h4 class="glh">Son 12 ay</h4><svg class="ch" id="chStat"></svg>' : ''));
   if (hs.length > 2) chart('chStat', hs, {span: 20, vf: v => num(v) + ' puan'}); }
 function openSheet(title, html, onClose) {
@@ -341,6 +341,7 @@ async function sync(force) {
     if (res.stop) banner(errText({code: res.stop}));
     if(src.budget?.resume>Date.now())banner('İstek sınırı. En erken '+new Date(src.budget.resume).toLocaleString('tr-TR')+' sonrasında yeniden denenecek.');
     dbState();
+    if (!res.left && !res.stop) lvlUp();
     if (res.left && !res.stop && !(src.budget?.resume>Date.now())) setTimeout(sync, 4000); // kilidi burada açma: o arada başlamış bir senkron olabilir
   } catch (e) { syncUI('err', 'Bağlantı hatası'); if (NATIVE && DATA.errCode(e) === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.'); } banner(src?.budget?.resume>Date.now()?'Kota bekleniyor. '+new Date(src.budget.resume).toLocaleString('tr-TR'):errText(e)); }
   busy = false;
@@ -370,6 +371,7 @@ function recompute() {
   const D = dataD();
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
   A = COACH.analyze(D, S); A.fu = LS.get('kl.cm', {}).fu || []; A.adv = LS.get('kl.cm', {}).adv || []; REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); BT = null; // A.fu: açık takip maddeleri, bugünkü öneri hatırlatır
+  const X = LS.get('kl.xp', {}); LV = COACH.levels(A, X.led); LS.set('kl.xp', {...X, led: Object.fromEntries(LV.rows.filter(x => A.perf[x.r.id]).map(x => [x.r.id, x.b]))});
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
   autoFields();
   medalSync();
@@ -401,14 +403,10 @@ function renderKarakter() {
   const sc = A.stats.filter(s => s.score != null).sort((a, b) => b.score - a.score);
   if (sc.length) $('title').textContent = PROF ? PROF.cls.name + (/^(Dengeli|Dizel)$/.test(PROF.cls.name) ? ' koşucu' : '') : TITLES[sc[0].key];
   safe(renderCls, renderAbil, renderChar);
-  // Deneyim = toplam antrenman yükü (TRIMP): sert ve uzun koşu daha çok, kısa kolay koşu daha az puan verir
-  const tr=r=>A.loadOf(r)*A.lu;
-  const km = A.runs.reduce((s, r) => s + r.dist, 0) / 1000, xp = A.runs.reduce((s, r) => s + tr(r), 0), XP = 300, L = Math.floor(Math.sqrt(xp / XP)) + 1, k0 = XP * (L - 1) ** 2, k1 = XP * L ** 2;
-  const easy45 = A.reg ? RM.trimp(45, 0.875 * A.lthr, A.rest, A.hrmax, !S.female) : 60;
-  const left = Math.max(1, Math.ceil((k1 - xp) / easy45));
-  LVL = 'Seviye ' + L + ' · ' + num(xp) + ' XP. Sonraki seviyeye ' + num(k1 - xp) + ' XP: 45 dakikalık ' + left + ' kolay koşu kadar.';
-  $('lvl').textContent = 'Seviye ' + (L + 1) + dat(L + 1) + ' ' + left + ' kolay koşu';
-  const pr = ((xp - k0) / (k1 - k0) * 100).toFixed(1); $('xp').setAttribute('aria-label', 'Seviye ' + L + ', yolun %' + Math.round(pr) + ' kadarı'); $('xp').firstChild.style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => $('xp').firstChild.style.width = pr + '%'));
+  const km = A.runs.reduce((s, r) => s + r.dist, 0) / 1000, pr = LV.into / COACH.XP.level * 100;
+  $('lvlH').innerHTML = lvlB(LV.L, 38);
+  $('lvl').textContent = 'Seviye ' + (LV.L + 1) + dat(LV.L + 1) + ' ' + lvlLeft() + ' koşu';
+  $('xp').setAttribute('aria-label', 'Seviye ' + LV.L + ', yolun %' + Math.round(pr) + ' kadarı'); $('xp').firstChild.style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => $('xp').firstChild.style.width = pr.toFixed(1) + '%'));
   radar();
   $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VDOT', 'vdot', '', 'zirve'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km', 'hiz'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr', '', 'kalp'], [Math.round(A.hrmax), 'Maks. nabız', 'hrmax', '', 'kalp']].map(([v, l, k, u, ik]) => '<div><div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span data-ik="' + ik + '">' + l + inf(k) + '</span></div>').join('');
   $('stats').innerHTML = A.stats.map((s, i) => {
@@ -423,6 +421,28 @@ function renderKarakter() {
   $('badges').innerHTML = [['5K', best('Fastest5k')], ['10K', best('Fastest10k')], ['Yarı maraton', best('FastestHalfMarathon')], ['Maraton', best('FastestMarathon')], ['En uzun koşu', lg && [num(lg.dist / 1000, 1) + ' km', lg]], ['Toplam', [num(km) + ' km', null, num(st.runs.length) + ' koşu']], ['En iyi VDOT', A.race.length ? [num(Math.max(...A.race.map(r => r.v)), 1), null, 'son 1 yıl'] : null]]
     .filter(b => b[1]).map(([k, [v, r, s]]) => '<' + (r ? 'a href="#kosu/' + esc(r.id) + '"' : 'div') + '><b>' + k + '<small>' + esc(s || (r ? new Date(r.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}) : 'tüm zamanlar')) + '</small></b><div class="n">' + esc(v) + '</div></' + (r ? 'a' : 'div') + '>').join('');
 }
+// Seviye: kural COACH.levels'ta. Verilmiş primler ve en son kutlanan seviye kl.xp'de durur ({led, seen}).
+const LVM = [[200, 's', 'altın'], [100, 'a', 'gümüş'], [50, 'c', 'çelik'], [25, 'd', 'bronz'], [1, 'f', 'demir']], lvlM = L => LVM.find(m => L >= m[0]);
+const lvlB = (L, px) => hexB(L, lvlM(L)[1], px, 'Seviye ' + L);
+// sıradaki seviyeye kaç koşu: son 10 antrenmanın ortalama XP'siyle
+function lvlLeft() { const l = LV.rows.filter(x => !A.part?.[x.r.id]).slice(-10); return Math.max(1, Math.ceil((COACH.XP.level - LV.into) / (l.reduce((s, x) => s + x.xp, 0) / l.length))); }
+const XPN = {e: 'kolay kaldığı için', l: 'haftanın uzun koşusu olduğu için', w: 'haftanın koşu sayısını tamamladığı için', r: 'yeni derece için'};
+const xpSay = x => x.xp + ' XP kazandırdı' + (x.b ? ': ' + [x.min + ' dakika için ' + x.min, ...[...x.b].map(k => XPN[k] + ' ' + COACH.XP[k])].join(', ') : '') + '.';
+function lvlSheet() {
+  if (!LV) return; const W = LV.week, X = COACH.XP, long = COACH.weekPlan(A).ses.find(s => s.k === 'long'), e = [...W.b].filter(k => k === 'e').length;
+  const row = (b, t, xp, ok) => '<b>' + esc(b) + '</b><span>' + esc(t) + '</span><i class="' + (ok ? 'up' : 'eq') + '">' + (ok ? '✓ ' : '') + xp + ' XP</i>';
+  openSheet('Seviye ' + LV.L, '<div class="ozet">' + lvlB(LV.L, 76) + '<p><b>' + (X.level - LV.into) + ' XP sonra seviye ' + (LV.L + 1) + '</b><br>Son koşuların gibi koşarsan yaklaşık ' + lvlLeft() + ' koşu.</p></div><div class="abar" role="img" aria-label="' + LV.into + ' / ' + X.level + ' XP"><i style="width:' + LV.into / X.level * 100 + '%"></i></div>' +
+    '<h4 class="glh">Bu hafta kazanabileceklerin</h4><div class="chg">' + row('Haftanın koşuları', W.n + ' / ' + W.goal + ' koşu', X.w, W.b.includes('w')) + (long || W.b.includes('l') ? row('Uzun koşu', W.b.includes('l') ? 'tamam' : 'planda ' + num(long.km, 1) + ' km', X.l, W.b.includes('l')) : '') + row('Kolay koşu', 'nabız ' + COACH.easyHi(A) + ' altında' + (e > 1 ? ', ' + e + ' kez' : ''), e > 1 ? e * X.e : X.e, e) + '</div>' + (A.rec?.level >= 2 ? '<p class="sub">Toparlanman eksik; önce dinlen. Bu haftayı kaçırman seviyeni düşürmez.</p>' : '') +
+    '<h4 class="glh">Son koşuların</h4><div class="chg">' + LV.rows.slice(-5).reverse().map(x => '<b>' + dshort(x.r.t) + '</b><span>' + num(x.r.dist / 1000, 1) + ' km ' + esc(COACH.KRUN[kindOf(x.r).k].toLocaleLowerCase('tr')) + '</span><i class="eq">+' + x.xp + ' XP</i>').join('') + '</div>' + more('XP nasıl kazanılır?', '<dl class="basis">' + [[1, 'Koştuğun her dakika. Sert koşmak fazladan kazandırmaz.'], [X.e, '20 dakikayı geçen ve nabzı kolay sınırda kalan koşu. İnterval sayılmaz.'], [X.l, 'Haftanın ilk uzun koşusu.'], [X.w, 'Haftanın koşu sayısını tamamlamak.'], [X.r, '5K, 10K, yarı maraton ya da maratonda ilk derecen ve her rekorun.']].map(([v, t]) => '<dt>' + v + ' XP</dt><dd>' + t + '</dd>').join('') + '</dl><p>Her seviye ' + X.level + ' XP sürer. Rozetin rengi 25. seviyede bronza, 50\'de çeliğe, 100\'de gümüşe, 200\'de altına döner. Dinlenmek seviyeni düşürmez.</p>'));
+}
+// Seviye atlama anı: eşitleme bitince bir kez. İlk hesap (seen yok) sessiz geçer; açık pencere varsa sonraki eşitlemeyi bekler.
+function lvlUp() {
+  if (!LV || document.querySelector('.sheet')) return;
+  const X = LS.get('kl.xp', {}), was = X.seen; if (was === LV.L) return; LS.set('kl.xp', {...X, seen: LV.L}); if (was == null || LV.L < was) return;
+  const x = LV.rows.find(x => x.sum >= (LV.L - 1) * COACH.XP.level), m = lvlM(LV.L);
+  openSheet('Seviye ' + LV.L, '<div class="lvup">' + lvlB(LV.L, 148) + '</div><p>' + esc(new Date(x.r.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ' koşun ' + xpSay(x)) + '</p>' + (lvlM(was) !== m ? '<p>Rozetin artık ' + m[2] + ' renginde.</p>' : ''));
+}
+document.querySelector('.lvl').onclick = () => sheet('lvl');
 // Statların son 12 aydaki gidişi: aynı hesap 30'ar gün geriye kurulur, veri değişene kadar saklanır
 function statHist() {
   if (statHist.a !== A) { statHist.a = A; statHist.h = Array.from({length: 12}, (_, i) => { const t = A.now - (12 - i) * 30 * DAY; return st.runs.some(r => r.t < t) ? {t, s: COACH.analyze(dataD(), S, t).stats} : null; }).filter(Boolean).concat({t: A.now, s: A.stats}); }
@@ -1984,7 +2004,7 @@ async function renderRun(id) {
   const d = new Date(r.t), p = st.perf[r.id], c0 = COACH.classify(r, A);
   const at = st.runs.indexOf(r), nav = (x, t, p) => x ? '<a class="icon" href="#kosu/' + esc(x.id) + '" aria-label="' + t + '"><svg viewBox="0 0 24 24"><path d="' + p + '"/></svg></a>' : '<span class="icon off"><svg viewBox="0 0 24 24"><path d="' + p + '"/></svg></span>';
   box.innerHTML = '<div class="rnav"><a class="back" href="#kosular">‹ Koşular</a>' + nav(st.runs[at + 1], 'Önceki koşu', 'm15 5-7 7 7 7') + nav(st.runs[at - 1], 'Sonraki koşu', 'm9 5 7 7-7 7') + '<button type="button" class="icon" id="rdShare" aria-label="Paylaşım kartı"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8"/></svg></button></div><div class="fade"><div class="gun">' + esc(d.toLocaleDateString('tr-TR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}) + ', ' + d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})) + '</div><h1 id="rdTitle">' + esc(runTitle(c0.k)) + '</h1>' +
-    '<div class="vitals six">' + [[num(r.dist / 1000, 2), 'km'], [fmtT(r.time), 'süre'], [F(r.time / r.dist * 1000), '/km'], [hOf(r) ? Math.round(hOf(r)) : '–', 'ort. nabız'], [r.cad ? Math.round(r.cad) : '–', 'adım/dk'], [r.elev != null ? Math.round(r.elev) + ' m' : '–', 'tırmanış']].map(([v, l]) => '<div><div class="n">' + esc(v) + '</div><span>' + l + '</span></div>').join('') + '</div>' +
+    '<div class="vitals six">' + [[num(r.dist / 1000, 2), 'km'], [fmtT(r.time), 'süre'], [F(r.time / r.dist * 1000), '/km'], [hOf(r) ? Math.round(hOf(r)) : '–', 'ort. nabız'], [r.cad ? Math.round(r.cad) : '–', 'adım/dk'], [r.elev != null ? Math.round(r.elev) + ' m' : '–', 'tırmanış']].map(([v, l]) => '<div><div class="n">' + esc(v) + '</div><span>' + l + '</span></div>').join('') + '</div>' + (x => x ? '<p class="sub">Bu koşu ' + xpSay(x) + '</p>' : '')(LV.rows.find(x => x.r.id === id)) +
     '<div class="card"><h3 data-ik="soz">Antrenör yorumu</h3><div id="rdRep"><p class="mute">Koşunun saniye saniye verisi Strava\'dan alınıyor…</p></div></div>' +
     '<div class="card" id="rdIv" hidden></div>' +
     '<div class="card"><div class="mapbox"><svg class="map" id="rdMap" role="img" aria-label="Nabız bölgesine göre renklendirilmiş rota"></svg></div><div class="legend" id="rdLeg"></div></div>' +

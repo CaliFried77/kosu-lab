@@ -148,7 +148,7 @@ section.in-r{animation:inR .28s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .genel{position:absolute;z-index:3;left:24px;right:24px;bottom:12.4%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:end}
 #ovr{font-size:88px;line-height:.74;font-weight:480;font-stretch:112%;letter-spacing:-.055em;margin-left:-5px}
 .title{font-size:20px;line-height:1.15;font-weight:600;letter-spacing:-.012em}
-.lvl .row{gap:6px;font-size:14px;line-height:1.35;color:color-mix(in srgb,var(--ink) 76%,transparent);margin-top:3px}
+.lvl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 11px;align-items:center;margin-top:6px;cursor:pointer}.lvl .row{gap:6px;font-size:14px;line-height:1.35;color:color-mix(in srgb,var(--ink) 76%,transparent);margin-top:3px}
 .izb{margin:11px 0 0;background:color-mix(in srgb,var(--ink) 24%,transparent)}.izb i{left:0;background:linear-gradient(90deg,transparent,var(--c,var(--brand)) 60%,var(--cek))}
 
 /* ışık izli ilerleme: ince ray, sıcak iz, ucunda parlayan nokta */
@@ -172,7 +172,7 @@ section.in-r{animation:inR .28s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .mad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px -10px 0;text-align:center}.mad .mdl{width:124px;max-width:none;margin:0 50% -2px;transform:translateX(-50%)}.mad b{display:block;font-size:16px;font-weight:560;line-height:1.25}.mad span{display:block;font-size:13px;line-height:1.35;color:var(--mute);margin-top:3px}
 .ab{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:60px minmax(0,1fr);gap:4px 14px;align-items:start}.ab:last-of-type{border:0}.ab .mdl{width:68px;margin:-4px}
 .ab .nm{font-size:16px;font-weight:560}.ab .lv{color:var(--ink-2)}.ab .st{font-size:14px;line-height:1.4;color:var(--ink-2);margin-top:2px}.ab.lock .nm,.ab.wait .nm,.ab.none .nm,.ab.sleep .nm{color:var(--ink-2)}.abh{margin:24px 0 0;font-size:16px}
-.abar{height:3px;border-radius:3px;margin-top:9px;background:var(--rule)}.abar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
+.sheet .chg{margin-top:10px}.sheet .chg i{text-align:right}.sheet .abar+.glh{margin-top:24px}.lvup{text-align:center;margin:18px 0 22px}.lvup .hx{animation:lvup .6s cubic-bezier(.2,.8,.2,1)}@keyframes lvup{from{opacity:0;transform:scale(.55)}}.abar{height:3px;border-radius:3px;margin-top:9px;background:var(--rule)}.abar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
 .rek>*{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px;padding:15px 0 14px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.rek>:last-child{border:0}.rek b{font-size:16px;font-weight:560;line-height:1.25}.rek b small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}.rek .n{font-size:33px}
 
 /* koşucu figürü */
@@ -331,7 +331,7 @@ tr.hl td{color:var(--brand);font-weight:560}td a{color:inherit}
   <section id="karakter">
     <div class="sahne" id="sahne"><img id="sahneK" width="780" height="1720" alt="Yalova Kadıköy yürüyüş yolunda, dere boyunca koşan bir kadın ve bir erkek"><video id="sahneV" width="780" height="1720" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted loop playsinline hidden aria-hidden="true"></video><canvas id="havaK" hidden aria-hidden="true"></canvas>
       <svg class="radar" id="radar" viewBox="0 0 390 860" role="img" aria-label="Altı stat takımyıldızı"></svg>
-      <div class="genel"><div class="n" id="ovr" role="img" aria-label="Genel puan">––</div><div><h1 class="title" id="title">Koşucu</h1><div class="lvl"><div class="row"><span id="lvl">Seviye hesaplanıyor</span><span data-k-info="lvl"></span></div><div class="zb izb" id="xp" role="img"><i></i></div></div></div></div>
+      <div class="genel"><div class="n" id="ovr" role="img" aria-label="Genel puan">––</div><div><h1 class="title" id="title">Koşucu</h1><div class="lvl"><span id="lvlH"></span><div><div class="row"><span id="lvl">Seviye hesaplanıyor</span><span data-k-info="lvl"></span></div><div class="zb izb" id="xp" role="img"><i></i></div></div></div></div></div>
     </div>
     <div class="card"><h3 data-ik="stat" data-k-info="ovr">Statlar</h3><p class="sub">Çizgi son 12 ayın gidişi, ok son 30 günün değişimi. Gökteki noktalı çizgi 30 gün önceki hâlin.</p><div id="stats"><p class="mute">Strava verin işleniyor…</p></div></div>
     <div class="card"><h3 data-ik="sinir">Sınırların</h3><div class="vitals" id="vitals" style="margin-top:20px"></div></div>
