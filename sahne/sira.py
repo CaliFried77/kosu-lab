@@ -51,7 +51,7 @@ def yurut(R,cizici,kodla,isler=ISLER):
         else:say(ad+' videoya çevrilemedi');sonuc.append(ad+' ÇEVRİLEMEDİ')
     durum('BİTTİ. '+', '.join(sonuc));say('BİTTİ. '+', '.join(sonuc));return 0
 def ana(R,blender,k4):
-    kilit=socket.socket();kilit.bind(('127.0.0.1',47831)) # ikinci kopya açılırsa burada durur
+    kilit=socket.socket();kilit.bind(('127.0.0.1',41873)) # ikinci kopya açılırsa burada durur
     if os.name=='nt':
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001) # yalnız bu program çalışırken uyutma; ayar değişmez
         b=ctypes.create_unicode_buffer(600);assert ctypes.windll.kernel32.GetShortPathNameW(R,b,600);R=b.value # cv2 "ş"li yola yazamıyor
