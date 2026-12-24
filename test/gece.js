@@ -17,7 +17,7 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), KOK = 'https
   const ac = async (o = {}) => { const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: o.az ? 'reduce' : 'no-preference' }), say = { vid: 0 };
     await ctx.route(/^https?:/, r => { const u = r.request().url();
       if (u.startsWith(KOK)) return r.fulfill({ path: path.join(SRC, new URL(u).pathname) });
-      const m = /raw\.githubusercontent\.com.*\/app\/medya\/(gece-(kos|an)-3\.mp4)$/.exec(u); if (m && !o.az) { say.vid++; return o.kopuk ? r.abort() : r.fulfill({ path: SRC + '/medya/' + m[1], headers: { 'access-control-allow-origin': '*' } }); }
+      const m = /raw\.githubusercontent\.com.*\/app\/medya\/(gece-(kos|an)-\d+\.mp4)$/.exec(u); if (m && !o.az) { say.vid++; return o.kopuk ? r.abort() : r.fulfill({ path: SRC + '/medya/' + m[1], headers: { 'access-control-allow-origin': '*' } }); }
       if (/\.mp4/.test(u)) say.vid++; return r.abort(); });
     if (o.app) await ctx.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener() {} } } }; });
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); return { ctx, p, say }; };
