@@ -148,7 +148,7 @@ section.in-r{animation:inR .28s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .genel{position:absolute;z-index:3;left:24px;right:24px;bottom:12.4%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:end}
 #ovr{font-size:88px;line-height:.74;font-weight:480;font-stretch:112%;letter-spacing:-.055em;margin-left:-5px}
 .title{font-size:20px;line-height:1.15;font-weight:600;letter-spacing:-.012em}
-.lvl .row{gap:6px;font-size:14px;line-height:1.35;color:color-mix(in srgb,var(--ink) 76%,transparent);margin-top:3px}
+.lvl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 11px;align-items:center;margin-top:6px;cursor:pointer}.lvl .row{gap:6px;font-size:14px;line-height:1.35;color:color-mix(in srgb,var(--ink) 76%,transparent);margin-top:3px}
 .izb{margin:11px 0 0;background:color-mix(in srgb,var(--ink) 24%,transparent)}.izb i{left:0;background:linear-gradient(90deg,transparent,var(--c,var(--brand)) 60%,var(--cek))}
 
 /* ışık izli ilerleme: ince ray, sıcak iz, ucunda parlayan nokta */
@@ -164,15 +164,15 @@ section.in-r{animation:inR .28s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .stat .cl{font-size:13px;font-weight:540;display:inline-flex;align-items:center;white-space:nowrap}.stat .cl.up{color:var(--good)}.stat .cl.down{color:var(--bad)}
 .dl{font-size:13px;font-weight:540;display:block;margin-top:3px;white-space:nowrap}.dl.up{color:var(--good)}.dl.down{color:var(--bad)}.dl.eq{color:var(--mute)}
 
-/* madalyalar: yontulmuş metal; küçük altıgen aynı metalin çizimi (S altın, A gümüş, B–C çelik, D bronz, E–F demir) */
-.mdl{display:block;height:auto}.mdl.sonuk{filter:grayscale(1) brightness(.62);opacity:.7}.t-light .mdl.sonuk{filter:grayscale(1);opacity:.42}
-.hx{display:inline-block;vertical-align:middle;overflow:visible;flex:none;color:var(--demir)}.hx polygon{fill:color-mix(in srgb,currentColor 14%,var(--zem,var(--bg)));stroke:currentColor;stroke-width:7;stroke-linejoin:round}.hx text{font:600 44px var(--txt);text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+/* madalyalar: antrenörün tebeşirle çizdiği işaretler (yetenek I kiremit, II beyaz, III sarı; çetele = seviye). Gündüzde aynı çizim ters çevrilir: koyu tebeşir, renkler aynı; küçük altıgen aynı renklerin çizimi (S altın, A gümüş, B–C çelik, D bronz, E–F demir) */
+.mdl{display:block;height:auto}.mdl.sonuk{filter:grayscale(1);opacity:.38}.gunduz .mdl{filter:invert(1) hue-rotate(180deg)}.gunduz .mdl.sonuk{filter:grayscale(1) invert(1);opacity:.42}
+.hx{display:inline-block;vertical-align:middle;overflow:visible;flex:none;color:var(--demir)}.hx polygon{fill:color-mix(in srgb,currentColor 14%,var(--zem,var(--bg)));stroke:currentColor;stroke-width:5;stroke-linejoin:round}.hx text{font:600 44px var(--txt);text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
 .hx-s{color:var(--altin)}.hx-a{color:var(--gumus)}.hx-b,.hx-c{color:var(--celik)}.hx-d{color:var(--bronz)}.apx{font-size:16px;color:var(--ink-2);margin-right:2px}
 .clsBig{display:grid;grid-template-columns:118px minmax(0,1fr);gap:20px;align-items:center}.clsBig .mdl{width:142px;margin:-8px -8px -8px -14px}.clsBig p{margin-top:7px;color:color-mix(in srgb,var(--ink) 80%,var(--bg))}#cls td:first-child{white-space:normal}
 .mad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px -10px 0;text-align:center}.mad .mdl{width:124px;max-width:none;margin:0 50% -2px;transform:translateX(-50%)}.mad b{display:block;font-size:16px;font-weight:560;line-height:1.25}.mad span{display:block;font-size:13px;line-height:1.35;color:var(--mute);margin-top:3px}
 .ab{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:60px minmax(0,1fr);gap:4px 14px;align-items:start}.ab:last-of-type{border:0}.ab .mdl{width:68px;margin:-4px}
 .ab .nm{font-size:16px;font-weight:560}.ab .lv{color:var(--ink-2)}.ab .st{font-size:14px;line-height:1.4;color:var(--ink-2);margin-top:2px}.ab.lock .nm,.ab.wait .nm,.ab.none .nm,.ab.sleep .nm{color:var(--ink-2)}.abh{margin:24px 0 0;font-size:16px}
-.abar{height:3px;border-radius:3px;margin-top:9px;background:var(--rule)}.abar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
+.sheet .chg{margin-top:10px}.sheet .chg i{text-align:right}.sheet .abar+.glh{margin-top:24px}.lvup{text-align:center;margin:18px 0 22px}.lvup .hx{animation:lvup .6s cubic-bezier(.2,.8,.2,1)}@keyframes lvup{from{opacity:0;transform:scale(.55)}}.abar{height:3px;border-radius:3px;margin-top:9px;background:var(--rule)}.abar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
 .rek>*{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px;padding:15px 0 14px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.rek>:last-child{border:0}.rek b{font-size:16px;font-weight:560;line-height:1.25}.rek b small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}.rek .n{font-size:33px}
 
 /* koşucu figürü */
@@ -264,7 +264,7 @@ details.card summary{min-height:52px;font-size:20px;font-weight:600;letter-spaci
 /* son 12 hafta: koşulan gün yanan ışık */
 .calw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 9px;margin-top:14px;font-size:12px;line-height:1;color:var(--mute)}.calm{grid-column:2;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;white-space:nowrap}.cald{display:grid;grid-template-rows:repeat(7,1fr);gap:5px;align-items:center}
 .cal{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}.cal>*{aspect-ratio:1;border-radius:50%;background:var(--rule);display:block;transform:scale(.42)}.cal .k1,.cal .k2,.cal .k3{background:var(--data);transform:none;box-shadow:0 0 9px color-mix(in srgb,var(--data) 55%,transparent)}.cal .k1{transform:scale(.6)}.cal .k2{transform:scale(.8)}.cal .fut{opacity:.4}.cal .now{outline:1.5px solid var(--brand);outline-offset:4px}.cal .k3.now{outline-offset:2px}
-.calk{font-size:14px;color:var(--mute);margin:14px 0 0}.legend i.kk{width:9px;height:9px;border-radius:50%;vertical-align:0}
+.calk{font-size:14px;color:var(--mute);margin:14px 0 0}.legend i.bos{box-sizing:border-box;width:10px;height:10px;border:2px solid;opacity:1;vertical-align:-1px}.legend i.kk{width:9px;height:9px;border-radius:50%;vertical-align:0}
 .ozet{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin:14px 0 18px}.ozet .n{font-size:42px;white-space:nowrap}.ozet .n small{font-size:16px;font-weight:450;font-stretch:100%;letter-spacing:0;color:var(--mute);margin-left:4px}.ozet p{margin:0;font-size:14px;line-height:1.4;color:var(--ink-2)}.ozet p b{font-weight:560;color:var(--ink)}.ozet p b.ok{color:var(--good)}.ozet p b.warn{color:var(--caution)}.ozet p b.bad{color:var(--bad)}
 .dbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:9px 0}.dbar b{font-weight:560;white-space:nowrap}.dbar.goal span{font-weight:560}.dbar p{font-size:14px}
 .legend i.me,.cmp .cb i.me{background:var(--data)}.legend i.lit,.cmp .cb i.lit{background:var(--ink-2)}
@@ -319,6 +319,8 @@ tr.hl td{color:var(--brand);font-weight:560}td a{color:inherit}
 </style>
 </head>
 <body>
+<script>/* seçilen tema ilk çizimden önce: app.js yüklenene kadar öbür temanın zemini görünmesin */
+try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t === 'light' || t === 'auto' && !matchMedia('(prefers-color-scheme: dark)').matches; document.body.className = (t === 'auto' ? '' : 't-' + t) + (g ? ' gunduz' : ''); } catch (e) { document.body.className = 't-dark'; }</script>
 <header class="bar"><div class="wrap">
   <div class="who"><b id="who">Koşucu</b><span class="sync"><i id="syncDot"></i><span id="syncTxt">Bağlanıyor…</span></span></div>
   <button class="icon" id="refresh" type="button" aria-label="Yenile"><svg viewBox="0 0 24 24"><path d="M19.6 12a7.6 7.6 0 1 1-2.2-5.4M19.6 3.6v4h-4"/></svg></button>
@@ -331,7 +333,7 @@ tr.hl td{color:var(--brand);font-weight:560}td a{color:inherit}
   <section id="karakter">
     <div class="sahne" id="sahne"><img id="sahneK" width="780" height="1720" alt="Yalova Kadıköy yürüyüş yolunda, dere boyunca koşan bir kadın ve bir erkek"><video id="sahneV" width="780" height="1720" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted loop playsinline hidden aria-hidden="true"></video><canvas id="havaK" hidden aria-hidden="true"></canvas>
       <svg class="radar" id="radar" viewBox="0 0 390 860" role="img" aria-label="Altı stat takımyıldızı"></svg>
-      <div class="genel"><div class="n" id="ovr" role="img" aria-label="Genel puan">––</div><div><h1 class="title" id="title">Koşucu</h1><div class="lvl"><div class="row"><span id="lvl">Seviye hesaplanıyor</span><span data-k-info="lvl"></span></div><div class="zb izb" id="xp" role="img"><i></i></div></div></div></div>
+      <div class="genel"><div class="n" id="ovr" role="img" aria-label="Genel puan">––</div><div><h1 class="title" id="title">Koşucu</h1><div class="lvl"><span id="lvlH"></span><div><div class="row"><span id="lvl">Seviye hesaplanıyor</span><span data-k-info="lvl"></span></div><div class="zb izb" id="xp" role="img"><i></i></div></div></div></div></div>
     </div>
     <div class="card"><h3 data-ik="stat" data-k-info="ovr">Statlar</h3><p class="sub">Çizgi son 12 ayın gidişi, ok son 30 günün değişimi. Gökteki noktalı çizgi 30 gün önceki hâlin.</p><div id="stats"><p class="mute">Strava verin işleniyor…</p></div></div>
     <div class="card"><h3 data-ik="sinir">Sınırların</h3><div class="vitals" id="vitals" style="margin-top:20px"></div></div>
@@ -415,7 +417,7 @@ tr.hl td{color:var(--brand);font-weight:560}td a{color:inherit}
     <div id="anTop" class="anp" hidden>
     <p class="card mute" id="wellNone">Uyku ve dinlenik nabız saatinden Intervals.icu üzerinden gelir. Bağlamak için: Ayarlar (sağ üstteki dişli) › Huawei verisi. HRV'yi Ayarlar › Sabah HRV'den girersin.</p>
     <div id="wellSec" hidden>
-    <div class="card"><h3 data-ik="kalp" data-k-info="w_rhr">Dinlenik nabız</h3><div id="rhrNow"></div><svg class="ch" id="chRhr"></svg><div class="legend"><span><i class="nk" style="background:var(--hr)"></i>her sabah</span><span><i style="background:var(--hr)"></i>7 günlük ortalama</span><span><i class="bn"></i>normal aralığın</span></div><div id="wRhr"></div></div>
+    <div class="card"><h3 data-ik="kalp" data-k-info="w_rhr">Dinlenik nabız</h3><div id="rhrNow"></div><svg class="ch" id="chRhr"></svg><div class="legend"><span><i class="nk" style="background:var(--hr)"></i>her gün</span><span id="rhrLg" hidden><i class="nk bos" style="border-color:var(--hr)"></i>bugün, şu ana kadar</span><span><i style="background:var(--hr)"></i>7 günlük ortalama</span><span><i class="bn"></i>normal aralığın</span></div><div id="wRhr"></div></div>
     <div class="card"><h3 data-ik="don" data-k-info="w_resp">Koşudan sonra nabız</h3><div id="wResp"></div></div>
     <div class="card"><h3 data-ik="atim" data-k-info="w_hrv">HRV</h3><div id="hrvNow"></div><svg class="ch" id="chHrv"></svg><div class="legend"><span><i class="nk" style="background:var(--data)"></i>her gece</span><span><i style="background:var(--data)"></i>7 gecelik ortalama</span><span><i class="bn"></i>normal aralığın</span></div><div id="wHrv"></div></div>
     <div class="card" id="hrvRespCard" hidden><h3 data-ik="donh" data-k-info="w_hrvr">Koşudan sonra HRV</h3><div id="wHrvResp"></div></div>
@@ -471,7 +473,7 @@ tr.hl td{color:var(--brand);font-weight:560}td a{color:inherit}
       <label>Rapora eklenecek not<textarea id="rpMemo" rows="3" placeholder="İsteğe bağlı: hedefin, sakatlık geçmişin, haftada kaç gün koşabildiğin"></textarea></label>
       <div class="btns"><button type="button" class="go" id="rpOut">Raporu oluştur</button></div><p class="sub" id="rpState"></p></div>
     <div class="card"><h3 data-ik="yarim">Görünüm</h3><p class="sub">Gece lambanın altında, gündüz sabah sisinde.</p><div class="seg" id="theme" role="group" aria-label="Tema"><button type="button" data-t="dark">Gece</button><button type="button" data-t="light">Gündüz</button><button type="button" data-t="auto">Telefon gibi</button></div><p class="sub" style="margin-top:20px">Her renk her yerde aynı şeyi anlatır.</p><div class="btns"><button type="button" class="ghost" data-renk>Renk sözlüğünü aç</button></div>
-      <div id="medalBox" hidden><p class="sub" style="margin-top:14px">Ana ekran madalyası: ortasında güncel genel puanın yazar, dokununca uygulama açılır.</p><div class="btns"><button type="button" id="medalGo" class="ghost">Ana ekrana ekle</button></div><p id="medalSt" class="sub"></p></div></div>
+      <div id="medalBox" hidden><p class="sub" style="margin-top:14px">Ana ekran widget'ları: genel puan madalyan, koşu derecen ve seviyen.</p><div class="btns" id="medalGo"><button type="button" class="ghost" data-w="ovr">Genel puan</button><button type="button" class="ghost" data-w="derece">Derece</button><button type="button" class="ghost" data-w="seviye">Seviye</button></div><p id="medalSt" class="sub"></p></div></div>
     <div class="card"><h3 data-ik="bulut">Veri ve yedek</h3><p class="sub" id="dbState"></p>
       <div class="btns"><button type="button" class="go" id="bkOut">Yedeği dışa aktar</button><button type="button" id="bkIn" class="ghost">İçe aktar</button><input type="file" id="bkFile" accept="application/json,.json" hidden></div>
       <p class="sub" id="bkState">Tek dosyada koşular, rotalar, sağlık verisi ve ayarlar. Strava ve Intervals.icu anahtarları yedeğe girmez. İçe aktarma birleştirir, hiçbir kaydı silmez.</p>

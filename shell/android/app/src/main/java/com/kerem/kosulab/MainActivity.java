@@ -12,5 +12,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(KosuPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        if (bridge != null) bridge.getWebView().setBackgroundColor(OvrPlugin.zemin(this)); // sayfa çizilene kadar beyaz görünmesin
     }
 }

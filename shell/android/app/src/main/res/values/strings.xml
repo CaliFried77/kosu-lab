@@ -2,8 +2,12 @@
 <resources>
     <string name="app_name">K.A.U</string>
     <string name="title_activity_main">K.A.U</string>
-    <string name="widget_label">K.A.U madalyası</string>
+    <string name="widget_label">K.A.U genel puan</string>
     <string name="widget_desc">Madalyanın ortasında güncel genel puanın</string>
+    <string name="widget_derece">K.A.U derece</string>
+    <string name="widget_derece_desc">Yaşına göre koşu derecen, S ile F arası</string>
+    <string name="widget_seviye">K.A.U seviye</string>
+    <string name="widget_seviye_desc">Seviyen; altıgen, sıradaki seviyeye yaklaştıkça dolar</string>
     <string name="package_name">com.kerem.kosulab</string>
     <string name="custom_url_scheme">com.kerem.kosulab</string>
 </resources>

@@ -10,8 +10,8 @@ const S={rest:55,max:196,lthr:179,notif:'19:00'},st={runs,perf,lastSync:now,perf
 const sent=[],channels=[],medals=[],cancelled=[];
 let perm='granted',asked=0;
 const LN={checkPermissions:async()=>({display:perm}),requestPermissions:async()=>{asked++;return {display:'denied'}},createChannel:async c=>channels.push(c),schedule:async x=>sent.push(x.notifications),cancel:async p=>cancelled.push(p)};
-const Capacitor={Plugins:{LocalNotifications:LN,Ovr:{set:async x=>medals.push(x.ovr)}}};
-const env=vm.createContext({Date:Clock,st,S,A,COACH:C,DAY,dataD:()=>st,window:{Capacitor},Capacitor,NATIVE:true,AUTH:{c:{id:'1',secret:'s',access:'a',refresh:'r',exp:9}},LS:{get:(k,d)=>cache[k]??d,set:(k,v)=>cache[k]=v},$:()=>null,console});
+const Capacitor={Plugins:{LocalNotifications:LN,Ovr:{set:async x=>medals.push({...x})}}};
+const env=vm.createContext({Date:Clock,st,S,A,CL:{g:'C'},LV:{L:47,into:124},lvlM:()=>[25,'d'],COACH:C,DAY,dataD:()=>st,window:{Capacitor},Capacitor,NATIVE:true,AUTH:{c:{id:'1',secret:'s',access:'a',refresh:'r',exp:9}},LS:{get:(k,d)=>cache[k]??d,set:(k,v)=>cache[k]=v},$:()=>null,console});
 vm.runInContext(section('function ovrP()', 'async function medalState()')+section('const NOTIF_IDS =','if (NATIVE && Capacitor.Plugins.LocalNotifications)'),env);
 (async()=>{
  const plan=C.pings(A,{hm:'19:00'});await env.notify(); const batch=sent[0];
@@ -27,7 +27,8 @@ vm.runInContext(section('function ovrP()', 'async function medalState()')+sectio
  assert(kosu[0].on&&kosu[0].refresh==='r'&&kosu[0].after===Math.floor(runs[0].t/1000)&&JSON.parse(kosu[0].say).t.easy.length===2&&JSON.parse(kosu[0].say).pings.length===sent.at(-1).length);
  S.notif='';await env.notify();assert(!kosu[1].on);S.notif='auto';
  console.log('4. Arka plan koşu habercisine anahtar, son koşu ve cümleler gitti; kapatınca durdu');
- cache['kl.ovrW']=Math.round(A.ovr);env.medalSync();await new Promise(resolve=>setImmediate(resolve));env.medalSync();assert.equal(medals.length,1);
- env.medalSync.sent=false;env.medalSync();assert.deepEqual(medals,[Math.round(A.ovr),Math.round(A.ovr)]);
- console.log('5. Puan değişmeden açılış ve geri yükleme sonrası madalya yenileme');
+ const w={ovr:Math.round(A.ovr),derece:'C',seviye:47,metal:'d',xp:124/C.XP.level},bekle=()=>new Promise(r=>setImmediate(r));
+ cache['kl.ovrW']=w.ovr;env.medalSync();await bekle();env.medalSync();assert.deepEqual(medals,[w]);
+ env.medalSync.sent=false;env.medalSync();await bekle();assert.equal(medals.length,2);env.LV.L=48;env.medalSync();assert.equal(medals[2].seviye,48);
+ console.log('5. Puan, derece ve seviye widget\'lara; değişmedikçe yeniden gitmez, açılışta ve değişince gider');
 })().catch(e=>{console.error(e);process.exitCode=1})

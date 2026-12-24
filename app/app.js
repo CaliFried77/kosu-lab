@@ -34,7 +34,7 @@ const EN = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const st = DATA.store(), S = LS.get('kl.set', {});
-let LVL = '', src = null, A = null, A30 = null, A90 = null, CL = null, BT = [], busy = false, shown = {}, PROF = null, PROF30 = null, NOTE = null;
+let LV = null, src = null, A = null, A30 = null, A90 = null, CL = null, BT = [], busy = false, shown = {}, PROF = null, PROF30 = null, NOTE = null;
 const PS = DATA.polyStore(), polyCache = new Map();
 
 /* ---------- tema: gece / gündüz / telefon gibi ---------- */
@@ -43,6 +43,7 @@ function applyTheme(t) {
   document.body.classList.toggle('t-light', t === 'light'); document.body.classList.toggle('t-dark', t === 'dark'); document.body.classList.toggle('gunduz', !isDark());
   for (const b of $('theme').children) b.setAttribute('aria-pressed', b.dataset.t === t);
   try { window.Capacitor?.Plugins?.SystemBars?.setStyle({style: isDark() ? 'DARK' : 'LIGHT'})?.catch?.(() => {}); } catch (e) {} // saat ve pil yazısı sahnenin üstünde okunsun
+  try { ovrP()?.tema?.({t})?.catch?.(() => {}); } catch (e) {} // sonraki açılış ekranı da bu zeminle gelsin (APK 1.13+)
 }
 if (LS.get('kl.look') !== 'gece') { LS.set('kl.look', 'gece'); LS.set('kl.theme', 'dark'); } // yeni görünüm ilk açılışta gece hâliyle gelir; Ayarlar'dan değişir
 let theme = LS.get('kl.theme', 'dark'); applyTheme(theme);
@@ -175,9 +176,9 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 
 /* ---------- açıklamalar: her değerin yanındaki (?) düğmesi alttan bir sayfa açar ---------- */
 const GLOSS = {
-  rec: ['Toparlanma', 'Huawei saatinin ölçtüğü değerler (Huawei Health → Intervals.icu, Huawei\'nin resmi bağlantısı). Dinlenik nabız, saatin o gün için bulduğu en düşük dinlenme nabzıdır: saat gün boyu hareketsiz anlarda ölçer, değer gece yarısı sıfırlanır ve gün içinde değişir. Bu yüzden hesaplarda gün bitmiş en son değer kullanılır; bugünün o ana kadarki değeri yalnız bilgi olarak gösterilir. Dinlenik nabız normalinden (son 60 gün, son hafta hariç) tek günde 5 atım ya da günlük oynamanın 1,5 katı kadar yüksekse, ya da 7 günlük ortalaması normal bandın üstündeyse; uyku son gece ya da son 7 gece ortalamasında 6 saatin altındaysa; sabah girdiğin HRV kendi normalinin 1 standart sapma altındaysa gösterge zayıf sayılır. İki gösterge birden zayıfsa günün kalite ya da uzun koşusu kolaya çevrilir. HRV\'nin son 7 gecelik ortalaması normal aralığının altındaysa tek başına da sert antrenman önerilmez (Javaloyes 2019). İki sert seans arasına her durumda en az 72 saat konur. Dinlenik nabız TRIMP hesabında da kullanılır.', 'zayıf gösterge sayısı ≥ 2 → kolay gün'],
-  w_rhr: ['Dinlenik nabız', 'Saatin gece ölçtüğü en düşük dinlenme nabzı. Normal = son 60 günün ortalaması (son hafta hariç, Plews 2012\'nin HRV için önerdiği gibi). Günden güne 3–5 atım oynaması normaldir (Buchheit 2014), bu yüzden tek sabah yerine 7 günlük ortalamaya bakılır. Bant: normal ± 0,75 standart sapma (en az 2 atım); 7 günlük ortalamanın standart hatasının yaklaşık iki katı.', 'eğilim uyarısı: 7 gün ort. − normal ≥ max(2; 0,75·SD)'],
-  w_hrv: ['HRV', 'Kalp hızı değişkenliği: ardışık kalp atımları arasındaki sürenin ne kadar oynadığı (ms). Uykuda yüksek HRV, kalbi yavaşlatan sinir sisteminin (parasempatik) baskın olduğunu, yani vücudun dinlendiğini gösterir. Değer Huawei saatinin gece boyunca ölçtüğü ortalamadır; Huawei bunu Intervals.icu\'ya göndermediği için sabah elle girilir. Kişiden kişiye çok değişir: başkasıyla değil yalnız kendi normalinle karşılaştırılır. Hesaplar logaritmayla yapılır (HRV dağılımı çarpık; Plews 2012, AIS HRV rehberi 2023). Normal = önceki 8–60 günün ortalaması, en az 14 gece. Tek gece çok oynar (alkol, geç yemek, stres, kısa uyku); bu yüzden karar son 7 gecenin ortalamasıyla verilir, en az 3 gece yeter (Plews 2014). Bant = normal ± 0,5 standart sapma, yani anlamlı sayılan en küçük değişim (Plews 2012; Vesterinen 2016). Haftalık ortalama bandın altına inince sert antrenman yerine kolay koşu önerilir: böyle çalışan koşucular plana bağlı kalanlardan daha çok gelişti (Kiviniemi 2007; Javaloyes 2019; Nuuttila 2022). Tek gece normalin 1 standart sapma altındaysa uyarı verilir ama plan tek başına değişmez (Kiviniemi 2007). Dalgalanma (CV): son 7 gecenin değişim katsayısı; ortalama düşerken dalgalanmanın artması yorgunluğun erken işaretidir (Plews 2012; Flatt ve Esco 2016). HRV düşerken dinlenik nabız yükseliyorsa iki gösterge aynı şeyi söylüyor demektir (Buchheit 2014).', 'ln(HRV); normal = ort(ln, 8–60 gün önce); bant = normal ± 0,5·SD; 7 gece ort. < bant altı → kolay; CV = SD/ort (ln, 7 gece)'],
+  rec: ['Toparlanma', 'Huawei saatinin ölçtüğü değerler (Huawei Health → Intervals.icu, Huawei\'nin resmi bağlantısı). Saat dinlenik nabzı gün boyu, hareketsiz anlarda ölçer; değer gece yarısı sıfırlanır ve gün içinde değişir. Kartta bugünün şu ana kadarki değeri görünür. Öğlenki değer akşama kadar çok değişebildiği için, geçmiş günlerde aynı saatte okunan değerlerle gün sonu değerleri karşılaştırılır ve bugünün gün sonu tahmini hesaba girer. Bunun için bir haftalık okuma gerekir; o zamana kadar yüksek bir ara değer, o sabahki HRV de normal aralığın altındaysa zayıf gösterge sayılır. Dinlenik nabız normalinden (son 60 gün, son hafta hariç) tek günde 5 atım ya da günlük oynamanın 1,5 katı kadar yüksekse, ya da 7 günlük ortalaması normal bandın üstündeyse; uyku son gece ya da son 7 gece ortalamasında 6 saatin altındaysa; sabah girdiğin HRV kendi normalinin 1 standart sapma altındaysa (dinlenik nabız da yüksekse normal aralığın altında olması yeter) gösterge zayıf sayılır. İki gösterge birden zayıfsa günün kalite ya da uzun koşusu kolaya çevrilir. HRV\'nin son 7 gecelik ortalaması normal aralığının altındaysa tek başına da sert antrenman önerilmez (Javaloyes 2019). İki sert seans arasına her durumda en az 72 saat konur. Sebep cümlesi verinden gelir: son sert koşu ve senin böyle koşulardan sonraki olağan sapman, koşunun bitiş saati (Leota 2025), son gecelerin uykusu (bir deneyde 6 saatten az uyuyanlar aynı virüsle karşılaşınca 7 saatten çok uyuyanlardan belirgin daha sık soğuk algınlığı geçirdi; Prather 2015), koşu yükündeki ani artış (Schwellnus 2016) ve son üç gündeki uzun ağır koşular. Soğuk ve yağmurlu koşu en sonda gelir: üşümenin soğuk algınlığı belirtilerini artırdığını 180 kişilik tek bir deney gösterdi (Johnson 2005), soğuğun bağışıklığı zayıflattığı ise gösterilemedi. Bunlar olasılıktır, teşhis değildir. Dinlenik nabız TRIMP hesabında da kullanılır.', 'zayıf gösterge sayısı ≥ 2 → kolay gün'],
+  w_rhr: ['Dinlenik nabız', 'Saatin gün boyu, hareketsiz anlarda ölçtüğü dinlenme nabzı. Gece yarısı sıfırlanır ve gün içinde değişir; geçmiş günlerin noktaları gün sonundaki değerdir. Normal = son 60 günün ortalaması (son hafta hariç, Plews 2012\'nin HRV için önerdiği gibi). Günden güne 3–5 atım oynaması normaldir (Buchheit 2014), bu yüzden tek gün yerine 7 günlük ortalamaya bakılır. Bant: normal ± 0,75 standart sapma (en az 2 atım); 7 günlük ortalamanın standart hatasının yaklaşık iki katı.', 'eğilim uyarısı: 7 gün ort. − normal ≥ max(2; 0,75·SD)'],
+  w_hrv: ['HRV', 'Kalp hızı değişkenliği: ardışık kalp atımları arasındaki sürenin ne kadar oynadığı (ms). Uykuda yüksek HRV, kalbi yavaşlatan sinir sisteminin (parasempatik) baskın olduğunu, yani vücudun dinlendiğini gösterir. Değer Huawei saatinin gece boyunca ölçtüğü ortalamadır; Huawei bunu Intervals.icu\'ya göndermediği için sabah elle girilir. Kişiden kişiye çok değişir: başkasıyla değil yalnız kendi normalinle karşılaştırılır. Hesaplar logaritmayla yapılır (HRV dağılımı çarpık; Plews 2012, AIS HRV rehberi 2023). Normal = önceki 8–60 günün ortalaması, en az 14 gece. Tek gece çok oynar (geç yemek, stres, kısa uyku); bu yüzden karar son 7 gecenin ortalamasıyla verilir, en az 3 gece yeter (Plews 2014). Bant = normal ± 0,5 standart sapma, yani anlamlı sayılan en küçük değişim (Plews 2012; Vesterinen 2016). Haftalık ortalama bandın altına inince sert antrenman yerine kolay koşu önerilir: böyle çalışan koşucular plana bağlı kalanlardan daha çok gelişti (Kiviniemi 2007; Javaloyes 2019; Nuuttila 2022). Tek gece normalin 1 standart sapma altındaysa uyarı verilir ama plan tek başına değişmez (Kiviniemi 2007). Dalgalanma (CV): son 7 gecenin değişim katsayısı; ortalama düşerken dalgalanmanın artması yorgunluğun erken işaretidir (Plews 2012; Flatt ve Esco 2016). HRV düşerken dinlenik nabız yükseliyorsa iki gösterge aynı şeyi söylüyor demektir (Buchheit 2014).', 'ln(HRV); normal = ort(ln, 8–60 gün önce); bant = normal ± 0,5·SD; 7 gece ort. < bant altı → kolay; CV = SD/ort (ln, 7 gece)'],
   w_hrvt: ['HRV haftalık ve aylık', 'Huawei Health\'in Hafta ve Ay sekmelerindeki "Ort. KHD" kartının karşılığı, ama ortalamasıyla birlikte. Ortalama, logaritmaların ortalamasından hesaplanır (geometrik ortalama): bir gecenin çok yüksek değeri ortalamayı şişirmesin. Aralık o dönemin en düşük ve en yüksek gecesi. Dalgalanma (CV), gecelerin birbirinden ne kadar farklı olduğu; kendi geçmişinle karşılaştır (Plews 2012). Normale göre: o haftanın ortalamasının şimdiki normaline göre farkı. Koşu sütunu o haftanın km\'si; yük arttığı haftalarda HRV\'nin nasıl tepki verdiğini yan yana görürsün.', 'ort = e^(ort(ln HRV)); CV = SD(ln)/ort(ln)'],
   w_hrvr: ['Koşudan sonra HRV', 'Kendi verinden: her koşudan sonraki sabahlarda HRV, o koşudan önceki 4 haftanın dinlenmiş gecelerinin ortalamasından yüzde kaç saptı? Koşu sabahı, koşudan önceki gecedir (karşılaştırma için). İki gün içinde yine koştuğun koşular sonuç karışmasın diye hesaba katılmaz. Koşular antrenman yüküne göre ikiye bölünür. Renkli hücre, %95 güven aralığı tamamen sıfırın altında, yani düşüşün tesadüf olmadığı sabahlardır. Sert antrenmandan sonra parasempatik toparlanma genelde 24–48 saat sürer (Stanley 2013).', 'fark = e^(ln HRV − yerel normal) − 1; %95 GA = t·SD/√n'],
   w_resp: ['Koşudan sonra nabız', 'Kendi verinden kişisel toparlanma süren. Her koşudan sonraki sabahlarda dinlenik nabzın, o koşudan önceki 4 haftanın medyanından ne kadar saptığı ortalandı. Koşular antrenman yüküne göre ikiye bölündü. Renkli hücreler, %95 güven aralığı sıfırın üstünde kalan, yani nabzın o sabah gerçekten yüksek olduğu günlerdir. Sert antrenmandan sonra kalbi yavaşlatan sinir sistemi 24–48 saatte toparlanır (Stanley 2013).', 'sapma = dinlenik nabız − önceki 28 günün medyanı'],
@@ -185,7 +186,7 @@ const GLOSS = {
   w_debt: ['Uyku borcu', 'Eksik uykunun bedeli bir gecede oluşmaz, birikir; tek bir uzun gecede de kapanmaz. Hesap, uykusuzluğun dikkati nasıl bozduğunu öngören Birleşik Performans Modeli\'nden gelir (Rajdev 2013; Ramakrishnan 2016); model 14 farklı uyku düzeninde sınandı. Günde 8 saatin altında kalan her saat borca eklenir, fazlası borçtan düşer ve eski geceler yedi günlük bir hızla unutulur. Hep 7 saat uyuyanın borcu 7,5 saatte durur (düşük sınırı; önerilen en az süre, Watson 2015), hep 6 saat uyuyanınki 15 saatte (yüksek sınırı; Van Dongen 2003). Kişinin ihtiyacı değişir: genç erkeklerde en uygun süre 7,3 ile 9,3 saat arasında bulundu ve bir saatlik eksiğin kapanması dört gün sürdü (Kitamura 2016). Model dikkat için kuruldu, koşu performansını doğrudan ölçmez.', 'borç = dünkü borç × e^(−1/7) + (8 − uyku)'],
   w_reg: ['Uyku düzeni', 'Gece uykunun süresi geceden geceye ne kadar oynuyor? Son 60 gecenin standart sapmasıdır. Yaşlı yetişkinleri beş yıl izleyen bir çalışmada süresi ±120 dakikadan çok oynayanların kalp hastalığı riski, ±60 dakikanın altındakilerin iki katından fazlaydı; ortalama süre hesaba katılınca da sonuç değişmedi (Huang 2020). Bu bir birliktelik, sebep olduğu kanıtlanmadı. Bir iki haftalık veri oynamayı güvenilir vermez, en az 41 gece gerekir (WHOOP 2026). Hafta içi eksik uyuyanların hafta sonu bir iki saat fazla uyumasının yararlı olabileceği konusunda uzmanlar hemfikir (Sletten 2023). Kol saatin yatış ve kalkış saatini göndermediği için düzen yalnız süreden ölçülür.', 'oynama = SD(gece uykusu), son 60 gece'],
   w_late: ['Koşunun saati ve uykun', 'Yaklaşık 15 bin kişinin dört milyon gecesinde, akşam egzersizi ne kadar geç ve ne kadar ağırsa uyku o kadar geç başladı ve kısaldı; gece nabzı yükseldi, HRV düştü. Yatmaya dört saatten fazla kala bitenlerde etki görülmedi (Leota 2025). Hafif akşam egzersizi ise uykuyu genelde bozmaz (Stutz 2019). Bu kart aynı soruyu senin gecelerinle yanıtlar: koşun hangi saatte bitince ne kadar uyuyorsun?', 'fark = uyku − yakın koşusuz gecelerin ortalaması; fark = b₁ × bitiş saati + b₂ × yük'],
-  w_dose: ['Uyku ve dinlenik nabız', 'Az uyuduğun gecenin ertesinde dinlenik nabzın yükseliyor mu? Laboratuvarda beş gece 5 saatle sınırlanan erkeklerin gündüz nabzı, iki uzun geceden sonra bile başlangıcın 5,5 atım üstündeydi (Reichenberger 2023). Bu kart, senin günlerinde bir saat uykunun kaç atıma denk geldiğini ölçer. Kısa uyku yanında geç yemek, alkol ve stres de nabzı yükseltir; bu yüzden sonuç birlikteliktir, tek sebep değildir.', 'eğim: (nabız − yakın normali) ~ (uyku − yakın ortalaması)'],
+  w_dose: ['Uyku ve dinlenik nabız', 'Az uyuduğun gecenin ertesinde dinlenik nabzın yükseliyor mu? Laboratuvarda beş gece 5 saatle sınırlanan erkeklerin gündüz nabzı, iki uzun geceden sonra bile başlangıcın 5,5 atım üstündeydi (Reichenberger 2023). Bu kart, senin günlerinde bir saat uykunun kaç atıma denk geldiğini ölçer. Kısa uyku yanında geç yemek ve stres de nabzı yükseltir; bu yüzden sonuç birlikteliktir, tek sebep değildir.', 'eğim: (nabız − yakın normali) ~ (uyku − yakın ortalaması)'],
   w_perf: ['Uyku ve nabız koşuna yansıyor mu?', 'Bir koşunun ortalama nabzı, kişisel nabız–hız modelinin o hız ve sıcaklık için beklediğinden ne kadar saptı? Bu sapma, önceki gecenin uykusu, o sabahki dinlenik nabız farkı ve o sabahki HRV\'nin normalinden yüzde farkıyla karşılaştırılır. Formun aylar içindeki değişimi, ±45 gün içindeki koşuların ortalama sapması çıkarılarak ayıklanır. Uykusuzluktan sonra aynı tempo daha ağır gelir (Fullagar 2015); bu kart bunun sende ne kadar olduğunu ölçer. %95 aralığı sıfırı içeriyorsa "etkisi görülmüyor" yazılır. Beklenenin tersi yönde çıkan ilişki (ör. çok uyuyunca nabzın yükselmesi) fizyolojik sayılmaz; başka bir etkenin izidir ve antrenör kullanmaz.', 'r: Pearson, %95 aralık: Fisher z'],
   fiber: ['Lif eğilimi', 'Kas lifi tipini ölçemeyiz (bunun için biyopsi gerekir). Bu bir eğilim: antrenman kaslara neyi öğretiyor? Çoğunlukla kolay ve uzun koşu kasları oksidatif, yorulmaz yöne (tip I); tempo ve üstü güç ve hız yönüne (tip II) iter. Varsa yarış benzeri eforlarda mesafe uzadıkça hız kaybın da eklenir: hızını uzun mesafede çok kaybeden koşucu güç tipine yakındır.', 'eğilim = 0,8 × (orta/2 + sert − 0,1) / 0,5 + 0,2 × (mesafe ×2 olunca VDOT kaybı / 3), 0 = tip I yönü, 1 = tip II yönü'],
   iv: ['İnterval', 'Tekrarlar koşunun saniye saniye hızından bulunur: hızlı bölümler yavaşlardan en az %15 hızlıysa ve en az üç kez geliyorsa koşu interval sayılır (uzun ve birbirine eşit iki tekrar da yeter). Her tekrarda nabzın kolay sınırını geçmesi gerekir; bu yüzden yavaş koşuya giren yürüyüş molaları ve yokuşlar tekrar sayılmaz. Aranın yürüyüş mü koşu mu olduğu adım sayısından anlaşılır: dakikada 140 adımın altı yürüyüştür (Chase 2023). Aradaki nabız, kişisel modelinin aynı tempo için beklediği nabızla karşılaştırılır. Nabız tempoyu geriden izler; aralarda tempo düşükken nabız hâlâ yüksektir. Bu yüzden interval koşusunun ortalaması nabız modeline, kolay koşu tempona, nabız kaymasına ve eşik nabzı hesabına girmez.', 'beklenen nabız = a + b × aradaki hız   (kişisel nabız–hız modeli)'],
@@ -196,7 +197,7 @@ const GLOSS = {
   abil: ['Yetenekler', 'Yetenek verilmez, verinden ortaya çıkar. Her yeteneğin kendi uygun koşu filtresi, ölçüsü ve eşiği var; en az 10 uygun koşu birikmeden değerlendirilmez. Kartta en yüksek seviyeli 3 açık yetenek görünür, tamamı Yetenek kitabında: uyanmış, uykuda, kilitli, veri birikiyor, ölçülemiyor. Her eşiğin dayanağı kitaptaki Kurallar bölümünde etiketli: [Bilim] makaleden, [Kural] antrenörlükte yaygın kural, [Kişisel] kendi geçmişinle karşılaştırma, [Oyun] oyun tasarımı.', 'açık = son 10 uygun koşunun ≥ 7\'sinde eşik ya da art arda N koşu'],
   cls: ['Koşu derecesi', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, yaşın ve cinsiyetin için o mesafedeki dünya standardıyla karşılaştırılır (WMA yaş derecesi, Alan Jones 2025 yol tabloları). %60, %70, %80 ve %90 WMA\'nın resmi basamakları (yerel, bölgesel, ulusal, dünya klasmanı); C, D, E ve F aynı 10 puanlık adımın aşağı uzatılmasıdır. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'de. Sürat 1 mil ya da 5K, Dayanıklılık yarı maraton (yoksa 15K–20K, yoksa 10K) yaş derecesinden. Aerobik motor VDOT\'unu FRIEND laboratuvar yüzdelikleriyle karşılaştırır (Kaminsky 2015): ölçüm değil tahmin olduğu için yaklaşık.', 'yaş derecesi = standart(yaş, cinsiyet, mesafe) ÷ süre × 100'],
   ovr: ['Genel puan', 'Altı statın ortalaması. Her stat kendi bilimsel ölçüsünden 0–99 ölçeğine çevrilir; ham değer statın altında yazar.', 'genel = ortalama(aerobik, eşik, dayanıklılık, sürat, verimlilik, kondisyon)'],
-  lvl: ['Seviye ve XP', 'XP, tüm koşularının toplam antrenman yüküdür (TRIMP). Uzun ve sert koşu daha çok, kısa kolay koşu daha az XP verir. Seviyeler gittikçe uzar.', 'seviye = ⌊√(XP / 300)⌋ + 1'],
+  lvl: ['Seviye', ''], // penceresi lvlSheet'te
   aero: ['Aerobik motor', 'VO2max\'ın koşu karşılığı (Daniels VDOT). Son 120 günde 1 milden uzun en iyi eforundan hesaplanır.', 'puan: VDOT 20 → 0, VDOT 70 → 99'],
   thr: ['Eşik', 'Laktat eşiği hızının VO2max hızına oranı. Yüksekse yorulmadan uzun süre hızlı koşabiliyorsun demektir.', 'oran = MLSS hızı / vVO2max\npuan: %70 → 0, %95 → 99'],
   end: ['Dayanıklılık', 'İki parçanın ortalaması: son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT\'unun ne kadar düştüğü (yarış benzeri eforlardan).', 'uzun koşu: 5 km → 0, 25 km → 99\neğim: VDOT ~ ln(mesafe), −4 → 0, 0 → 99'],
@@ -254,7 +255,7 @@ function glVal(k) {
   if (!A) return null;
   const s = A.stats.find(x => x.key === k); if (s) return (s.score != null ? s.score + ' puan' : 'henüz yok') + (s.raw ? ' · ' + s.raw : '');
   return {vdot: () => A.V.v ? num(A.V.v, 1) : null, tpace: () => A.mlss ? F(1000 / A.mlss) + '/km' : null, lthr: () => Math.round(A.lthr) + ' atım/dk', hrmax: () => Math.round(A.hrmax) + ' atım/dk',
-    form: () => 'Form ' + num(A.L.tsb), lvl: () => LVL, cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
+    form: () => 'Form ' + num(A.L.tsb), cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
 }
 // Renk sözlüğü (Kerem 18 Ara: her rengin tek anlamı olsun, kullanıcı anlamına ulaşabilsin). Yeni renk eklemeden önce buraya bak: anlamı olmayan renk yok.
 const RENK = [
@@ -273,7 +274,7 @@ function renkSheet() {
     '<p class="sub">Haritanın su, park ve yol renkleri yalnız haritadadır.</p></div>');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-renk]')) renkSheet(); });
-function sheet(k) { if (k === 'renk') return renkSheet(); const g = GLOSS[k]; if (!g) return; const v = glVal(k), hs = A && A.stats.some(s => s.key === k) ? statHist()(k) : [], src = glSrc(g[1] + ' ' + (g[2] || ''));
+function sheet(k) { if (k === 'renk') return renkSheet(); if (k === 'lvl') return lvlSheet(); const g = GLOSS[k]; if (!g) return; const v = glVal(k), hs = A && A.stats.some(s => s.key === k) ? statHist()(k) : [], src = glSrc(g[1] + ' ' + (g[2] || ''));
   openSheet(g[0], '<h4 class="glh">Ne ölçer</h4><p>' + esc(g[1]) + '</p>' + (v ? '<h4 class="glh">Sende şu an</h4><p class="glv">' + esc(v) + '</p>' : '') + (g[2] ? '<h4 class="glh">Hesap</h4><div class="f">' + esc(g[2]) + '</div>' : '') + (src.length ? '<h4 class="glh">Kaynak</h4><p class="sub">' + esc(src.join(' · ')) + '</p>' : '') + (hs.length > 2 ? '<h4 class="glh">Son 12 ay</h4><svg class="ch" id="chStat"></svg>' : ''));
   if (hs.length > 2) chart('chStat', hs, {span: 20, vf: v => num(v) + ' puan'}); }
 function openSheet(title, html, onClose) {
@@ -334,13 +335,14 @@ async function sync(force) {
     const ltCount=A&&!res.stop?await DATA.syncLT(src,st,A.lthr):0;
     const decCount=A&&!res.stop?await DATA.syncDec(src,st,A.reg?.b,RM.hrZones(A.lthr)[1].hi).catch(()=>0):0;if(ltCount||decCount)recompute();
     ensureWxHist();
-    if (!HC.d || Date.now() - HC.d.at > 3 * 36e5) hcSync();
+    if (force || !HC.d || Date.now() - HC.d.at > 10 * 60e3) hcSync(); // dinlenik nabız gün içinde değişir
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time > 0).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
     syncUI(res.stop ? 'err' : 'on', (res.left ? 'İşleniyor, ' + res.left + ' koşu kaldı' : 'Güncel, ' + st.runs.length + ' koşu'));
     if(!st.runs.length)syncUI('','Koşu bulunamadı');
     if (res.stop) banner(errText({code: res.stop}));
     if(src.budget?.resume>Date.now())banner('İstek sınırı. En erken '+new Date(src.budget.resume).toLocaleString('tr-TR')+' sonrasında yeniden denenecek.');
     dbState();
+    if (!res.left && !res.stop) lvlUp();
     if (res.left && !res.stop && !(src.budget?.resume>Date.now())) setTimeout(sync, 4000); // kilidi burada açma: o arada başlamış bir senkron olabilir
   } catch (e) { syncUI('err', 'Bağlantı hatası'); if (NATIVE && DATA.errCode(e) === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.'); } banner(src?.budget?.resume>Date.now()?'Kota bekleniyor. '+new Date(src.budget.resume).toLocaleString('tr-TR'):errText(e)); }
   busy = false;
@@ -370,6 +372,7 @@ function recompute() {
   const D = dataD();
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
   A = COACH.analyze(D, S); A.fu = LS.get('kl.cm', {}).fu || []; A.adv = LS.get('kl.cm', {}).adv || []; REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); BT = null; // A.fu: açık takip maddeleri, bugünkü öneri hatırlatır
+  const X = LS.get('kl.xp', {}); LV = COACH.levels(A, X.led); LS.set('kl.xp', {...X, led: Object.fromEntries(LV.rows.filter(x => A.perf[x.r.id]).map(x => [x.r.id, x.b]))});
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
   autoFields();
   medalSync();
@@ -401,14 +404,10 @@ function renderKarakter() {
   const sc = A.stats.filter(s => s.score != null).sort((a, b) => b.score - a.score);
   if (sc.length) $('title').textContent = PROF ? PROF.cls.name + (/^(Dengeli|Dizel)$/.test(PROF.cls.name) ? ' koşucu' : '') : TITLES[sc[0].key];
   safe(renderCls, renderAbil, renderChar);
-  // Deneyim = toplam antrenman yükü (TRIMP): sert ve uzun koşu daha çok, kısa kolay koşu daha az puan verir
-  const tr=r=>A.loadOf(r)*A.lu;
-  const km = A.runs.reduce((s, r) => s + r.dist, 0) / 1000, xp = A.runs.reduce((s, r) => s + tr(r), 0), XP = 300, L = Math.floor(Math.sqrt(xp / XP)) + 1, k0 = XP * (L - 1) ** 2, k1 = XP * L ** 2;
-  const easy45 = A.reg ? RM.trimp(45, 0.875 * A.lthr, A.rest, A.hrmax, !S.female) : 60;
-  const left = Math.max(1, Math.ceil((k1 - xp) / easy45));
-  LVL = 'Seviye ' + L + ' · ' + num(xp) + ' XP. Sonraki seviyeye ' + num(k1 - xp) + ' XP: 45 dakikalık ' + left + ' kolay koşu kadar.';
-  $('lvl').textContent = 'Seviye ' + (L + 1) + dat(L + 1) + ' ' + left + ' kolay koşu';
-  const pr = ((xp - k0) / (k1 - k0) * 100).toFixed(1); $('xp').setAttribute('aria-label', 'Seviye ' + L + ', yolun %' + Math.round(pr) + ' kadarı'); $('xp').firstChild.style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => $('xp').firstChild.style.width = pr + '%'));
+  const km = A.runs.reduce((s, r) => s + r.dist, 0) / 1000, pr = LV.into / COACH.XP.level * 100;
+  $('lvlH').innerHTML = lvlB(LV.L, 38);
+  $('lvl').textContent = 'Seviye ' + (LV.L + 1) + dat(LV.L + 1) + ' ' + lvlLeft() + ' koşu';
+  $('xp').setAttribute('aria-label', 'Seviye ' + LV.L + ', yolun %' + Math.round(pr) + ' kadarı'); $('xp').firstChild.style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => $('xp').firstChild.style.width = pr.toFixed(1) + '%'));
   radar();
   $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VDOT', 'vdot', '', 'zirve'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik tempo', 'tpace', '/km', 'hiz'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr', '', 'kalp'], [Math.round(A.hrmax), 'Maks. nabız', 'hrmax', '', 'kalp']].map(([v, l, k, u, ik]) => '<div><div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span data-ik="' + ik + '">' + l + inf(k) + '</span></div>').join('');
   $('stats').innerHTML = A.stats.map((s, i) => {
@@ -423,6 +422,28 @@ function renderKarakter() {
   $('badges').innerHTML = [['5K', best('Fastest5k')], ['10K', best('Fastest10k')], ['Yarı maraton', best('FastestHalfMarathon')], ['Maraton', best('FastestMarathon')], ['En uzun koşu', lg && [num(lg.dist / 1000, 1) + ' km', lg]], ['Toplam', [num(km) + ' km', null, num(st.runs.length) + ' koşu']], ['En iyi VDOT', A.race.length ? [num(Math.max(...A.race.map(r => r.v)), 1), null, 'son 1 yıl'] : null]]
     .filter(b => b[1]).map(([k, [v, r, s]]) => '<' + (r ? 'a href="#kosu/' + esc(r.id) + '"' : 'div') + '><b>' + k + '<small>' + esc(s || (r ? new Date(r.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}) : 'tüm zamanlar')) + '</small></b><div class="n">' + esc(v) + '</div></' + (r ? 'a' : 'div') + '>').join('');
 }
+// Seviye: kural COACH.levels'ta. Verilmiş primler ve en son kutlanan seviye kl.xp'de durur ({led, seen}).
+const LVM = [[200, 's', 'altın'], [100, 'a', 'gümüş'], [50, 'c', 'çelik'], [25, 'd', 'bronz'], [1, 'f', 'demir']], lvlM = L => LVM.find(m => L >= m[0]);
+const lvlB = (L, px) => hexB(L, lvlM(L)[1], px, 'Seviye ' + L);
+// sıradaki seviyeye kaç koşu: son 10 antrenmanın ortalama XP'siyle
+function lvlLeft() { const l = LV.rows.filter(x => !A.part?.[x.r.id]).slice(-10); return Math.max(1, Math.ceil((COACH.XP.level - LV.into) / (l.reduce((s, x) => s + x.xp, 0) / l.length))); }
+const XPN = {e: 'kolay kaldığı için', l: 'haftanın uzun koşusu olduğu için', w: 'haftanın koşu sayısını tamamladığı için', r: 'yeni derece için'};
+const xpSay = x => x.xp + ' XP kazandırdı' + (x.b ? ': ' + [x.min + ' dakika için ' + x.min, ...[...x.b].map(k => XPN[k] + ' ' + COACH.XP[k])].join(', ') : '') + '.';
+function lvlSheet() {
+  if (!LV) return; const W = LV.week, X = COACH.XP, long = COACH.weekPlan(A).ses.find(s => s.k === 'long'), e = [...W.b].filter(k => k === 'e').length;
+  const row = (b, t, xp, ok) => '<b>' + esc(b) + '</b><span>' + esc(t) + '</span><i class="' + (ok ? 'up' : 'eq') + '">' + (ok ? '✓ ' : '') + xp + ' XP</i>';
+  openSheet('Seviye ' + LV.L, '<div class="ozet">' + lvlB(LV.L, 76) + '<p><b>' + (X.level - LV.into) + ' XP sonra seviye ' + (LV.L + 1) + '</b><br>Son koşuların gibi koşarsan yaklaşık ' + lvlLeft() + ' koşu.</p></div><div class="abar" role="img" aria-label="' + LV.into + ' / ' + X.level + ' XP"><i style="width:' + LV.into / X.level * 100 + '%"></i></div>' +
+    '<h4 class="glh">Bu hafta kazanabileceklerin</h4><div class="chg">' + row('Haftanın koşuları', W.n + ' / ' + W.goal + ' koşu', X.w, W.b.includes('w')) + (long || W.b.includes('l') ? row('Uzun koşu', W.b.includes('l') ? 'tamam' : 'planda ' + num(long.km, 1) + ' km', X.l, W.b.includes('l')) : '') + row('Kolay koşu', 'nabız ' + COACH.easyHi(A) + ' altında' + (e > 1 ? ', ' + e + ' kez' : ''), e > 1 ? e * X.e : X.e, e) + '</div>' + (A.rec?.level >= 2 ? '<p class="sub">Toparlanman eksik; önce dinlen. Bu haftayı kaçırman seviyeni düşürmez.</p>' : '') +
+    '<h4 class="glh">Son koşuların</h4><div class="chg">' + LV.rows.slice(-5).reverse().map(x => '<b>' + dshort(x.r.t) + '</b><span>' + num(x.r.dist / 1000, 1) + ' km ' + esc(COACH.KRUN[kindOf(x.r).k].toLocaleLowerCase('tr')) + '</span><i class="eq">+' + x.xp + ' XP</i>').join('') + '</div>' + more('XP nasıl kazanılır?', '<dl class="basis">' + [[1, 'Koştuğun her dakika. Sert koşmak fazladan kazandırmaz.'], [X.e, '20 dakikayı geçen ve nabzı kolay sınırda kalan koşu. İnterval sayılmaz.'], [X.l, 'Haftanın ilk uzun koşusu.'], [X.w, 'Haftanın koşu sayısını tamamlamak.'], [X.r, '5K, 10K, yarı maraton ya da maratonda ilk derecen ve her rekorun.']].map(([v, t]) => '<dt>' + v + ' XP</dt><dd>' + t + '</dd>').join('') + '</dl><p>Her seviye ' + X.level + ' XP sürer. Rozetin rengi 25. seviyede bronza, 50\'de çeliğe, 100\'de gümüşe, 200\'de altına döner. Dinlenmek seviyeni düşürmez.</p>'));
+}
+// Seviye atlama anı: eşitleme bitince bir kez. İlk hesap (seen yok) sessiz geçer; açık pencere varsa sonraki eşitlemeyi bekler.
+function lvlUp() {
+  if (!LV || document.querySelector('.sheet')) return;
+  const X = LS.get('kl.xp', {}), was = X.seen; if (was === LV.L) return; LS.set('kl.xp', {...X, seen: LV.L}); if (was == null || LV.L < was) return;
+  const x = LV.rows.find(x => x.sum >= (LV.L - 1) * COACH.XP.level), m = lvlM(LV.L);
+  openSheet('Seviye ' + LV.L, '<div class="lvup">' + lvlB(LV.L, 148) + '</div><p>' + esc(new Date(x.r.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ' koşun ' + xpSay(x)) + '</p>' + (lvlM(was) !== m ? '<p>Rozetin artık ' + m[2] + ' renginde.</p>' : ''));
+}
+document.querySelector('.lvl').onclick = () => sheet('lvl');
 // Statların son 12 aydaki gidişi: aynı hesap 30'ar gün geriye kurulur, veri değişene kadar saklanır
 function statHist() {
   if (statHist.a !== A) { statHist.a = A; statHist.h = Array.from({length: 12}, (_, i) => { const t = A.now - (12 - i) * 30 * DAY; return st.runs.some(r => r.t < t) ? {t, s: COACH.analyze(dataD(), S, t).stats} : null; }).filter(Boolean).concat({t: A.now, s: A.stats}); }
@@ -447,10 +468,10 @@ function statMark(k) {
   const d = a - b; return {d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
 }
 const dat = n => ['', '\'e', '\'ye', '\'e', '\'e', '\'e', '\'ya', '\'ye', '\'e', '\'a'][n % 10] || ['', '\'a', '\'ye', '\'a', '\'a', '\'ye', '\'a', '\'e', '\'e', '\'a'][n / 10 % 10] || '\'e'; // sayının yönelme eki: 10'a, 12'ye
-// 12 Oyun katmanı: derece metali. S altın, A gümüş, B ve C çelik, D bronz, E ve F demir. Büyüğü madalya (medya/d-*.webp), küçüğü aynı metalin altıgeni
+// 12 Oyun katmanı: derece metali. S altın, A gümüş, B ve C çelik, D bronz, E ve F demir. Büyüğü madalya (medya/d-*.webp), küçüğü aynı renkte altıgen
 const RAR = g => ({S: 's', A: 'a', B: 'b', C: 'c', D: 'd', E: 'e'})[String(g).replace(/[≈+]/g, '')[0]] || 'f';
 const mdl = (ad, px, lbl, cls = '') => '<img class="mdl' + (cls ? ' ' + cls : '') + '" src="medya/' + ad + '.webp" width="' + px + '" height="' + px + '" alt="' + esc(lbl || '') + '" loading="lazy">';
-const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:34px"' : '') + '>' + esc(t) + '</text></svg>';
+const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:' + (String(t).length > 2 ? 27 : 36) + 'px"' : '') + '>' + esc(t) + '</text></svg>';
 const rarB = (g, px) => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + hexB(String(g).replace('≈', ''), RAR(g), px, 'Derece ' + g);
 // 7.5–7.6 Yetenekler: kartta en fazla 3 açık yetenek (en yüksek seviyeli), tamamı "Yetenek kitabı"nda durumuna göre
 const ROM = ['', 'I', 'II', 'III'], AB_ST = {open: 'Uyanmış', sleep: 'Uykuda', lock: 'Kilitli', wait: 'Veri birikiyor', none: 'Ölçülemiyor'};
@@ -462,7 +483,7 @@ function abState(a) {
   if (a.state === 'wait') return 'Veri birikiyor (' + a.n + '/' + a.need + (a.unit === 'uygun koşu' ? '' : ' ' + a.unit) + ')';
   return 'Ölçülemiyor: ' + (a.na || 'uygun ' + a.unit + ' yok');
 }
-// yetenek madalyası: seviye I bronz, II çelik, III altın; uykuda ya da kilitliyse sönük
+// yetenek madalyası: seviye I kiremit, II beyaz, III sarı tebeşir ve seviye kadar çetele; uykuda ya da kilitliyse silik
 const AB_M = {iron: 'kalp', clock: 'saat', neg: 'ok', kick: 'simsek', owl: 'ay', lark: 'safak', range: 'zirve', calm: 'sakin', chain: 'zincir'};
 const abM = (a, px) => mdl('m-' + AB_M[a.key] + '-' + (a.state === 'open' || a.state === 'sleep' ? a.lvl || 1 : 1), px, '', a.state === 'open' ? '' : 'sonuk');
 const abProg = a => a.state === 'open' || a.state === 'sleep' ? (a.lvl || 0) / 3 : a.state === 'wait' && a.need ? Math.min(1, a.n / a.need) : a.state === 'lock' && a.type === 'run' && a.wake && !a.oppBy ? Math.min(1, a.np / a.wake) : null;
@@ -748,6 +769,8 @@ $('bkFile').addEventListener('change', async e => {
 // uykuda ortalama nabız. Koşular ve koşu nabzı Strava'dan; Intervals'ın kendi yük/fitness alanları ve kilo, adım vb. atılır.
 // İlk bağlantıda ve günde bir 365 gün (Huawei bir yıl geçmiş aktarır), arada son 14 gün okunup birleştirilir. Hangi alanların
 // geldiği yalnız sayı olarak tutulur (Ayarlar > Gelen veri), değerleri tutulmaz.
+// Bugünün dinlenik nabzı gün bitene kadar değişir: okunan ara değerler o günün kaydında gi: [[saat, atım], …] olarak birikir; COACH.wellness bunlardan
+// değerin günün hangi saatinde ne kadar eksik kaldığını öğrenir.
 // Kimlik: Intervals.icu > Settings > Developer Settings'teki API anahtarı (Basic, kullanıcı adı "API_KEY"); sporcu kimliği boşsa 0 = anahtarın sahibi.
 const HC={d:null,busy:false}; let REC=null;
 const ICU = LS.get('kl.icu', {});
@@ -767,15 +790,16 @@ async function hcSync(ask) {
     const rows = (await r.json()) || [], has = v => v != null && v !== 0 && v !== false && v !== '' && !(Array.isArray(v) && !v.length);
     const ids=[...new Set(rows.map(q=>q.athlete_id??q.athleteId).filter(Boolean).map(String))], profileKey=ids[0]||id;
     if(ids.length>1||HC.d?.owner && HC.d.owner!==profileKey){hcMsg('Günlük kayıtların sporcu kimliği farklı. Eski veriler korundu.');return}
-    const keep = x => { const o = {d: x.id}; for (const k in ICU_KEEP) if (typeof x[k] === 'number' && x[k] > 0 && !(k === 'weight' && x.tempWeight)) o[ICU_KEEP[k]] = k === 'sleepSecs' ? x[k] / 3600 : x[k]; return o; }; // sl: saat
-    const m = new Map(((HC.d && HC.d.days) || []).map(x => [x.d, x])); // 4.1 tam okuma da eskiyi silmez: Intervals'ın artık vermediği günler kalır
-    for (const x of rows) if (x && /^\d{4}-\d\d-\d\d$/.test(x.id)) { const o = keep(x); if (Object.keys(o).length > 1) m.set(o.d, {...m.get(o.d), ...o}); }
+    const keep = x => { const o = {d: x.id}; for (const k in ICU_KEEP) if (typeof x[k] === 'number' && x[k] > 0 && !(k === 'weight' && x.tempWeight) && !(k === 'restingHR' && x.tempRestingHR)) o[ICU_KEEP[k]] = k === 'sleepSecs' ? x[k] / 3600 : x[k]; return o; }; // sl: saat
+    const old = JSON.stringify(HC.d && HC.d.days), td = ymd(Date.now()), m = new Map(((HC.d && HC.d.days) || []).map(x => [x.d, x])); // 4.1 tam okuma da eskiyi silmez: Intervals'ın artık vermediği günler kalır
+    for (const x of rows) if (x && /^\d{4}-\d\d-\d\d$/.test(x.id)) { const o = keep(x); if (Object.keys(o).length < 2) continue; const q = {...m.get(o.d), ...o}; m.set(o.d, q);
+      if (o.d === td && o.rhr) { const u = Date.parse(x.updated), t = new Date(u <= Date.now() && ymd(u) === td ? u : Date.now()), h = Math.round((t.getHours() + t.getMinutes() / 60) * 10) / 10, l = q.gi && q.gi[q.gi.length - 1]; if (!l || l[1] !== o.rhr || h - l[0] >= 1) q.gi = [...(q.gi || []), [h, o.rhr]]; } }
     const inv = full ? {} : HC.d.inv || {};
     if (full) for (const x of rows) for (const k in x) if (k !== 'id' && k !== 'updated' && has(x[k])) inv[k] = (inv[k] || 0) + 1;
     HC.d = {owner:profileKey,v: 3, at: Date.now(), full: full ? Date.now() : HC.d.full, inv, n: full ? rows.length : HC.d.n, days: [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1)};
     DATA.put('well', HC.d);
     hcMsg(hcText());
-    recompute();
+    if (ask || JSON.stringify(HC.d.days) !== old) recompute();
   } catch (e) { hcMsg('Intervals.icu okunamadı: ' + (e.message || e)); }
   finally { HC.busy = false; }
 }
@@ -862,21 +886,25 @@ if ($('icuKey')) {
   hcMsg(hcText());
 }
 localStorage.removeItem('kl.hc'); // eski Health Connect önbelleği (1.4) artık kullanılmıyor
-// Ana ekran madalyası (APK 1.6+): bileşenin ortasındaki sayı genel puan; değişince yenilenir
+// Ana ekran widget'ları: genel puan (APK 1.6+), koşu derecesi ve seviye (1.14+); biri değişince yenilenir
 // recompute bu satırdan önce çalışabilir: eklentiyi her çağrıda bul (const TDZ hatası olmasın)
 function ovrP() { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Ovr; }
 function medalSync() {
   const OVR = ovrP(); if (!OVR || !A || A.ovr == null) return;
-  const v = Math.round(A.ovr); if (medalSync.sent && LS.get('kl.ovrW') === v) return;
-  OVR.set({ovr: v}).then(() => {medalSync.sent=true;LS.set('kl.ovrW', v)}).catch(() => {});
+  const w = {ovr: Math.round(A.ovr), derece: CL && CL.g ? CL.g[0] : '', seviye: LV.L, metal: lvlM(LV.L)[1], xp: LV.into / COACH.XP.level}, v = JSON.stringify(w); if (medalSync.sent && LS.get('kl.ovrW') === v) return;
+  OVR.set(w).then(() => {medalSync.sent=true;LS.set('kl.ovrW', v)}).catch(() => {});
 }
 async function medalState() {
   const OVR = ovrP(), el = $('medalSt'); if (!OVR || !el) return;
   $('medalBox').hidden = false;
-  try { const r = await OVR.status(); el.textContent = r.placed ? 'Ana ekranda ' + r.placed + ' madalya var; genel puan değişince sayı kendiliğinden güncellenir.' : r.canPin ? 'Ana ekranda henüz yok.' : 'Ana ekranı basılı tut › Bileşenler › K.A.U madalyası.'; $('medalGo').hidden = !!r.placed || !r.canPin; } catch (e) { el.textContent = ''; }
+  try {
+    const r = await OVR.status(), b = [...$('medalGo').children].filter(x => x.dataset.w === 'ovr' || r.derece != null), yok = b.filter(x => !(r[x.dataset.w] ?? r.placed)); // 1.13 ve öncesi yalnız genel puanı bilir
+    for (const x of $('medalGo').children) x.hidden = !r.canPin || !yok.includes(x);
+    el.textContent = !yok.length ? 'Hepsi ana ekranında; değerler değişince kendiliğinden yenilenir.' : r.canPin ? 'Eklemek istediğine dokun.' : 'Ana ekranı basılı tut, Widget\'lar listesinden K.A.U\'yu seç.';
+  } catch (e) { el.textContent = ''; }
 }
-if ($('medalGo')) { $('medalGo').addEventListener('click', async () => { try { await ovrP().pin(); } catch (e) {} setTimeout(medalState, 4000); }); medalState(); }
-function renderRec() {
+if ($('medalGo')) { $('medalGo').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; try { await ovrP().pin({w: b.dataset.w}); } catch (e) {} setTimeout(medalState, 4000); }); medalState(); }
+function renderRec(w) {
   const box = $('rec'); if (!box) return; const R = REC, hd = hrvToday(), ask = hrvOf(hd) == null && (S.hrvAt || (R && R.hrv));
   // bugünün HRV'si girilmediyse kartta giriş kutusu (Ayarlar'da sabah HRV açıksa ya da daha önce HRV girildiyse)
   const askBox = ask ? '<div class="row hrvIn" style="align-items:flex-end;margin:8px 0"><label style="flex:1">Bu sabahki HRV (ms)<input id="hrvTd" type="number" inputmode="numeric" min="10" max="250" enterkeyhint="done" placeholder="ms"></label><button type="button" class="ghost" id="hrvTdGo">Kaydet</button></div>' : '';
@@ -887,13 +915,16 @@ function renderRec() {
   const hm = COACH.hm, sl = R.sleep, h = R.rhr, RP = R.resp, row = (ik, lab, val, cls, sub, bnd) => '<div class="zone"><span data-ik="' + ik + '">' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b>' + (bnd || '') + '</div>' + (sub ? '<p class="sub rsub">' + sub + '</p>' : '');
   // değerin normal aralığa göre yeri: kalın dilim normalin, parlak nokta şimdiki değer
   const band = (v, lo, hi, bad) => { const w = Math.max(hi - lo, 1), P = x => Math.max(2, Math.min(98, ((x - lo) / w + 1) / 3 * 100)).toFixed(1); return '<div class="band' + (bad ? ' kotu' : '') + '" aria-hidden="true"><i style="left:' + P(lo) + '%;right:' + (100 - P(hi)).toFixed(1) + '%"></i><b style="left:' + P(v) + '%"></b></div>'; };
-  const SL = COACH.SLEEP_LOW, sFlag = sl && (sl.h < SL || sl.avg7 < SL), hFlag = h && h.base != null && ((h.fresh && h.d >= h.thr1) || h.trend === 1);
+  const SL = COACH.SLEEP_LOW, sFlag = sl && (sl.h < SL || sl.avg7 < SL), hFlag = h && (h.up || h.trend === 1);
   const lv = R.level >= 2 ? ['Eksik', 'warn'] : R.level ? ['Orta', 'warn'] : h?.fresh && h.base != null && sl?.h != null ? ['Uyarı yok', 'ok'] : ['Veri sınırlı', ''];
   let rows = '';
   if (sl && (sl.h != null || sl.avg7 != null)) rows += row('ay', 'Dün gece uyku', sl.h != null ? hm(sl.h) : '–', sl.h < SL ? 'warn' : '', [sl.score ? 'Uyku puanı ' + Math.round(sl.score) + '.' : null, sl.avg7 != null ? 'Son 7 gecede ortalama ' + hm(sl.avg7) + ' uyudun' + (sl.avg60 != null ? ', normalde ' + hm(sl.avg60) : '') + '.' : null, sl.debt && sl.debt.st ? 'Uyku borcun ' + num(sl.debt.now) + ' saat, ' + BORC[sl.debt.st] + ' düzeyde.' : null].filter(Boolean).join(' '));
   if (h) {
-    const dd = h.d == null ? null : Math.round(h.d * 10) / 10, rel = dd == null ? 'Normal aralığını bulmak için en az 10 sabah gerekiyor.' : 'Normalin ' + Math.round(h.base) + '; ' + recDay(h.t) + ' ' + Math.round(h.now) + (Math.abs(dd) < 1 ? ', normal düzeyde.' : ', normalinden ' + Math.round(Math.abs(dd)) + ' atım ' + (dd > 0 ? 'yüksek.' : 'düşük.'));
-    rows += row('kalp', 'Dinlenik nabız', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' Haftalık ortalaman ' + (h.trend === 1 ? 'normalin ' + num(h.d7, 1) + ' atım üstünde.' : h.trend === -1 ? 'normalin altında.' : 'normal aralıkta.') : '') + (h.fresh ? '' : ' Son ölçüm dünden eski.') + (h.prov != null ? ' Bugün şu ana kadar ' + Math.round(h.prov) + '; gün bitince kesinleşir.' : ''), h.base != null ? band(h.now, h.base - h.thr1, h.base + h.thr1, hFlag) : '');
+    const dd = h.d == null ? null : Math.round(h.d * 10) / 10, L = h.live, son = L && L.est != null && Math.abs(L.est - L.v) >= 1, fark = dd == null ? '' : Math.abs(dd) < 1 ? 'normal düzeyde' : 'normalinden ' + Math.round(Math.abs(dd)) + ' atım ' + (dd > 0 ? 'yüksek' : 'düşük');
+    const rel = dd == null ? 'Normal aralığını bulmak için en az 10 gün gerekiyor.' : 'Normalin ' + Math.round(h.base) + '; ' + (!L ? recDay(h.t) + ' ' + Math.round(h.now) + ', ' + fark + '.' + (h.fresh && COACH.lday(h.t) < COACH.lday(Date.now()) ? ' Bugünün ölçümü henüz gelmedi.' : '') :
+      'bugün şu ana kadar ' + Math.round(h.now) + (son ? '. Bu saatten sonra değerin genelde ' + Math.abs(Math.round(L.est) - Math.round(L.v)) + ' atım ' + (L.est < L.v ? 'iniyor' : 'çıkıyor') + '; gün sonu tahmini ' + Math.round(L.est) + ', ' + fark + '.' : ', ' + fark + '.') +
+      (L.est == null && h.d >= h.thr1 ? h.up ? ' HRV\'n de düşük olduğu için bunu şimdiden sayıyorum.' : ' Akşama kadar düşebilir; bu yüzden tek başına uyarı saymıyorum.' : ''));
+    rows += row('kalp', 'Dinlenik nabız', Math.round(h.now), hFlag ? 'warn' : '', rel + (h.d7 != null ? ' Haftalık ortalaman ' + (h.trend === 1 ? 'normalin ' + num(h.d7, 1) + ' atım üstünde.' : h.trend === -1 ? 'normalin altında.' : 'normal aralıkta.') : '') + (h.fresh ? '' : ' Son ölçüm dünden eski.'), h.base != null ? band(h.now, h.base - h.thr1, h.base + h.thr1, hFlag) : '');
   }
   const Hv = R.hrv;
   if (Hv) {
@@ -904,7 +935,7 @@ function renderRec() {
   }
   if (RP && !RP.missing && A && A.byDay) {
     const kN = COACH.lday(Date.now()), kh = COACH.lastHard(A, RP.cut, Date.now());
-    if (kh != null) { const g = kN - kh, ok = g >= RP.rt; rows += row('simsek', 'Son sert koşu', g === 0 ? 'bugün' : g === 1 ? 'dün' : g + ' gün önce', ok ? 'ok' : 'warn', 'Senin verinde sert koşudan sonra dinlenik nabız ' + (RP.rt === 1 ? 'ertesi gün bile normal' : RP.rt > 3 ? 'üç günden uzun yüksek' : (RP.rt - 1) + ' gün yüksek') + ' kalıyor (' + RP.hard.n + ' koşu). ' + (g === 0 ? 'Yarın dinlenik nabzına bak.' : ok ? 'Toparlanma süren doldu.' : 'Toparlanma süren henüz dolmadı.')); }
+    if (kh != null) { const g = kN - kh, ok = g >= RP.rt; rows += row('simsek', 'Son sert koşu', g === 0 ? 'bugün' : g === 1 ? 'dün' : g + ' gün önce', ok ? 'ok' : 'warn', 'Senin verinde sert koşudan sonra dinlenik nabız ' + (RP.rt === 1 ? 'ertesi gün bile normal' : RP.rt > 3 ? 'üç günden uzun yüksek' : (RP.rt - 1) + ' gün yüksek') + ' kalıyor (' + RP.hard.n + ' koşu). ' + (g === 0 ? 'Yarın dinlenik nabzına bak.' : ok ? 'Toparlanma süren doldu.' : 'Toparlanma süren henüz dolmadı.') + (R.cause && R.cause.end ? ' Bitiş saati ' + new Date(R.cause.end).toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'}) + '; geç biten sert koşudan sonra o gece nabız yüksek, HRV düşük kalabiliyor.' : '')); }
   }
   // son 7 gün: uyku çubuğu (kesikli çizgi 7 sa), altında dinlenik nabız
   const kN = COACH.lday(Date.now()), S7 = new Map((sl ? sl.series : []).map(p => [COACH.lday(p.t), p.v])), H7 = new Map((h && h.series || []).map(p => [COACH.lday(p.t), p.v])), V7 = new Map((Hv && Hv.series || []).filter(p => p.k > kN - 7).map(p => [p.k, p.v]));
@@ -913,15 +944,15 @@ function renderRec() {
     // 5.7 ölçek 4–10 saat (önce 0–10 saat 50 piksele sıkışıyordu, farklar görünmüyordu); saat çubuğun üstünde
     const W = 320, L0 = 46, cw = (W - L0) / 7, Y = v => 84 - (Math.max(4, Math.min(10, v)) - 4) / 6 * 80;
     for (let i = 0; i < 7; i++) {
-      const k = kN - 6 + i, x = L0 + i * cw + cw / 2, v = S7.get(k), pv = i === 6 && !H7.has(k) && h && h.prov != null, r = pv ? h.prov : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
+      const k = kN - 6 + i, x = L0 + i * cw + cw / 2, v = S7.get(k), pv = i === 6 && h && h.live, r = pv ? h.live.v : H7.get(k), t = new Date(COACH.ldayT(k) + 8 * 36e5); // etiket de veri anahtarının gününden (00–04 arası takvim günü bir ileridedir)
       if (v != null) { const y = Math.min(Y(v), 82); strip += '<rect x="' + (x - 7) + '" y="' + y + '" width="14" height="' + (84 - y) + '" rx="5" fill="' + (v < COACH.SLEEP_LOW ? 'var(--bad)' : 'var(--good)') + '" mask="url(#sonme)"/><text x="' + x + '" y="' + (y - 6) + '" text-anchor="middle" class="sv">' + Math.floor(Math.round(v * 60) / 60) + ':' + String(Math.round(v * 60) % 60).padStart(2, '0') + '</text>'; }
       if (V7.size) { const hv = V7.get(k); strip += '<text x="' + x + '" y="146" text-anchor="middle" class="rv hv' + (hv != null && Hv.low1 != null && hv < Hv.low1 ? ' warn' : '') + '">' + (hv != null ? hv : '–') + '</text>'; }
-      strip += '<text x="' + x + '" y="100" text-anchor="middle" class="dl' + (i === 6 ? ' bg' : '') + '">' + t.toLocaleDateString('tr-TR', {weekday: 'short'}) + '</text><text x="' + x + '" y="123" text-anchor="middle" class="rv hr' + (!pv && r != null && h.base != null && r - h.base >= h.thr1 ? ' warn' : '') + '"' + (pv ? ' opacity=".5"' : '') + '>' + (r != null ? r : '–') + '</text>';
+      strip += '<text x="' + x + '" y="100" text-anchor="middle" class="dl' + (i === 6 ? ' bg' : '') + '">' + t.toLocaleDateString('tr-TR', {weekday: 'short'}) + '</text><text x="' + x + '" y="123" text-anchor="middle" class="rv hr' + ((pv ? h.up : r != null && h.base != null && r - h.base >= h.thr1) ? ' warn' : '') + '">' + (r != null ? r : '–') + '</text>';
     }
-    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' ' + (V7.size ? 150 : 127) + '"><line x1="' + L0 + '" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink-2)" stroke-width="1.4" stroke-dasharray=".1 5" stroke-linecap="round"/><text x="0" y="60" class="rl">Uyku</text><text x="0" y="122" class="rl hr">Nabız</text>' + (V7.size ? '<text x="0" y="145" class="rl hv">HRV</text>' : '') + strip + '</svg><p class="sub">Son 7 gün, en sağdaki bugün. Uyku: çubuk, ölçek 4–10 saat, noktalı çizgi 7 saat. Nabız: dinlenik nabız, atım/dk' + (h && h.prov != null ? ' (bugünkü soluk: gün bitmeden kesin değil)' : '') + '.' + (V7.size ? ' HRV: gece ortalaması, ms.' : '') + ' Kırmızı: normalinden belirgin kötü.</p>';
+    strip = '<svg class="rec7" viewBox="0 0 ' + W + ' ' + (V7.size ? 150 : 127) + '"><line x1="' + L0 + '" x2="' + W + '" y1="' + Y(7) + '" y2="' + Y(7) + '" stroke="var(--ink-2)" stroke-width="1.4" stroke-dasharray=".1 5" stroke-linecap="round"/><text x="0" y="60" class="rl">Uyku</text><text x="0" y="122" class="rl hr">Nabız</text>' + (V7.size ? '<text x="0" y="145" class="rl hv">HRV</text>' : '') + strip + '</svg><p class="sub">Son 7 gün, en sağdaki bugün. Uyku: çubuk, ölçek 4–10 saat, noktalı çizgi 7 saat. Nabız: dinlenik nabız, atım/dk' + (h && h.live ? ' (bugünkü, şu ana kadarki değer)' : '') + '.' + (V7.size ? ' HRV: gece ortalaması, ms.' : '') + ' Kırmızı: normalinden belirgin kötü.</p>';
   }
-  const today = Hv && Hv.drop && Hv.both ? 'HRV düştü, dinlenik nabzın yükseldi: toparlanamamışsın ya da hastalık başlıyor olabilir. Bugün dinlen.' : R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : Hv && Hv.drop ? 'HRV\'n ani düştü: bugün kolay koş ya da dinlen, bu gece erken yat.' : Hv && Hv.low7 ? 'HRV\'nin haftalık ortalaması normalin altında: normal aralığına dönene kadar sert antrenman yok, kolay koş.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Dinlenik nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
-  box.innerHTML = '<h3 data-ik="pil">Toparlanma ' + inf('rec') + '</h3><div class="durum"><b class="' + lv[1] + '">' + lv[0] + '</b><p>' + esc(today) + '</p></div>' + askBox + rows + strip; hook();
+  const today = Hv && Hv.drop && Hv.both ? 'HRV düştü, dinlenik nabzın yükseldi. Bugün dinlen.' : R.level && w && w.kind === 'rest' ? 'Bugün zaten koşu yok, dinlenmeye bak.' : R.level && w && w.kind === 'done' ? 'Bugünkü koşun bitti; bu gece erken yat.' : R.level >= 2 ? 'Bugünün antrenmanı bu yüzden kolaya çevrildi.' : Hv && Hv.drop ? 'HRV\'n ani düştü: bugün kolay koş ya da dinlen, bu gece erken yat.' : Hv && Hv.low7 ? 'HRV\'nin haftalık ortalaması normalin altında: normal aralığına dönene kadar sert antrenman yok, kolay koş.' : sFlag && !hFlag ? 'Kısa uykudan sonra sert antrenman daha ağır gelir; bugün tempoya değil nabza göre koş.' : hFlag && !sFlag ? 'Dinlenik nabzın yüksek: ısınmada kendini dinle, ağır gelirse kolaya çevir.' : R.level ? 'Isınmada kendini dinle.' : 'Bugünün planı için engel yok.';
+  box.innerHTML = '<h3 data-ik="pil">Toparlanma ' + inf('rec') + '</h3><div class="durum"><b class="' + lv[1] + '">' + lv[0] + '</b><p>' + esc(today + ' ' + COACH.causeSay(R)) + '</p></div>' + askBox + rows + strip; hook();
 }
 // Analiz > Kilo: tartının ölçümleri (Huawei → Intervals.icu), 1/3/6/12 ay önceki en yakın ölçümle fark
 function kgTrend(days, now = Date.now()) {
@@ -957,10 +988,11 @@ function renderWell() {
   const sg = (x, d = 1) => { const q = Math.round(x * 10 ** d) / 10 ** d; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), d); }, h = R.rhr, RP = R.resp, PF = R.perf;
   // dinlenik nabız
   if (h && h.series && h.series.length) {
-    chart('chRhr', [h.series.map(p => ({x: p.t, y: p.v})), h.series.filter(p => p.r7 != null).map(p => ({x: p.t, y: p.r7}))], {multi: true, dotOnly: [true, false], cols: ['var(--hr)', 'var(--hr)'], names: ['Günlük', '7 gün ort.'], band: h.base != null ? [h.base - h.thr7, h.base + h.thr7] : null, yf: v => num(v), vf: v => num(v, 1)});
-    $('rhrNow').innerHTML = oz(Math.round(h.now), 'atım/dk', h.base == null ? '<b>son ölçüm</b>' : '<b class="' + (h.trend === 1 ? 'warn">bu hafta normalinin üstünde' : h.trend === -1 ? 'ok">bu hafta normalinin altında' : 'ok">bu hafta normal aralığında') + '</b><br>Normalin ' + num(h.base, 1) + (h.r7 != null ? ', son 7 günün ortalaması ' + num(h.r7, 1) : '') + '.');
-    $('wRhr').innerHTML = h.base == null ? empty('Normal aralığın için en az 10 sabah gerekiyor.', h.n, 10) :
-      more('Nasıl okunur?', '<p>Normal = son 60 günün ortalaması (son hafta hariç), günlük oynaman ±' + num(h.sd, 1) + ' atım. Tek sabah ' + num(h.thr1, 0) + '+ atım yüksekse ya da 7 günlük ortalama bandın (±' + num(h.thr7, 1) + ') üstüne çıkarsa uyarı verilir. Tek gecelik sıçramalar çoğu zaman önemsizdir; eğilim daha güvenilirdir (Buchheit 2014).</p>' + (h.shr ? '<p>Uykuda ortalama nabız: ' + Math.round(h.shr.now) + (h.shr.base ? ' (normal ' + Math.round(h.shr.base) + ')' : '') + '.</p>' : ''));
+    chart('chRhr', [h.series.map(p => ({x: p.t, y: p.v})).concat(h.live ? {x: h.live.t, y: h.live.v} : []), h.series.filter(p => p.r7 != null).map(p => ({x: p.t, y: p.r7}))], {multi: true, dotOnly: [true, false], cols: ['var(--hr)', 'var(--hr)'], names: ['Günlük', '7 gün ort.'], acik: h.live && h.live.t, band: h.base != null ? [h.base - h.thr7, h.base + h.thr7] : null, yf: v => num(v), vf: v => num(v, 1)});
+    $('rhrNow').innerHTML = oz(Math.round(h.now), 'atım/dk', h.base == null ? '<b>' + (h.live ? 'bugün, şu ana kadar' : 'son ölçüm') + '</b>' : '<b class="' + (h.up ? 'warn">bugün normalinin üstünde' : h.trend === 1 ? 'warn">bu hafta normalinin üstünde' : h.trend === -1 ? 'ok">bu hafta normalinin altında' : 'ok">bu hafta normal aralığında') + '</b><br>' + (h.live ? 'Bugünün şu ana kadarki değeri' + (h.live.est != null ? ', gün sonu tahmini ' + Math.round(h.live.est) : '') + '. ' : recDay(h.t).replace(/^./, c => c.toLocaleUpperCase('tr')) + ' ölçüldü. ') + 'Normalin ' + num(h.base, 1) + (h.r7 != null ? ', son 7 günün ortalaması ' + num(h.r7, 1) : '') + '.');
+    $('rhrLg').hidden = !h.live;
+    $('wRhr').innerHTML = h.base == null ? empty('Normal aralığın için en az 10 gün gerekiyor.', h.n, 10) :
+      more('Nasıl okunur?', '<p>Normal = son 60 günün ortalaması (son hafta hariç), günlük oynaman ±' + num(h.sd, 1) + ' atım. Bir gün ' + num(h.thr1, 0) + '+ atım yüksekse ya da 7 günlük ortalama bandın (±' + num(h.thr7, 1) + ') üstüne çıkarsa uyarı verilir. Tek günlük sıçramalar çoğu zaman önemsizdir; eğilim daha güvenilirdir (Buchheit 2014).</p><p>Saat dinlenik nabzı gün boyu ölçer ve gece yarısı sıfırlar; içi boş nokta bugünün şu ana kadarki değeridir. ' + (h.live && h.live.est != null ? 'Son ' + h.live.n + ' günde aynı saatlerde okunan değerlerle gün sonu değerleri karşılaştırılınca bugünün ' + num(h.live.est) + ' civarında bitmesi bekleniyor.' : 'Uygulama değerin gün içinde ne kadar değiştiğini her açılışta biriktiriyor; bir hafta kadar sonra gün sonu tahminini de verecek. O zamana kadar yüksek bir ara değer, HRV de düşükse uyarı sayılır.') + '</p>' + (h.shr ? '<p>Uykuda ortalama nabız: ' + Math.round(h.shr.now) + (h.shr.base ? ' (normal ' + Math.round(h.shr.base) + ')' : '') + '.</p>' : ''));
   } else { chart('chRhr', []); $('rhrNow').innerHTML = ''; $('wRhr').innerHTML = '<p class="sub">Dinlenik nabız kaydı yok.</p>'; }
   // HRV: grafik, haftalık ve aylık tablo, koşudan sonra
   const Hv = R.hrv, HQ = R.hrvResp, pc = x => (x > 0.5 ? '+' : x < -0.5 ? '−' : '') + '%' + num(Math.abs(Math.round(x)));
@@ -1082,7 +1114,7 @@ function renderAntrenor() {
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), S0 = st.runs[0] ? COACH.session(A, st.runs[0]) : null, last = S0 && S0.main; // bölünmüş koşu: ana kayıt ve toplam
   kRecord();
-  safe(renderRec);
+  safe(() => renderRec(w));
   $('today').innerHTML = '<span class="gun">Bugün</span><h1>' + esc(w.type) + '</h1><p>' + esc(w.text) + '</p><div class="chips"><span>Form ' + num(A.L.tsb) + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'uyarı yok' : 'veri sınırlı') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', '<p class="why">' + esc(w.why) + '</p>');
   const nt = coachNote(); const pp = nt.paras; $('note').innerHTML = '<h3 data-ik="soz">Antrenörün notu ' + inf('note') + '</h3>' + '<div class="cn ses">' + pp.filter(x => x !== nt.side).map(x => '<p class="lead">' + esc(x) + '</p>').join('') + '</div>' + (nt.side ? more('Başka neler var?', '<p>' + esc(nt.side) + '</p>') : '');
   const ak = COACH.ask(A); // antrenörün sorusu, notun hemen altında; cevaplanınca o günün sonuna kadar cevap ve karşılığı görünür
@@ -1299,7 +1331,7 @@ function draw(id) {
   else series.forEach((pts, k) => {
     if (!pts.length) return; // ör. 1–3 dinlenik nabzında 7 günlük ortalama serisi boş
     const dOnly = o.dotOnly && o.dotOnly[k];
-    if (o.dots || dOnly) g += pts.map(p => '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (p.x === o.hl ? 6 : 3) + '" fill="' + (p.x === o.hl ? 'var(--brand)' : o.nk || (dOnly ? cols[k] : 'var(--mute)')) + '" fill-opacity="' + (p.x === o.hl ? 1 : .45) + '"/>').join('');
+    if (o.dots || dOnly) g += pts.map(p => '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (p.x === o.hl ? 6 : p.x === o.acik ? 4.5 : 3) + '" ' + (p.x === o.acik ? 'fill="var(--zem)" stroke="' + cols[k] + '" stroke-width="2"/>' : 'fill="' + (p.x === o.hl ? 'var(--brand)' : o.nk || (dOnly ? cols[k] : 'var(--mute)')) + '" fill-opacity="' + (p.x === o.hl ? 1 : .45) + '"/>')).join('');
     if (dOnly) return;
     const line = o.smooth ? pts.map((p, i) => ({x: p.x, y: pts.slice(Math.max(0, i - 4), i + 1).reduce((s, q) => s + q.y, 0) / Math.min(i + 1, 5)})) : pts;
     const l = line[line.length - 1], pt = line.map(p => [f1(X(p.x)), f1(Y(p.y))]), d = o.basamak ? 'M' + pt.map((q, i) => i ? 'H' + q[0] + 'V' + q[1] : q.join(' ')).join('') : line.length < 90 ? egri(pt) : 'M' + pt.map(q => q.join(' ')).join('L');
@@ -1486,20 +1518,21 @@ function putCn(id, say, eff) {
 const pcS = x => (x > 0.5 ? '+' : x < -0.5 ? '−' : '') + '%' + num(Math.abs(Math.round(x)));
 const CN = {
   // Toparlanma
-  chRhr: () => { const R = REC, h = R && R.rhr; if (!h || h.base == null) return null; const up = (h.fresh && h.d >= h.thr1) || h.trend === 1;
-    return [h.trend === 1 ? 'Dinlenik nabzın bir haftadır normalinin üstünde. Bu genelde biriken yorgunluk, az uyku, sıcak, alkol ya da başlayan bir hastalık demektir (Buchheit 2014).'
-      : h.trend === -1 ? 'Dinlenik nabzın normalinin altında: iyi toparlanıyorsun. Aerobik gelişim de dinlenik nabzı zamanla düşürür.'
-      : h.fresh && h.d >= h.thr1 ? 'Bu sabah dinlenik nabzın normalinden ' + Math.round(h.d) + ' atım yüksek. Tek sabah önemsiz olabilir; yarın da yüksekse yorgunluk birikiyor demektir.'
+  chRhr: () => { const R = REC, h = R && R.rhr; if (!h || h.base == null) return null; const up = h.up || h.trend === 1, gun = h.live ? 'Bugün' : recDay(h.t).replace(/^./, c => c.toLocaleUpperCase('tr'));
+    return [h.trend === 1 ? 'Dinlenik nabzın bir haftadır normalinin üstünde. Bu genelde biriken yorgunluk, az uyku, sıcak ya da başlayan bir hastalık demektir (Buchheit 2014).'
+      : !h.up && h.trend === -1 ? 'Dinlenik nabzın normalinin altında: iyi toparlanıyorsun. Aerobik gelişim de dinlenik nabzı zamanla düşürür.'
+      : h.up ? gun + ' dinlenik nabzın normalinden ' + Math.round(h.d) + ' atım yüksek. Tek gün önemsiz olabilir; yarın da yüksekse yorgunluk birikiyor demektir.'
+      : h.live && h.live.est == null && h.d >= h.thr1 ? 'Bugün şu ana kadar normalinden ' + Math.round(h.d) + ' atım yüksek. Akşama kadar düşebilir, o yüzden henüz yorgunluk işareti saymıyorum.'
       : 'Dinlenik nabzın normal aralığında; yorgunluk işareti yok.',
-      up ? (R.level >= 2 ? 'Bugün zayıf gösterge saydım; başka bir gösterge de zayıf olduğu için sert antrenmanı kolaya çevirdim.' : 'Bugün zayıf gösterge saydım. Tek başına planı değiştirmez; uyku ya da HRV de zayıflarsa sert antrenmanı kolaya çeviririm.')
-        : 'Bugün plana etkisi yok. Bir sabah normalinden ' + Math.round(h.thr1) + ' atım yüksek çıkarsa ya da haftalık ortalaman bandın üstüne çıkarsa zayıf gösterge sayarım.']; },
+      up ? (R.level >= 2 ? 'Bugün zayıf gösterge saydım; başka bir gösterge de zayıf olduğu için bugün sert antrenman yok.' : 'Bugün zayıf gösterge saydım. Tek başına planı değiştirmez; uyku ya da HRV de zayıflarsa sert antrenmanı kolaya çeviririm.')
+        : 'Bugün plana etkisi yok. Bir gün normalinden ' + Math.round(h.thr1) + ' atım yüksek çıkarsa ya da haftalık ortalaman bandın üstüne çıkarsa zayıf gösterge sayarım.']; },
   chHrv: () => { const R = REC, H = R && R.hrv; if (!H) return null;
     if (H.base == null) return ['Normal aralığın çıkınca (' + H.need + ' gece) burada HRV\'nin ne anlattığını yazacağım.', null];
-    const say = H.drop ? (H.drop === 'two' ? 'HRV\'n son iki gecedir normalinin belirgin altında.' : 'Bu sabah HRV\'n normalinin çok altında.') + ' Ani düşüş genelde toparlanamadığını gösterir: ağır yük, kısa uyku, alkol ya da stres. ' + (H.both ? 'Dinlenik nabzın da yükseldi; bu ikili başlayan bir hastalığın erken işareti olabilir (Mishra 2020; Hirten 2021). Kendini halsiz hissediyorsan dinlen.' : 'Birkaç gün sürer ve dinlenik nabzın da yükselirse hastalık başlıyor olabilir; bu gece erken yat.')
+    const say = H.drop ? (H.drop === 'two' ? 'HRV\'n son iki gecedir normalinin belirgin altında.' : 'Bu sabah HRV\'n normalinin çok altında.') + ' Ani düşüş genelde toparlanamadığını gösterir: ağır yük, kısa uyku ya da stres. ' + (H.both ? 'Dinlenik nabzın da yükseldi; bu ikili başlayan bir hastalığın erken işareti olabilir (Mishra 2020; Hirten 2021). Kendini halsiz hissediyorsan dinlen.' : 'Birkaç gün sürer ve dinlenik nabzın da yükselirse hastalık başlıyor olabilir; bu gece erken yat.')
       : H.low7 ? 'HRV\'nin haftalık ortalaması normalinin altında (' + pcS(H.pct7) + '). Vücudun yükü henüz karşılayamıyor; birkaç gün kolay koşu ve iyi uyku genelde yeter.'
       : H.st7 === 1 ? 'HRV\'n normalinin üstünde (' + pcS(H.pct7) + '): toparlanman iyi, sert antrenman için uygun bir dönem.'
-      : H.z != null && H.z <= -1 ? 'Haftalık ortalaman normal ama bu sabahki değer belirgin düşük. Tek gece geç yemek, alkol, stres ya da kötü uykudan etkilenir; yarın da düşükse dikkat.'
-      : H.cvUp ? 'Ortalaman yerinde ama geceler her zamankinden çok oynuyor. Düzensiz uyku saati, alkol ya da stres buna yol açar; düzenli yatış HRV\'yi oturtur (Plews 2012).'
+      : H.z != null && H.z <= -1 ? 'Haftalık ortalaman normal ama bu sabahki değer belirgin düşük. Tek gece geç yemek, stres ya da kötü uykudan etkilenir; yarın da düşükse dikkat.'
+      : H.cvUp ? 'Ortalaman yerinde ama geceler her zamankinden çok oynuyor. Düzensiz uyku saati ya da stres buna yol açar; düzenli yatış HRV\'yi oturtur (Plews 2012).'
       : H.r7 != null ? 'HRV\'n normal aralığında: toparlanma dengede.' : 'Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.';
     const eff = H.drop && H.both ? 'Bu yüzden bugün dinlenme önerdim.' : H.low7 ? 'Bu yüzden normal aralığına dönene kadar sert antrenman ve uzun koşu önermiyorum.'
       : H.drop || (H.z != null && H.z <= -1) ? 'Bugün zayıf gösterge saydım; dinlenik nabız ya da uyku da zayıflarsa sert antrenmanı kolaya çeviririm.'
@@ -1523,7 +1556,7 @@ const CN = {
       'Bu tablo planı tek başına değiştirmez. İki sert seans arasına her durumda en az 72 saat koyuyorum' + (g == null ? '.' : g < 3 ? '; son sert koşunun üstünden henüz bu kadar geçmedi.' : '; şu an bu süre dolmuş durumda.')]; },
   chSleep: () => { const sl = REC && REC.sleep, SL = COACH.SLEEP_LOW; if (!sl || sl.avg7 == null) return null; const low = sl.h < SL || sl.avg7 < SL;
     return [sl.avg7 < SL ? 'Bu hafta uykun kısa; toparlanmanın önündeki en büyük engel bu. Uyku eksiği fark edilmeden birikir (Van Dongen 2003).' : sl.avg7 < 7 ? 'Önerilen 7 saatin ' + Math.max(5, Math.round((7 - sl.avg7) * 12) * 5) + ' dakika altındasın; o kadar erken yatmak yeter.' : 'Uykun yeterli; toparlanmanın en ucuz yolu bu.',
-      low ? 'Bugün zayıf gösterge saydım' + (REC.level >= 2 ? ' ve başka bir gösterge de zayıf olduğu için sert antrenmanı kolaya çevirdim.' : '; tek başına planı değiştirmez, notta tempo yerine nabza göre koşmanı söylerim.') : 'Son gece ya da son 7 gecenin ortalaması 6 saatin altına düşerse zayıf gösterge sayarım.']; },
+      low ? 'Bugün zayıf gösterge saydım' + (REC.level >= 2 ? ' ve başka bir gösterge de zayıf olduğu için bugün sert antrenman yok.' : '; tek başına planı değiştirmez, notta tempo yerine nabza göre koşmanı söylerim.') : 'Son gece ya da son 7 gecenin ortalaması 6 saatin altına düşerse zayıf gösterge sayarım.']; },
   chDebt: () => { const B = REC && REC.sleep && REC.sleep.debt; if (!B) return null;
     return [B.st === 2 ? 'Haftalardır az uyuyorsun ve vücudun bunu taşıyor. Tek bir uzun gece yetmez; birkaç gece üst üste erken yat.' : B.st === 1 ? 'Biraz uyku borcun var. Yarış ya da sert hafta öncesinde birkaç gece uzun uyuyup borcu azaltmak işe yarar (Roberts 2019).' : 'Uyku borcun düşük; sert haftalar için iyi bir zemin.',
       'Bu sayı planı tek başına değiştirmez; karar için dün gecenin ve son 7 gecenin süresine bakıyorum.']; },
@@ -1976,7 +2009,7 @@ async function renderRun(id) {
   const d = new Date(r.t), p = st.perf[r.id], c0 = COACH.classify(r, A);
   const at = st.runs.indexOf(r), nav = (x, t, p) => x ? '<a class="icon" href="#kosu/' + esc(x.id) + '" aria-label="' + t + '"><svg viewBox="0 0 24 24"><path d="' + p + '"/></svg></a>' : '<span class="icon off"><svg viewBox="0 0 24 24"><path d="' + p + '"/></svg></span>';
   box.innerHTML = '<div class="rnav"><a class="back" href="#kosular">‹ Koşular</a>' + nav(st.runs[at + 1], 'Önceki koşu', 'm15 5-7 7 7 7') + nav(st.runs[at - 1], 'Sonraki koşu', 'm9 5 7 7-7 7') + '<button type="button" class="icon" id="rdShare" aria-label="Paylaşım kartı"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8"/></svg></button></div><div class="fade"><div class="gun">' + esc(d.toLocaleDateString('tr-TR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}) + ', ' + d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})) + '</div><h1 id="rdTitle">' + esc(runTitle(c0.k)) + '</h1>' +
-    '<div class="vitals six">' + [[num(r.dist / 1000, 2), 'km'], [fmtT(r.time), 'süre'], [F(r.time / r.dist * 1000), '/km'], [hOf(r) ? Math.round(hOf(r)) : '–', 'ort. nabız'], [r.cad ? Math.round(r.cad) : '–', 'adım/dk'], [r.elev != null ? Math.round(r.elev) + ' m' : '–', 'tırmanış']].map(([v, l]) => '<div><div class="n">' + esc(v) + '</div><span>' + l + '</span></div>').join('') + '</div>' +
+    '<div class="vitals six">' + [[num(r.dist / 1000, 2), 'km'], [fmtT(r.time), 'süre'], [F(r.time / r.dist * 1000), '/km'], [hOf(r) ? Math.round(hOf(r)) : '–', 'ort. nabız'], [r.cad ? Math.round(r.cad) : '–', 'adım/dk'], [r.elev != null ? Math.round(r.elev) + ' m' : '–', 'tırmanış']].map(([v, l]) => '<div><div class="n">' + esc(v) + '</div><span>' + l + '</span></div>').join('') + '</div>' + (x => x ? '<p class="sub">Bu koşu ' + xpSay(x) + '</p>' : '')(LV.rows.find(x => x.r.id === id)) +
     '<div class="card"><h3 data-ik="soz">Antrenör yorumu</h3><div id="rdRep"><p class="mute">Koşunun saniye saniye verisi Strava\'dan alınıyor…</p></div></div>' +
     '<div class="card" id="rdIv" hidden></div>' +
     '<div class="card"><div class="mapbox"><svg class="map" id="rdMap" role="img" aria-label="Nabız bölgesine göre renklendirilmiş rota"></svg></div><div class="legend" id="rdLeg"></div></div>' +
@@ -2185,7 +2218,7 @@ async function reminderChannel(plugin){
     await plugin.createChannel({id,name:'Antrenör',description:'Koşudan önce, koşudan sonra ve hafta başında antrenörün mesajları',importance:4,vibration:true});
     return {channelId:id};
  }
-const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#C9361E', extra: {tab: 'antrenor', k: x.k}});
+const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', extra: {tab: 'antrenor', k: x.k}});
 if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value;
   const plugin=NATIVE&&Capacitor.Plugins.LocalNotifications;
   if(S.notif&&plugin?.requestPermissions)try{
@@ -2228,7 +2261,7 @@ async function hrvNotify() {
     for (let k = 0; k < 7; k++) {
       const at = new Date(); at.setDate(at.getDate() + k); at.setHours(h, m, 0, 0);
       const d = at.toLocaleDateString('sv-SE'); if (at <= Date.now() || hrvOf(d) != null) continue;
-      out.push({id: HRV_IDS[k], channelId: 'kau_hrv_v1', title: 'Sabah HRV', body: 'Bu geceki HRV kaç? Huawei Health › Uyku. Değeri buraya yazıp gönderebilirsin.', actionTypeId: 'kau_hrv', schedule: {at, allowWhileIdle: true}, smallIcon: 'ic_stat_kosu', iconColor: '#C9361E', extra: {hrv: d}});
+      out.push({id: HRV_IDS[k], channelId: 'kau_hrv_v1', title: 'Sabah HRV', body: 'Bu geceki HRV kaç? Huawei Health › Uyku. Değeri buraya yazıp gönderebilirsin.', actionTypeId: 'kau_hrv', schedule: {at, allowWhileIdle: true}, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', extra: {hrv: d}});
     }
     if (out.length) await LN.schedule({notifications: out});
   } catch (e) { console.warn('hrv bildirimi', e); }

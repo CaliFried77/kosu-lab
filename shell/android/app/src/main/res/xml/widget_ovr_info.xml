@@ -6,7 +6,7 @@
     android:targetCellHeight="1"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_ovr"
-    android:previewImage="@drawable/widget_medal"
+    android:previewImage="@drawable/widget_onizleme"
     android:description="@string/widget_desc"
     android:resizeMode="none"
     android:widgetCategory="home_screen" />

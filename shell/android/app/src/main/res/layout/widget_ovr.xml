@@ -11,8 +11,9 @@
         android:layout_height="77dp"
         android:contentDescription="@string/widget_label"
         android:scaleType="fitCenter"
-        android:src="@drawable/widget_medal" />
+        android:src="@drawable/widget_zemin" />
     <TextView
+        android:id="@+id/widget_ad"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="0dp"
