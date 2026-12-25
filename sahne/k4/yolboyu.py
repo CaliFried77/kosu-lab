@@ -76,7 +76,7 @@ def kenar(g):
     wh=mat('boya',dim_((.56,.54,.50),1. if s.DAY else .5),.7);P=[]
     def ser(a,b,w=.022):a=np.array(a,float);b=np.array(b,float);d=b-a;n=np.array([-d[1],d[0]])/np.linalg.norm(d)*w;return [(*q,.0035) for q in(a-n,b-n,b+n,a+n)],[(0,1,2,3)]
     def hal(c,rr,w=.022,n=22):v=[(c[0]+(rr+e)*math.cos(2*math.pi*i/n),c[1]+(rr+e)*math.sin(2*math.pi*i/n),.0035) for i in range(n) for e in(-w,w)];return v,[(2*i,2*i+1,(2*i+3)%(2*n),(2*i+2)%(2*n)) for i in range(n)]
-    for x,y,yn in((11.,-.33,-1),(41.,.93,1),(71.,-.33,-1),(101.,.93,1)): # işaret sürüş yönünde uzatılmış, giden okur
+    for x,y,yn in((11.,.93,-1),(41.,.93,-1),(71.,.93,-1),(101.,.93,-1)) if g['UZAK'] else((11.,.93,-1),(41.,-.33,1),(71.,.93,-1),(101.,-.33,1)): # sağdan gidilir: -x yönü sağ şerit +y. Yol sahnesinde yalnız koşucularla aynı yön görünür. İşaret sürüş yönünde uzatılmış, giden okur
         T=lambda u,v_:(x+yn*v_*1.7,y-yn*u);q=[hal((0,0),.17),hal((0,0),.17)];w0,w1=(-.27,0.),(.27,0.);c0,c1,c2,c3=(-.10,.30),(.17,.30),(-.02,0.),(.19,.40)
         L_=[ser(w0,c0),ser(c0,c1),ser(c1,c2),ser(c0,c2),ser(w0,c2),ser(c3,w1),ser((.12,.42),(.24,.42)),ser((-.17,.34),(-.05,.34)),hal(w0,.17),hal(w1,.17)]
         for i_,(v,f) in enumerate(L_):P.append(([(*T(a,b),.0035+i_*.0003) for a,b,_ in v],f)) # aynı yükseklikte üst üste binen parçalar HIP'te siyah leke yapıyordu

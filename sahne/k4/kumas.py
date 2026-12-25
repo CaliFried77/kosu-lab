@@ -41,9 +41,9 @@ for _ in range(4):
     s=np.zeros_like(v);n=np.zeros(len(v));np.add.at(s,ue[:,0],v[ue[:,1]]);np.add.at(s,ue[:,1],v[ue[:,0]]);np.add.at(n,ue[:,0],1);np.add.at(n,ue[:,1],1);v=np.where(bd[:,None],v,.5*v+.5*s/n[:,None])
 J=R.J
 if K=='gomlek':
-    pin=np.clip((v[:,2]-1.475)/.035,0,1)*(np.abs(v[:,1])<.12);mass=.16;bend=.6
+    pin=np.clip((v[:,2]-1.475)/.035,0,1)*(np.abs(v[:,1])<.12);mass=.20;bend=1.6 if KIM=='er' else 1.0 # kalın pamuklu
 else:pin=np.clip((v[:,2]-1.01)/.03,0,1);mass=.12;bend=.25
-bt=cKDTree(bv);  # gövdenin içinde kalan köşeyi dışarı it
+v=mesh.disari(v,bv,bf,.007) # gövdenin içinde kalan köşeyi dışarı it
 o=obj('kumas',v,f);tr=track(v,W);cache(o,tr,'c_kumas_'+K+SUF)
 g=o.vertex_groups.new(name='pin')
 for i in np.nonzero(pin>0)[0]:g.add([int(i)],float(pin[i]),'REPLACE')
@@ -65,4 +65,4 @@ for i in range(x):
     k=(i+1)/(x+1);k=k*k*(3-2*k);res[N-x+i]=L[N-x+i]*(1-k)+prev[i]*k
 import kirisik
 if K=='gomlek':res=kirisik.yumusat(res,v,f)
-np.save(K+'_tum%s.npy'%SUF,out);np.save(K+'_sim%s.npy'%SUF,res);np.save(K+'_f%s.npy'%SUF,f);np.save(K+'_w%s.npy'%SUF,W);np.save(K+'_r%s.npy'%SUF,v);print('bitti',K,res.shape,'fark',drift,round(time.time()-t0))
+np.save(K+'_tum%s.npy'%SUF,out);np.save(K+'_sim%s.npy'%SUF,res.astype('f4'));np.save(K+'_f%s.npy'%SUF,f.astype('u2'));np.save(K+'_w%s.npy'%SUF,W.astype('f4'));np.save(K+'_r%s.npy'%SUF,v.astype('f4'));print('bitti',K,res.shape,'fark',drift,round(time.time()-t0))

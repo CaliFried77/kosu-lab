@@ -7,12 +7,13 @@ def groups(z):
 GN=groups(B)
 def target(c,name,k=1.):
     c=c.copy();c[T['targets/%s.index'%name]]+=T['targets/%s.vector'%name]*(k*1e-3);return c
-def shape(mus=.5,wt=.35,cins='male',ek=()):
+def shape(mus=.5,wt=.35,cins='male',ek=(),cocuk=0.):
     """kas 0..1 (ort→çok), kilo 0..1 (ince→ort)"""
-    c=B['coord'].astype(float);c=target(c,'macrodetails/caucasian-%s-young'%cins)
+    c=B['coord'].astype(float);c=target(c,'macrodetails/caucasian-%s-young'%cins,1-cocuk);c=target(c,'macrodetails/caucasian-%s-child'%cins,cocuk)
+    for w,ww in(('minweight',1-wt),('averageweight',wt)):c=target(c,'macrodetails/universal-%s-child-averagemuscle-%s'%(cins,w),cocuk*ww) # yaş: 25'ten biraz aşağı
     for m,wm in(('averagemuscle',1-mus),('maxmuscle',mus)):
         for w,ww in(('minweight',1-wt),('averageweight',wt)):
-            c=target(c,'macrodetails/universal-%s-young-%s-%s'%(cins,m,w),wm*ww)
+            c=target(c,'macrodetails/universal-%s-young-%s-%s'%(cins,m,w),wm*ww*(1-cocuk))
             c=target(c,'macrodetails/height/%s-young-%s-%s-maxheight'%(cins,m,w),wm*ww*.18)
             c=target(c,'macrodetails/proportions/%s-young-%s-%s-idealproportions'%(cins,m,w),wm*ww*.7) if 'targets/macrodetails/proportions/%s-young-%s-%s-idealproportions.index'%(cins,m,w) in T.files else c
     for n,k in ek:c=target(c,n,k)

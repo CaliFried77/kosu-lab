@@ -1,5 +1,5 @@
 # Antrenörün Blender nesneleri: beden, eşofman, şapka + klasör, kronometre, düdük. Kare n (0–959), önbellek 60 kare/sn
-import bpy,pickle,os,sys,math,numpy as np;K=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,K);import rig,mh,insan,antrenor as AN,insancik as IN;from kosucu import mat,G,pc2;from yard import *
+import bpy,pickle,os,sys,math,numpy as np;K=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,K);import rig,mh,insan,antrenor as AN,insancik as IN;from kosucu import mat,G,pc2;from yard import *;import kumas_paket
 D=mh.D
 def materials(R,O):
     M={};rst=lambda g:g.n('Attribute',attribute_name='rest').outputs[1];ln=lambda g,x,a,w:g.step(g.m('ABSOLUTE',g.m('SUBTRACT',x,a)),w,w*.7);J=R.J
@@ -25,9 +25,9 @@ def frames(MS,ts,sim=True):
     for n in('ayakkabi','sac','kas','sapka','siper'):put(n,*P[n][:3])
     for n in('ceket','esofman'):
         if sim:
-            g=lambda a:np.load(K+'/%s_%s_an.npy'%(n,a));r_,f_,fr=g('r'),g('f'),g('sim')[[int(round(t*60))%AN.NT for t in ts]]
+            r_,f_,fr,w_=kumas_paket.ac(n);fr=fr[[int(round(t*60))%AN.NT for t in ts]]
             if n=='ceket': # benzetimde kollar gövdeye yapışıyor: kollar iskeletten, gövdenin kıvrımları benzetimden
-                w_=g('w');k=np.clip((w_[:,[BN.index(b) for b in('ukol.R','ukol.L','okol.R','okol.L','el.R','el.L')]].sum(1)-.01)/.20,0,1);k=(k*k*(3-2*k))[None,:,None];fr=fr*(1-k)+np.array([rig.dq(r_,w_,M) for M in MS])*k
+                k=np.clip((w_[:,[BN.index(b) for b in('ukol.R','ukol.L','okol.R','okol.L','el.R','el.L')]].sum(1)-.01)/.20,0,1);k=(k*k*(3-2*k))[None,:,None];fr=fr*(1-k)+np.array([rig.dq(r_,w_,M) for M in MS])*k
             out[n]=(r_,f_,None,fr.astype('f4'))
         else:put(n,*P[n])
     if sim: # ceket eşofmanın belinin üstünde kalır

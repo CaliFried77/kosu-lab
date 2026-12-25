@@ -2,7 +2,7 @@
 import bpy,sys,math,numpy as np;import insancik as IN,hareket as H,rig,pickle;from yard import *
 A=dict(a.split('=') for a in sys.argv[1:] if '=' in a);kim=A.get('kim','er');bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene;C=bpy.context.collection
 MS=H.kemikler(kim) if A.get('eski','0')=='0' else None;n=int(A.get('n',8));sp_=float(A.get('ar',1.25));fz=[int(x) for x in A['f'].split(',')] if 'f' in A else [i*40//n for i in range(n)];n=len(fz)
-az=dict(yan=0,arka=90,on=-90,capraz=57)[A.get('yon','yan')];e0=bpy.data.objects.new('d',None);C.objects.link(e0);pc=[]
+az=dict(yan=0,arka=90,on=-90,capraz=57,onc=140)[A.get('yon','yan')];e0=bpy.data.objects.new('d',None);C.objects.link(e0);pc=[]
 for i,k in enumerate(fz):
     e=bpy.data.objects.new('e%d'%i,None);C.objects.link(e);e.parent=e0
     obs=IN.build({},kim,k,parent=e,MS=MS,sim=A.get('sim','0')=='1',ad='_z%d'%i);a=math.radians(az);e.rotation_euler[2]=-a;e.location=((i-(n-1)/2)*sp_,0,0)

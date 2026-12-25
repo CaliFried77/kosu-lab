@@ -296,7 +296,8 @@ if NIGHT: # park tarafındaki lambaların yumuşak dolgusu
     l=bpy.data.lights.new('dolgu','AREA');l.size=6;l.energy=gf('dolgu',60);l.color=(.80,.90,1);o=bpy.data.objects.new('dolgu',l);C.objects.link(o);o.parent=RIG;o.location=(3,-13,5.5);o.rotation_euler=(Vector((0,0,1.))-o.location).to_track_quat('-Z','Y').to_euler();o.visible_glossy=False;o.visible_camera=False
 # ------------------------------------------------ koşucu ve kamera
 OB=[];KS_=[];KK=None;KED=None;ry=gf('ry',1.22 if AN_ else .25);yon_=0 if (YON>0 or AN_) else math.pi;kim_=A.get('kim','er,ka' if RUN else '')
-def kosan(kim,x,y,faz,s_=1.):e=bpy.data.objects.new(kim,None);C.objects.link(e);e.parent=RIG;e.location=(x,y,0);e.rotation_euler[2]=yon_;e.scale=(s_,)*3;OB.extend(IN.build(dict(tis=(.38,.395,.41)) if NIGHT and kim=='er' else {},kim,faz,parent=e));KS_.append((e,x))
+IN.SAHNE='an' if AN_ else 'kos'
+def kosan(kim,x,y,faz,s_=1.):e=bpy.data.objects.new(kim,None);C.objects.link(e);e.parent=RIG;e.location=(x,y,0);e.rotation_euler[2]=yon_;e.scale=(s_,)*3;OB.extend(IN.build(dict(tis=dict(er=(.44,.41,.35),ka=(.22,.33,.43))[kim]) if NIGHT else {},kim,faz,parent=e));KS_.append((e,x))
 if MOD not in('arka','geo','sal'):
     if 'er' in kim_:kosan('er',gf('ex',.30 if AN_ else -.12),gf('ey',.05 if AN_ else .92),0)
     if 'ka' in kim_:kosan('ka',gf('kx',-.55 if AN_ else .12),gf('ky',-1.05 if AN_ else -.40),13,.935)
@@ -319,7 +320,7 @@ if A.get('mb','0')=='1':S.render.use_motion_blur=True;S.render.motion_blur_shutt
 if A.get('bo'):z_=[float(x) for x in A['bo'].split(',')];S.render.use_border=True;S.render.use_crop_to_border=False;S.render.border_min_x,S.render.border_max_x,S.render.border_min_y,S.render.border_max_y=z_[0],z_[1],1-z_[3],1-z_[2]
 S.render.resolution_x=W;S.render.resolution_y=Hh;S.render.image_settings.file_format='OPEN_EXR';S.render.image_settings.color_depth='16'
 f_=A.get('f','0');FR=[n for q in f_.split(',') for n in(range(*[int(x) for x in q.split(':')]) if ':' in q else [int(q)])]
-if AN_ and KK is None and MOD not in('arka','geo','sal') and A.get('hoca','1')=='1':ts_=[n/60 for n in FR];KK=anb.build([AT.dur(R0,AT.poz(R0,t)) for t in ts_],ts_,parent=hoca_e,sim=os.path.exists(D+'/ceket_sim_an.npy') and os.path.exists(D+'/esofman_sim_an.npy'))
+if AN_ and KK is None and MOD not in('arka','geo','sal') and A.get('hoca','1')=='1':ts_=[n/60 for n in FR];KK=anb.build([AT.dur(R0,AT.poz(R0,t)) for t in ts_],ts_,parent=hoca_e,sim=os.path.exists(D+'/an_kumas.npz'))
 # ------------------------------------------------ katmanlar: kat = yalnız insanlar + gölgeleri (saydam), ayna = ıslak zemindeki yansımaları, geo = uzaklık ve hangi parçayla kaydığı
 insan_=set(OB)|({o for o in bpy.data.objects if KK and o.parent==hoca_e})|({o for o in bpy.data.objects if o.name.startswith('k_') and KED} if KED else set())
 if MOD in('kat','ayna','golge'):

@@ -12,7 +12,9 @@ if OV: # kapalı: kesintisiz tabaka, altı kabarık
     s=q.m('ADD',q.m('MULTIPLY',kap,1.),q.m('ADD',q.m('MULTIPLY',iri,.9),q.m('MULTIPLY',ince,.35)));pr=q.m('SUBTRACT',s,q.m('SUBTRACT',gf('esik',1.27),q.m('MULTIPLY',hz,gf('kal',.7))));d=q.m('MULTIPLY',q.step(pr,0.,.12),gf('yog',.03))
 else: # tabanı düz, tepesi karnabahar
     s=q.m('ADD',q.m('MULTIPLY',kap,1.5),q.m('ADD',q.m('MULTIPLY',iri,.85),q.m('MULTIPLY',ince,.45)));pr=q.m('SUBTRACT',s,q.m('ADD',gf('esik',1.50),q.m('MULTIPLY',hz,gf('kal',.6))));d=q.m('MULTIPLY',q.m('MULTIPLY',q.step(pr,0.,.10),q.step(hz,0.,.05)),gf('yog',.05))
-t.links.new(d,v.inputs['Density']);o.data.materials.clear();o.data.materials.append(m)
+t.links.new(d,v.inputs['Density'])
+if I=='gunduz':t.links.new(q.m('MULTIPLY',d,gf('dol',.03)),v.inputs['Emission Strength']);v.inputs['Emission Color'].default_value=(.93,.98,1.06,1) # sekme sayısı sınırlı olunca kalın bulutun içi mor leke gibi kararıyordu
+o.data.materials.clear();o.data.materials.append(m)
 w=bpy.data.worlds.new('w');S.world=w;w.use_nodes=True;bg=w.node_tree.nodes['Background'];q=G.__new__(G);q.t=w.node_tree;Z=q.n('SeparateXYZ',{0:q.n('TexCoord').outputs[0]}).outputs[2]
 ra=w.node_tree.nodes.new('ShaderNodeValToRGB');w.node_tree.links.new(Z,ra.inputs[0]);pts=[(0,(.66,.80,.93)),(.04,(.54,.73,.93)),(.14,(.35,.59,.90)),(.38,(.18,.42,.82)),(1,(.07,.22,.62))] if I=='gunduz' else [(0,(.55,.62,.68)),(.3,(.5,.6,.72)),(1,(.4,.55,.75))] if OV else [(0,(.040,.040,.042)),(.03,(.026,.031,.040)),(.10,(.0125,.020,.033)),(.28,(.0055,.012,.024)),(.6,(.0022,.006,.0135)),(1,(.0012,.0035,.009))]
 e=ra.color_ramp.elements;e[0].position,e[0].color=0,(*pts[0][1],1);e[1].position,e[1].color=1,(*pts[-1][1],1)

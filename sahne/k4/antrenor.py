@@ -46,19 +46,31 @@ def dur(R,p):
 # ---- zaman çizelgesi (saniye): her sütun bir kanal; aralar yumuşak eğri (döngülü)
 def egri(ts,vs,t,T=16.):
     ts=np.asarray(ts,float);vs=np.asarray(vs,float);from scipy.interpolate import PchipInterpolator as PI;return PI(np.r_[ts-T,ts,ts+T],np.r_[vs,vs,vs])(t%T)
+KU=N(np.array([-.52,.02,.86])) # klasör yüzünün normali (anb.setf ile aynı)
 def poz(R,t,T=16.):
-    """t saniyedeki duruş. +y antrenörün solu, x baktığı yön"""
-    w=2*np.pi/T;e=lambda *kv:egri(*zip(*kv),t);nef=np.sin(2*np.pi*t/4.);G=lambda a,s:np.exp(-((t-a)/s)**2) # nefes: 4 sn
-    # 0–3 klasöre bakar · 3–6,9 gelenleri izler, kronometreyi kaldırır, geçerken basar · 7,2–8 süreye bakar · 8–9,6 arkalarından yumruğunu sallar · 10–11,4 klasör · 11,8–13,8 sana bakıp başını sallar
-    ag=e((0,1),(2.6,1),(3.8,-.9),(7.3,-.9),(8.5,.9),(9.8,.9),(11.4,.1),(12.3,-.8),(14.0,-.8),(15.3,1)) # ağırlık: +1 sol bacak
-    hy=e((0,-4),(1.4,3),(2.4,-2),(3.5,-46),(5.0,-50),(6.2,-42),(6.9,-6),(7.35,2),(7.9,4),(8.35,46),(9.5,50),(10.1,-2),(11.3,-5),(11.9,34),(13.6,31),(14.5,5),(15.4,-3));hp=e((0,30),(1.4,33),(2.4,29),(3.5,3),(6.2,3),(6.9,8),(7.35,27),(7.9,26),(8.35,0),(9.5,0),(10.1,28),(11.3,29),(11.9,2),(12.4,9),(12.8,0),(13.2,6),(13.6,2),(14.5,24),(15.4,30))
-    kr=e((0,0),(3.0,0),(4.1,1),(7.8,1),(8.25,0),(9.6,0),(10.3,.6),(11.2,.55),(12.1,0),(15.9,0));ky=e((0,0),(7.8,0),(8.3,1),(9.5,1),(10.3,0),(15.9,0));tik=G(6.9,.10);vur=G(8.72,.13)+G(9.18,.13);iz=e((0,0),(3.0,0),(3.9,1),(6.0,1),(7.1,0),(15.9,0)) # iz: gelenlere doğru hafif eğilme
-    p=dict(pel=np.array([.004*np.sin(w*2*t)+.012*iz,.040*ag,-.002+.003*nef-.012*vur-.004*abs(ag)]),pyaw=3*ag-6*iz+7*ky,proll=-3.4*ag,ppit=1.+2*iz,byaw=hy*.28,bpit=hp*.10+1.0*nef-1.5+5*iz+4*vur-3*ky,brol=2.4*ag+2.*iz,hyaw=hy,hpit=hp,hrol=-1.5*ag+e((0,2),(3.4,-2),(9.,3),(12.4,-4),(15,2)),omz=.10+.10*ky)
-    p['ayak']=dict(R=(-.02,-.125,-14,13*max(0,ag)),L=(.05,.115,12,13*max(0,-ag)));c=np.array([0,0,.006*nef])
-    L=np.array([.245,.150,1.085])+c+[0,0,.012*np.sin(w*t)]+ky*np.array([-.03,.03,-.03]);p['kl']=L # sol el klasörü alttan kavrar
-    lo=np.array([.035,-.285,.965])+[.014*np.sin(w*3*t),0,0];hi=np.array([.275,-.135,1.215])+c+[0,0,-.012*tik]+(.02*G(7.6,.4))*np.array([-1,1,1]);up=np.array([.315,-.345,1.44])+vur*np.array([.05,.03,-.17]);kl=1-kr-ky;q=lo*kl+hi*kr+up*ky+np.array([.06,-.02,0])*np.sin(np.pi*np.clip(kr+ky,0,1))
+    """t saniyedeki duruş. +y antrenörün solu, x baktığı yön. Kanallar ayrı ayrı yumuşatılır; baş önce, göğüs sonra, el en son döner"""
+    w=2*np.pi/T;W_=np.exp(-.5*(np.arange(-4,5)/2.)**2);W_/=W_.sum()
+    def e(*kv,yum=.09,gec=0.):
+        ts,vs=zip(*kv);return float(sum(k*egri(ts,vs,(t-gec+i*yum)%T) for k,i in zip(W_,np.arange(-4,5)/2.)))
+    nef=np.sin(2*np.pi*t/4.);G=lambda a,s:np.exp(-((t-a)/s)**2);sal=lambda *k:sum(np.sin(w*h*t+f)/h**.5 for h,f in k)/2 # nefes; yavaş salınım
+    # 0–3 klasörü parmağıyla izleyerek okur · 3–6,3 gelenleri izler, kronometreyi hazır tutar · 6,9'da basar, başıyla arkalarından döner · 8,3–9,7 klasöre üç kez vurup "hadi" der · 10–11,6 süreye bakar · 12–14,2 sana bakıp başını sallar
+    kos=lambda u:np.degrees(np.arctan2(2.8*(u-6.95)-.1,1.75)) # koşucuların antrenöre göre açısı
+    izl=np.clip((t-2.9)/.8,0,1)*np.clip((9.5-t)/.7,0,1);izl=izl*izl*(3-2*izl);yk=np.clip(kos(t+.06),-54,57) # baş koşucuya kilitli
+    byk=np.clip(kos(t-.22),-54,57)
+    ag=e((0,1),(2.4,.9),(3.9,-.85),(6.6,-.75),(8.1,.85),(9.9,.8),(11.6,-.2),(12.6,-.85),(14.2,-.7),(15.3,.9),yum=.14)+.10*sal((3,.4),(5,2.),(7,.9)) # ağırlık: +1 sol bacak
+    hy0=e((0,-3),(1.4,3),(2.6,-2),(10.0,-9),(11.4,-5),(12.0,30),(13.9,32),(14.8,4),(15.6,-3));hp0=e((0,27),(1.4,30),(2.6,26),(3.4,4),(9.4,4),(10.1,25),(11.4,24),(12.1,3),(14.0,3),(14.8,20),(15.5,27))
+    hy=hy0*(1-izl)+yk*izl+1.2*sal((4,1.),(7,.3),(11,2.));hp=hp0*(1-izl)+(4+1.5*np.sin(np.pi*np.clip((t-6.4)/1.6,0,1)))*izl+5.5*(G(12.75,.17)+.75*G(13.2,.16))+3.*(G(8.75,.13)+G(9.12,.13)+G(9.49,.13))+.7*sal((5,.2),(9,1.3))
+    by=(e((0,-3),(1.4,0),(2.6,-2),(10.2,-5),(11.4,-3),(12.3,14),(14.1,14),(15.,1),(15.7,-3),yum=.13))*(1-izl)+.32*byk*izl
+    kr=e((0,0),(3.1,0),(4.3,1),(7.5,1),(8.2,0),(9.7,0),(10.4,.85),(11.4,.85),(12.4,0),(15.9,0),gec=.05);ky=e((0,1),(2.4,1),(3.3,0),(7.6,0),(8.4,1),(9.6,1),(10.3,0),(14.6,0),(15.6,1),gec=.08);kr=min(kr,1-ky) # kr: kronometre göğüs önünde, ky: el klasörde
+    tik=G(6.95,.08);iz=e((0,0),(3.1,0),(4.2,1),(6.2,1),(7.4,.2),(8.,0),(15.9,0),yum=.14);vur=sum(G(a,.085) for a in(8.75,9.12,9.49));oku=1-np.clip((t-2.8)/.4,0,1)+np.clip((t-14.9)/.5,0,1)
+    p=dict(pel=np.array([.006*sal((2,0),(5,1.))+.014*iz,.044*ag,-.003+.003*nef-.005*vur-.005*abs(ag)]),pyaw=3*ag+.14*by*1.,proll=-3.6*ag,ppit=1.+2.4*iz,byaw=by,bpit=hp*.12+1.1*nef-1.8+5.5*iz+2.2*vur,brol=2.6*ag+1.6*iz+.5*sal((3,1.),(5,0)),hyaw=hy,hpit=hp,hrol=-1.6*ag+e((0,2),(3.6,-3),(6.5,-2),(8.6,3),(12.6,-5),(14.,-3),(15.2,1.5)),omz=.10+.018*nef+.05*vur)
+    p['ayak']=dict(R=(-.03,-.128,-16,15*max(0,ag)),L=(.055,.115,13,15*max(0,-ag)));c=np.array([0,0,.007*nef]);th=by*D2*.55;don=lambda v:np.array([v[0]*np.cos(th)-v[1]*np.sin(th),v[0]*np.sin(th)+v[1]*np.cos(th),v[2]])
+    L=np.array([.240,.155,1.085])+c+[0,0,.010*np.sin(w*t)]+np.array([-.02,.02,-.055])*iz+np.array([0,0,-.012])*vur;L=don(L);p['kl']=L # sol el klasörü alttan kavrar, gövdeyle döner
+    lo=don(np.array([.030,-.285,.955])+[.014*sal((3,0.),(5,1.)),0,0]);hi=don(np.array([.262,-.120,1.150])+c+[0,0,-.010*tik]+.03*np.array([-1,1,2.])*G(10.9,.7));hp_=np.array([.40,.86,-.05]);hp_=N(hp_-KU*(hp_@KU));iz_y=.05-.10*((t%16+.6)%1.55)/1.55 # satırları izleyen parmak
+    kc=L+KU*.030+np.array([.05,-.01,0])+don(np.array([.045,-.075,0]))*(1-oku);pat=kc-hp_*.135+KU*(.055*(1-vur)*(1-oku)+.062)+oku*np.array([.55,0,.33])*iz_y
+    kl=1-kr-ky;q=lo*kl+hi*kr+pat*ky+np.array([.07,-.03,0])*np.sin(np.pi*np.clip(kr+ky,0,1))
     dn=lambda a,b,u:N(np.asarray(a,float)*kl+np.asarray(b,float)*kr+np.asarray(u,float)*ky)
-    p['el']=dict(L=(L,(.80,-.58,.16),(.10,.25,1.),(-.35,.55,-.85)),R=(q,dn((.16,.02,-1),(.62,.62,.46),(.42,.10,.90)),dn((.05,1,0),(-.42,.62,-.55),(-.30,.95,.05)),(-.55,-.45,-.7)))
+    p['el']=dict(L=(L,(.80,-.58,.16),(.10,.25,1.),(-.35,.55,-.85)),R=(q,dn((.16,.02,-1),(.70,.60,.38),hp_),dn((.05,1,0),(-.40,.62,-.50),-KU),(-.55,-.45,-.7)))
     return p
 def kirp(t):return max(np.exp(-((t-a)/.075)**2) for a in(1.1,3.2,5.6,8.15,10.0,11.7,13.4,15.1))
 if __name__=='__main__':
