@@ -4,15 +4,31 @@
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
-  // Antrenman günü yerel saatle 04:00'te değişir: gece yarısından sonra, yatmadan yapılan koşu önceki güne sayılır
+  // Antrenman günü yerel saatle 04:00'te değişir (o saatte hâlâ uyumadıysan uyuyana kadar sürer, bkz. awake): gece yarısından sonra, yatmadan yapılan koşu önceki güne sayılır
   const DAY_CUT = 4 * 36e5;
   // Analiz pencereleri (gün), tek yerde: kartlar etikette bunları yazar. recent: yoğunluk, en uzun koşu, sıklık; ready: hazırlık uzun koşusu (en uzun 3), readyWk: hazırlık haftalık km
   const WIN = { recent: 56, ready: 70, readyWk: 42, prof: 84, model: 180 };
   // Yoğunluk dağılımı (tek tanım): koşu süresinin payı; kolay = ortalama nabız < %90 LTHR (RM.EASY_MAX, Friel Z1–Z2), orta %90–95, sert ≥ %95. Nabızsız koşu sayılmaz.
   function mixOf(runs, hrOf, lthr) { const b = [0, 0, 0]; for (const r of runs) { const h = hrOf(r); if (h) b[h < RM.EASY_MAX * lthr ? 0 : h < 0.95 * lthr ? 1 : 2] += r.time; } const T = b[0] + b[1] + b[2]; return T ? b.map(x => x / T) : null; }
   const WK_N = 2; // haftalık koşu sayısı varsayılanı (Karar 2)
-  const lday=t=>Math.floor((t-36e5)/DAY);
-  const ldayT=k=>k*DAY+36e5;
+  // Uyumadan gün değişmez: LATE[k] = 04:00'te başlamamış k gününün gerçek başlangıcı (ms), bkz. awake. ldayT(k) = günün başlangıcı (çoğu gün 04:00).
+  let LATE = {};
+  const setLate = o => { LATE = o || {}; }, day4 = k => k * DAY + 36e5;
+  const lday = t => { const k = Math.floor((t - 36e5) / DAY); return t < LATE[k] ? k - 1 : k; };
+  // Saat yatış saatini göndermiyor, yalnız uyku süresi geliyor (Intervals.icu sleepSecs). 04:00'ten sonra hâlâ uyanık olunduğu uygulamanın kullanımından
+  // anlaşılır. m = {t: son kullanım, s: aralarında 3 saatten uzun boşluk olmayan kullanımların ilki, late}. Zincir 02:00'den önce başlamış (o saatten sonra
+  // uyanıp erken koşuya çıkan karışmasın) ve o günün uykusu kayda geçmemişse önceki gün sürer; en geç 12:00'de gün değişir. sl: bugünün uykusu (saat).
+  // Uyku kaydı gelince uykunun en geç başlayabileceği an bellidir: şimdi − uyku süresi.
+  // shortcut: uygulama gece hiç açılmazsa 04:00 kuralı kalır; saat yatış saatini gönderirse burası onunla değişmeli
+  const AWAKE_GAP = 3 * 36e5, AWAKE_MAX = 8 * 36e5;
+  function awake(m, now, sl) {
+    const k = Math.floor((now - 36e5) / DAY), d = day4(k), late = { ...m.late }, on = m.t <= now && now - m.t < AWAKE_GAP, s = on ? m.s : now;
+    if (sl > 0) { if (late[k]) late[k] = Math.min(late[k], now - sl * 36e5); }
+    else if (on && s <= d - 2 * 36e5 && now < d + AWAKE_MAX && m.t < (late[k] || d)) late[k] = Math.min(now + AWAKE_GAP, d + AWAKE_MAX);
+    else if (late[k] > m.t) late[k] = m.t + 1; // uzun boşluk: uyku son kullanımdan sonra başladı
+    return { t: now, s, late };
+  }
+  const ldayT = k => Math.max(day4(k), LATE[k] || 0);
 
   function bestEfforts(runs, perf, from, to, filter) {
     const best = {};
@@ -385,7 +401,7 @@
   // O haftanın hedeflediği koşu sayısı: sayı Ayarlar'da değişince geçmiş haftalar eski hedefleriyle değerlendirilir (S.weekGoals)
   const weekN = (A, t) => A.prefs?.weekGoals?.[lday(weekStart(t) + 12 * 36e5)] || A.wkN;
   // Son 8 haftanın hedef koşu sayısı (o haftaların kendi hedeflerinin ortalaması): sayıyı yeni artıran sporcuya geçmiş haftalar eksik gösterilmez
-  const goal8 = A => Math.min(A.wkN, mean([1, 2, 3, 4, 5, 6, 7, 8].map(i => weekN(A, A.now - i * 7 * DAY))));
+  const goal8 = A => Math.min(A.wkN, mean([1, 2, 3, 4, 5, 6, 7, 8].map(i => weekN(A, dayStart(A.now) + (0.5 - i * 7) * DAY))));
   function limits(A) {
     const now = A.now, why = [], R = A.rec;
     // Uzun aradan dönüş, koşu sayısıyla (Mujika ve Padilla 2000: ≤ 4 haftalık arada kayıp hızlı geri gelir; Warden 2021: önce hacim, sonra hız).
@@ -680,12 +696,13 @@
     return [[b, t * Math.sqrt(s2 * qq / D)], [g, t * Math.sqrt(s2 * pp / D)]];
   }
   // Bugünün dinlenik nabzı. Huawei gün boyu ölçer, 00:00'da sıfırlar; gün içindeki değer akşama kadar çok düşebilir, geçmiş günlerin kesin değerleriyle
-  // olduğu gibi karşılaştırılırsa öğlen hep "yüksek" çıkar. x.gi = [[saat, atım], …] uygulamanın o gün okuduğu ara değerlerdir (hcSync). Son 60 günün aynı
+  // olduğu gibi karşılaştırılırsa öğlen hep "yüksek" çıkar. x.gi = [[saat, atım], …] uygulamanın o gün okuduğu ara değerlerdir (hcSync); yoksa değer gece
+  // yarısından sonra ama uykudan önce ölçülmüştür, bugünün sayılmaz. Son 60 günün aynı
   // saatlerindeki (±3) ara değer ile o günün kesin değeri arasındaki farkın ortancası, bugünün gün sonu tahminini verir (est, se = farkın SD'si; en az 7 gün).
   const GI_MIN = 7, GI_H = 3, okR = x => x.rhr > 25 && x.rhr < 120;
   function rhrLive(W, td, kNow) {
-    const t = W.find(x => x.d === td && okR(x)); if (!t) return null;
-    const o = { v: t.rhr, t: t.t, n: 0, est: null, se: null }, l = t.gi && t.gi[t.gi.length - 1]; if (!l) return o;
+    const t = W.find(x => x.d === td && okR(x) && x.gi && x.gi.length); if (!t) return null;
+    const o = { v: t.rhr, t: t.t, n: 0, est: null, se: null }, l = t.gi[t.gi.length - 1];
     const df = []; for (const x of W) if (x.d !== td && x.k >= kNow - 60 && okR(x) && x.gi && x.gi.length) { const g = x.gi.reduce((a, b) => Math.abs(b[0] - l[0]) < Math.abs(a[0] - l[0]) ? b : a); if (Math.abs(g[0] - l[0]) <= GI_H) df.push(x.rhr - g[1]); }
     o.n = df.length; if (o.n >= GI_MIN) { o.est = t.rhr + median(df); o.se = msd(df).s; }
     return o;
@@ -817,7 +834,7 @@
       // koşunun bitiş saati → o gecenin uykusu (Leota 2025: geç ve ağır akşam egzersizi uykuyu geciktirip kısaltıyor). Karşılaştırma: ±42 gün
       // içindeki koşusuz geceler, hafta içi ile hafta sonu ayrı. Eğim yalnız 18:00'den sonra bitenlerden; koşunun yükü aynı anda hesaba katılır.
       const we = k => ((k + 3) % 7 + 7) % 7 > 4, nb = k => { const a = rest.filter(x => Math.abs(x.k - k) <= 42 && we(x.k) === we(k)); return a.length >= 5 ? a : null; }, fin = new Map();
-      for (const r of A.runs) if (!r.timeUncertain) { const k = lday(r.t), e = r.t + r.time * 1e3, h = (e - ldayT(k)) / 36e5 + 4; if (!(fin.get(k) > h)) fin.set(k, h); } // ldayT = 04:00; gece yarısından sonrası 24+
+      for (const r of A.runs) if (!r.timeUncertain) { const k = lday(r.t), e = r.t + r.time * 1e3, h = (e - day4(k)) / 36e5 + 4; if (!(fin.get(k) > h)) fin.set(k, h); } // day4 = 04:00; gece yarısından sonrası 24+
       const lt = [...fin].filter(([k]) => k > kNow - 365 && SM.has(k + 1) && nb(k + 1)).map(([k, h]) => ({ k, h, L: L.get(k) || 0, d: SM.get(k + 1).sl - mean(nb(k + 1).map(x => x.sl)) })), ev18 = lt.filter(x => x.h >= 18);
       out.late = { nE: ev18.length, need: 15 };
       if (ev18.length >= 15) {
@@ -861,7 +878,7 @@
       // İşaret bugünün değil haftanınsa week: tek koşu ya da gece değil, yalnız etkenler (factors) konuşulur. end: dünkü sert koşu 21:00'den sonra bittiyse bitişi (Leota 2025: yatmaya 4 saatten az kala).
       const h = out.rhr, F = () => ({ f: factors(A, SM, out.sleep && out.sleep.avg7, kNow), win: [10, 11, 0, 1, 2].includes(new Date(now).getMonth()) }); // win: solunum yolu hastalıklarının mevsimi (kuzey yarımküre)
       if (h && h.up || Hv && (Hv.drop || Hv.z <= -1)) {
-        const RP = out.resp, HQ = out.hrvResp, kh = lastHard(A, RP ? RP.cut : Infinity, now - DAY), g = kh == null ? 99 : kNow - kh, far = Q => Q && !Q.missing ? Q.rt - 1 : null;
+        const RP = out.resp, HQ = out.hrvResp, kh = lastHard(A, RP ? RP.cut : Infinity, dayStart(now) - 1), g = kh == null ? 99 : kNow - kh, far = Q => Q && !Q.missing ? Q.rt - 1 : null;
         const j = RP && RP.hard.j[g], q = HQ && HQ.hard.j[g], b = loc(kNow), hb = hloc(kNow), dv = b == null || live && live.est == null ? null : (live ? live.est : h.now) - b;
         const pre = VM.has(kh) && Hv.base != null && (VM.get(kh) - Math.log(Hv.base)) / Hv.sd <= -1;
         const over = h && h.up && dv != null && j && j.n >= 5 && dv > j.m + j.s ? 'rhr' : Hv && Hv.z <= -HRV_SWC && hb != null && q && q.n >= 5 && hpct(kNow, hb) < q.m - q.s ? 'hrv' : null;
@@ -1425,7 +1442,7 @@
     const last = lastRun(A), cd = last ? calDays(now, last.t) : 99, z = RM.hrZones(A.lthr), e2 = easyHi(A);
     // uyum: dünkü/bugünkü tavsiyeye uyuldu mu?
     const sinceD = (t, d) => Math.round((dayStart(t) - d) / DAY); // a.d zaten gün başı: calDays'e verilirse dayStart iki kez uygulanıp bir gün kayıyordu
-    const madv = ctx.mem && ctx.mem.adv || [], adv = last && (advOn(madv, last.t) || advOn(madv, last.t - DAY)); // koşudan önceki son öneri; o gün uygulama açılmadıysa bir gün öncesininki
+    const madv = ctx.mem && ctx.mem.adv || [], adv = last && (advOn(madv, last.t) || advOn(madv, dayStart(last.t) - 1)); // koşudan önceki son öneri; o gün uygulama açılmadıysa bir gün öncesininki
     if (adv && last && cd <= 2 && !(ctx.mem.judged || []).some(j => j.id === last.id && j.d < dayStart(now))) {
       const c = classify(last, A), easyK = ['easy', 'rec'].includes(adv.kind), ok = easyK ? (c.measured ? !easyOver(A, adv, c.hr) : null) : adv.kind === 'long' ? isL(c) : ['thr', 'int', 'spd'].includes(adv.kind) ? isQ(c) : null;
       const ref = ['Bugün', 'Dün'][sinceD(now, adv.d)] || 'Geçen sefer', typ = CAL_SES_NAME[adv.kind] || lc1(adv.type);
@@ -1971,8 +1988,8 @@
   function decisionCore(A, preview=false) {
     const x=contextOf(A), plan=weekPlan(A), cal=calendar(A,plan), st=lastState(A), seed=dayStart(A.now), R=A.rec;
     if(st.cd===0){
-      const S0=session(A,st.last.r), nS=S0.runs.length, hS=S0.hr||st.last.hr, h=new Date(A.now).getHours(), tomorrow=forecast(A,dayStart(A.now)+DAY+12*36e5);
-      return {type:'Koşu tamam',kind:'done',text:num1(S0.dist/1000)+' km '+KRUN[st.last.k].toLocaleLowerCase('tr')+' tamam'+(hS?', ortalama nabız '+r0(hS):'')+'. '+(nS>1?(['','','İki','Üç'][nS]||nS)+' kaydı tek antrenman saydım. ':'')+(h<4||h>=20?'Bu gece':'Bugünün geri kalanında')+' bol su ve uyku.',tomorrow,
+      const S0=session(A,st.last.r), nS=S0.runs.length, hS=S0.hr||st.last.hr, tomorrow=forecast(A,dayStart(A.now)+DAY+12*36e5);
+      return {type:'Koşu tamam',kind:'done',text:num1(S0.dist/1000)+' km '+KRUN[st.last.k].toLocaleLowerCase('tr')+' tamam'+(hS?', ortalama nabız '+r0(hS):'')+'. '+(nS>1?(['','','İki','Üç'][nS]||nS)+' kaydı tek antrenman saydım. ':'')+(A.now-dayStart(A.now)>=20*36e5?'Bu gece':'Bugünün geri kalanında')+' bol su ve uyku.',tomorrow,
         // yarının "Bugün dinlen" metni bugünün kartında "bugün dinlen" gibi okunuyordu (Gemini günlük okuması, 20 Ara)
         why:tomorrow.kind==='rest'?'Yarın dinlenme günü; bacaklar toparlansın.':'Yarın için planım '+lc1(tomorrow.type)+': '+lc1(tomorrow.text)};
     }
@@ -2421,6 +2438,6 @@
     return when + ' ' + hh + ' civarı ' + (Number.isFinite(row.km) && row.km > 0 ? num1(row.km) + ' km ' : '') + label + ' var.';
   }
 
-  const api = { levels, XP, causeSay, ask, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { levels, XP, causeSay, ask, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

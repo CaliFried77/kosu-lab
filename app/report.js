@@ -149,7 +149,7 @@
       const rs = w.rs, mix = C.mixOf(rs, hrRaw, A.lthr);
       return [dS(w.ws) + ' – ' + dS(w.ws + 6 * DAY) + (w.ws === wsNow ? ' (sürüyor)' : ''), String(rs.length), num(sum(rs, r => r.dist) / 1000, 1), rs.length ? dur(sum(rs, r => r.time)) : '–', rs.length ? num(Math.max(...rs.map(r => r.dist)) / 1000, 1) : '–', rs.length ? pace(avgV(rs)) : '–', num(avgHr(rs)), rs.length ? num(sum(rs, load)) : '–', mix ? pct(mix[0]) : '–'];
     }), { w: [3.2, 1, 1.2, 1.6, 1.4, 1.6, 1.5, 1.1, 1.2], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], small: true });
-    p('Hafta pazartesi başlar; gece 04:00\'ten önceki koşu önceki güne sayılır. Yük: nabız temelli TRIMP, eşik nabzında 1 saat = 100. Kolay: ortalama nabzı eşiğin %90\'ının altında kalan koşuların süre payı. Nabzı ölçülmemiş ve tempo nabız modelinin aralığı dışında kalan koşunun yükü hesaplanamaz (tabloda –, toplamda 0).', 'mute');
+    p('Hafta pazartesi başlar; gece yarısından sonra uyumadan yapılan koşu önceki güne sayılır. Yük: nabız temelli TRIMP, eşik nabzında 1 saat = 100. Kolay: ortalama nabzı eşiğin %90\'ının altında kalan koşuların süre payı. Nabzı ölçülmemiş ve tempo nabız modelinin aralığı dışında kalan koşunun yükü hesaplanamaz (tabloda –, toplamda 0).', 'mute');
     // yük grafiği: haftalık ortalamalar (ekrandaki gibi)
     const ld = A.load.slice(-182), lw = []; for (let i = ld.length % 7; i + 7 <= ld.length; i += 7) { const w = ld.slice(i, i + 7), m = k => w.reduce((s, d) => s + d[k], 0) / 7; lw.push({ t: w[6].t, ctl: m('ctl'), atl: m('atl'), tsb: m('tsb') }); }
     if (lw.length >= 3) {
@@ -259,7 +259,7 @@
     h1('Ek B: Yöntemler ve tanımlar');
     for (const [k, t] of [
       ['Veri', 'Koşular ve koşu nabzı Strava\'dan (saatin kaydı). Hava kaydı Open-Meteo arşivinden, koşunun saatine göre. Uyku, dinlenik nabız ve HRV Huawei saatinden Intervals.icu üzerinden. Koşu içi kısa hızlanma, duraklama ve nabız paraziti akış verisinden ayıklanıp modele ve bölge hesabına öyle girer; yük (TRIMP) ham nabızla hesaplanır.'],
-      ['Antrenman günü', 'Gün 04:00\'te değişir: gece yarısından sonra uyumadan yapılan koşu önceki güne sayılır. Hafta pazartesi başlar.'],
+      ['Antrenman günü', 'Gün gece yarısı değil, 04:00\'te değişir; o saatte uygulama hâlâ kullanılıyorsa uyku başlayana kadar, en geç 12:00\'ye kadar sürer. Uyumadan yapılan koşu önceki güne sayılır. Hafta pazartesi başlar.'],
       ['VDOT', 'Daniels & Gilbert (1979) oksijen maliyeti ve sürdürülebilir %VO2max denklemleri; son 120 günün 1 mil ve üzeri en iyi eforlarının en yükseği (üç efordan azsa 365 gün). Laboratuvar VO2max\'ı değil, koşudaki karşılığı.'],
       ['Kritik hız ve eşik temposu', '2–30 dakikalık en iyi eforlara doğrusal mesafe–zaman modeli (Monod & Scherrer 1965; Jones ve ark. 2019). Laktat eşiği hızı (MLSS) kritik hızın %95\'i (Pringle & Jones 2002).'],
       ['Eşik nabzı (LTHR)', 'Kişisel nabız–hız regresyonunda MLSS hızına karşılık gelen nabız ile Friel saha penceresinin (30 dk+ sert koşunun 10.–30. dakikası, akış verisinden; yoksa en sert 25–70 dk koşunun ortalaması) ortalaması. Maksimum nabzın 3 atım altıyla sınırlı.'],
