@@ -39,7 +39,7 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   const rad = await p.evaluate(() => { const s = document.getElementById('radar'), vb = s.viewBox.baseVal; return [...s.querySelectorAll('text')].filter(t => { const b = t.getBBox(); return b.x < vb.x || b.x + b.width > vb.x + vb.width || b.y < vb.y || b.y + b.height > vb.y + vb.height; }).map(t => t.textContent); });
   chk('11.5 radar etiketleri görünüm kutusunun içinde', !rad.length, rad.join());
   chk('7.2 genel derece C kartın başlığında (11.4 "sınıf" değil "derece")', /Koşu derecen C/.test(b.cls) && !/sınıf/i.test(b.cls), b.cls);
-  chk('7.2 yöntem ve WMA sürümü ekranda', /en iyi ikisinin ortalaması/.test(b.cls) && /2025-07-27/.test(b.cls) && /C–F K\.A\.U'nun uzatması/.test(b.cls), b.cls);
+  chk('7.2 yöntem ve WMA sürümü ekranda', /en iyi ikisinin ortalaması/.test(b.cls) && /2025-07-27/.test(b.cls) && /C ile F arasını K\.A\.U ekledi/.test(b.cls), b.cls);
   chk('7.3 altıgende Sürat C, Dayanıklılık D, Aerobik ≈C', b.harf.slice().sort().join() === ['C', 'D', '≈C'].sort().join(), b.harf.join());
   chk('7.3 Verimlilik ve Kondisyon okla, Eşik işaretsiz', b.ok === 2, b.ok);
   chk('7.4 geçen yıl karşılaştırması (Dayanıklılık E → D)', /E → D\s*\+9,6 puan/.test(b.cls), b.cls);

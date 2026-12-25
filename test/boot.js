@@ -53,7 +53,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     // 5.6 Ayarlar: dört otomatik değer aynı biçimde (kutuda soluk 'otomatik X' ya da 'varsayılan X', altında kaynak)
     const af = await p.evaluate(() => ['sMax', 'sLthr', 'sRest', 'sKg'].map(id => [document.getElementById(id).placeholder, document.getElementById(id + 'Src').textContent]));
     console.log({ ayar: af });
-    chk('5.6 maks. ve LTHR otomatik', /^otomatik \d+$/.test(af[0][0]) && /^otomatik \d+$/.test(af[1][0]) && /^Hesaplarda \d+: son 1 yılın/.test(af[0][1]) && /^Hesaplarda \d+: (kişisel modelinde|en sert 25–70 dk koşunun ortalama nabzı|Friel)/.test(af[1][1]), JSON.stringify(af));
+    chk('5.6 maks. ve LTHR otomatik', /^otomatik \d+$/.test(af[0][0]) && /^otomatik \d+$/.test(af[1][0]) && /^Hesaplarda \d+ kullanılıyor: son 1 yılda ölçülen en yüksek/.test(af[0][1]) && /^Hesaplarda \d+ kullanılıyor: (eşik temponda|en sert 25–70 dakikalık koşunun ortalama nabzı|Friel)/.test(af[1][1]), JSON.stringify(af));
     // gizli (hidden) grafik SVG'si yer kaplamamalı (koşu incelemesinde nabız kayması yokken boş alan kalıyordu)
     const hs = await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<svg class="ch" id="hsv" hidden></svg>'); const h = document.getElementById('hsv').getBoundingClientRect().height; document.getElementById('hsv').remove(); return h; });
     chk('gizli grafik SVG yer kaplamıyor', hs === 0, hs);
@@ -90,7 +90,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('5.8 gizli sekmedeki grafik açılınca çizildi', g1 > 3, g1); chk('5.8 sayfa uzayınca yeniden çizilmedi', g2); chk('5.8 genişlik değişince yeniden çizildi', !g3);
     chk('5.6 saat ve tartı yokken varsayılan yazıyor', af[2][0] === 'varsayılan 60' && af[3][0] === 'varsayılan 70' && /^Veri yok; hesaplarda 60/.test(af[2][1]), JSON.stringify(af));
     const sub = await p.evaluate(() => [...document.querySelectorAll('#detr .sub')].map(e => e.textContent).join(' | '));
-    chk('2.11 ara verme kıyası tipik arayı ve koşu sayısını yazar', /Kıyas tipik aran \(\d+ gün\).*Bütün geçmişinden \d+ koşu/.test(sub), sub);
+    chk('2.11 ara verme kıyası tipik arayı ve koşu sayısını yazar', /olağan arandan \(\d+ gün\) sonraki nabzınla karşılaştırır.*Bütün geçmişindeki \d+ koşudan hesaplandı/.test(sub), sub);
     chk('2.7 takvimde en uzun ara gün farkı olarak (3 günde bir koşu → 3)', /12 haftada en uzun ara 3 gün/.test(cal), cal);
     // 0.3 analiz girişi: app.js'in kurduğu D, coach.analyze'ın okuduğu tüm alanları taşımalı
     const D = await p.evaluate(() => window.__D.map(d => Object.keys(d)));
@@ -234,7 +234,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     console.log({ tasima: m });
     chk('4.1 eski localStorage kaydı taşındı ve silindi', m.ls.every(x => x === null), JSON.stringify(m.ls));
     chk('4.1 IndexedDB: 30 koşu, 2 gün sağlık, rota çizgisi', m.st === 30 && m.w === 2 && m.ps === 'abc', JSON.stringify(m));
-    chk('4.1 Ayarlar > Depolama metni', /Telefonda 30 koşu \(30 tanesi nabızlı\).*1 rota çizgisi, 2 günlük sağlık kaydı/.test(m.txt), m.txt);
+    chk('4.1 Ayarlar > Depolama metni', /Telefonda 30 koşu \(30 tanesi nabızlı\).*1 rota çizgisi ve 2 günün sağlık kaydı/.test(m.txt), m.txt);
     await p.reload(); await wait(p, () => /Telefonda 30 koşu/.test(document.getElementById('dbState').textContent));
     chk('4.1 yeniden açılışta veri IndexedDB\'den', /Telefonda 30 koşu/.test(await p.evaluate(() => document.getElementById('dbState').textContent)));
     await p.close();
