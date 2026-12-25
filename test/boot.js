@@ -24,6 +24,8 @@ const NOW = Date.now(), runs = [], perf = {};
 for (let k = 0; k < 30; k++) { const v = 2.4 + (k % 6) * 0.15, r = { id: 'r' + k, t: NOW - (k + 1) * 3 * 864e5, dist: v * 3000, time: 3000, v, name: 'Run', sport: 'Run', wx: null }; runs.push(r); perf[r.id] = { hr: 60 + 38 * v, mx: 185, be: {} }; }
 const store = { runs, perf, lt: {}, dec: { r0: { p: null, s: 0, dh: -1.2, dv: -0.05, e: [] } }, profile: null, allBest: [], lastFull: NOW, lastSync: NOW, total: runs.length };
 
+// Sayfanın saatini kaydırır (akmaya devam eder); window.__kay sonradan da değiştirilebilir
+const saatKay = kay => { const R = Date; window.__kay = kay; window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + window.__kay); } static now() { return R.now() + window.__kay; } }; };
 const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fails : known).push(n + (ok ? ': düzelmiş, KNOWN listesinden çıkar' : '')); return; } if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
 (async () => {
   const b = await chromium.launch();
@@ -127,11 +129,11 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('Uyku: metinde bozuk değer yok', !/NaN|undefined|null|±0,0/.test(az.metin + cok.metin));
     await p.context().browser().close(); }
   // 1.8 APK kipi: jeton süresi hep dolmak üzereyken eşzamanlı Strava istekleri tek tazelemede birleşmeli; dinleyiciler bir kez
-  { const dir = bundle(false), br = await chromium.launch(), p = await br.newPage(), errs = [], n = { tok: 0, api: 0, icu: 0 }; let icu = 59, kota = false; p.on('pageerror', e => errs.push(e.message));
+  { const dir = bundle(false), br = await chromium.launch(), p = await br.newPage(), errs = [], n = { tok: 0, api: 0, icu: 0 }; let icu = 59, kota = false; const kay = new Date().getHours() < 5 ? 8 * 36e5 : 0; await p.addInitScript(saatKay, kay); /* gece yarısından sonraki okuma yeni güne yazılmaz: test gece koşarsa saat sabaha alınır */ p.on('pageerror', e => errs.push(e.message));
     await p.route(/^https?:/, async r => { const u = r.request().url();
       if (u.includes('/oauth/token')) { n.tok++; await new Promise(f => setTimeout(f, 150)); return r.fulfill({ json: { access_token: 'a' + n.tok, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 60 } }); } // 60 sn: her istek tazelemek ister
       if (u.includes('strava.com/api')) { n.api++; if (kota) return r.fulfill({ status: 429, json: {} }); return r.fulfill({ json: u.includes('/athlete/activities') ? [] : u.includes('/activities/') ? { average_heartrate: 150, max_heartrate: 170, best_efforts: [] } : {} }); }
-      if (u.includes('intervals.icu')) return n.icu++, r.fulfill({ json: [{ id: new Date().toLocaleDateString('sv-SE'), restingHR: icu, sleepSecs: 25200, updated: new Date().toISOString() }] });
+      if (u.includes('intervals.icu')) return n.icu++, r.fulfill({ json: [{ id: new Date().toLocaleDateString('sv-SE'), restingHR: icu, sleepSecs: 25200, updated: new Date(Date.now() + kay).toISOString() }] });
       return r.abort(); });
     await p.addInitScript(st => { window.__L = {}; localStorage.setItem('kl.icu', JSON.stringify({ id: '0', key: 'x' }));
       window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener: (e, f) => { (window.__L[e] ||= []).push(f); } }, Browser: { open(o) { window.__open = o.url; }, close: async () => {} } } };
@@ -163,6 +165,23 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     const st2 = await p.evaluate(async () => { document.getElementById('cGo').click(); const s2 = new URL(window.__open).searchParams.get('state'); await window.__go('&state=' + s2); return s2; });
     await p.waitForTimeout(500);
     chk('6 OAuth: state rastgele, yanlış state reddedildi, doğrusu kabul edildi', /^[0-9a-f]{32}$/.test(o1[0]) && o1[0] !== st2 && /başlatılmamış/.test(o1[1]) && tk1 === tk0 && n.tok > tk1, JSON.stringify([o1[0], st2, tk0, tk1, n.tok]));
+    await br.close(); }
+  // Uyumadan gün değişmez: 23:40, 02:00 ve 04:30'da açık uygulama 04:30'da hâlâ biten günü gösterir; sabah gün değişir, uykudan önceki ölçüm bugünün sayılmaz
+  { const dir = bundle(false), br = await chromium.launch(), p = await br.newPage(), errs = [], G = new Date().setHours(24, 0, 0, 0), ymd = t => new Date(t).toLocaleDateString('sv-SE'); let bu = null; p.on('pageerror', e => errs.push(e.message));
+    const gecmis = [...Array(30)].map((_, i) => ({ id: ymd(G - (i + 1) * 864e5 + 36e5), restingHR: i ? 50 + i % 2 : 53, sleepSecs: 25200, updated: new Date(G - i * 864e5 - 36e5).toISOString() }));
+    await p.route(/^https?:/, r => r.request().url().includes('intervals.icu') ? r.fulfill({ json: bu ? [...gecmis, { id: ymd(G + 36e5), ...bu }] : gecmis }) : r.abort());
+    await p.addInitScript(saatKay, G - 20 * 6e4 - Date.now());
+    await p.addInitScript(st => { localStorage.setItem('kl.icu', JSON.stringify({ id: '0', key: 'x' })); localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.strava', JSON.stringify({ id: '1', secret: 'x'.repeat(30), refresh: 'r', exp: 0 }));
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener() {} }, Browser: { open() {}, close: async () => {} } } }; }, store);
+    await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(2500);
+    await p.evaluate(() => { location.hash = '#antrenor'; }); await p.waitForTimeout(500);
+    const git = async h => { await p.evaluate(k => { window.__kay = k; document.dispatchEvent(new Event('visibilitychange')); }, G + h * 36e5 - Date.now()); await p.waitForTimeout(1500); return p.evaluate(g => { const t = document.getElementById('rec').textContent.replace(/\s+/g, ' '); return { gun: COACH.lday(Date.now()) - COACH.lday(g + 12 * 36e5), yazi: t, hafta: (document.body.textContent.match(/Pazara kadar[^.]*\.|Bugün haftanın son günü\./) || [])[0] }; }, G); };
+    bu = { restingHR: 66, updated: new Date(G + 36e5).toISOString() }; const g2 = await git(2), g4 = await git(4.5), g9 = await git(9);
+    bu = { restingHR: 58, sleepSecs: 14400, updated: new Date(G + 9.2 * 36e5).toISOString() }; const g10 = await git(9.3);
+    const nb = x => (x.yazi.match(/(?:bugün|dün) (?:şu ana kadar )?\d+/) || [])[0]; console.log({ gece: [g2, g4, g9, g10].map(x => [x.gun, nb(x), x.hafta]) });
+    chk('04:30 uyanık: gün değişmedi, biten günün son değeri', g2.gun === -1 && g4.gun === -1 && nb(g4) === 'bugün 53' && /bu gece dahil/.test(g4.hafta), JSON.stringify([g2.gun, g4.gun, nb(g4), g4.hafta]));
+    chk('sabah gün değişti ve ekran yenilendi; uykudan önceki 66 kullanılmadı', g9.gun === 0 && nb(g9) === 'dün 53' && /Bugünün ölçümü henüz gelmedi/.test(g9.yazi), JSON.stringify([g9.gun, nb(g9)]));
+    chk('uykudan sonraki değer bugünün', g10.gun === 0 && nb(g10) === 'bugün şu ana kadar 58', JSON.stringify([g10.gun, nb(g10)])); chk('gece açılışlarında sayfa hatası yok', !errs.length, errs.join(' | '));
     await br.close(); }
   // Kalıcı ayna: APK'da her kayıttan sonra uygulama klasörüne (Filesystem DATA) tam yedek; WebView verisi silinince açılışta oradan geri yüklenir
   { const dir = bundle(false), br = await chromium.launch(), errs = [];

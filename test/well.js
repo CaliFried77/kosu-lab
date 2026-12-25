@@ -104,7 +104,19 @@ const fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' 
 chk('boş veri null', C.wellness(null) === null && C.wellness({ days: [] }) === null);
 { const W = C.wellness({ days: [{ d: ymd(NOW), sl: 7.2 }] }, null, NOW); chk('yalnız uyku çalışır', W && W.sleep && W.sleep.h === 7.2 && !W.rhr); }
 { const W = C.wellness({ days: [{ d: ymd(NOW - DAY), rhr: 70 }] }, null, NOW); chk('tek sabah: normal yok, uyarı yok', W && W.rhr.base == null && W.level === 0); }
-{ const W = C.wellness({ days: [{ d: ymd(NOW - DAY), rhr: 50 }, { d: ymd(NOW), rhr: 70 }] }, null, NOW); chk('bugünün şu ana kadarki dinlenik nabzı gösterilir, geçmişe yazılmaz', W.rhr.now === 70 && W.rhr.live.v === 70 && W.rhr.n === 1 && W.rest === 50, JSON.stringify(W.rhr)); }
+{ const W = C.wellness({ days: [{ d: ymd(NOW - DAY), rhr: 50 }, { d: ymd(NOW), rhr: 70, gi: [[9, 70]] }] }, null, NOW); chk('bugünün şu ana kadarki dinlenik nabzı gösterilir, geçmişe yazılmaz', W.rhr.now === 70 && W.rhr.live.v === 70 && W.rhr.n === 1 && W.rest === 50, JSON.stringify(W.rhr)); }
+// uyumadan gün değişmez: uyanıklık uygulamanın kullanımından, uykunun başı uyku süresinden
+{
+  const G = ymd(NOW), sa = (h, d = G) => new Date(d + 'T00:00:00+03:00').getTime() + h * 36e5, K = C.lday(sa(12)), yol = (...u) => u.reduce((m, [h, sl]) => { const g = C.awake(m, sa(h), sl); C.setLate(g.late); return g; }, {}), gun = h => C.lday(sa(h)) - K;
+  yol([-0.5], [2], [4.5]); chk('04:30 hâlâ uyanık: önceki gün sürer, 05:00 koşusu da ona sayılır', gun(4.5) === -1 && gun(5) === -1 && gun(3) === -1, [gun(4.5), gun(5)].join()); chk('günün başı sonraki güne kaymaz', C.lday(C.ldayT(K)) === K && C.lday(C.dayStart(C.ldayT(K)) + 12 * 36e5) === K && C.dayStart(sa(4.5)) === sa(-24), C.ldayT(K));
+  { const days = [...Array(20)].map((_, i) => ({ d: ymd(sa(12) - (20 - i) * DAY), rhr: 50 })); days[19].rhr = 53; const W = C.wellness({ days: [...days, { d: G, rhr: 66 }] }, null, sa(4.5)); chk('uyanıkken biten günün son değeri bugünün değeridir, gece yarısından sonraki ölçüm kullanılmaz', W.rhr.now === 53 && !W.rhr.live && C.lday(W.rhr.t) === C.lday(sa(4.5)), JSON.stringify(W.rhr.now));
+    yol([-0.5], [1]); const M = C.wellness({ days: [...days, { d: G, rhr: 66 }] }, null, sa(8)); chk('sabah saat henüz eşitlenmediyse uykudan önceki ölçüm bugünün değeri olmaz', gun(8) === 0 && M.rhr.now === 53 && !M.rhr.live && C.lday(M.rhr.t) === K - 1, M.rhr.now); }
+  yol([-0.5], [2], [4.5], [9]); chk('uzun boşluktan sonra yeni gün; 04:30 öncesi önceki günde kalır', gun(9) === 0 && gun(4.4) === -1 && gun(4.6) === 0, [gun(9), gun(4.4), gun(4.6)].join());
+  yol([-0.5], [2], [4.5], [7.2], [7.21, 2.2]); chk('uyku kaydı gelince uykunun başı süreden bulunur', gun(7.21) === 0 && gun(5.1) === 0 && gun(4.9) === -1, [gun(7.21), gun(5.1), gun(4.9)].join());
+  yol([-1], [1.5], [4.2], [6.5], [9], [11.9], [12.1]); chk('en geç 12:00: gün takılı kalmaz', gun(12.1) === 0, gun(12.1));
+  yol([-2], [3.8], [4.1]); chk('gece uyuyup erken kalkan: 04:00 değişmez', gun(4.1) === 0, gun(4.1)); yol([-2], [1], [3.9], [4.1, 5]); chk('uykusu kayıtlı olan için gün uzamaz', gun(4.1) === 0, gun(4.1)); yol([4.5]); chk('ilk kullanımda 04:00 kuralı', gun(4.5) === 0 && gun(3.9) === -1);
+  C.setLate();
+}
 // 4) gün içindeki dinlenik nabız: ara değer gün sonundan ortalama 6 atım yüksek (0–12). Aynı saatlerin geçmişinden gün sonu tahmini doğru mu,
 // normal günde yalancı uyarı az mı, gerçekten yüksek gün yakalanıyor mu? (nw: günün saati; up: gerçek yükselme)
 {
@@ -134,6 +146,7 @@ chk('boş veri null', C.wellness(null) === null && C.wellness({ days: [] }) === 
   chk('iki çok kısa gece günleriyle söylenir', et(g1) === 'nights' && /Son beş gecede 2 kez 5 saatten az uyudun \(\S+ 4 sa 42 dk, \S+ 3 sa 23 dk\)/.test(g1.say) && !/dün gece/.test(g1.say), g1.say); chk('son gece de kısa: üç gece birlikte', g2.c.k === 'sleep' && /3 kez 6 saatten az/.test(g2.say), g2.say);
   chk('haftalık yükselme, etken yoksa sebep uydurulmaz', g3.W.rhr.trend === 1 && g3.c.k === 'week' && g3.say === '', g3.say); chk('haftalık yükselmede kısa geceler söylenir', g4.c.k === 'week' && et(g4) === 'nights', g4.say);
   chk('ani yük artışı', /load/.test(et(g5)), et(g5)); chk('uzun ve ağır koşu', et(g6) === 'long', et(g6)); chk('soğuk ve yağmurlu koşu, kanıtı zayıf diye', et(g7) === 'cold' && /kanıtı zayıf/.test(g7.say), g7.say); chk('ılık yağmur etken sayılmaz', et(g8) === '', et(g8));
+  { C.setLate({ [C.lday(at)]: at + 1 }); const u = bak(1, 57, { hrv: { 0: 48, 1: 47 } }); C.setLate(); chk('uyumadan uzayan günde bugünün koşusu bu sabahki düşüşün sebebi sayılmaz', u.c && u.c.k === 'none', JSON.stringify(u.c)); }
   chk('etken yoksa liste boş', [a, b, c, d, e].every(x => et(x) === ''), [a, b, c, d, e].map(et).join('|'));
   chk('beklenen kadar yükselme: koşu', a.c && a.c.k === 'run' && /Dünkü sert koşudan/.test(a.say), JSON.stringify(a.c)); chk('beklenenin çok üstü: koşu tek sebep değil', b.c && b.c.k === 'part' && !b.c.pre, JSON.stringify(b.c));
   chk('yakında sert koşu yok: başka sebep', c.c && c.c.k === 'none', JSON.stringify(c.c)); chk('kısa gece: uyku', d.c && d.c.k === 'sleep', JSON.stringify(d.c));
