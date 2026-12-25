@@ -102,10 +102,10 @@ for p in o.data.polygons:
 o.data.uv_layers.new(name='uv').data.foreach_set('uv',uv);FL=[road0(o)];q=o.copy();q.data=o.data;q.location.x=L0/2;C.objects.link(q);road0(q);q_=None
 def bayrak(n):
     """hafif rüzgâr: uçkur direğe bağlı, kumaş aşağı sarkarak dalgalanır"""
-    t=2*math.pi*n/NF*2;P0,dv=BAY[0];g_=.62;V=[]
+    t=2*math.pi*n/NF*2;P0,dv=BAY[0];g_=.62;V=[];k_=min(max((n-NF+120)/120,0),1);ek=.8*math.pi*k_*k_*(3-2*k_) # 12,6 tur son 120 karede 13'e tamamlanır, yoksa bayrak başa dönerken atlıyor
     for j in range(nv+1):
         for i in range(nu+1):
-            u=i/nu;w=j/nv;a=P0-dv*w*g_;s_=u*g_*1.5;ph=u*6.5+w*1.2-t*9;am=.085*u**.8*(1+.25*math.sin(t*2+1));V.append(tuple(a+np.array([-(s_*.80)*1.0,-.10*s_+am*math.sin(ph)*.9,-.52*s_-.10*s_*s_+am*.30*math.cos(ph*.7+t*0)])))
+            u=i/nu;w=j/nv;a=P0-dv*w*g_;s_=u*g_*1.5;ph=u*6.5+w*1.2-t*9;am=.085*u**.8*(1+.25*math.sin(t*2+1));V.append(tuple(a+np.array([-(s_*.80)*1.0,-.10*s_+am*math.sin(ph)*.9,-.52*s_-.10*s_*s_+am*.30*math.cos(ph*.7-ek)])))
     FL[0].data.vertices.foreach_set('co',np.array(V,'f4').ravel());FL[0].data.update()
 uy=img('uyari','uyari.png',.5);x=26.4;n=28;v=[(x+.21*math.cos(2*math.pi*i/n),YF-.032,.80+.30*math.sin(2*math.pi*i/n)) for i in range(n)];o=mesh_('uyari',v,[tuple(range(n))],uy);o.data.uv_layers.new(name='uv').data.foreach_set('uv',sum([[.5+.5*math.cos(2*math.pi*i/n),.5+.5*math.sin(2*math.pi*i/n)] for i in range(n)],[]));road(o)
 # ------------------------------------------------ dere
