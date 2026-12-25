@@ -127,11 +127,11 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('Uyku: metinde bozuk değer yok', !/NaN|undefined|null|±0,0/.test(az.metin + cok.metin));
     await p.context().browser().close(); }
   // 1.8 APK kipi: jeton süresi hep dolmak üzereyken eşzamanlı Strava istekleri tek tazelemede birleşmeli; dinleyiciler bir kez
-  { const dir = bundle(false), br = await chromium.launch(), p = await br.newPage(), errs = [], n = { tok: 0, api: 0 }; let icu = 59; p.on('pageerror', e => errs.push(e.message));
+  { const dir = bundle(false), br = await chromium.launch(), p = await br.newPage(), errs = [], n = { tok: 0, api: 0, icu: 0 }; let icu = 59, kota = false; p.on('pageerror', e => errs.push(e.message));
     await p.route(/^https?:/, async r => { const u = r.request().url();
       if (u.includes('/oauth/token')) { n.tok++; await new Promise(f => setTimeout(f, 150)); return r.fulfill({ json: { access_token: 'a' + n.tok, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 60 } }); } // 60 sn: her istek tazelemek ister
-      if (u.includes('strava.com/api')) { n.api++; return r.fulfill({ json: u.includes('/athlete/activities') ? [] : u.includes('/activities/') ? { average_heartrate: 150, max_heartrate: 170, best_efforts: [] } : {} }); }
-      if (u.includes('intervals.icu')) return r.fulfill({ json: [{ id: new Date().toLocaleDateString('sv-SE'), restingHR: icu, sleepSecs: 25200, updated: new Date().toISOString() }] });
+      if (u.includes('strava.com/api')) { n.api++; if (kota) return r.fulfill({ status: 429, json: {} }); return r.fulfill({ json: u.includes('/athlete/activities') ? [] : u.includes('/activities/') ? { average_heartrate: 150, max_heartrate: 170, best_efforts: [] } : {} }); }
+      if (u.includes('intervals.icu')) return n.icu++, r.fulfill({ json: [{ id: new Date().toLocaleDateString('sv-SE'), restingHR: icu, sleepSecs: 25200, updated: new Date().toISOString() }] });
       return r.abort(); });
     await p.addInitScript(st => { window.__L = {}; localStorage.setItem('kl.icu', JSON.stringify({ id: '0', key: 'x' }));
       window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener: (e, f) => { (window.__L[e] ||= []).push(f); } }, Browser: { open(o) { window.__open = o.url; }, close: async () => {} } } };
@@ -142,13 +142,15 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('1.8 eşzamanlı istekler tek tazelemede birleşiyor', n.api > 5 && n.tok < n.api, JSON.stringify(n));
     chk('1.8 dinleyiciler bir kez (resume: uygulama + update.js)', L.resume === 2 && L.appUrlOpen === 1, JSON.stringify(L));
     // 5.8 son senkrondan 10 dakika geçmeden uygulamaya dönünce Strava'ya yeniden gidilmez
-    const a0 = n.api; await p.evaluate(() => window.__L.resume.forEach(f => f())); await p.waitForTimeout(1500);
+    const a0 = n.api, i0 = n.icu; await p.evaluate(() => { window.__L.resume.forEach(f => f()); document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(1500);
+    chk('kısa aradan dönüşte dinlenik nabız yine okunur, iki olayda bir kez', i0 === 1 && n.icu === 2, i0 + ' → ' + n.icu);
     chk('5.8 kısa aradan dönüşte yeniden senkron yok', n.api === a0, a0 + ' → ' + n.api);
     // bugünün dinlenik nabzı: Yenile her zaman okur; değişen değer günün ara değerlerine eklenir, aynısı tekrar yazılmaz
     { const gi = () => p.evaluate(() => new Promise(ok => { const q = indexedDB.open('kl', 1); q.onsuccess = () => { const r = q.result.transaction('kv').objectStore('kv').get('well'); r.onsuccess = () => ok(r.result && r.result.days.at(-1)); }; }));
       const g1 = await gi(); await p.evaluate(() => document.getElementById('refresh').click()); await p.waitForTimeout(3000); const g2 = await gi(); icu = 54; await p.evaluate(() => document.getElementById('refresh').click()); await p.waitForTimeout(3000); const g3 = await gi();
       const v = g => JSON.stringify(g && g.gi && g.gi.map(x => x[1])); console.log({ gunIci: [v(g1), v(g2), v(g3)] });
-      chk('gün içi dinlenik nabız birikiyor', v(g1) === '[59]' && v(g2) === '[59]' && v(g3) === '[59,54]' && g3.rhr === 54, [v(g1), v(g2), v(g3)].join()); }
+      chk('gün içi dinlenik nabız birikiyor', v(g1) === '[59]' && v(g2) === '[59]' && v(g3) === '[59,54]' && g3.rhr === 54, [v(g1), v(g2), v(g3)].join());
+      kota = true; icu = 51; await p.evaluate(() => document.getElementById('refresh').click()); await p.waitForTimeout(3000); const g4 = await gi(); kota = false; chk('Strava hata verse de dinlenik nabız yenilenir', g4.rhr === 51, JSON.stringify(g4)); }
     // Strava bağlı değilken Yenile boot()'u yeniden çağırır: dinleyici çoğalmamalı
     await p.evaluate(() => { sessionStorage.noAuth = 1; localStorage.removeItem('kl.strava'); }); await p.reload(); await p.waitForTimeout(800);
     await p.evaluate(() => { document.getElementById('refresh').click(); document.getElementById('refresh').click(); }); await p.waitForTimeout(300);

@@ -336,7 +336,6 @@ async function sync(force) {
     const ltCount=A&&!res.stop?await DATA.syncLT(src,st,A.lthr):0;
     const decCount=A&&!res.stop?await DATA.syncDec(src,st,A.reg?.b,RM.hrZones(A.lthr)[1].hi).catch(()=>0):0;if(ltCount||decCount)recompute();
     ensureWxHist();
-    if (force || !HC.d || Date.now() - HC.d.at > 10 * 60e3) hcSync(); // dinlenik nabız gün içinde değişir
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time > 0).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
     syncUI(res.stop ? 'err' : 'on', (res.left ? 'İşleniyor, ' + res.left + ' koşu kaldı' : 'Güncel, ' + st.runs.length + ' koşu'));
     if(!st.runs.length)syncUI('','Koşu bulunamadı');
@@ -348,9 +347,10 @@ async function sync(force) {
   } catch (e) { syncUI('err', 'Bağlantı hatası'); if (NATIVE && DATA.errCode(e) === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.'); } banner(src?.budget?.resume>Date.now()?'Kota bekleniyor. '+new Date(src.budget.resume).toLocaleString('tr-TR'):errText(e)); }
   busy = false;
 }
-setInterval(() => { if (!document.hidden) { sync(); wxFresh(); } }, 15 * 60e3);
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (NOTE && NOTE.slot !== noteSlot() && A) { NOTE = null; shown.antrenor = false; render(); } if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
-$('refresh').addEventListener('click', () => { if (!src) return boot(); sync(true); loadWx(); ensureBase(); });
+// Dinlenik nabız gün içinde değişir: açılışta, uygulamaya her dönüşte, Yenile'de ve açıkken 15 dakikada bir okunur; Strava'nın sırasını, kotasını ve hatasını beklemez
+setInterval(() => { if (!document.hidden) { hcSync(); sync(); wxFresh(); } }, 15 * 60e3);
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (src) hcSync(); if (NOTE && NOTE.slot !== noteSlot() && A) { NOTE = null; shown.antrenor = false; render(); } if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
+$('refresh').addEventListener('click', () => { if (!src) return boot(); hcSync(); sync(true); loadWx(); ensureBase(); });
 
 // 5.6 Ayarlar'daki otomatik değerler tek biçimde: kutu boşsa içinde soluk 'otomatik X', altında hesaplarda hangisinin, nereden kullanıldığı
 function autoFields() {
@@ -2342,9 +2342,9 @@ async function nativeBoot() {
     if (!/activity:read_all/.test(q.get('scope') || '')) return setupScreen('Koşuları okuma izni ("activities") işaretli değildi. Tekrar dene ve tüm kutuları işaretle.');
     try { await AUTH.exchange({code: q.get('code'), grant_type: 'authorization_code'}); banner(''); start(); } catch (e) { setupScreen('Bağlantı kurulamadı: Client ID ya da Secret yanlış olabilir.'); }
   });
-  App.addListener('resume', () => { if (Date.now() - st.lastSync < 10 * 60e3) return; if (src) { sync(); wxFresh(); ensureBase(); } hcSync(); }); // 5.8 10 dakikadan kısa aradan dönünce yeniden çekme
+  App.addListener('resume', () => { hcSync(); if (Date.now() - st.lastSync < 10 * 60e3) return; if (src) { sync(); wxFresh(); ensureBase(); } }); // 5.8 10 dakikadan kısa aradan dönünce Strava'ya yeniden gidilmez
   }
-  const start = () => { src = mkSrc(); ensureBase(); wxFresh(); sync(); }; // hava ve harita senkronu beklemez
+  const start = () => { src = mkSrc(); ensureBase(); wxFresh(); hcSync(); sync(); }; // hava ve harita senkronu beklemez
   if (!AUTH.c.refresh) { syncUI('err', 'Strava bağlı değil'); return setupScreen(); }
   start();
 }
