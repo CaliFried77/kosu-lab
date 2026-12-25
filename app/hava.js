@@ -8,10 +8,10 @@
     if (!Number.isFinite(code)) return { yag: 0, kar: 0, sis: 0, bulut: 0, simsek: false };
     return { yag: YAG[code] || 0, kar: KAR[code] || 0, sis: code === 45 || code === 48 ? 1 : 0, bulut: code >= 3 ? 1 : code === 2 ? .5 : 0, simsek: code >= 95 };
   }
-  // sahne fotoğraflarının kameraları (Blender'daki değerler); en: en/boy oranı
+  // sahne fotoğraflarının kameraları (Blender'daki değerler); en: en/boy oranı; on: öndekilerin baş hizası (%), sis bunun üstünde yoğunlaşır
   const KAM = {
-    kos: { yaw: -57, x: 4.19, y: -2.47, z: 1.9, fov: 71, sh: 0, en: 780 / 1720, lamba: 3.2, v: 2.77 },
-    an: { yaw: -40, x: 4.97, y: -5.3, z: 1.6, fov: 37, sh: .01, en: 780 / 1240, lamba: 13.28, v: 0 } // duran kamera
+    kos: { yaw: -57, x: 4.19, y: -2.47, z: 1.9, fov: 71, sh: 0, en: 780 / 1720, lamba: 3.2, v: 2.77, on: 55 },
+    an: { yaw: -40, x: 4.97, y: -5.3, z: 1.6, fov: 37, sh: .01, en: 780 / 1240, lamba: 13.28, v: 0, on: 48 } // duran kamera
   };
   const HIZ = 2.77, ARA = 8 * HIZ * 120 / 178; // sahnedeki koşu hızı (m/sn, koşucular −x yönüne gider) ve lambaların arası (m)
   // cv: sahnenin üstündeki tuval; al(): {hava, gece, kam, t (videonun saniyesi, duruyorsa null), acik (ekranda mı), ruzgar (km/sa)}
@@ -26,18 +26,22 @@
     const kamera = ad => { const k = KAM[ad], a = k.yaw * Math.PI / 180; return { ...k, T: Math.tan(k.fov * Math.PI / 360), c: Math.cos(a), s: Math.sin(a) }; };
     const X = (u, f, K) => (.5 + u / (f * 2 * K.T * K.en)) * W, Y = (z, f, K) => (.5 + K.sh - (z - K.z) / (f * 2 * K.T)) * H;
     function pus(o) { // hava pusu: uzak kıyıyı örten sabit geçiş
-      const h = o.hava, a = h.sis ? .66 : h.kar ? .42 : h.yag ? (o.gece ? .16 + .26 * h.yag : .08 + .16 * h.yag) : 0, r = o.gece ? (h.sis ? '46,56,66' : '24,34,44') : h.sis ? '214,220,223' : '170,180,187', g = x => 'rgba(' + r + ',' + (a * x).toFixed(3) + ')', K = KAM[o.kam], y = (.5 + K.sh) * 100;
-      return a ? 'linear-gradient(180deg,' + g(h.sis ? .35 : 0) + ' ' + (y - 48) + '%,' + g(h.sis ? .8 : .5) + ' ' + (y - 14) + '%,' + g(1) + ' ' + y + '%,' + g(h.sis ? .62 : .25) + ' ' + (y + 9) + '%,' + g(h.sis ? .22 : 0) + ' ' + (y + 24) + '%)' : 'none';
+      const h = o.hava, a = h.sis ? .5 : h.kar ? .42 : h.yag ? (o.gece ? .16 + .26 * h.yag : .08 + .16 * h.yag) : 0, r = o.gece ? (h.sis ? '46,56,66' : '24,34,44') : h.sis ? '214,220,223' : '170,180,187', g = x => 'rgba(' + r + ',' + (a * x).toFixed(3) + ')', K = KAM[o.kam], y = (.5 + K.sh) * 100;
+      const D = h.sis ? [[K.on - 40, .3], [K.on - 16, .75], [K.on - 8, 1], [K.on, .24], [K.on + 24, .1]] : [[y - 48, 0], [y - 14, .5], [y, 1], [y + 9, .25], [y + 24, 0]]; // sis öndekilerin başından yukarıda kalır
+      return a ? 'linear-gradient(180deg,' + D.map(([k, x]) => g(x) + ' ' + k + '%').join() + ')' : 'none';
     }
-    function sisKur(gece) { // yavaş kayan sis kümeleri
-      return [0, 1].map(j => { const s = document.createElement('canvas'); s.width = 512; s.height = 128; const x = s.getContext('2d'); for (let i = 0; i < 46; i++) { const px = rnd(0, 512), py = rnd(38, 96), r = rnd(26, 62); for (const d of [-512, 0, 512]) { const g = x.createRadialGradient(px + d, py, 0, px + d, py, r); g.addColorStop(0, gece ? 'rgba(120,138,152,.07)' : 'rgba(250,252,253,.17)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px + d - r, py - r, 2 * r, 2 * r); } } return s; });
+    function sisKur(gece) { // yavaş kayan sis kümeleri; saydamlık elle yazılır: tuval geçişinin nokta deseni büyütülünce ızgara gibi görünüyordu
+      const w = 256, h = 64;
+      return [0, 1].map(() => { const s = document.createElement('canvas'); s.width = w; s.height = h; const x = s.getContext('2d'), m = x.createImageData(w, h), B = Array.from({ length: 12 }, () => [rnd(0, w), rnd(20, 44), 2 / rnd(14, 32) ** 2]);
+        for (let i = 0; i < w * h; i++) { const X = i % w, Y = i / w | 0; let t = 0; for (const [bx, by, k] of B) { let d = Math.abs(X - bx); d = Math.min(d, w - d); t += Math.exp(-(d * d + (Y - by) ** 2) * k); } m.data.set(gece ? [120, 138, 152] : [250, 252, 253], i * 4); m.data[i * 4 + 3] = 255 * (gece ? .18 : .34) * (1 - Math.exp(-.45 * t)) * Math.sin(Math.PI * Y / (h - 1)) ** 2; } // üst ve alt kenarda sıfırlanır, kesik çizgi kalmaz
+        x.putImageData(m, 0, 0); return s; });
     }
     function kare(now) {
       if (!run) return; const o = al(), h = o.hava; if (!o.acik) { run = false; return; }
       const dt = Math.min(.05, (now - son) / 1000), K = kamera(o.kam); son = now; c.clearRect(0, 0, W, H);
       agir = Math.max(0, agir + (dt > .026 ? 1 : -1)); if (agir > 40) { agir = 0; D.length >>= 1; } // telefon yetişemiyorsa damla yarıya iner
       const v = o.t == null ? 0 : K.v, w = Math.min(4.2, (o.ruzgar || 0) / 3.6 * .4), vz = h.kar ? -1.15 : -7.2, vx = v + w * (h.kar ? .5 : 1), du = vx * K.c, df = vx * K.s, gu = v * K.c * dt, gf = v * K.s * dt;
-      if (h.sis && sisler) for (const [j, s] of sisler.entries()) { const y = Y(K.z, 1, K), hh = H * (.26 - .06 * j), ww = W * (2.6 - .7 * j), x = ((now / 1000 * (9 + 8 * j) + (o.t || 0) * 26) % ww + ww) % ww; for (let q = -x; q < W; q += ww) c.drawImage(s, q, y - hh * (.62 - .16 * j), ww, hh); }
+      if (h.sis && sisler) for (const [j, s] of sisler.entries()) { const hh = H * (.34 - .08 * j), ww = W * (2.6 - .7 * j), x = ((now / 1000 * (9 + 8 * j) + (o.t || 0) * 26) % ww + ww) % ww; for (let q = -x; q < W; q += ww) c.drawImage(s, q, H * K.on / 100 - hh, ww, hh); }
       // lamba ışığı: yanından geçen damla parlar
       const dist = (o.t || 0) * K.v, L = o.gece ? [0, 1, 2].map(i => { const lx = K.lamba - i * ARA + dist % ARA - K.x, ly = -.35 - K.y; return [lx * K.c - ly * K.s, lx * K.s + ly * K.c]; }) : [], isik = p => { let s = 0; for (const [u, f] of L) s += 1 / ((p.u - u) ** 2 + (p.f - f) ** 2 + (p.z - 6.7) ** 2 * .16 + .5); return Math.min(1, s); };
       const kova = new Map(), ekle = (k, p) => { let q = kova.get(k); if (!q) kova.set(k, q = new Path2D()); p(q); };
