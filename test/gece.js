@@ -12,7 +12,7 @@ const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'), KOK = 'https
 { const m = {}; Function('window', fs.readFileSync(SRC + '/hava.js', 'utf8').replace('})(this)', '})(window)'))(m); const k = m.HAVA.kos, t = c => { const h = k(c); return [h.yag > 0 && 'yag', h.kar > 0 && 'kar', h.sis > 0 && 'sis', h.bulut === 1 && 'bulut', h.simsek && 'simsek'].filter(Boolean).join('+'); };
   const w = { 0: '', 1: '', 2: '', 3: 'bulut', 45: 'sis+bulut', 53: 'yag+bulut', 65: 'yag+bulut', 73: 'kar+bulut', 82: 'yag+bulut', 86: 'kar+bulut', 95: 'yag+bulut+simsek' }, y = Object.keys(w).filter(c => t(+c) !== w[c]);
   chk('hava kodları', !y.length, y.map(c => c + ':' + t(+c)).join()); chk('hava bilinmiyorsa açık', t(undefined) === '' && t(null) === ''); chk('şiddet sırası', k(51).yag < k(61).yag && k(61).yag < k(65).yag && k(71).kar < k(75).kar); }
-const vAd = Function(/const (VNO = .*?\.mp4')/.exec(fs.readFileSync(SRC + '/app.js', 'utf8'))[0] + ';return vAd')();
+const vAd = Function(/const vAd = .*?\.mp4'/.exec(fs.readFileSync(SRC + '/app.js', 'utf8'))[0] + ';return vAd')();
 { const y = ['gece', 'gunduz', 'kapali'].flatMap(g => [vAd(g + '-kos'), vAd(g + '-an')]).filter(f => !fs.existsSync(SRC + '/medya/' + f)); chk('oynatılacak videolar depoda', !y.length, y.join()); }
 (async () => {
   const br = await chromium.launch(), errs = [];
