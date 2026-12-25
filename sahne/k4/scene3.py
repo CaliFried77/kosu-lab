@@ -308,7 +308,7 @@ c=bpy.data.cameras.new('c');co=bpy.data.objects.new('c',c);C.objects.link(co);S.
 if 'cx' in A:XC,YC=gf('cx',0),gf('cy',0)
 co.location=(XC,YC,gf('cz',1.6 if AN_ else 1.9));co.rotation_euler=(math.pi/2,0,-yaw);c.sensor_fit='VERTICAL';c.sensor_height=24;c.angle_y=math.radians(fov);c.shift_y=gf('sh',.01 if AN_ else 0);c.clip_end=30000
 if gf('fs',0)>0:c.dof.use_dof=True;c.dof.aperture_fstop=gf('fs',0);c.dof.focus_distance=gf('fd',dd)
-S.render.engine='CYCLES';y=S.cycles;y.samples=SP;y.use_denoising=True;y.denoiser='OPENIMAGEDENOISE';y.use_adaptive_sampling=True;y.adaptive_threshold=.02;y.sample_clamp_indirect=4;y.max_bounces=5;y.transparent_max_bounces=4;y.use_light_tree=True;y.caustics_reflective=False;y.caustics_refractive=False
+S.render.engine='CYCLES';y=S.cycles;y.samples=SP;y.use_denoising=True;y.denoiser='OPENIMAGEDENOISE';y.use_adaptive_sampling=True;y.adaptive_threshold=.02;y.sample_clamp_indirect=4;y.max_bounces=5;y.transparent_max_bounces=4;y.use_light_tree=not AN_;y.caustics_reflective=False;y.caustics_refractive=False
 S.render.use_persistent_data=True
 if A.get('gpu'): # HIP / HIP-RT; ekran kartı yoksa durur, sessizce işlemciye düşmez
     pr=bpy.context.preferences.addons['cycles'].preferences;pr.compute_device_type=A['gpu'];pr.refresh_devices();dv=[d for d in pr.devices if d.type==A['gpu']];assert dv,'ekran kartı yok'
