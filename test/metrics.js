@@ -23,14 +23,14 @@ for (const wx of [true, false]) {
   chk('2.1 ' + tag + ': kolay tavanı = Z2 üstü (dağılımla aynı sınır)', E.hi === z2.hi && z2.hi < RM.EASY_MAX * A.lthr + 0.5 && C.easyHi(A) === E.hi, E.hi + ' ' + z2.hi + ' ' + A.hrmax);
   chk('2.1 ' + tag + ': Model beklentisi Z2 temposu = Friel Z2 ortası', H && Math.abs(H.zones[0].v - vF) < 1e-9, H && H.zones[0].v + ' ' + vF);
   chk('2.1 ' + tag + ': Verimlilik = Friel Z2 alt ucu', Math.abs(A.vEasy - vFlo) < 1e-9 && A.stats.find(s => s.key === 'eco').raw.startsWith(z2.lo + ' nabızda ' + F(vFlo)), A.vEasy + ' ' + vFlo);
-  const ses = C.weekPlan(A).ses.find(s => s.k === 'easy'), m = ses && ses.text.match(/≈(\d+:\d\d)–(\d+:\d\d)\/km/);
+  const ses = C.weekPlan(A).ses.find(s => s.k === 'easy'), m = ses && ses.text.match(/yaklaşık (\d+:\d\d)–(\d+:\d\d)\/km/);
   chk('2.1 ' + tag + ': haftalık plan aralığı aynı ve küçükten büyüğe', m && m[1] === F(E.vHi) && m[2] === F(E.vLo) && m[1] < m[2], ses && ses.text);
   console.log(tag + ': kolay ' + F(E.v) + ' (' + F(E.vHi) + '–' + F(E.vLo) + '), Tref ' + A.Tref);
 }
 // 2.2 en uzun koşu: stat ve hazırlık kartı penceresini yazar, değerler kendi pencerelerinden
 { const A = C.analyze(hist(), S, NOW), R = C.readiness(A), W = C.WIN, raw = A.stats.find(s => s.key === 'end').raw;
   const mx = d => Math.max(...A.runs.filter(r => r.t > NOW - d * DAY).map(r => r.dist)) / 1000;
-  chk('2.2 Dayanıklılık etiketi pencereyi yazar', raw.includes('(' + W.recent / 7 + ' hf)'), raw);
+  chk('2.2 Dayanıklılık etiketi pencereyi yazar', raw.includes('son ' + W.recent / 7 + ' haftada'), raw);
   chk('2.2 A.longest = son ' + W.recent + ' günün en uzunu', Math.abs(A.longest - mx(W.recent)) < 1e-9);
   const top3 = A.runs.filter(r => r.t > NOW - W.ready * DAY).map(r => r.dist / 1000).sort((a, b) => b - a).slice(0, 3);
   chk('2.2 hazırlık uzun koşusu = son ' + W.ready + ' günün en uzun 3 koşusu ort.', Math.abs(R.lg - top3.reduce((a, b) => a + b) / 3) < 1e-9); }
@@ -56,7 +56,7 @@ for (const wx of [true, false]) {
   chk('2.5 sıcaklık gözlemi pencere ve sayı yazar', m && +m[1] === A.poolWin && +m[2] === A.regT.n, m && m[0]); }
 // 2.8 kadans tek kaynaktan: Karakter (profile) ve gözlem aynı sayı
 { const D = hist(false); D.runs.forEach((r, i) => { r.cad = 160 + (i % 9) + (i > D.runs.length - 21 ? 8 : 0); }); const A = C.analyze(D, S, NOW), P = C.profile(A, {}), CD = C.cadence(A);
-  const I = JSON.stringify(C.insights(A, null)), m = I.match(/Adım frekansın (\d+) → (\d+) adım\/dk/);
+  const I = JSON.stringify(C.insights(A, null)), m = I.match(/Dakikadaki adım sayın (\d+) iken (\d+) oldu/);
   chk('2.8 Karakter kadansı = cadence().now', P.cad === CD.now, P.cad + ' ' + CD.now);
   chk('2.8 gözlemdeki değer aynı', m && +m[2] === Math.round(CD.now) && +m[1] === Math.round(CD.prev), m && m[0]); }
 // 2.9 yük oranı cümlede adıyla: akut/kronik yük oranı (ATL/CTL)

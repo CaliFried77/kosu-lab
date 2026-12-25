@@ -49,9 +49,9 @@ for (const [tag, now, o] of SC) {
 // hafta değerlendirmesi: pazartesi–çarşamba var, perşembe yok
 { for (const [d, h, every] of [[14, 9, 3], [15, 9, 7], [16, 9, 2], [17, 9, 3]]) { const now = new Date(2026, 11, d, h, 0).getTime(), A = C.analyze(hist(now, { every }), S, now), w = C.weekReview(A);
     if ((d <= 16) !== !!w) fails.push('hafta değerlendirmesi günü yanlış: ' + d + ' Aralık'); if (w) add('hafta ' + d, [w.obs, w.why, w.act]); } }
-// stat değişimi: uzun koşu 8 haftalık pencereden çıkınca takvim etkisi olarak söylenir
+// stat değişimi: uzun koşu 8 haftadan eskiyince puanın neden düştüğü söylenir
 { const now = BASE, D = hist(now, { add: [{ t: now - 58 * DAY, dist: 18000, time: 7000, hr: 150 }] }), A = C.analyze(D, S, now), A30 = C.analyze(D, S, now - 30 * DAY), w = C.statWhy(A, A30);
-  if (!w || !/pencereden çıktı/.test(w.obs)) fails.push('stat değişimi sebebi çıkmadı: ' + (w && w.obs)); else add('stat', [w.obs, w.why, w.act]); }
+  if (!w || !/artık hesaba girmiyor/.test(w.obs)) fails.push('stat değişimi sebebi çıkmadı: ' + (w && w.obs)); else add('stat', [w.obs, w.why, w.act]); }
 // his: efor puanı ve sebep, kolay ve sert koşuda
 { const now = BASE, D = hist(now), last = D.runs.at(-1);
   for (const [e, why, hr] of [[8, '', 140], [8, 'sleep', 140], [9, 'wind', 180], [3, '', 180], [3, '', 140]]) { const P = { ...D.perf, [last.id]: { ...D.perf[last.id], hr } };
@@ -73,7 +73,7 @@ for (const l of out) {
   for (const m of l.matchAll(/(\d+):(\d\d)–(\d+):(\d\d)/g)) if (+m[1] * 60 + +m[2] > +m[3] * 60 + +m[4]) fails.push('aralık büyükten küçüğe: ' + l);
 }
 // 3: eski ad 'Sabah nabzı' kaynakta kalmasın; rota seçeneği kısa ('kez koştun' seçicide kesiliyordu)
-for (const f of ['app.js', 'coach.js', 'index.html']) { const src = require('fs').readFileSync(require('path').join(__dirname, '../app', f), 'utf8'); if (/[Ss]abah nabz/.test(src)) fails.push(f + ': "Sabah nabzı" kaldı (Dinlenik nabız)'); if (f === 'app.js') for (const [re, why] of [[/ kez koştun, en son/, 'rota seçeneği uzun'], [/'Şu an uyumların tam\.'/, 'ara kartında "uyumların tam" iki kez'], [/ tane 45 dakikalık/, '"4 tane 45 dakikalık"'], [/\(k\.dt >= 0 \? '\+' : '−'\)/, 'rüzgâr tablosunda "−0 sn"'], [/ctlLoad: 'Intervals yük', atlLoad: 'Intervals yük'|atlLoad: 'Intervals yük'/, '"Gelen veri"de iki kez "Intervals yük"'], [/<\/span><span>VDOT ' \+ num\(A\.V\.v/, 'VDOT yokken "VDOT 0,0"']]) if (re.test(src)) fails.push(why); }
+for (const f of ['app.js', 'coach.js', 'index.html']) { const src = require('fs').readFileSync(require('path').join(__dirname, '../app', f), 'utf8'); if (/[Ss]abah nabz/.test(src)) fails.push(f + ': "Sabah nabzı" kaldı (Dinlenik nabız)'); if (f === 'app.js') for (const [re, why] of [[/ kez koştun, en son/, 'rota seçeneği uzun'], [/ortalama mutlak hata/, 'okuyana bir şey söylemeyen istatistik terimi'], [/'Şu an uyumların tam\.'/, 'ara kartında "uyumların tam" iki kez'], [/ tane 45 dakikalık/, '"4 tane 45 dakikalık"'], [/\(k\.dt >= 0 \? '\+' : '−'\)/, 'rüzgâr tablosunda "−0 sn"'], [/ctlLoad: 'Intervals yük', atlLoad: 'Intervals yük'|atlLoad: 'Intervals yük'/, '"Gelen veri"de iki kez "Intervals yük"'], [/<\/span><span>VDOT ' \+ num\(A\.V\.v/, 'VDOT yokken "VDOT 0,0"']]) if (re.test(src)) fails.push(why); }
 // aynı ekranda (aynı senaryo + bölüm) tekrar eden cümle
 const seen = new Map(); for (const l of out) { const [tag, txt] = l.split(' | '); for (const s of txt.split(/(?<=\.) /)) { if (s.length < 25) continue; const k = tag + '|' + s; if (seen.has(k) && seen.get(k) !== txt) fails.push('tekrar: ' + tag + ' | ' + s); seen.set(k, txt); } }
 console.log(out.length + ' metin parçası denetlendi');

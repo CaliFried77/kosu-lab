@@ -225,7 +225,7 @@
     const out = {};
     for (const [k, o] of [['st', st], ['polys', ps], ['well', null]]) {
       let v = null, old = ls(OLD[k]);
-      if (DB.ok) { try { v = await get(k); } catch (e) { DB.ok = false; DB.err = 'IndexedDB açılamadı: ' + ((e && e.name) || e); if (DB.onErr) DB.onErr(DB.err); v = old; old = null; } }
+      if (DB.ok) { try { v = await get(k); } catch (e) { DB.ok = false; DB.err = 'kayıt alanı açılamadı, ' + ((e && e.name) || e); if (DB.onErr) DB.onErr(DB.err); v = old; old = null; } }
       else { v = old; old = null; }
       if (old) { v = old; await put(k, old); if (DB.ok && !DB.err) localStorage.removeItem(OLD[k]); } // taşıma
       if (v && o) Object.assign(o, v); out[k] = v;
@@ -246,7 +246,7 @@
     } byId.set(r.id, o && o.alt ? { ...r, alt: o.alt } : r); }; // eşleşmiş Intervals kimliği (alt) kaynaktan yenilenen kayıtta kalır
     if (full) {
       const all = []; let off = 0, total = 0;
-      while (off != null) { const p = await src.runs(off, 100, force); all.push(...p.items); total = p.total || all.length; off = p.next; onProg && onProg('Koşu geçmişi: ' + all.length + '/' + total); }
+      while (off != null) { const p = await src.runs(off, 100, force); all.push(...p.items); total = p.total || all.length; off = p.next; onProg && onProg(total + ' koşunun ' + all.length + ' tanesi alındı'); }
       const known = new Set(st.runs.map(r => r.alt).filter(Boolean));
       for (const r of all) if (src.budget||!known.has(r.id)) keep(r); // 4.1 senkron ekler, silmez: kaynakta görünmeyen koşu telefonda kalır
       st.runs = [...byId.values()]; st.lastFull = Date.now(); st.total = total;
@@ -370,11 +370,11 @@
   const NO_BACKUP = ['kl.strava', 'kl.icu'];
   const ALLOW=['kl.set','kl.theme','kl.cm','kl.ledger','kl.xp','kl.an','kl.route'];
   function checkImport(b,st,well){
-    if(!b||b.kau!==1||!Array.isArray(b.st?.runs))throw Error('Bu dosya K.A.U yedeği değil');
+    if(!b||b.kau!==1||!Array.isArray(b.st?.runs))throw Error('Seçtiğin dosya bir K.A.U yedeği değil.');
     if(b.units&&b.units!=='m-s-bpm')throw Error('Beklenmeyen birimler');
     const owner=st.owner||st.profile?.id, remote=b.st.owner||b.st.profile?.id;
     if(owner&&remote&&String(owner)!==String(remote))throw Error('Bu yedek başka bir Strava profiline ait.');
-    if(well?.owner&&b.well?.owner&&well.owner!==b.well.owner)throw Error('Günlük sağlık profili farklı.');
+    if(well?.owner&&b.well?.owner&&well.owner!==b.well.owner)throw Error('Bu yedekteki uyku ve nabız kayıtları başka bir Intervals.icu hesabına ait.');
     const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
     for(const x of [b.st.perf,b.st.lt,b.st.dec,b.st.wxh,b.polys,b.polys?.p,b.ls])if(x!=null&&!obj(x))throw Error('Beklenmeyen veri türü');
     for(const v of Object.values(b.st.lt||{}))if(v!=null&&(!Number.isFinite(v)||v<0||v>260))throw Error('Eşik kaydı geçersiz');
@@ -416,7 +416,7 @@
   // İçe aktarma birleştirir, silmez: telefonda olmayan koşu, nabız, akış özeti, rota ve sağlık günü eklenir; var olan kayıt korunur.
   // Ayarlar yalnız telefonda boşsa yazılır. Dönen sayılar ekrana yazılır.
   function restore(st, ps, well, b, preview=false) {
-    if (!b || b.kau !== 1 || !b.st || !Array.isArray(b.st.runs)) throw new Error('Bu dosya K.A.U yedeği değil');
+    if (!b || b.kau !== 1 || !b.st || !Array.isArray(b.st.runs)) throw new Error('Seçtiğin dosya bir K.A.U yedeği değil.');
     const info=checkImport(b,st,well);
     if(preview)return info;
     if(!st.owner && info.owner && !st.runs.length)st.owner=String(info.owner);
