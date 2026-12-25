@@ -9,10 +9,12 @@
     return { yag: YAG[code] || 0, kar: KAR[code] || 0, sis: code === 45 || code === 48 ? 1 : 0, bulut: code >= 3 ? 1 : code === 2 ? .5 : 0, simsek: code >= 95 };
   }
   // sahne fotoğraflarının kameraları (Blender'daki değerler); en: en/boy oranı; on: öndekilerin baş hizası (%), sis bunun üstünde yoğunlaşır
+  // kisi: sahnedeki insanlar [x, y, boy (m), antrenörün önünden koşarak geçiyor mu]; yağmur bedenlerinin üstüne çizilmez
   const KAM = {
-    kos: { yaw: -57, x: 4.19, y: -2.47, z: 1.9, fov: 71, sh: 0, en: 780 / 1720, lamba: 3.2, v: 2.77, on: 55 },
-    an: { yaw: -40, x: 4.97, y: -5.3, z: 1.6, fov: 37, sh: .01, en: 780 / 1240, lamba: 13.28, v: 0, on: 48 } // duran kamera
+    kos: { yaw: -57, x: 4.19, y: -2.47, z: 1.9, fov: 71, sh: 0, en: 780 / 1720, lamba: 3.2, v: 2.77, on: 55, kisi: [[-.16, .92, 1.8], [.12, -.4, 1.68]] },
+    an: { yaw: -40, x: 4.97, y: -5.3, z: 1.6, fov: 37, sh: .01, en: 780 / 1240, lamba: 13.28, v: 0, on: 48, kisi: [[-.08, 1.22, 1.78], [.4, .05, 1.8, 1], [-.45, -1.05, 1.68, 1]] } // duran kamera
   };
+  const BEDEN = [[.925, .09, .085], [.7, .19, .19], [.5, .14, .13], [.24, .18, .27]], GECIS = 414 * 3 / 178; // baş, gövde, kalça, bacaklar: [yükseklik, yarı en, yarı boy] (boyun katı); koşucuların antrenörün önünden geçtiği saniye
   const KENAR = 1.55; // yolun bordürü (sahnede y, m): damla yalnız yolun üstüne düşer; çitin arkasına düşen, öndeki insanın gövdesinde bitiyor gibi görünüyordu
   const HIZ = 2.77, ARA = 8 * HIZ * 120 / 178; // sahnedeki koşu hızı (m/sn, koşucular −x yönüne gider) ve lambaların arası (m)
   // cv: sahnenin üstündeki tuval; al(): {hava, gece, kam, t (videonun saniyesi, duruyorsa null), acik (ekranda mı), ruzgar (km/sa)}
@@ -28,6 +30,14 @@
     tepe = (f, K) => 1 + f * K.T * (1 + 2 * K.sh) + .3;
     const kamera = ad => { const k = KAM[ad], a = k.yaw * Math.PI / 180; return { ...k, T: Math.tan(k.fov * Math.PI / 360), c: Math.cos(a), s: Math.sin(a) }; };
     const X = (u, f, K) => (.5 + u / (f * 2 * K.T * K.en)) * W, Y = (z, f, K) => (.5 + K.sh - (z - K.z) / (f * 2 * K.T)) * H;
+    function bedenler(o, K) { // insanların ekranda kapladığı yer
+      const q = new Path2D();
+      for (const [x, y, boy, gecen] of K.kisi) {
+        const dx = x + (gecen ? HIZ * ((o.t || 0) - GECIS) : 0) - K.x, dy = y - K.y, u = dx * K.c - dy * K.s, f = dx * K.s + dy * K.c, b = boy / (f * 2 * K.T) * H; if (f < 1) continue;
+        for (const [z, rx, ry] of BEDEN) { const X0 = X(u, f, K), Y0 = Y(z * boy, f, K); q.moveTo(X0 + rx * b, Y0); q.ellipse(X0, Y0, rx * b, ry * b, 0, 0, TAU); }
+      }
+      return q;
+    }
     function pus(o) { // hava pusu: uzak kıyıyı örten sabit geçiş
       const h = o.hava, a = h.sis ? .5 : h.kar ? .42 : h.yag ? (o.gece ? .16 + .26 * h.yag : .08 + .16 * h.yag) : 0, r = o.gece ? (h.sis ? '46,56,66' : '24,34,44') : h.sis ? '214,220,223' : '170,180,187', g = x => 'rgba(' + r + ',' + (a * x).toFixed(3) + ')', K = KAM[o.kam], y = (.5 + K.sh) * 100;
       const D = h.sis ? [[K.on - 40, .3], [K.on - 16, .75], [K.on - 8, 1], [K.on, .24], [K.on + 24, .1]] : [[y - 48, 0], [y - 14, .5], [y, 1], [y + 9, .25], [y + 24, 0]]; // sis öndekilerin başından yukarıda kalır
@@ -67,6 +77,9 @@
         const yas = [new Path2D(), new Path2D(), new Path2D()]; // halka büyüdükçe söner
         for (let i = halka.length; i--;) { const r = halka[i]; r.a += dt / .38; r.u += gu; r.f += gf; if (r.a >= 1 || r.f < 1.8) { halka.splice(i, 1); continue; } const rr = (.008 + .055 * r.a) / (r.f * 2 * K.T) * H, x = X(r.u, r.f, K), y = Y(0, r.f, K), q = yas[Math.floor(r.a * 3)]; q.moveTo(x + rr, y); q.ellipse(x, y, rr, rr * Math.min(.6, 1.15 * K.z / r.f), 0, 0, TAU); if (r.a < .33) { q.moveTo(x - rr * .3, y - rr * .5); q.lineTo(x - rr * .5, y - rr * 1.1); q.moveTo(x + rr * .3, y - rr * .5); q.lineTo(x + rr * .6, y - rr * 1.2); } }
         yas.forEach((q, i) => { c.strokeStyle = (o.gece ? 'rgba(206,218,232,' : 'rgba(255,255,255,') + (o.gece ? [.55, .30, .12] : [.8, .5, .22])[i] + ')'; c.lineWidth = .8 * px; c.stroke(q); });
+      }
+      if (h.yag || h.kar) { c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(bedenler(o, K)); c.globalCompositeOperation = 'source-over'; } // sıçrayan su bundan sonra çizilir, ayakta görünür
+      if (h.yag) {
         c.fillStyle = o.gece ? 'rgba(214,226,240,.7)' : 'rgba(255,255,255,.85)'; c.beginPath();
         for (let i = sicra.length; i--;) { const r = sicra[i]; r.vz -= 9.8 * dt; r.z += r.vz * dt; r.u += r.vu * dt + gu; r.f += gf; if (r.z < 0) { sicra.splice(i, 1); continue; } const x = X(r.u, r.f, K), y = Y(r.z, r.f, K); c.moveTo(x + px, y); c.arc(x, y, px, 0, TAU); }
         c.fill();
