@@ -2172,13 +2172,16 @@ function trace() {
   const s = RD.s; if (!s || !s.distance) { svg.innerHTML = '<text x="12" y="30">Bu koşunun ayrıntılı kaydı yok.</text>'; return; }
   const W = svg.clientWidth, H = svg.clientHeight, L = 40, R = 36, T = 14, B = 22, d = s.distance, n = d.length, dx = d[n - 1] / 1000;
   const X = x => L + x / 1000 / dx * (W - L - R);
-  const v0 = s.velocity_smooth || [], v = v0.map((x, i) => { const w = v0.slice(Math.max(0, i - 3), i + 4).filter(y => y > 1.4); return x > 1.4 && w.length ? w.reduce((a, b) => a + b, 0) / w.length : 0; }), pc = v.map(x => x > 1.4 ? 1000 / x : null), pv = pc.filter(Boolean).sort((a, b) => a - b);
-  const p0 = pv[Math.floor(pv.length * 0.02)] || 240, p1 = pv[Math.floor(pv.length * 0.98)] || 480, YP = p => T + (Math.min(p1, Math.max(p0, p)) - p0) / ((p1 - p0) || 1) * (H - T - B) * 0.62;
+  // tempo zamana göre yumuşatılır: telefonda kayıt saniye saniye gelir, nokta sayısıyla yumuşatınca GPS gürültüsü kalıyordu. Tekrar ve hızlanma varsa pencere kısa ki tepeler törpülenmesin
+  const tm = s.time || [], v0 = s.velocity_smooth || [], yw = RD.rep?.iv || RD.rep?.ev?.some(e => e.k === 'srg') ? 15 : 25; let wa = 0, wb = 0;
+  const pc = v0.map((x, i) => { while (tm[i] - tm[wa] > yw) wa++; while (tm[wb] - tm[i] <= yw) wb++; const w = v0.slice(wa, wb).filter(y => y > 1.4); return x > 1.4 && w.length ? 1000 * w.length / w.reduce((a, b) => a + b, 0) : null; }), pv = pc.filter(Boolean).sort((a, b) => a - b);
+  // eksen en az 90 sn/km: düz koşuda birkaç saniyelik oynama bütün yüksekliği kaplamasın
+  const q0 = pv[Math.floor(pv.length * 0.01)] || 240, q1 = pv[Math.floor(pv.length * 0.99)] || 480, ek = Math.max(0, 90 - (q1 - q0)) / 2, p0 = q0 - ek, p1 = q1 + ek, YP = p => T + (Math.min(p1, Math.max(p0, p)) - p0) / (p1 - p0) * (H - T - B) * 0.62;
   const hr = s.heart_rate || [], hv = hr.filter(x => x > 40), h0 = Math.min(...hv), h1 = Math.max(...hv), YH = h => T + (1 - (h - h0) / ((h1 - h0) || 1)) * (H - T - B) * 0.62;
   const al = s.altitude || [], a0 = Math.min(...al), a1 = Math.max(...al), YA = a => H - B - (a - a0) / ((a1 - a0) || 1) * (H - T - B) * 0.28;
   let g = '';
   // koşu içi olaylar: nabız sapması (turuncu), hızlanma (mavi) ve duruş (gri) bantları
-  const tm = s.time || [], ix = t => { const i = tm.findIndex(x => x >= t); return i < 0 ? n - 1 : i; };
+  const ix = t => { const i = tm.findIndex(x => x >= t); return i < 0 ? n - 1 : i; };
   for (const e of (RD.rep && RD.rep.ev) || []) { const a = X(d[ix(e.t0)]), b = Math.max(a + 3, X(d[ix(e.t1)])), c = e.k === 'hr' ? 'var(--hr)' : e.k === 'stop' || e.k === 'lo' ? 'var(--mute)' : 'var(--data)'; g += '<rect x="' + a.toFixed(1) + '" width="' + (b - a).toFixed(1) + '" y="' + T + '" height="' + (H - T - B) + '" fill="' + c + '" fill-opacity=".14"/><text x="' + (b > W - R - 40 ? b : (a + b) / 2).toFixed(1) + '" y="' + (H - B - 4) + '" text-anchor="' + (b > W - R - 40 ? 'end' : 'middle') + '" style="fill:' + c + ';font-weight:600">' + (e.k === 'hr' ? 'nabız' : e.k === 'stop' ? 'duruş' : e.k === 'lo' ? 'bant' : 'hızlanma') + '</text>'; }
   if (al.length) g += '<path d="M' + X(d[0]) + ',' + (H - B) + al.map((a, i) => 'L' + X(d[i]).toFixed(1) + ',' + YA(a).toFixed(1)).join('') + 'L' + X(d[n - 1]) + ',' + (H - B) + 'Z" fill="var(--mute)" fill-opacity=".18"/><text x="' + (W - R + 4) + '" y="' + (H - B - 2) + '">' + Math.round(a1 - a0) + ' m</text>';
   for (let k = 0; k <= Math.floor(dx); k += Math.max(1, Math.ceil(dx / 6))) g += '<line x1="' + X(k * 1000) + '" x2="' + X(k * 1000) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--line)"/><text x="' + X(k * 1000) + '" y="' + (H - 5) + '" text-anchor="middle">' + k + ' km</text>';
