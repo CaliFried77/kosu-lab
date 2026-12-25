@@ -397,7 +397,7 @@
       if(typeof v!=='string')throw Error('Ayar kaydı geçersiz');
       const parsed=JSON.parse(v);
       if(['kl.cm','kl.set','kl.ledger','kl.xp'].includes(k)&&!obj(parsed))throw Error('Ayar grubu geçersiz');
-      if(k==='kl.cm')for(const n of ['adv','plans','focus'])if(parsed[n]!=null&&(!Array.isArray(parsed[n])||parsed[n].some(x=>!obj(x)||n==='plans'&&!Array.isArray(x.rows))))throw Error('Antrenör geçmişi geçersiz');
+      if(k==='kl.cm')for(const n of ['adv','next','plans','focus'])if(parsed[n]!=null&&(!Array.isArray(parsed[n])||parsed[n].some(x=>!obj(x)||n==='plans'&&!Array.isArray(x.rows))))throw Error('Antrenör geçmişi geçersiz');
       if(k==='kl.set'){
         if(parsed.weekGoals!=null&&(!obj(parsed.weekGoals)||Object.values(parsed.weekGoals).some(x=>!Number.isInteger(x)||x<1||x>5)))throw Error('Hafta hedefi geçersiz');
         if(parsed.journal!=null&&(!obj(parsed.journal)||Object.values(parsed.journal).some(q=>!obj(q)||q.effort!=null&&!(+q.effort>=1&&+q.effort<=10)||q.minutes!=null&&!(+q.minutes>=1&&+q.minutes<=240))))throw Error('Efor kaydı geçersiz');

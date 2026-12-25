@@ -45,7 +45,9 @@ chk('eski interval kaydı yeniden okunur, düz koşununki okunmaz', !DATA.decCur
 const rep = C.runReport(r, s, A), adv = [{ d: C.dayStart(r.t), kind: 'int', type: 'VO2max interval', text: '6 km: 10 dk rahat ısınma, 2 × 3 dk VO2max temposu (4:39/km), aralarda 2 dk çok yavaş koşu, sonra 8 dk soğuma.' }], V = C.runReview(r, s, rep, A, { adv }), say = rep.items.map(i => i.t).join(' ');
 chk('rapor tekrar sayısını söyler', /8 tekrar koştun, her biri ortalama 1 dakika 45 saniye/.test(say) && /depar/.test(say), rep.items[0].t);
 chk('kart: yürümedin, beklenen nabız modelden', /hiç yürümedin, 6:\d\d\/km ile yavaş koştun/.test(V.iv.say.how) && Math.abs(V.iv.say.exp - (A.reg.a + A.reg.b * q.iv.vr)) < 1, V.iv.say.how + ' ' + V.iv.say.exp);
-chk('plan ile karşılaştırma', /4:39\/km ile 2 kez 3 dakika vardı; sen 8 kez 1 dakika 45 saniye koştun/.test(V.plan.more), V.plan.more);
+chk('plan ile karşılaştırma', V.plan.ok === false && /^o gün 2 kez 3 dakika sert koş demiştim; sen 8 kez 1 dakika 45 saniye koştun\./.test(V.plan.say) && !V.plan.more, JSON.stringify(V.plan));
+{ const kart = '7,5 km. Önce 10 dakika rahat ısın. Sonra 4:39/km ile 5 kez 3 dakika koş, aralarda 2 dakika çok yavaşla. 8 dakika soğumayla bitir.', P = C.runReview(r, s, rep, A, { adv: [{ ...adv[0], text: kart }] }).plan; // Bugün kartının cümlesi; süre plana yakın
+  chk('kart metnindeki tekrarlar okunur', P.ok && /Planda 4:39\/km ile 5 kez 3 dakika vardı; sen 8 kez .* plana yakın/.test(P.more), JSON.stringify(P)); }
 const say2 = C.ivSay(A, { ...q.iv, lo1: 160, lo2: 172, rd1: 150, rd2: 150, p1: 250, p2: 268 });
 chk('yorulan antrenman: nabız inmiyor, tempo düşüyor, öneri var', /160 civarına.*172 civarında/.test(say2.lows) && /18 saniye yavaştı/.test(say2.fade) && /ilk tekrarı biraz daha sakin aç/.test(say2.tip), JSON.stringify(say2));
 chk('not interval koşusunu anlatır', C.note(A, A, { mem: { adv: [] } }).topics.some(t => t.k === 'Son koşu' && /8 tekrar yaptın/.test(t.obs)));
