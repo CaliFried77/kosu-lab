@@ -13,6 +13,7 @@
     kos: { yaw: -57, x: 4.19, y: -2.47, z: 1.9, fov: 71, sh: 0, en: 780 / 1720, lamba: 3.2, v: 2.77, on: 55 },
     an: { yaw: -40, x: 4.97, y: -5.3, z: 1.6, fov: 37, sh: .01, en: 780 / 1240, lamba: 13.28, v: 0, on: 48 } // duran kamera
   };
+  const KENAR = 1.55; // yolun bordürü (sahnede y, m): damla yalnız yolun üstüne düşer; çitin arkasına düşen, öndeki insanın gövdesinde bitiyor gibi görünüyordu
   const HIZ = 2.77, ARA = 8 * HIZ * 120 / 178; // sahnedeki koşu hızı (m/sn, koşucular −x yönüne gider) ve lambaların arası (m)
   // cv: sahnenin üstündeki tuval; al(): {hava, gece, kam, t (videonun saniyesi, duruyorsa null), acik (ekranda mı), ruzgar (km/sa)}
   function bag(cv, al, reduce) {
@@ -21,8 +22,10 @@
     let W = 0, H = 0, run = false, son = 0, anahtar = '', sisler = null, parla = 0, sonraki = 0, tOnce = 0, agir = 0;
     const kur = (o, K) => { // damlaları yeniden dağıt
       const n = o.hava.kar ? 240 + 460 * o.hava.kar : o.hava.yag ? 110 + 430 * o.hava.yag : 0; D.length = 0; halka.length = sicra.length = 0;
-      for (let i = 0; i < n; i++) { const f = 1.6 + 15 * Math.pow(Math.random(), .7), U = f * K.T * K.en * 1.2; D.push({ f, u: rnd(-U, U), z: rnd(0, tepe(f, K)), s: rnd(0, TAU), r: rnd(.7, 1.3) }); }
-    }, tepe = (f, K) => 1 + f * K.T * (1 + 2 * K.sh) + .3;
+      for (let i = 0; i < n; i++) D.push(yer({ s: rnd(0, TAU), r: rnd(.7, 1.3) }, K));
+    }, sag = (f, K) => Math.min(f * K.T * K.en * 1.2, (KENAR - K.y - f * K.c) / -K.s), // f uzaklığında görüntünün ya da yolun sağ sınırı
+    yer = (p, K) => { let U; do { p.f = 1.6 + 15 * Math.pow(Math.random(), .7); U = p.f * K.T * K.en * 1.2; p.u = rnd(-U, U); } while (p.u > sag(p.f, K)); p.z = rnd(0, tepe(p.f, K)); return p; },
+    tepe = (f, K) => 1 + f * K.T * (1 + 2 * K.sh) + .3;
     const kamera = ad => { const k = KAM[ad], a = k.yaw * Math.PI / 180; return { ...k, T: Math.tan(k.fov * Math.PI / 360), c: Math.cos(a), s: Math.sin(a) }; };
     const X = (u, f, K) => (.5 + u / (f * 2 * K.T * K.en)) * W, Y = (z, f, K) => (.5 + K.sh - (z - K.z) / (f * 2 * K.T)) * H;
     function pus(o) { // hava pusu: uzak kıyıyı örten sabit geçiş
@@ -47,9 +50,8 @@
       const kova = new Map(), ekle = (k, p) => { let q = kova.get(k); if (!q) kova.set(k, q = new Path2D()); p(q); };
       for (const p of D) {
         p.s += dt * 1.7; const su = h.kar ? Math.sin(p.s) * .35 : 0; p.u += (du + su) * dt; p.f += df * dt; p.z += vz * p.r * dt;
-        if (p.z < 0) { if (h.yag && p.f > 2.2 && p.f < 13 && halka.length < 80) halka.push({ u: p.u, f: p.f, a: 0 }); p.z += tepe(p.f, K); p.u = rnd(-1, 1) * p.f * K.T * K.en * 1.2; }
-        if (p.f < 1.5) { p.f += 15; p.z = rnd(0, tepe(p.f, K)); p.u = rnd(-1, 1) * p.f * K.T * K.en * 1.2; }
-        const U = p.f * K.T * K.en * 1.2; if (p.u < -U) p.u += 2 * U; else if (p.u > U) p.u -= 2 * U;
+        if (p.z < 0) { if (h.yag && p.f > 2.2 && p.f < 13 && halka.length < 80) halka.push({ u: p.u, f: p.f, a: 0 }); p.z += tepe(p.f, K); p.u = rnd(-p.f * K.T * K.en * 1.2, sag(p.f, K)); }
+        if (p.f < 1.5 || Math.abs(p.u) > p.f * K.T * K.en * 1.2) yer(p, K);
         const x = X(p.u, p.f, K), y = Y(p.z, p.f, K), e = Math.round(isik(p) * 3), d = p.f < 3.2 ? 0 : p.f < 7 ? 1 : 2;
         if (h.kar) { const r = Math.max(1.1, .017 * p.r / (p.f * 2 * K.T) * H); c.globalAlpha = Math.min(1, ([.42, .85, .8][d] + .3 * e) * (o.gece ? .8 : 1)); c.drawImage(tane, x - r, y - r, 2 * r, 2 * r); }
         else { const s = .021, f2 = p.f - df * s, x2 = X(p.u - du * s, f2, K), y2 = Y(p.z - vz * p.r * s, f2, K); ekle(d * 4 + e, q => { q.moveTo(x, y); q.lineTo(x2, y2); }); }

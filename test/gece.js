@@ -52,6 +52,10 @@ const vAd = Function(/const vAd = .*?\.mp4'/.exec(fs.readFileSync(SRC + '/app.js
   { const { ctx, p } = await ac(); await git(p); const r = await p.evaluate(() => { const q = [], cv = document.body.appendChild(document.createElement('canvas')); cv.style.cssText = 'display:block;width:300px'; window.requestAnimationFrame = f => q.push(f);
       let acik = true, t = performance.now(), n = 0; const c = cv.getContext('2d'), h = HAVA.bag(cv, () => ({ hava: HAVA.kos(73), gece: true, kam: 'an', t: null, acik })), kare = k => { while (k--) { n = 0; q.splice(0).forEach(f => f(t += 40)); } return n; }; const cd = c.drawImage; c.drawImage = function () { n++; return cd.apply(this, arguments); };
       h.yenile(); const ilk = kare(1), az = kare(600); acik = false; kare(1); acik = true; h.yenile(); t = performance.now(); return [ilk, az, kare(1)]; }); chk('yavaş telefonda yağış bitmez, dönüşte tam başlar', r[1] >= 100 && r[1] < r[0] && r[2] === r[0], r.join()); await ctx.close(); }
+  // antrenör sahnesinde yağmur yolda biter: su halkaları bordür çizgisinin (solda %73, sağda %82,5) altında kalır, çitin ve antrenörün gövdesinin üstüne düşmez
+  { const { ctx, p } = await ac(); await git(p); const r = await p.evaluate(() => { const q = [], cv = document.body.appendChild(document.createElement('canvas')); cv.style.cssText = 'display:block;width:300px'; window.requestAnimationFrame = f => q.push(f);
+      let t = performance.now(), n = 0, ust = 0; const el = Path2D.prototype.ellipse; Path2D.prototype.ellipse = function (x, y) { n++; if (y / cv.height < .726 + .0946 * x / cv.width) ust++; return el.apply(this, arguments); };
+      HAVA.bag(cv, () => ({ hava: HAVA.kos(65), ruzgar: 20, gece: true, kam: 'an', t: 0, acik: true })).yenile(); for (let i = 0; i < 300; i++) q.splice(0).forEach(f => f(t += 16)); Path2D.prototype.ellipse = el; return [n, ust]; }); chk('antrenör sahnesinde yağmur yolda biter', r[0] > 500 && !r[1], r.join()); await ctx.close(); }
   chk('sayfa hatası yok', !errs.length, errs.join(' | '));
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
