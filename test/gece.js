@@ -48,6 +48,10 @@ const vAd = Function(/const vAd = .*?\.mp4'/.exec(fs.readFileSync(SRC + '/app.js
   { const { ctx, p } = await ac(); await git(p); const r = await p.evaluate(() => { const q = [], cv = document.body.appendChild(document.createElement('canvas')); cv.style.cssText = 'display:block;width:300px'; window.requestAnimationFrame = f => q.push(f);
       let acik = true, t = performance.now(); const h = HAVA.bag(cv, () => ({ hava: HAVA.kos(63), gece: true, kam: 'kos', t: null, acik })), kare = n => { while (n--) q.splice(0).forEach(f => f(t += 16)); };
       h.yenile(); kare(60); acik = false; kare(1); const durdu = !h.calisiyor; acik = true; h.yenile(); t = performance.now() - 200; try { kare(3); } catch (e) { return e.message; } return durdu && q.length === 1 ? '' : JSON.stringify([durdu, q.length]); }); chk('sahneye dönünce yağmur donmaz', !r, r); await ctx.close(); }
+  // yavaş telefonda (kare başına 40 ms) damlalar azalır ama bitmez; sahneye dönünce tam sayıyla başlar
+  { const { ctx, p } = await ac(); await git(p); const r = await p.evaluate(() => { const q = [], cv = document.body.appendChild(document.createElement('canvas')); cv.style.cssText = 'display:block;width:300px'; window.requestAnimationFrame = f => q.push(f);
+      let acik = true, t = performance.now(), n = 0; const c = cv.getContext('2d'), h = HAVA.bag(cv, () => ({ hava: HAVA.kos(73), gece: true, kam: 'an', t: null, acik })), kare = k => { while (k--) { n = 0; q.splice(0).forEach(f => f(t += 40)); } return n; }; const cd = c.drawImage; c.drawImage = function () { n++; return cd.apply(this, arguments); };
+      h.yenile(); const ilk = kare(1), az = kare(600); acik = false; kare(1); acik = true; h.yenile(); t = performance.now(); return [ilk, az, kare(1)]; }); chk('yavaş telefonda yağış bitmez, dönüşte tam başlar', r[1] >= 100 && r[1] < r[0] && r[2] === r[0], r.join()); await ctx.close(); }
   chk('sayfa hatası yok', !errs.length, errs.join(' | '));
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
