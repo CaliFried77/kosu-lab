@@ -8,7 +8,7 @@ md('''# K.A.U sahne çizimi
 2. **Çalışma zamanı → Tümünü çalıştır** de. Google Drive izni ister; kareler Drive'daki `kau-sahne` klasörüne yazılır.
 3. Sekme açık kalsın. Bağlantı koparsa yeniden **Tümünü çalıştır** de: kaldığı kareden sürer.''')
 kod('''#@title Hangi videolar çizilsin?
-isler = "gunduz-an-6,gece-an-6,kapali-an-6" #@param ["gunduz-an-6,gece-an-6,kapali-an-6", "gunduz-kos-6", "gece-kos-6", "kapali-kos-6", "gunduz-kos-6,gece-kos-6,kapali-kos-6"] {allow-input: true}
+isler = "gunduz-kos-6,gece-kos-6,kapali-kos-6" #@param ["gunduz-an-6,gece-an-6,kapali-an-6", "gunduz-kos-6", "gece-kos-6", "kapali-kos-6", "gunduz-kos-6,gece-kos-6,kapali-kos-6"] {allow-input: true}
 dal = "claude/project-thread-gu8he1" #@param {type:"string"}
 from google.colab import drive
 drive.mount('/content/drive')
@@ -60,11 +60,19 @@ def tasi(a, b, ne):
 os.makedirs(Y, exist_ok=True)
 gerek = {x.replace('-6', '').replace('-kos', '') for x in isler.split(',')}
 tasi(R, Y, {p for p in dosyalar(R) - dosyalar(Y) if p.endswith('.mp4') or p.split('/')[1] in gerek})
-p = subprocess.Popen([sys.executable, '-u', K4 + '/../sira.py', Y, B, K4, GPU, isler], env={**os.environ, 'KAU_PY': '/content/py'}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+p = subprocess.Popen([sys.executable, '-u', K4 + '/../sira.py', Y, B, K4, GPU, isler], env={**os.environ, 'KAU_PY': '/content/py', 'TZ': 'Europe/Istanbul'}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 def yedek():
     while True:
         bitti = p.poll() is not None
-        try: tasi(Y, R, dosyalar(Y) - dosyalar(R))
+        try:
+            tasi(Y, R, dosyalar(Y) - dosyalar(R))
+            for m in glob.glob(Y + '/*-6.mp4'):  # uzaktan indirilebilsin diye 8 MB'lık parçalar
+                k = f"{R}/parca/{os.path.basename(m)}"
+                if 'yarim' not in m and not os.path.exists(k + '.tamam'):
+                    os.makedirs(R + '/parca', exist_ok=True)
+                    with open(m, 'rb') as h:
+                        for i, b in enumerate(iter(lambda: h.read(8 << 20), b'')): open(f'{k}.{i:02d}.bin', 'wb').write(b)
+                    open(k + '.tamam', 'w').write(str(os.path.getsize(m)))
         except OSError as h: print('Drive kopyası bekliyor:', h); bitti = False
         if bitti: return
         time.sleep(20)
