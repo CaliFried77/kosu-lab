@@ -378,7 +378,7 @@ function recompute() {
   if (st.wxh) for (const r of st.runs) if ((!r.wx || r.wx.src) && st.wxh[r.id] && kNearWeather(r,st.wxh[r.id][5])) { const [ws, wd, T, pr, p12] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, precip: pr, rain12: p12, src: 'Open-Meteo'}; } // pr: koşu saatlerinde yağış, p12: önceki 12 saat (mm)
   const D = dataD();
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
-  A = COACH.analyze(D, S); A.fu = LS.get('kl.cm', {}).fu || []; A.adv = LS.get('kl.cm', {}).adv || []; REC = A.rec = COACH.wellness(HC.d, A); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); BT = null; // A.fu: açık takip maddeleri, bugünkü öneri hatırlatır
+  A = COACH.analyze(D, S); A.fu = LS.get('kl.cm', {}).fu || []; A.adv = LS.get('kl.cm', {}).adv || []; REC = A.rec = COACH.wellness(HC.d, A); A.wxFc = WX.slots; kRecord(); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); BT = null; // A.fu: açık takip maddeleri, bugünkü öneri hatırlatır
   const X = LS.get('kl.xp', {}); LV = COACH.levels(A, X.led); LS.set('kl.xp', {...X, led: Object.fromEntries(LV.rows.filter(x => A.perf[x.r.id]).map(x => [x.r.id, x.b]))});
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
   autoFields();
@@ -557,11 +557,12 @@ const noteSlot = () => { const h4 = (Date.now() - COACH.ldayT(COACH.lday(Date.no
 
 function kRecord() {
   const m=LS.get('kl.cm',{}),w=COACH.coach(A),d=COACH.dayStart(A.now),p=COACH.weekPlan(A);
-  const adv=(m.adv||[]).filter(x=>d-x.d<180*DAY);
+  // Uygulamanın açılmadığı günlerin önerisi son açılıştaki plandır (bildirimler de onu söyledi). Bugününki de önce eklenir: bugünkü koşu bu açılıştan önce yapılmış olabilir
+  const adv=[...(m.adv||[]),...(m.next||[]).filter(x=>x.d<=d)].filter(x=>d-x.d<180*DAY);
+  m.next=COACH.upcoming(A);
   if(w.kind!=='done'){
-    const q=p.ses.find(s=>!s.done&&!s.opt&&s.k===w.kind);
     const zones = RM.hrZones(A.lthr), at = Date.now();
-    const row={d,at,kind:w.kind,type:w.type,text:w.text,e2:COACH.easyHi(A),km:q&&w.text.includes(' km')?q.km:null};
+    const row={d,at,kind:w.kind,type:w.type,text:w.text,e2:COACH.easyHi(A),km:w.km??null,min:w.min??null,body:!!(w.body||w.health||w.rec)};
     if (['easy', 'rec', 'long'].includes(w.kind)) {
       const easy = COACH.easyZone(A), hr = w.kind === 'rec' ? zones[0] : easy || zones[1];
       Object.assign(row, { hrLo: hr.lo, hrHi: hr.hi, vLo: easy?.vLo ?? null, vHi: easy?.vHi ?? null, src: easy?.src ?? null });
@@ -570,7 +571,7 @@ function kRecord() {
     const prev = adv.at(-1);
     if (COACH.dayStart(at) === d && ['d', 'kind', 'text', 'hrLo', 'hrHi', 'vLo', 'vHi', 'src'].some(k => prev?.[k] !== row[k])) adv.push(row);
   }
-  m.adv=adv.slice(-150);
+  A.adv=m.adv=adv.slice(-300); // günde en çok iki kayıt: planın önerisi ve uygulama açılınca söylenen
   const id=S.goalT&&S.goalD?S.goalT+'/'+S.goalD:'';
   if(id){
     m.plans=(m.plans||[]).slice(-32);
@@ -1148,7 +1149,7 @@ function renderAntrenor() {
   }).join('') + (WP.lim.hard ? '' : '<p class="sub">Şimdilik sert koşu yok, çünkü ' + esc(WP.lim.why.join('; ')) + '.</p>') + '<p class="sub">Bu haftanın hedefi ' + WP.n + ' koşu, toplam ' + num(WP.targetKm, WP.targetKm % 1 ? 1 : 0) + ' km.' + (!WP.k4 ? ' Bu bir başlangıç önerisi.' : ' Normalde haftada yaklaşık ' + num(WP.k4) + ' km koşuyorsun' + (WP.targetKm > WP.k4 + Math.min(WP.k4 * 0.2, 2.5) + 0.5 ? '; koşular çok kısalmasın diye toplam bunun üstünde.' : '.')) + (WP.doneKm ? ' Bu hafta ' + num(WP.doneKm, 1) + ' km koştun.' : '') + ' Koşu sayısını Ayarlar\'dan değiştirebilirsin.</p>';
   safe(renderGoal, renderDetr, renderWeek);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
-  const NK = {Yük: 'Yük oranı', Gelişim: 'Kolay tempo', VDOT: 'VDOT'}, told = nt.said.map(k => NK[k] || k);
+  const NK = {Yük: 'Yük artışı', Gelişim: 'Kolay tempo', VDOT: 'VDOT'}, told = nt.said.map(k => NK[k] || k);
   const ins = COACH.insights(A, A30).filter(i => !told.includes(i.k)), row = i => '<div class="ins"><b>' + esc(INSAD[i.k] || i.k) + '</b><p>' + esc(i.t) + '</p></div>';
   $('ins').innerHTML = ins.slice(0, 4).map(row).join('') + (ins.length > 4 ? more('Diğer gözlemler (' + (ins.length - 4) + ')', ins.slice(4).map(row).join('')) : '');
 }
@@ -2081,7 +2082,7 @@ function runReview(r, s, rep) {
   const w = COACH.lastRun(A)?.id === r.id ? COACH.coach(A) : null, nx = w ? (w.kind === 'done' ? w.tomorrow : w) : null;
   const V = COACH.runReview(r, s || {}, rep, A, {adv: LS.get('kl.cm', {}).adv, next: nx && {type: nx.type, text: nx.text}}), h = [], c = [];
   if (V.iv) ivCard(V.iv);
-  if (V.plan) h.push('<p><b>Plana uyum:</b> o günün önerisi ' + esc(V.plan.said) + ' idi; ' + (V.plan.ok == null ? 'nabız kaydı olmadığı için uyup uymadığın belli değil.' : V.plan.ok ? 'öyle yaptın.' : 'sen ' + esc(V.plan.did) + ' yaptın.') + (V.plan.more ? ' ' + esc(V.plan.more) : '') + '</p>');
+  if (V.plan) h.push(V.plan.say ? '<p><b>Plana uyum:</b> ' + esc(V.plan.say) + '</p>' : '<p><b>Plana uyum:</b> o günün önerisi ' + esc(V.plan.said) + ' idi; ' + (V.plan.ok == null ? 'nabız kaydı olmadığı için uyup uymadığın belli değil.' : V.plan.ok ? 'öyle yaptın.' : 'sen ' + esc(V.plan.did) + ' yaptın.') + (V.plan.more ? ' ' + esc(V.plan.more) : '') + '</p>');
   const FT = COACH.fuSay(A, LS.get('kl.cm', {}).fu || [], r); // takip: bu koşu bir önerinin sonucu mu, yeni bir öneri mi doğurdu
   if (FT) h.push('<p><b>Takip:</b> ' + esc(FT.obs + ' ' + (FT.act || FT.why)) + '</p>');
   if (V.drift) h.push('<p><b>Nabız kayması:</b> ' + (V.drift.steady ? 'aynı tempo için nabzın ikinci yarıda %' + num(Math.abs(V.drift.pct), 1) + (V.drift.pct > 0 ? ' daha yüksekti' : ' daha düşüktü') + (V.drift.pct < 5 ? '. %5\'in altı olağandır.' : '. %5\'in üstü, bu kadar uzun koşmanın seni zorladığını gösterir.') : 'iki yarının temposu birbirinden %5\'ten fazla farklı olduğu için ölçülemedi. Bunun için sabit tempolu bir koşu gerekir.') + '</p>');
