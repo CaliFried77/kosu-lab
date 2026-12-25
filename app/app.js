@@ -69,14 +69,13 @@ function havaSimdi() {
   if (s && now - s.t < 2 * 36e5) { const n = {t: s.t, code: havaKodu(s), kmh: s.kmh}; if (!o || o.t !== n.t || o.code !== n.code) LS.set('kl.hava', n); return n; }
   return o && now - o.t < 3 * 36e5 ? o : null;
 }
-const VNO = {'gunduz-kos': 5, 'gece-kos': 5}, vAd = ad => ad + '-' + (VNO[ad] || 4) + '.mp4', SAHNE = {kos: ['sahneK', 'sahneV', 'karakter'], an: ['sahneA', 'sahneAV', 'antrenor']}; // çizim değişirse sayı büyür, eskisi telefondan silinir
+const VNO = {'gunduz-kos': 5, 'gece-kos': 5, 'kapali-kos': 5}, vAd = ad => ad + '-' + (VNO[ad] || 4) + '.mp4', SAHNE = {kos: ['sahneK', 'sahneV', 'karakter'], an: ['sahneA', 'sahneAV', 'antrenor']}; // çizim değişirse sayı büyür, eskisi telefondan silinir
 let HV = null; // {code, kmh}
 function sahne() {
   HV = havaSimdi();
-  const isik = isDark() ? 'gece' : HAVA.kos(HV?.code).bulut === 1 ? 'kapali' : 'gunduz';
+  const g = isDark() ? 'gece' : HAVA.kos(HV?.code).bulut === 1 ? 'kapali' : 'gunduz';
   for (const [s, [k, vid]] of Object.entries(SAHNE)) {
-    // shortcut: kapalı havada koşucular gündüz videosunda; kapali-kos-5 gelince kaldır
-    const v = $(vid), g = s === 'kos' && isik === 'kapali' ? 'gunduz' : isik, ad = g + '-' + s; setImg($(k), 'medya/' + ad + '.webp');
+    const v = $(vid), ad = g + '-' + s; setImg($(k), 'medya/' + ad + '.webp');
     if (reduce || v.dataset.g === g) continue;
     v.dataset.g = g; v.classList.remove('var'); v.hidden = true;
     (VID[ad] ||= sahneVid(vAd(ad))).then(u => { if (v.dataset.g !== g) return; v.src = u; v.hidden = false; v.onplaying = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => v.classList.add('var')) : v.classList.add('var'); oyna(); }).catch(() => { delete VID[ad]; });
