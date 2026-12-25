@@ -38,7 +38,7 @@
     }
     function kare(now) {
       if (!run) return; const o = al(), h = o.hava; if (!o.acik) { run = false; return; }
-      const dt = Math.min(.05, (now - son) / 1000), K = kamera(o.kam); son = now; c.clearRect(0, 0, W, H);
+      const dt = Math.max(0, Math.min(.05, (now - son) / 1000)), K = kamera(o.kam); son = now; c.clearRect(0, 0, W, H); // sekme açılırken telefon meşgulse ilk karenin saati son'dan eski gelir; eksi süre çizimi hatayla durduruyordu
       agir = Math.max(0, agir + (dt > .026 ? 1 : -1)); if (agir > 40) { agir = 0; D.length >>= 1; } // telefon yetişemiyorsa damla yarıya iner
       const v = o.t == null ? 0 : K.v, w = Math.min(4.2, (o.ruzgar || 0) / 3.6 * .4), vz = h.kar ? -1.15 : -7.2, vx = v + w * (h.kar ? .5 : 1), du = vx * K.c, df = vx * K.s, gu = v * K.c * dt, gf = v * K.s * dt;
       if (h.sis && sisler) for (const [j, s] of sisler.entries()) { const hh = H * (.34 - .08 * j), ww = W * (2.6 - .7 * j), x = ((now / 1000 * (9 + 8 * j) + (o.t || 0) * 26) % ww + ww) % ww; for (let q = -x; q < W; q += ww) c.drawImage(s, q, H * K.on / 100 - hh, ww, hh); }
