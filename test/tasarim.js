@@ -12,7 +12,7 @@ for (let k = 0; k < 120; k++) { const lg = k % 4 === 1, v = lg ? 2.5 : 2.6 + (k 
 (async () => {
   const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 340, height: 760 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route(/^https?:/, r => r.abort()); const KOK = 'https://localhost/'; // telefondaki gibi https://localhost: file:// altında tuvale çizilen fotoğraf PNG'ye dönüştürülemez
-  await p.route(KOK + '**', r => r.fulfill({ path: path.join(SRC, new URL(r.request().url()).pathname) })); await p.clock.setFixedTime(NOW);
+  await p.route(KOK + '**', r => /\.mp4$/.test(r.request().url()) ? r.abort() : r.fulfill({ path: path.join(SRC, new URL(r.request().url()).pathname) })); await p.clock.setFixedTime(NOW);
   await p.addInitScript(([acts, perf]) => { localStorage.setItem('kl.set', JSON.stringify({ by: '1995' }));
     window.claude = { use: async n => n !== 'mcp' ? null : { callTool: async (s, t, i) => {
       if (t === 'search_activities') { const o = i.offset || 0, sl = acts.slice(o, o + i.first); return { payload: { activities: sl, has_next_page: o + i.first < acts.length, next_offset: o + i.first, total_count: acts.length } }; }

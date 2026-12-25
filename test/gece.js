@@ -18,8 +18,9 @@ const vAd = Function(/const (VNO = .*?\.mp4')/.exec(fs.readFileSync(SRC + '/app.
   const br = await chromium.launch(), errs = [];
   const ac = async (o = {}) => { const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: o.az ? 'reduce' : 'no-preference' }), say = { vid: 0 };
     await ctx.route(/^https?:/, r => { const u = r.request().url();
+      if (u.startsWith(KOK) && u.endsWith('.mp4')) return r.fulfill({ body: 'x' }); // 80 MB'lık video deneme tarayıcısını düşürüyor; dosyaların varlığı yukarıda denetlenir
       if (u.startsWith(KOK)) return r.fulfill({ path: path.join(SRC, new URL(u).pathname) });
-      const m = /raw\.githubusercontent\.com.*\/app\/medya\/(gece-(kos|an)-\d+\.mp4)$/.exec(u); if (m && !o.az) { say.vid++; return o.kopuk ? r.abort() : r.fulfill({ path: SRC + '/medya/' + m[1], headers: { 'access-control-allow-origin': '*' } }); }
+      const m = /raw\.githubusercontent\.com.*\/app\/medya\/(gece-(kos|an)-\d+\.mp4)$/.exec(u); if (m && !o.az) { say.vid++; return o.kopuk ? r.abort() : r.fulfill({ body: 'x', headers: { 'access-control-allow-origin': '*' } }); }
       if (/gunduz-\w+-\d+\.mp4$/.test(u) && !o.kopuk) return r.fulfill({ body: 'x', headers: { 'access-control-allow-origin': '*' } });
       if (/\.mp4/.test(u)) say.vid++; return r.abort(); });
     if (o.app) await ctx.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener() {} } } }; });
