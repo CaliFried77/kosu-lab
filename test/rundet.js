@@ -13,6 +13,10 @@ add(8001, S1, 5 * 864e5); add(8002, S2, 864e5);
 // 9.1 yalnız Intervals'tan gelen koşu kimliği "i…" biçiminde: bağlantıyla açılmalı
 acts.splice(2, 0, { id: 'i555', name: 'Run', sport_type: 'Run', start_local: iso(NOW - 3 * 864e5), summary: { distance: 7000, moving_time: 2400, elapsed_time: 2400, avg_speed: 7000 / 2400 } });
 const STR = { 8001: strOf(S1), 8002: strOf(S2) };
+// telefondaki gibi saniye saniye kayıt: gerçek tempo sabit (6:15/km), hızda 13 saniyelik GPS dalgası (±0,25 m/s)
+const T1 = Array.from({ length: 2700 }, (_, i) => i), G1 = T1.map(i => 2.667 + 0.25 * Math.sin(i / 2)); let gd = 0;
+const S3 = { time: T1, v: G1, dist: G1.map(x => gd += x), hr: T1.map(() => 150), alt: T1.map(() => 5) };
+add(8003, S3, 2 * 864e5); STR[8003] = strOf(S3);
 (async () => {
   const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 400, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route(/^https?:/, r => r.abort());
@@ -36,7 +40,11 @@ const STR = { 8001: strOf(S1), 8002: strOf(S2) };
   await look('i555'); const i1 = await iRun(); await p.reload(); await p.waitForTimeout(4000); const i2 = await iRun();
   chk('9.1 "i…" kimlikli koşu bağlantıyla açılır', i1.title && !i1.yok, JSON.stringify(i1));
   chk('9.1 "i…" kimlikli koşu yeniden açılışta da açık kalır', i2.title && !i2.yok, JSON.stringify(i2));
-  console.log({ uzun: a1, yaris: a2, hatalar: errs });
+  // tempo çizgisi: gürültü grafiği doldurmaz (25 Ara 2026: çizgi 5:55 ile 7:13 arasında sürekli zıplıyordu), eksen en az 90 sn/km
+  await look(8003); const tp = await p.evaluate(() => { const s = document.getElementById('rdTrace'), y = [...s.querySelectorAll('path[fill=none]')].find(e => e.getAttribute('stroke') === 'var(--data)').getAttribute('d').match(/,[\d.]+/g).map(x => +x.slice(1)), sn = [...s.querySelectorAll('text')].map(t => /^(\d+):(\d\d)$/.exec(t.textContent)).filter(Boolean).map(m => m[1] * 60 + +m[2]);
+    return { oynama: Math.max(...y) - Math.min(...y), yuk: s.clientHeight, eksen: sn[1] - sn[0], n: y.length }; });
+  chk('sabit tempoda tempo çizgisi düz görünür', tp.n > 1000 && tp.oynama < tp.yuk * 0.1, JSON.stringify(tp)); chk('tempo ekseni en az 90 sn/km', tp.eksen >= 89, JSON.stringify(tp));
+  console.log({ uzun: a1, yaris: a2, tempo: tp, hatalar: errs });
   chk('uzun sabit koşu: km verimi grafiği görünür ve çizili', a1.kart && a1.km && a1.km[0] > 50 && a1.km[1] > 3, JSON.stringify(a1));
   chk('25 dk yarış eforu (kayma yok): km verimi grafiği yine görünür', a2.kart && a2.km && a2.km[0] > 50 && a2.km[1] > 2, JSON.stringify(a2));
   chk('benzer koşular grafiği çizili', a1.benzer && a1.benzer[0] > 50 && a1.benzer[1] >= 3, JSON.stringify(a1.benzer));
