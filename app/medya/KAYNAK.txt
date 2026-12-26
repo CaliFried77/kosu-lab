@@ -1,5 +1,5 @@
 Görsel dosyalar
-- gece-*.webp, gunduz-*.webp, kapali-*.webp, *-an-6.mp4, *-kos-5.mp4, gunduz-kos-6.mp4, m-*.webp, d-*.webp: bu uygulama için çizildi (Blender Cycles). Yer: Yalova Kadıköy yürüyüş yolu. Koşanların duruşları CMU koşu kaydından (sahne/k4).
+- gece-*.webp, gunduz-*.webp, kapali-*.webp, *-6.mp4, kapali-kos-5.mp4, m-*.webp, d-*.webp: bu uygulama için çizildi (Blender Cycles). Yer: Yalova Kadıköy yürüyüş yolu. Koşanların duruşları CMU koşu kaydından (sahne/k4).
   *-kos Karakter ekranı, *-an Antrenör ekranı. mp4'ler pakete girmez; uygulama bir kez GitHub'dan indirip telefonda saklar. Çizim değişirse dosya adındaki sayı büyütülmeli (app.js vAd), yoksa eskisi oynar.
 - kosucu.bin: "Koşu biçimin" figürünün üç boyutlu gövdesi (runner.js çizer). Beden, saç ve ayakkabı MakeHuman'ın CC0 modellerinden (makehumancommunity.org), tişört ve dize kadar şort bu uygulama için dikildi (Blender kumaş benzetimi). Videodaki koşucular ve antrenör de aynı kaynaktan.
 - mona.woff2, mona-ext.woff2: Mona Sans (GitHub), npm @fontsource-variable/mona-sans 5.3.1, SIL Open Font License 1.1 (OFL.txt).

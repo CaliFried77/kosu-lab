@@ -11,7 +11,7 @@
   // sahne fotoğraflarının kameraları (Blender'daki değerler); en: en/boy oranı; on: öndekilerin baş hizası (%), sis bunun üstünde yoğunlaşır
   // kisi: sahnedeki insanlar [x, y, boy (m), antrenörün önünden koşarak geçiyor mu]; yağmur bedenlerinin üstüne çizilmez
   const KAM = {
-    kos: { yaw: -57, x: 4.19, y: -2.47, z: 1.9, fov: 71, sh: 0, en: 780 / 1720, lamba: 3.2, v: 2.77, on: 55, kisi: [[-.16, .92, 1.8], [.12, -.4, 1.68]] },
+    kos: { yaw: -57, x: 4.19, y: -2.47, z: 1.9, fov: 71, sh: 0, en: 780 / 1720, lamba: 3.2, v: 2.77, on: 55, kisi: [[-.23, .92, 1.8], [.12, -.4, 1.68]] },
     an: { yaw: -40, x: 4.97, y: -5.3, z: 1.6, fov: 37, sh: .01, en: 780 / 1240, lamba: 13.28, v: 0, on: 48, kisi: [[-.08, 1.22, 1.78], [.4, .05, 1.8, 1], [-.45, -1.05, 1.68, 1]] } // duran kamera
   };
   const BEDEN = [[.925, .09, .085], [.7, .19, .19], [.5, .14, .13], [.24, .18, .27]], GECIS = 414 * 3 / 178; // baş, gövde, kalça, bacaklar: [yükseklik, yarı en, yarı boy] (boyun katı); koşucuların antrenörün önünden geçtiği saniye

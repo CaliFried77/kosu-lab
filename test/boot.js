@@ -124,7 +124,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
       return { bos: q('#anUyku .empty'), ay: q('#wReg .aylar path'), borc: !document.getElementById('chDebt').hasAttribute('hidden') && q('#chDebt path') > 1, nabiz: q('#wDose .rng i'), dok: document.getElementById('ayTxt').textContent, metin: document.getElementById('anUyku').textContent }; });
     const az = await uyku(); chk('Uyku: üç gecede eksik gece sayısı yazar, borç grafiği gizli', /3\/21/.test(az.metin) && !az.borc && !az.nabiz && !errs.length, JSON.stringify(az) + errs.join());
     await p.evaluate(() => { const days = []; for (let k = 200; k >= 0; k--) days.push({ d: new Date(Date.now() - k * 864e5).toLocaleDateString('sv-SE'), rhr: 52 + k % 3, sl: 6 + k % 5 * 0.5 }); localStorage.setItem('kl.icu.w', JSON.stringify({ at: Date.now(), days })); });
-    await p.reload(); await p.waitForTimeout(1500); const cok = await uyku();
+    await p.waitForTimeout(500); /* yazılan kayıt yerleşmeden yenilenirse üç gecelik kayıt geri geliyor */ await p.reload(); await p.waitForTimeout(1500); const cok = await uyku();
     chk('Uyku: iki yüz gecede bütün kartlar çizilir', cok.ay > 40 && cok.borc && cok.nabiz > 1 && / uyku\.$/.test(cok.dok) && !errs.length, JSON.stringify({ ...cok, metin: '' }) + errs.join());
     chk('Uyku: metinde bozuk değer yok', !/NaN|undefined|null|±0,0/.test(az.metin + cok.metin));
     await p.context().browser().close(); }
