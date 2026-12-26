@@ -70,7 +70,7 @@ function havaSimdi() {
   if (s && now - s.t < 2 * 36e5) { const n = {t: s.t, code: havaKodu(s), kmh: s.kmh}; if (!o || o.t !== n.t || o.code !== n.code) LS.set('kl.hava', n); return n; }
   return o && now - o.t < 3 * 36e5 ? o : null;
 }
-const vAd = ad => ad + '-' + (ad === 'kapali-kos' ? 5 : 6) + '.mp4', SAHNE = {kos: ['sahneK', 'sahneV', 'karakter'], an: ['sahneA', 'sahneAV', 'antrenor']}; // çizim değişirse sayı büyür, eskisi telefondan silinir
+const vAd = ad => ad + '-6.mp4', SAHNE = {kos: ['sahneK', 'sahneV', 'karakter'], an: ['sahneA', 'sahneAV', 'antrenor']}; // çizim değişirse sayı büyür, eskisi telefondan silinir
 let HV = null; // {code, kmh}
 function sahne() {
   HV = havaSimdi();
