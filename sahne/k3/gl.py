@@ -3,7 +3,7 @@ import sys,json,struct,numpy as np;sys.path.insert(0,'.');import mh,rig,mesh,kos
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 from PIL import Image
-BN=rig.BONES;PO=json.load(open('p40.json'))['poses'];NP=8
+BN=rig.BONES;NP=8
 def short(R,P):
     """bacakları motorun boyuna (,874 m) kısalt: gölgelendiricide yalnız dönme kalsın"""
     J=R.J;M={b:np.eye(4) for b in BN};F=R.F
@@ -43,6 +43,7 @@ def rotq(W,M):
     from scipy.spatial.transform import Rotation as Ro
     q=Ro.from_matrix(np.stack([M[b][:3,:3] for b in BN])).as_quat();s=np.sign(np.einsum('vi,bi->vb',q[W.argmax(1)],q));s[s==0]=1;Q=(W*s)@q;return Ro.from_quat(Q)
 if __name__=='__main__':
+    PO=json.load(open('p40.json'))['poses']
     R0,P0=load(.15,.30);R1,P1=load(1.,.42)   # lif eğilimi: dayanıklılık → güç
     R,P=load(.55,.35);t=.47
     MS=[rig.pose(R,p,lift=.02) for p in PO];V=[];Nn=[];Wt=[];Mo=[];Ma=[];Co=[];T=[];off=0;cl=[]

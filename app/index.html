@@ -441,9 +441,10 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
   <section id="ayarlar" hidden>
     <h1 class="bsl">Ayarlar</h1>
     <div class="card" id="setCard"><h3 data-ik="kisi">Sen</h3>
+      <p class="sub">Cinsiyetin "Koşu biçimin" bölümündeki koşucuyu değiştirir. Koşu dereceni ve antrenman yükünü de etkiler.</p>
+      <div class="seg" id="sSex" role="group" aria-label="Cinsiyet"><button type="button" data-k="">Erkek</button><button type="button" data-k="1">Kadın</button></div>
       <div class="form">
         <label>Doğum yılı<input id="sBy" type="number" inputmode="numeric" min="1920" max="2020" placeholder="ör. 1990"><small>Koşu derecesi için</small></label>
-        <label>Cinsiyet<select id="sSex"><option value="">Erkek</option><option value="1">Kadın</option></select><small>Koşu derecesi ve antrenman yükü için</small></label>
         <label>Dinlenik nabız<input id="sRest" type="number" inputmode="numeric"><small id="sRestSrc"></small></label>
         <label>En yüksek nabız<input id="sMax" type="number" inputmode="numeric"><small id="sMaxSrc"></small></label>
         <label>Eşik nabzı (LTHR)<input id="sLthr" type="number" inputmode="numeric"><small id="sLthrSrc"></small></label>

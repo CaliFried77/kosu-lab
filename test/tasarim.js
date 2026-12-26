@@ -54,6 +54,11 @@ for (let k = 0; k < 120; k++) { const lg = k % 4 === 1, v = lg ? 2.5 : 2.6 + (k 
   await p.click('#rdShare'); await p.waitForFunction(() => { const b = document.getElementById('rcGo'); return b && !b.disabled; }, null, { timeout: 8000 }).catch(() => {});
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), p.click('#rcGo').catch(() => {})]);
   chk('paylaşım kartı PNG olarak çıkar', dl && /^kau-kosu-.*\.png$/.test(dl.suggestedFilename()) && fs.statSync(await dl.path()).size > 20000, dl && dl.suggestedFilename());
+  // Ayarlar'daki cinsiyet: seçilen kayda geçer, Koşu biçimin figürüne gider
+  { await p.evaluate(() => { const m = RUNNER.mount; window.bakis = []; RUNNER.mount = (c, l, e) => { bakis.push(l.kadin); return m(c, l, e); }; }); await go('ayarlar');
+    const oku = async () => { await go('karakter'); const o = await p.evaluate(() => [document.querySelector('#sSex [aria-pressed=true]').textContent, JSON.parse(localStorage.getItem('kl.set')).female || '', bakis.at(-1)].join()); await go('ayarlar'); return o; };
+    await p.click('#sSex [data-k="1"]'); await p.waitForTimeout(600); const ka = await oku(); await p.click('#sSex [data-k=""]'); await p.waitForTimeout(600); const er = await oku();
+    chk('cinsiyet seçimi kaydediliyor ve figürü değiştiriyor', ka === 'Kadın,1,true' && er === 'Erkek,,false', ka + ' | ' + er); chk('ayarlar taşmıyor', !(await over()), await over()); }
   chk('sayfa hatası yok', !errs.length, errs.join(' | '));
   await br.close();
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }

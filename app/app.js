@@ -648,7 +648,7 @@ function renderChar() {
     cad: P.cad, stride: P.stride, gap: P.gap, gSub: P.gap >= 4 ? 'koşucun soluyor' : 'son koşundan beri'};
   const look = useLast ? {...P.look, v: last.v, cad: lc || P.look.cad, bpm: Math.round(A.hrOf(last)) || P.look.bpm, fat: RM.clamp(-(V.tsb + 10) / 25, 0, 1), drift: V.drift || 0, fade: V.gap >= 4 && V.gap < 99 ? RM.clamp((V.gap - 3) / 25, 0, 0.7) : 0} : P.look;
   for (const b of $('figSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === (useLast ? 'last' : 'avg'));
-  RUNNER.mount($('runner'), look, [{a: 'head', k: 'Form', v: sgnN(V.tsb)}, {a: 'heart', k: 'Nabız kayması', v: V.dLbl}, {a: 'thigh', k: 'Lif eğilimi', v: V.fib}, {a: 'shoe', k: 'Kadans', v: V.cad ? Math.round(V.cad) + ' /dk' : '–'}]);
+  RUNNER.mount($('runner'), {...look, kadin: !!S.female}, [{a: 'head', k: 'Form', v: sgnN(V.tsb)}, {a: 'heart', k: 'Nabız kayması', v: V.dLbl}, {a: 'thigh', k: 'Lif eğilimi', v: V.fib}, {a: 'shoe', k: 'Kadans', v: V.cad ? Math.round(V.cad) + ' /dk' : '–'}]);
   $('clsWhy').textContent = P.cls.why;
   const nCad = A.runs.filter(r => r.cad > 120).slice(-20).length;
   $('runLook').textContent = useLast ? 'Koşucu, son koşunun temposuyla (' + F(1000 / last.v) + '/km) ' + (lc ? 've adım hızıyla koşuyor.' : 'koşuyor. O koşuda adım kaydı olmadığı için adım hızı önceki koşularından geliyor.')
@@ -2204,11 +2204,13 @@ function trace() {
 }
 
 /* ---------- ayarlar ---------- */
-for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sBy', 'by'], ['sSex', 'female'], ['sWkN', 'wkN'], ['sSrc', 'src']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { if(k==='wkN'&&A){
+for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sBy', 'by'], ['sWkN', 'wkN'], ['sSrc', 'src']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { if(k==='wkN'&&A){
     const wk=t=>COACH.lday(COACH.weekStart(t)+12*3600000);
     S.weekGoals||={};const now=wk(A.now);
     for(const r of A.runs)if(wk(r.t)<now)S.weekGoals[wk(r.t)]??=A.wkN;
   }S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
+const cins = () => { for (const b of $('sSex').children) b.setAttribute('aria-pressed', b.dataset.k === (S.female || '')); }; cins();
+$('sSex').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === (S.female || '')) return; S.female = b.dataset.k; LS.set('kl.set', S); cins(); recompute(); });
 for(const name of ['modelSport','shoeReminder']){
   const el=$(name);el.value=S[name]||(name==='shoeReminder'?600:'');
   el.onchange=()=>{if(!el.checkValidity())return el.reportValidity();S[name]=el.value;LS.set('kl.set',S);recompute()};
