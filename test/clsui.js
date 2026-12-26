@@ -64,10 +64,12 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   await p.click('#vitals .info[data-info="vdot"]'); await p.waitForTimeout(400);
   const gl = await p.evaluate(() => { const d = document.querySelector('.sheet'); const r = { h: [...d.querySelectorAll('.glh')].map(h => h.textContent), v: (d.querySelector('.glv') || {}).textContent, t: d.innerText }; d.querySelector('.x').click(); return r; }); await p.waitForTimeout(400);
   chk('13 "?" sayfası: Ne ölçer / Sende şu an / Hesap / Kaynak', gl.h.join('|') === 'Ne ölçer|Sende şu an|Hesap|Kaynak' && /^\d+,\d$/.test(gl.v) && /Daniels/.test(gl.t), JSON.stringify(gl).slice(0, 300));
-  await p.evaluate(() => { location.hash = 'analiz'; }); await p.waitForTimeout(800);
-  const fa = await p.evaluate(() => { const f = document.getElementById('fair'); return { t: f.textContent, w: f.querySelectorAll('.dbs>div').length, now: [...f.querySelectorAll('.dbs .now b')].map(x => x.textContent).join() }; });
-  chk('Verimlilik derecesi kartı: harf altıgendekiyle aynı, 8 basamak', fa.w === 8 && b.harf.includes('≈' + fa.now) && fa.t.includes('yaklaşık ' + fa.now) && !/NaN|undefined|null/.test(fa.t), JSON.stringify(fa));
-  await p.evaluate(() => { location.hash = 'karakter'; }); await p.waitForTimeout(800);
+  // stata dokununca: derecesi olan dört statta basamak tablosu (harf altıgendekiyle aynı) ve yıllık grafik; Eşik ve Kondisyonda harf yerine sebebi
+  const stS = await p.evaluate(async () => { const o = {}; for (const el of document.querySelectorAll('#stats .stat')) { const k = el.querySelector('.spk').dataset.k, bd = el.querySelector('.cl'); el.querySelector('.raw').click(); await new Promise(r => setTimeout(r, 300)); const d = document.querySelector('.sheet');
+    o[k] = { n: document.querySelectorAll('.sheet').length, row: bd && bd.textContent, now: [...d.querySelectorAll('.dbs .now b')].map(x => x.textContent).join(), w: d.querySelectorAll('.dbs>div').length, at: d.querySelector('.dbs>i') ? parseFloat(d.querySelector('.dbs>i').style.left) : null, i: [...d.querySelectorAll('.dbs>div')].findIndex(x => x.className.includes('now')), yil: !!d.querySelector('#chStat'), t: d.innerText }; d.querySelector('.x').click(); await new Promise(r => setTimeout(r, 400)); } return o; });
+  chk('stat penceresi: tablo harfi satırdakiyle aynı, ok o harfin kutusunda', ['spd', 'end', 'aero', 'eco'].every(k => { const x = stS[k]; return x.n === 1 && x.now && x.row.replace('≈', '') === x.now && x.w === (k === 'aero' ? 6 : 8) && x.at >= x.i / x.w * 100 - .1 && x.at <= (x.i + 1) / x.w * 100 + .1; }), JSON.stringify(stS).slice(0, 900));
+  chk('stat penceresi: Eşik ve Kondisyonda tablo yok, sebebi var', ['thr', 'fit'].every(k => !stS[k].w && /harf verilmez/.test(stS[k].t)));
+  chk('stat penceresi: metin temiz', Object.values(stS).every(x => !/NaN|undefined|null|Infinity/.test(x.t)));
   await p.click('#abBook'); await p.waitForTimeout(400);
   const book = await p.evaluate(() => document.querySelector('.sheet').innerText);
   chk('7.6.2 Yetenek kitabında 9 yetenek ve durum grupları', ['Demir Kalp', 'Saat Gibi', 'Geç Açılan', 'Son Sprint', 'Gece Kuşu', 'Şafak Koşucusu', 'Uzak Menzil', 'Sakin Kalp', 'Zincir'].every(n => book.includes(n)) && /Uyanmış \(\d\)/.test(book), book);

@@ -96,7 +96,7 @@
     endLong: [5, 25],    // son 8 haftanın en uzun koşusu, km
     endSlope: [-4, 0],   // VDOT kaybı / ln(mesafe)
     speed: [2.083, 5.208], // 5K hızı, m/s (40:00 → 16:00)
-    econ: [1.8, 4.2],    // 0,85·LTHR nabzında hız, m/s
+    econ: [1.8, 4.2],    // nabız aralığının FAIR_X kadarında hız, m/s
     fit: [0, 55]         // CTL (günlük yük, eşikte 1 saat = 100; ham TRIMP'te 110'du)
   };
 
@@ -374,11 +374,12 @@
   const FRIEND = { M: { 20: [32.1, 40.1, 48.0, 55.2, 61.8], 30: [30.2, 35.9, 42.4, 49.2, 56.5] }, F: { 20: [23.9, 30.5, 37.6, 44.7, 51.3], 30: [20.9, 25.3, 30.2, 36.1, 41.4] } };
   const FP = [10, 25, 50, 75, 90];
   function friendPct(v, age, female) {
-    const row = FRIEND[female ? 'F' : 'M'][Math.floor(age / 10) * 10]; if (!row || !(v > 0)) return null;
+    const row = friendRow(age, female); if (!row || !(v > 0)) return null;
     if (v <= row[0]) return { p: 10 * v / row[0], lo: true }; if (v >= row[4]) return { p: 90, hi: true };
     for (let i = 1; i < 5; i++) if (v <= row[i]) return { p: FP[i - 1] + (v - row[i - 1]) / (row[i] - row[i - 1]) * (FP[i] - FP[i - 1]) };
   }
-  const friendGrade = q => !q ? null : q.p >= 90 ? 'S' : q.p >= 75 ? 'A' : q.p >= 50 ? 'B' : q.p >= 25 ? 'C' : q.p >= 10 ? 'D' : 'E';
+  const FBANDS = [[90, 'S'], [75, 'A'], [50, 'B'], [25, 'C'], [10, 'D'], [-1, 'E']], friendGrade = q => !q ? null : FBANDS.find(b => q.p >= b[0])[1];
+  const friendRow = (age, female) => FRIEND[female ? 'F' : 'M'][Math.floor(age / 10) * 10]; // FP yüzdeliklerinin VO2max'ı: D, C, B, A, S'nin başladığı yer
   // Verimlilik derecesinin ölçütü: yaş ve cinsiyetine göre dünya düzeyindeki koşucunun, nabız aralığının FAIR_X kadarını kullanırken hızı (m/s).
   // VO2max'ı WMA 10K standart süresinden (Daniels). Nabız payı → oksijen payı: %HRR = 1,5 + 1,03 × %VO2R (Swain 1998, koşu bandı, 50 kişi, r 0,99); dinlenirken VO2 3,5.
   // %75: birinci laktat eşiğinin ortalama yeri (165 amatör koşucuda aralığın %73 ± 6,5'i, Nuuttila 2025) ve çoğu koşunun geçtiği nabız.
@@ -388,6 +389,6 @@
     const V = vdot(DIST[k], T.oc[k] / T.f[k][Math.round(age) - 5]); return vAtVO2(3.5 + (FAIR_X - 0.015) / 1.03 * (V - 3.5));
   }
 
-  const api = { pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
+  const api = { pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);

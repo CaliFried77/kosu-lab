@@ -32,6 +32,8 @@ console.log('son 6 ay kolay koşulursa: metre/atım', e.ma.toFixed(2), '| yıll�
 chk('koşular kolaylaşınca metre/atım düşer', e.ma < a.ma * 0.97, e.ma / a.ma);
 chk('koşular kolaylaşınca aynı nabızdaki hız değişmez (±%2)', Math.abs(e.f.d) < 0.02 && Math.abs(e.f.p - a.f.p) < 1, e.f.d);
 
+const sk = x => x.A.stats.find(s => s.key === 'eco').score;
+chk('stat puanı da iki kalpte aynı (±1)', Math.abs(sk(a) - sk(b)) <= 1, sk(a) + ' ' + sk(b));
 const n = go({ V: 48, rest: 60, max: 200 }, null).f;
 chk('doğum yılı yokken harf yok, hız var', n && n.g == null && n.p == null && n.v > 2, JSON.stringify(n && [n.g, n.p]));
 chk('aynı hız: kadında ve ileri yaşta derece daha yüksek', go({ V: 48, rest: 60, max: 200 }, 1996, true).f.p > a.f.p + 3 && go({ V: 48, rest: 60, max: 200 }, 1961).f.p > a.f.p + 3);

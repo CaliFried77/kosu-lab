@@ -258,20 +258,21 @@
     const vV = V.v ? RM.vAtVO2(V.v) : null;
     // Sürat: dayanıklılık koşucusu için 5K hızı. Son 120 günün en iyi 5K'sı; 3K / 2 mil eforu daha iyi bir 5K eşdeğeri veriyorsa o (Daniels eşdeğeri)
     const s5 = eff.filter(e => ['Fastest5k', 'Fastest3k', 'Fastest2Mile'].includes(e.k)).map(e => ({ ...e, t5: e.k === 'Fastest5k' ? e.s : RM.danielsTime(vdotOf(e), 5000) })).sort((a, b) => a.t5 - b.t5)[0];
-    const z2 = RM.hrZones(lthr)[1], vEasy = vAtHr({ reg, regT, Tref, validation }, z2.lo); // kolay aralığın yavaş ucu (easyZone.vLo ile aynı sayı)
+    const z2 = RM.hrZones(lthr)[1], vEasy = vAtHr({ reg, regT, Tref, validation }, z2.lo), // kolay aralığın yavaş ucu (easyZone.vLo ile aynı sayı)
+      hrFair = rest + RM.FAIR_X * (hrmax - rest), vFair = vAtHr({ reg, regT, Tref, validation }, hrFair); // Verimlilik statının puanı da harfi de bu hızdan (fairEf)
     const endParts = [RM.lin(longest, ...RM.SCALE.endLong), slope != null ? RM.lin(slope, ...RM.SCALE.endSlope) : null].filter(x => x != null);
     const stats = [
       { key: 'aero', name: 'Aerobik motor', score: V.v ? RM.lin(V.v, ...RM.SCALE.aero) : null, raw: V.v ? 'VDOT ' + num1(V.v) : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
       { key: 'thr', name: 'Eşik', score: mlss && vV ? RM.lin(mlss / vV, ...RM.SCALE.thr) : null, raw: mlss && vV ? 'eşik hızın, VO2max hızının ' + pcP(mlss / vV) : '–', how: 'Laktat eşiği hızının VO2max hızına oranı' },
       { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: 'son ' + WIN.recent / 7 + ' haftada en uzun koşun ' + num1(longest) + ' km' + (slope == null ? '' : -slope * Math.LN2 < 0.05 ? '; mesafe uzayınca VDOT\'un düşmüyor' : '; mesafe iki katına çıkınca VDOT\'un ' + num1(-slope * Math.LN2) + ' düşüyor'), how: 'Son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT kaybın' },
       { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? 'en iyi 5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? '' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'Son ' + effWin + ' günün en hızlı 5K\'sı (ya da 3K eforundan eşdeğeri)' },
-      { key: 'eco', name: 'Verimlilik', score: vEasy ? RM.lin(vEasy, ...RM.SCALE.econ) : null, raw: vEasy ? z2.lo + ' nabızda ' + fmtPace(1000 / vEasy) + '/km' : '–', how: 'Kolay nabız aralığının alt ucunda (Z2 alt sınırı, %85 LTHR) koşabildiğin hız, kişisel modelden' },
+      { key: 'eco', name: 'Verimlilik', score: vFair ? RM.lin(vFair, ...RM.SCALE.econ) : null, raw: vFair ? Math.round(hrFair) + ' nabızda ' + fmtPace(1000 / vFair) + '/km' : '–', how: 'Nabız aralığının %75\'inde (Karvonen) koşabildiğin hız, kişisel modelden' },
       { key: 'fit', name: 'Kondisyon', score: RM.lin(L.ctl, ...RM.SCALE.fit), raw: 'son 6 haftanın günlük ortalama yükü ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (TRIMP, eşikte 1 saat = 100)' }
     ];
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
-    return { now, part: sessParts(runs), prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrOf, withHr, byDay };
+    return { now, part: sessParts(runs), prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -1248,10 +1249,10 @@
   // Karvonen: nabız aralığının %75'inde kişisel modelin verdiği hız ÷ aynı paydaki dünya düzeyi hız (RM.fairStd). Eşik nabzı ölçüt alınmaz: aralıktaki yeri
   // kişiden kişiye değişir ve burada zaten tempodan hesaplanır. Aylara bugünkü aynı nabız sorulur (hrTrend modeli), koşuların kolay ya da sert geçmesi karışmaz.
   function fairEf(A) {
-    const H = trendOf(A), hr = A.rest + RM.FAIR_X * (A.hrmax - A.rest); if (!H || !H.rows.at(-1).f || !vAtHr(A, hr)) return null;
-    const rows = H.rows.filter(r => r.f).map(r => ({ t: r.t, v: (hr - r.f.a) / r.f.b })).filter(r => r.v > 1.2), now = rows.at(-1); if (!now || now.t !== H.rows.at(-1).t) return null;
-    const P = A.prefs || {}, by = +P.by, std = by > 1900 ? RM.fairStd(new Date(A.now).getFullYear() - by, !!P.female) : null, p = std ? now.v / std * 100 : null;
-    return { hr, v: now.v, rows, std, p, g: RM.gradeOf(p), d: now.v / rows[0].v - 1 };
+    const v = A.vFair, hr = A.hrFair, H = v && trendOf(A); if (!v) return null;
+    const rows = H ? H.rows.filter(r => r.f).map(r => ({ t: r.t, v: (hr - r.f.a) / r.f.b })).filter(r => r.v > 1.2) : [];
+    const P = A.prefs || {}, by = +P.by, std = by > 1900 ? RM.fairStd(new Date(A.now).getFullYear() - by, !!P.female) : null, p = std ? v / std * 100 : null;
+    return { hr, v, rows, std, p, g: RM.gradeOf(p), d: rows.length ? v / rows[0].v - 1 : null };
   }
   // Bir bölgenin model beklentisi yorumu: 12 ay ve son ~3 ay değişimi, en düşük ay, o tempodaki koşu sayısı. Tek paragraf olarak
   // okunsun diye cümleler birbirine bağlanır; aynı şeyi iki kez söylemez (12 ay da 3 ay da değişmediyse 3 ay cümlesi yok).

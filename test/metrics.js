@@ -18,11 +18,12 @@ for (const wx of [true, false]) {
   const A = C.analyze(hist(wx), S, NOW), E = C.easyZone(A), H = C.hrTrend(A), tag = wx ? 'sıcaklıklı' : 'sıcaklıksız';
   chk('2.1 ' + tag + ': kolay tempo modelden', E && E.src === 'model', E && E.src);
   chk('2.1 ' + tag + ': Tref ' + (wx ? 'var' : 'yok'), wx ? A.Tref != null : A.Tref === null, A.Tref);
-  // Model beklentisi ve Verimlilik statı ve öneriler aynı Friel Z2'yi kullanır (Kerem 23 Ara)
+  // Model beklentisi ve öneriler aynı Friel Z2'yi kullanır (Kerem 23 Ara); Verimlilik statı nabız aralığını (Kerem 26 Ara)
   const z2 = RM.hrZones(A.lthr)[1], vF = C.vAtHr(A, (z2.lo + z2.hi) / 2), vFlo = C.vAtHr(A, z2.lo);
   chk('2.1 ' + tag + ': kolay tavanı = Z2 üstü (dağılımla aynı sınır)', E.hi === z2.hi && z2.hi < RM.EASY_MAX * A.lthr + 0.5 && C.easyHi(A) === E.hi, E.hi + ' ' + z2.hi + ' ' + A.hrmax);
   chk('2.1 ' + tag + ': Model beklentisi Z2 temposu = Friel Z2 ortası', H && Math.abs(H.zones[0].v - vF) < 1e-9, H && H.zones[0].v + ' ' + vF);
-  chk('2.1 ' + tag + ': Verimlilik = Friel Z2 alt ucu', Math.abs(A.vEasy - vFlo) < 1e-9 && A.stats.find(s => s.key === 'eco').raw.startsWith(z2.lo + ' nabızda ' + F(vFlo)), A.vEasy + ' ' + vFlo);
+  chk('2.1 ' + tag + ': kolay tempo = Friel Z2 alt ucu', Math.abs(A.vEasy - vFlo) < 1e-9, A.vEasy + ' ' + vFlo);
+  chk('2.1 ' + tag + ': Verimlilik = nabız aralığının %75\'i, puan ve derece aynı hızdan', A.hrFair === 50 + 0.75 * 142 && Math.abs(A.vFair - C.vAtHr(A, A.hrFair)) < 1e-9 && C.fairEf(A).v === A.vFair && A.stats.find(s => s.key === 'eco').raw.startsWith(Math.round(A.hrFair) + ' nabızda ' + F(A.vFair)), A.hrFair + ' ' + A.vFair);
   const ses = C.weekPlan(A).ses.find(s => s.k === 'easy'), m = ses && ses.text.match(/yaklaşık (\d+:\d\d)–(\d+:\d\d)\/km/);
   chk('2.1 ' + tag + ': haftalık plan aralığı aynı ve küçükten büyüğe', m && m[1] === F(E.vHi) && m[2] === F(E.vLo) && m[1] < m[2], ses && ses.text);
   console.log(tag + ': kolay ' + F(E.v) + ' (' + F(E.vHi) + '–' + F(E.vLo) + '), Tref ' + A.Tref);
