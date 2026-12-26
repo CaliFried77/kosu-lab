@@ -982,8 +982,9 @@
     if (A.easyShare != null) add('Yoğunluk', A.easyShare < 0.6 ? 0.6 + (0.6 - A.easyShare) * 0.5 : 0.25, A.easyShare < 0.6 ? [cap1(easyTxt(A.easyShare)) + ' (kolay: ortalama nabız ' + (RM.hrZones(A.lthr)[1].hi + 1) + ' altında). Her koşu orta ya da sert olunca eşik ve dayanıklılık yavaş gelişir; kolay günleri gerçekten kolay koş.', cap1(easyTxt(A.easyShare)) + '. İyi dayanıklılık koşucularında bu pay %80 civarında (Seiler 2010); sende tersine dönmüş.'] : (A.easyShare >= 0.795 ? 'Kolay ve sert koşu dengen iyi: koşu sürenin ' + pcP(A.easyShare) + ' kolay koşulardan.' : 'Koşu sürenin ' + pcP(A.easyShare) + ' kolay koşulardan; hedef %80 civarı, yaklaşıyorsun.')); // 11.5 %60–79 "iyi" değil (hedef %80)
     if (A.regT) add('Sıcaklık', Math.abs(A.regT.c) >= 0.3 ? 0.45 : 0.18, Math.abs(A.regT.c) < 0.3 ? 'Hava sıcaklığı nabzını neredeyse hiç etkilemiyor: son ' + A.poolWin + ' günün hava kaydı olan ' + A.regT.n + ' koşusunda, aynı hızda 10 derecelik fark nabzını ' + (Math.abs(A.regT.c) < 0.1 ? '1 atımdan az' : r0(Math.abs(A.regT.c) * 10) + ' atım kadar') + ' değiştiriyor.' : 'Aynı hızda hava 1 °C ısındıkça nabzın ' + num1(Math.abs(A.regT.c)) + ' atım ' + (A.regT.c > 0 ? 'artıyor' : 'azalıyor') + ' (son ' + A.poolWin + ' günün hava kaydı olan ' + A.regT.n + ' koşusu). ' + (A.regT.c > 0 ? 'Sıcak günlerde tempoyu düşür.' : ''));
     if (A.slope != null) add('Dayanıklılık', A.slope < -2 ? 0.5 : 0.25, (A.slope < -2 ? 'Mesafe uzadıkça hızın belirgin düşüyor' : 'Mesafe uzayınca hızını iyi koruyorsun') + ': mesafe iki katına çıkınca VDOT\'un ' + num1(-A.slope * Math.LN2) + ' puan düşüyor.' + (A.slope < -2 ? ' Bunu en çok uzun koşular ve daha çok haftalık mesafe düzeltir.' : ''));
-    const ef = A.withHr.filter(r => r.t > now - 365 * DAY).map(r => r.v * 60 / A.perf[r.id].hr);
-    if (ef.length >= 10) { const m = a => a.reduce((s, x) => s + x, 0) / a.length, d = m(ef.slice(-5)) / m(ef.slice(-10, -5)) - 1; add('Verimlilik', Math.min(0.6, Math.abs(d) * 8), 'Son 5 koşunda aynı nabızla gittiğin hız, önceki 5 koşuna göre ' + (Math.round(Math.abs(d) * 100) === 0 ? 'değişmedi.' : pctS(d) + (d >= 0 ? ' arttı.' : ' düştü. Sebebi yorgunluk, sıcak hava ya da son koşuların türü olabilir.'))); }
+    // aynı nabza (eşik) taşınmış hız: metre/atım, koşu kolaylaşınca aynı formda bile düşüyordu
+    const ef = A.reg && A.reg.b > 5 ? A.withHr.filter(r => r.t > now - 365 * DAY).map(r => r.v + (A.lthr - A.perf[r.id].hr) / A.reg.b) : [];
+    if (ef.length >= 10) { const m = a => a.reduce((s, x) => s + x, 0) / a.length, d = m(ef.slice(-5)) / m(ef.slice(-10, -5)) - 1; add('Verimlilik', Math.min(0.6, Math.abs(d) * 8), 'Son 5 koşunda aynı nabızla gittiğin hız, önceki 5 koşuna göre ' + (Math.round(Math.abs(d) * 100) === 0 ? 'değişmedi.' : pctS(d) + (d >= 0 ? ' arttı.' : ' düştü. Sebebi yorgunluk ya da sıcak hava olabilir.'))); }
     const TT = trendTopic(A); if (TT) add(TT.k, TT.s, TT.obs + ' ' + TT.why + (TT.act ? ' ' + TT.act : ''));
     // ara ve toparlanma konuları burada yok: Ara verme ve Toparlanma kartları ile Analiz'deki Toparlanma bölümü anlatıyor
     return out.sort((a, b) => b.s - a.s);
@@ -1233,16 +1234,25 @@
       const f = RM.linreg(p.map(r => r.v), p.map(hr)); return f && f.b > 5 ? { a: f.a, b: f.b, n: p.length, T: false } : null;
     };
     const d = new Date(A.now), rows = [];
-    for (let i = months - 1; i >= 0; i--) { const t = i ? new Date(d.getFullYear(), d.getMonth() - i + 1, 1,4).getTime() - 1 : A.now; rows.push({ t, f: fitAt(t) }); }
+    for (let i = months - 1; i >= 0; i--) { const t = i ? new Date(d.getFullYear(), d.getMonth() - i + 1, 1,4).getTime() - 1 : A.now; rows.push({ t: i ? t - 4 * 36e5 : t, f: fitAt(t) }); } // ay 04:00'te biter; t biten ayın içinde kalsın, yoksa ekranda bir sonraki ayın adı yazıyordu
     const cur = rows.filter(r => r.f).pop(); if (!cur) return null;
     const zones = RM.hrZones(A.lthr).slice(1, 4).map(z => { const mid = (z.lo + z.hi) / 2; return { name: z.name.split(' ')[0], lo: z.lo, hi: z.hi, mid, v: (cur.f.T && !A.regT ? null : vAtHr(A, mid)) || (mid - cur.f.a) / cur.f.b }; }).filter(z => z.v > 1.2);
     if (!zones.length) return null;
     // en çok koştuğun bölge (son 90 günün ortalama nabızları, koşu süresiyle ağırlıklı; altı ilk, üstü son bölgeye sayılır): antrenör bunu konuşur, kart bununla açılır.
     // Koşu sayısıyla sayınca iki bölge eşitken tek koşu bölgeyi değiştiriyordu (17 Ara "Z4", 20 Ara "Z2").
     const cnt = zones.map(() => 0); for (const r of rs.filter(r => r.t > A.now - 90 * DAY)) { const h = hr(r), k = zones.findIndex((z,i)=>h<[RM.EASY_MAX,.95,1][i]*A.lthr); cnt[k < 0 ? zones.length - 1 : k] += r.time / 60; }
-    return { Tref, zones, main: cnt.indexOf(Math.max(...cnt)), cnt, rows: rows.map(r => ({ t: r.t, n: r.f ? r.f.n : 0, T:  r.f ? r.f.T : null, hr: zones.map(z => r.f ? r.f.a + r.f.b * z.v : null) })) };
+    return { Tref, zones, main: cnt.indexOf(Math.max(...cnt)), cnt, rows: rows.map(r => ({ t: r.t, f: r.f, n: r.f ? r.f.n : 0, T:  r.f ? r.f.T : null, hr: zones.map(z => r.f ? r.f.a + r.f.b * z.v : null) })) };
   }
   const trendOf = A => A._ht !== undefined ? A._ht : (A._ht = hrTrend(A));
+  // Verimlilik derecesi (Kerem, 26 Ara): metre/atım kalbin büyüklüğüne ve nabız aralığına bağlı olduğu için kişiler arasında kıyaslanamaz.
+  // Karvonen: nabız aralığının %75'inde kişisel modelin verdiği hız ÷ aynı paydaki dünya düzeyi hız (RM.fairStd). Eşik nabzı ölçüt alınmaz: aralıktaki yeri
+  // kişiden kişiye değişir ve burada zaten tempodan hesaplanır. Aylara bugünkü aynı nabız sorulur (hrTrend modeli), koşuların kolay ya da sert geçmesi karışmaz.
+  function fairEf(A) {
+    const H = trendOf(A), hr = A.rest + RM.FAIR_X * (A.hrmax - A.rest); if (!H || !H.rows.at(-1).f || !vAtHr(A, hr)) return null;
+    const rows = H.rows.filter(r => r.f).map(r => ({ t: r.t, v: (hr - r.f.a) / r.f.b })).filter(r => r.v > 1.2), now = rows.at(-1); if (!now || now.t !== H.rows.at(-1).t) return null;
+    const P = A.prefs || {}, by = +P.by, std = by > 1900 ? RM.fairStd(new Date(A.now).getFullYear() - by, !!P.female) : null, p = std ? now.v / std * 100 : null;
+    return { hr, v: now.v, rows, std, p, g: RM.gradeOf(p), d: now.v / rows[0].v - 1 };
+  }
   // Bir bölgenin model beklentisi yorumu: 12 ay ve son ~3 ay değişimi, en düşük ay, o tempodaki koşu sayısı. Tek paragraf olarak
   // okunsun diye cümleler birbirine bağlanır; aynı şeyi iki kez söylemez (12 ay da 3 ay da değişmediyse 3 ay cümlesi yok).
   // Analiz kartı bunu yazar; antrenör notu ve gözlemler aynı sayıları (d3, d12) kullanır. Ay adları cümle içinde küçük harf.
@@ -2500,6 +2510,6 @@
     return when + ' ' + hh + ' civarı ' + (Number.isFinite(row.km) && row.km > 0 ? num1(row.km) + ' km ' : '') + label + ' var.';
   }
 
-  const api = { levels, XP, causeSay, ask, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { levels, XP, causeSay, ask, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

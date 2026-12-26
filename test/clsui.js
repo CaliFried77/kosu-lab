@@ -40,8 +40,8 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   chk('11.5 radar etiketleri görünüm kutusunun içinde', !rad.length, rad.join());
   chk('7.2 genel derece C kartın başlığında (11.4 "sınıf" değil "derece")', /Koşu derecen C/.test(b.cls) && !/sınıf/i.test(b.cls), b.cls);
   chk('7.2 yöntem ve WMA sürümü ekranda', /en iyi ikisinin ortalaması/.test(b.cls) && /2025-07-27/.test(b.cls) && /C ile F arasını K\.A\.U ekledi/.test(b.cls), b.cls);
-  chk('7.3 altıgende Sürat C, Dayanıklılık D, Aerobik ≈C', b.harf.slice().sort().join() === ['C', 'D', '≈C'].sort().join(), b.harf.join());
-  chk('7.3 Verimlilik ve Kondisyon okla, Eşik işaretsiz', b.ok === 2, b.ok);
+  chk('7.3 altıgende Sürat C, Dayanıklılık D, Aerobik ve Verimlilik ≈ ile', b.harf.length === 4 && b.harf.includes('C') && b.harf.includes('D') && b.harf.includes('≈C') && b.harf.filter(x => /^≈[SABCDEF]\+?$/.test(x)).length === 2, b.harf.join());
+  chk('7.3 yalnız Kondisyon okla, Eşik işaretsiz', b.ok === 1, b.ok);
   chk('7.4 geçen yıl karşılaştırması (Dayanıklılık E → D)', /E → D\s*\+9,6 puan/.test(b.cls), b.cls);
   chk('Aerobik motor "yaklaşık"', /yaklaşık/.test(b.cls));
   const ar = await p.evaluate(() => document.querySelectorAll('#stats .cl.ar').length);
@@ -52,7 +52,7 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
     ab: [...document.querySelectorAll('#abil .mad>div')].map(a => !!a.querySelector('img.mdl') && !!a.querySelector('b').textContent && a.querySelectorAll('span').length === 1 && !a.querySelector('p')) }));
   chk('7.6.2 kartta en fazla 3 yetenek ve kitap düğmesi', G.ab.length <= 3 && /Yetenek kitabı \(\d+\/9 açık\)/.test(b.abil), b.abil);
   chk('12 derece madalyası: C, resmi yüklü', G.big === 'medya/d-C.webp:Derece C:true', JSON.stringify(G));
-  chk('12 stat harfleri nadirlik rozetinde (D kesikli), kırmızı yazı yok', G.st.length === 3 && G.st.some(x => /hx-d.*:D/.test(x)) && G.st.some(x => /hx-c.*:C/.test(x)), JSON.stringify(G.st));
+  chk('12 stat harfleri nadirlik rozetinde (D kesikli), kırmızı yazı yok', G.st.length === 4 && G.st.some(x => /hx-d.*:D/.test(x)) && G.st.some(x => /hx-c.*:C/.test(x)), JSON.stringify(G.st));
   chk('12 yetenek kartı: madalya + ad + tek satır durum, paragraf yok', G.ab.length && G.ab.every(Boolean), JSON.stringify(G.ab));
   // Seviye: rozet şimdiki, satır sıradaki seviyeyi söyler; pencere haftanın işlerini gösterir; atlama anı bir kez, ilk açılışta sessiz
   const lv = await p.evaluate(() => { const L = +document.querySelector('#lvlH .hx').textContent, n = document.querySelectorAll('.sheet').length, row = document.getElementById('lvl').textContent; document.querySelector('.lvl').click(); const d = document.querySelector('.sheet'), t = d.innerText; d.querySelector('.x').click(); return { L, n, row, t, seen: JSON.parse(localStorage.getItem('kl.xp')).seen }; }); await p.waitForTimeout(400);
@@ -64,6 +64,10 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   await p.click('#vitals .info[data-info="vdot"]'); await p.waitForTimeout(400);
   const gl = await p.evaluate(() => { const d = document.querySelector('.sheet'); const r = { h: [...d.querySelectorAll('.glh')].map(h => h.textContent), v: (d.querySelector('.glv') || {}).textContent, t: d.innerText }; d.querySelector('.x').click(); return r; }); await p.waitForTimeout(400);
   chk('13 "?" sayfası: Ne ölçer / Sende şu an / Hesap / Kaynak', gl.h.join('|') === 'Ne ölçer|Sende şu an|Hesap|Kaynak' && /^\d+,\d$/.test(gl.v) && /Daniels/.test(gl.t), JSON.stringify(gl).slice(0, 300));
+  await p.evaluate(() => { location.hash = 'analiz'; }); await p.waitForTimeout(800);
+  const fa = await p.evaluate(() => { const f = document.getElementById('fair'); return { t: f.textContent, w: f.querySelectorAll('.dbs>div').length, now: [...f.querySelectorAll('.dbs .now b')].map(x => x.textContent).join() }; });
+  chk('Verimlilik derecesi kartı: harf altıgendekiyle aynı, 8 basamak', fa.w === 8 && b.harf.includes('≈' + fa.now) && fa.t.includes('yaklaşık ' + fa.now) && !/NaN|undefined|null/.test(fa.t), JSON.stringify(fa));
+  await p.evaluate(() => { location.hash = 'karakter'; }); await p.waitForTimeout(800);
   await p.click('#abBook'); await p.waitForTimeout(400);
   const book = await p.evaluate(() => document.querySelector('.sheet').innerText);
   chk('7.6.2 Yetenek kitabında 9 yetenek ve durum grupları', ['Demir Kalp', 'Saat Gibi', 'Geç Açılan', 'Son Sprint', 'Gece Kuşu', 'Şafak Koşucusu', 'Uzak Menzil', 'Sakin Kalp', 'Zincir'].every(n => book.includes(n)) && /Uyanmış \(\d\)/.test(book), book);
