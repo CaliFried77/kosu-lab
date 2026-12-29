@@ -650,7 +650,11 @@
       o.drop = !wasLow && z1 != null && (z1 <= -2 || (z1 <= -1 && z0 != null && z0 <= -1)) ? (z1 <= -2 ? 'deep' : 'two') : null;
       if (w) { o.z7 = (w.m - b.m) / s; o.st7 = w.m < b.m - HRV_SWC * s ? -1 : w.m > b.m + HRV_SWC * s ? 1 : 0; o.pct7 = (Math.exp(w.m - b.m) - 1) * 100; }
       const cvs = []; for (let k = kNow - 60; k < kNow - 6; k++) { const q = hrvWin(V, k); if (q) cvs.push(q.cv); }
-      if (cvs.length >= HRV_MIN && o.cv7 != null) { const c = msd(cvs); o.cvN = c.m; o.cvHi = c.m + c.s; o.cvUp = o.cv7 > o.cvHi; }
+      // Son 7 gecenin kaçı bandın üstünde/altında. Dalgalanma yalnız bandın altına inen geceler varken uyarıdır: ortalama yükselirken ya da
+      // geceler yukarı sıçrarken CV'nin artması olumsuz değil (Plews 2012; Flatt ve Esco 2016: olumlu uyumda ortalama artar).
+      const L7 = V.filter(x => x.k > kNow - 7), lHi = b.m + HRV_SWC * s, lLo = b.m - HRV_SWC * s; o.nHi = L7.filter(x => x.v > lHi).length; o.nLo = L7.filter(x => x.v < lLo).length;
+      const L3 = L7.slice(-3); o.rise = o.st7 !== -1 && L3.length >= 2 && L3[L3.length - 1].v > lHi && L3.filter(x => x.v > lHi).length >= 2 ? L3.map(x => x.ms) : null; // son gecelerde yükselişte
+      if (cvs.length >= HRV_MIN && o.cv7 != null) { const c = msd(cvs); o.cvN = c.m; o.cvHi = c.m + c.s; o.cvUp = o.cv7 > o.cvHi && o.nLo > 0 && !o.rise; }
     }
     const w14 = hrvWin(V, kNow - 14); if (w && w14) o.d14 = (Math.exp(w.m - w14.m) - 1) * 100; // 7 günlük ortalamanın iki hafta önceki hâline göre (%)
     o.series = V.filter(x => x.k > kNow - 90).map(x => { const q = hrvWin(V, x.k); return { t: x.t, k: x.k, v: x.ms, r7: q ? Math.exp(q.m) : null }; });
@@ -754,6 +758,10 @@
         else if (o.d7 != null && o.d7 >= o.thr7) { out.flags.push('dinlenik nabzın bir haftadır normalinin ' + num1(o.d7) + ' atım üstünde'); o.trend = 1; }
         else if (o.fresh && o.d <= -2) out.good.push('dinlenik nabız düşük');
         if (o.d7 != null && o.d7 <= -o.thr7) o.trend = -1;
+        // geçen haftaya göre (7 günlük ortalamaların farkı) ve uzun dönem: son 28 gün, 62–90 gün öncesine göre. Aerobik gelişim dinlenik nabzı aylar içinde düşürür (Buchheit 2014)
+        const p7 = R.filter(y => y.k > kNow - 14 && y.k <= kNow - 7).map(y => y.rhr); if (p7.length >= 4 && o.r7 != null) o.w7 = o.r7 - mean(p7);
+        const mR = (a, z) => { const x = R.filter(y => y.k > kNow - a && y.k <= kNow - z).map(y => y.rhr); return x.length >= 10 ? mean(x) : null; }, n28 = mR(28, 0), o28 = mR(90, 62);
+        if (n28 != null && o28 != null) { o.lt = n28 - o28; o.ltThr = Math.max(1.5, 0.5 * o.sd); }
       }
       const SH = W.filter(x => x.shr > 25 && x.shr < 130);
       if (SH.length >= 14) { const c = SH[SH.length - 1], a = SH.filter(x => x.k < c.k - 7 && x.k >= c.k - 60).map(x => x.shr); o.shr = { now: c.shr, base: a.length >= 10 ? mean(a) : null, series: SH.filter(x => x.k > kNow - 90).map(x => ({ t: x.t, v: x.shr })) }; }
@@ -1422,6 +1430,7 @@
       else if (Hv.st7 === -1) T('HRV', Hv.both ? 0.86 : 0.78, 'warn', 0.8, 'Son ' + Hv.n7 + ' gecenin HRV ortalaması ' + r0(Hv.r7) + ' ms; normal aralığın ' + r0(Hv.lo) + '–' + r0(Hv.hi) + ' ms.' + (Hv.both ? ' Dinlenik nabzın da yüksek, iki gösterge aynı şeyi söylüyor.' : ''), 'Tek gecenin HRV\'si çok oynar, haftalık ortalaması ise güvenilirdir. Ortalama normal aralığın altına inince vücudun yükü henüz karşılayamıyor demektir; böyle haftalarda kolay koşanlar plana bağlı kalanlardan daha çok gelişti (Javaloyes 2019).' + (Hv.both ? ' HRV düşerken dinlenik nabzın yükselmesi yorgunluğun en net işaretidir (Buchheit 2014).' : ''), 'HRV normal aralığına dönene kadar yalnız kolay koş, uykuya öncelik ver.');
       else if (Hv.both && h.up) T('Nabız ve HRV', 0.84, 'warn', 0.8, 'Bugün dinlenik nabzın yüksek (' + r0(h.now) + ', normalde ' + r0(h.base) + '), HRV\'n de düşük (' + r0(Hv.now) + ' ms, normalde ' + r0(Hv.base) + ' ms).', 'İkisi de tek başına günden güne oynar; aynı gün birlikte bozulmaları vücudunun bir şeyle uğraştığını gösterir (Buchheit 2014).', 'Bugün kendini zorlama, bu gece erken yat. Halsizlik ya da boğaz ağrısı başlarsa koşma.');
       else if (Hv.cvUp && Hv.d14 != null && Hv.d14 <= -3) T('HRV dalgalanması', 0.56, 'warn', 0.7, 'HRV\'n son bir haftada her zamankinden çok oynuyor, ortalaması da iki hafta öncesine göre %' + r0(-Hv.d14) + ' düşük.', 'Ortalama düşerken geceden geceye oynamanın artması, yorgunluğun birikmeye başladığının erken işaretidir (Plews 2012).', 'Bu hafta yükü artırma; birkaç gün kolay koş ve HRV\'nin oturmasını bekle.');
+      else if (Hv.rise && Hv.st7 !== 1) T('HRV', 0.34, 'good', 0.7, 'HRV\'n son gecelerde yükselişte (' + Hv.rise.map(r0).join(', ') + ' ms; normal aralığın ' + r0(Hv.lo) + '–' + r0(Hv.hi) + ' ms).', 'İyi uyku ve dinlenme HRV\'yi yükseltir; geceden geceye oynamanın artması bu yükselişten, kötü bir işaret değil (Flatt ve Esco 2016).', null);
       else if (Hv.st7 === 1) T('HRV', 0.34, 'good', 0.7, 'HRV\'n bu hafta normalinin üstünde: son ' + Hv.n7 + ' gecenin ortalaması ' + r0(Hv.r7) + ' ms, normalde ' + r0(Hv.base) + ' ms.', 'Vücudun yükü rahat karşılıyor; sert antrenman için iyi bir hafta.', null);
       else if (Hv.cvUp) T('HRV dalgalanması', 0.36, 'info', 0.65, 'HRV ortalaman normal ama geceden geceye her zamankinden çok oynuyor.', 'Kısa ya da geç uyku ve stres o gecenin HRV\'sini düşürür; ortalama yerinde kaldıkça sorun değil (Plews 2012).', null);
     }

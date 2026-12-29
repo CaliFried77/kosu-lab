@@ -100,6 +100,19 @@ const HARD = ['thr', 'int', 'spd', 'long'];
   chk('HRV düşük + nabız yüksek: both', W3.hrv.both, JSON.stringify(W3.flags));
   const w3 = C.coach(A3); chk('HRV düşük + nabız yüksek: dinlenme ya da koşu tamam', w3.kind === 'rest' || w3.kind === 'done', w3.kind + ' ' + w3.type);
 }
+// 5c) son gecelerde yükseliş (Kerem 29 Ara: iyi uykuyla yükselen HRV kötü yorumlandı): rise var, dalgalanma uyarısı yok; dinlenik nabız uzun dönem farkı
+{
+  const { D, H, rest } = athlete(21, { h1: 0, hr: 0 }), n = H.days.length;
+  const A0 = C.analyze(D, { rest, max: 192 }, NOW), W0 = C.wellness(H, A0, NOW), hi = k => Math.round(W0.hrv.base * Math.exp(k * W0.hrv.sd));
+  const up = [1.2, 1.8, 1.5], d2 = { days: H.days.map((x, i) => i >= n - 3 ? { ...x, hrv: hi(up[i - n + 3]) } : i >= n - 7 ? { ...x, hrv: hi(-0.3) } : x) };
+  const A = C.analyze(D, { rest, max: 192 }, NOW), W = C.wellness(d2, A, NOW); A.rec = W;
+  chk('yükseliş: rise', W.hrv.rise && W.hrv.rise.length === 3, JSON.stringify(W.hrv.rise));
+  chk('yükseliş: dalgalanma uyarısı yok', !W.hrv.cvUp);
+  const tp = C.topics(A, null, null, {}).map(x => x.k);
+  chk('yükseliş: dalgalanma konusu yok, HRV iyi konusu var', !tp.includes('HRV dalgalanması') && tp.includes('HRV'), tp.join(', '));
+  const d3 = { days: H.days.map((x, i) => i >= n - 28 ? { ...x, rhr: x.rhr - 3 } : x) }, W3 = C.wellness(d3, A, NOW);
+  chk('dinlenik nabız: üç ayda düşüş', W3.rhr.lt != null && W3.rhr.lt <= -2, W3.rhr.lt);
+}
 // 6) etkisiz koşucular: yalancı anlamlılık
 {
   let fp = 0, n = 0, rf = 0;

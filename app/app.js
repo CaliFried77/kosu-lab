@@ -957,7 +957,7 @@ function renderRec(w) {
     const lowD = Hv.z != null && Hv.z <= -1, when = Hv.today ? 'Bu sabah' : recDay(Hv.t).replace(/^./, c => c.toLocaleUpperCase('tr'));
     rows += row('atim', 'HRV', Math.round(Hv.now) + ' ms', Hv.low7 || lowD ? 'warn' : '', Hv.base == null ? 'Normal aralığını bulmak için en az ' + Hv.need + ' gece gerekiyor (şimdi ' + Hv.nB + '). Geçmiş gecelerini Ayarlar › Sabah HRV bölümünden hemen girebilirsin.' :
       'Normal aralığın ' + Math.round(Hv.lo) + '–' + Math.round(Hv.hi) + ' ms. ' + when + ' ' + Math.round(Hv.now) + (lowD ? ', normalinin belirgin altında.' : Hv.today && Hv.z >= 0.5 ? ', normalinin üstünde.' : '.') +
-      (Hv.r7 != null ? ' Son ' + Hv.n7 + ' gecenin ortalaması ' + Math.round(Hv.r7) + ' ms: ' + (Hv.st7 === -1 ? 'aralığın altında.' : Hv.st7 === 1 ? 'aralığın üstünde.' : 'aralığın içinde.') : ' Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.') + (Hv.drop ? (Hv.drop === 'two' ? ' Son iki gecedir belirgin düşük.' : ' Bu sabah çok düşük.') : Hv.cvUp ? ' Geceden geceye her zamankinden çok oynuyor.' : '') + (Hv.both ? ' Dinlenik nabzın da yüksek; ikisi birden toparlanamadığını gösteriyor.' : ''), Hv.base != null ? band(Hv.now, Hv.lo, Hv.hi, Hv.low7 || lowD) : '');
+      (Hv.r7 != null ? ' Son ' + Hv.n7 + ' gecenin ortalaması ' + Math.round(Hv.r7) + ' ms: ' + (Hv.st7 === -1 ? 'aralığın altında.' : Hv.st7 === 1 ? 'aralığın üstünde.' : 'aralığın içinde.') : ' Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.') + (Hv.drop ? (Hv.drop === 'two' ? ' Son iki gecedir belirgin düşük.' : ' Bu sabah çok düşük.') : Hv.rise ? ' Son gecelerde yükselişte: iyi toparlanıyorsun.' : Hv.cvUp ? ' Geceden geceye her zamankinden çok oynuyor.' : '') + (Hv.both ? ' Dinlenik nabzın da yüksek; ikisi birden toparlanamadığını gösteriyor.' : ''), Hv.base != null ? band(Hv.now, Hv.lo, Hv.hi, Hv.low7 || lowD) : '');
   }
   if (RP && !RP.missing && A && A.byDay) {
     const kN = COACH.lday(Date.now()), kh = COACH.lastHard(A, RP.cut, Date.now());
@@ -1545,12 +1545,14 @@ function putCn(id, say, eff) {
 
 const CN = {
   // Toparlanma
-  chRhr: () => { const R = REC, h = R && R.rhr; if (!h || h.base == null) return null; const up = h.up || h.trend === 1, gun = h.live ? 'Bugün' : recDay(h.t).replace(/^./, c => c.toLocaleUpperCase('tr'));
-    return [h.trend === 1 ? 'Dinlenik nabzın bir haftadır normalinin üstünde. Bu genelde biriken yorgunluk, az uyku, sıcak ya da başlayan bir hastalık demektir (Buchheit 2014).'
+  chRhr: () => { const R = REC, h = R && R.rhr; if (!h || h.base == null) return null; const up = h.up || h.trend === 1, lt = h.lt != null && Math.abs(h.lt) >= h.ltThr, gun = h.live ? 'Bugün' : recDay(h.t).replace(/^./, c => c.toLocaleUpperCase('tr'));
+    return [(h.trend === 1 ? 'Dinlenik nabzın bir haftadır normalinin üstünde. Bu genelde biriken yorgunluk, az uyku, sıcak ya da başlayan bir hastalık demektir (Buchheit 2014).'
       : !h.up && h.trend === -1 ? 'Dinlenik nabzın normalinin altında: iyi toparlanıyorsun. Aerobik gelişim de dinlenik nabzı zamanla düşürür.'
       : h.up ? gun + ' dinlenik nabzın normalinden ' + Math.round(h.d) + ' atım yüksek. Tek gün önemsiz olabilir; yarın da yüksekse yorgunluk birikiyor demektir.'
       : h.live && h.live.est == null && h.d >= h.thr1 ? 'Dinlenik nabzın bugün şu ana kadar normalinden ' + Math.round(h.d) + ' atım yüksek. Akşama kadar düşebilir, o yüzden henüz yorgunluk işareti saymıyorum.'
-      : 'Dinlenik nabzın normal aralığında; yorgunluk işareti yok.',
+      : [h.fresh && h.d <= -2 ? (h.live ? 'Bugün şu ana kadar' : gun) + ' dinlenik nabzın normalinden ' + Math.round(-h.d) + ' atım düşük; iyi toparlandığını gösteriyor.' : h.fresh && h.d >= 2 ? (h.live ? 'Bugün şu ana kadar' : gun) + ' dinlenik nabzın normalinden ' + Math.round(h.d) + ' atım yüksek, uyarı sınırının (' + Math.round(h.thr1) + ' atım) altında.' : 'Dinlenik nabzın normalinde; yorgunluk işareti yok.',
+        h.w7 != null && Math.abs(h.w7) >= 1 ? 'Son 7 günün ortalaması geçen haftaya göre ' + num(Math.abs(h.w7), 1) + ' atım ' + (h.w7 > 0 ? 'yükseldi' + (h.d7 > 0 ? '; birkaç gün daha yükselirse yorgunluk birikiyor demektir.' : ', ama normalinin altında.') : 'düştü.') : ''].join(' ').trim()
+      ) + (lt ? ' Üç ay öncesine göre ortalaman ' + num(Math.abs(h.lt), 1) + ' atım ' + (h.lt < 0 ? 'düştü: düzenli koşunun kalbini güçlendirdiğinin işareti (Buchheit 2014).' : 'yükseldi. Uzun aralar, az uyku ya da yük artışı bunu yapar; form kaybıyla da yükselir (Buchheit 2014).') : ''),
       up ? (R.level >= 2 ? 'Uykun ya da HRV\'n de iyi olmadığı için bugün sert antrenman yok.' : 'Bu tek başına planını değiştirmez. Uykun ya da HRV\'n de kötüleşirse sert antrenmanı kolaya çeviririm.')
         : 'Bugünkü planını etkilemiyor. Bir gün normalinden ' + Math.round(h.thr1) + ' atım yüksek çıkarsa ya da haftalık ortalaman normal aralığını aşarsa seni uyarırım.']; },
   chHrv: () => { const R = REC, H = R && R.hrv; if (!H) return null;
@@ -1559,9 +1561,11 @@ const CN = {
       : H.low7 ? 'HRV\'nin haftalık ortalaması normalinin %' + num(Math.abs(Math.round(H.pct7))) + ' altında. Vücudun yükü henüz karşılayamıyor; birkaç gün kolay koşu ve iyi uyku genelde yeter.'
       : H.st7 === 1 ? 'HRV\'n normalinin %' + num(Math.abs(Math.round(H.pct7))) + ' üstünde: toparlanman iyi, sert antrenman için uygun bir dönem.'
       : H.z != null && H.z <= -1 ? 'Haftalık ortalaman normal ama bu sabahki değer belirgin düşük. Geç yemek, stres ya da kötü uyku tek gecenin değerini düşürebilir; yarın da düşükse dikkat et.'
+      : H.rise ? 'HRV\'n son gecelerde yükselişte (' + H.rise.map(Math.round).join(', ') + ' ms), normal aralığının üstünde. İyi uyku ve dinlenme böyle görünür. Geceden geceye oynamanın artması da bu yükselişten; kötü bir işaret değil.'
       : H.cvUp ? 'Ortalaman normal ama HRV\'n geceden geceye her zamankinden çok değişiyor. Düzensiz uyku saati ya da stres buna yol açar; hep aynı saatte yatmak işe yarar.'
       : H.r7 != null ? 'HRV\'n normal aralığında; iyi toparlanıyorsun.' : 'Haftalık ortalama için son 7 günde en az 3 gece gerekiyor.';
     const eff = H.drop && H.both ? 'Bu yüzden bugün dinlenme önerdim.' : H.low7 ? 'Bu yüzden normal aralığına dönene kadar sert antrenman ve uzun koşu önermiyorum.'
+      : H.rise || H.st7 === 1 ? 'Planına engel yok; sert antrenman için iyi bir dönem. Haftalık ortalaman normal aralığının altına inerse sert antrenmanı ertelerim.'
       : H.drop || (H.z != null && H.z <= -1) ? 'Bu tek başına planını değiştirmez. Dinlenik nabzın ya da uykun da kötüyse sert antrenmanı kolaya çeviririm.'
       : 'Bugünkü planını etkilemiyor. Haftalık ortalaman normal aralığının altına inerse sert antrenmanı ertelerim; iki gece art arda düşerse seni uyarırım.';
     return [say, eff]; },
