@@ -2177,24 +2177,24 @@
     if (!a) return out; const S = kgSay(A, e, a);
     return { ...out, a: a.v, age: a.age, say: S.filter(Boolean).join(' '), an: S };
   }
-  const kgReal = v => v !== 'dry' && v !== 'scale'; // su ya da tartı farkı gerçek kilo değişimi değildir
+  const kgReal = v => v !== 'dry' && v !== 'scale', kgWant = v => v === 'diet' || v === 'move'; // su ya da tartı farkı gerçek değişim değil; isteyerek verilen kilo planı kısıtlamaz (Kerem, 29 Ara)
   // Haftanın sert ve uzun koşularını kaldıran kilo sebebi. Cevap yoksa plan değişmez: sebebi bilmeden kısıtlamıyoruz.
   function kgWhy(A) {
     const a = kgAns(A, 'dn'); if (!a) return '';
     if (a.v === 'ill' && a.age < 7) return 'hastalıkta kilo kaybettin'; // antrenör kuralı: cevaptan sonra bir hafta kolay
-    const e = kgEvent(A); return e && e.f === 'dn' && e.fast && kgReal(a.v) ? 'kilon hızlı düşüyor' : '';
+    const e = kgEvent(A); return e && e.f === 'dn' && e.fast && kgReal(a.v) && !kgWant(a.v) ? 'kilon hızlı düşüyor' : '';
   }
   // Cevaba göre [analiz, plana etkisi]
   function kgSay(A, e, { v, age }) {
     const W = A.kg, dn = e.f === 'dn', fast = dn && e.fast && kgReal(v), dk = W.km != null ? W.km - W.km0 : 0, far = Math.abs(dk) >= 3 && Math.abs(dk) >= 0.2 * Math.max(W.km, W.km0), sinir = num1(W.last.y * 0.01);
     const km = far && (dk > 0) === (v === 'move') ? ' Koşuların da bunu söylüyor: önceki dört haftada haftada ' + r0(W.km0) + ' km, son dört haftada ' + r0(W.km) + ' km koştun.' : '';
     const hizli = 'Haftada yaklaşık ' + num1(-W.rate) + ' kg gidiyor. Bu hızda yağla birlikte kas da kaybedilebilir. ', plan = v === 'ill' && age < 7 ? 'Bir hafta boyunca yalnız kolay koşu veriyorum. Hâlâ hastaysan Antrenör\'deki “Bugünkü planı hâline göre ayarla” kısmında belirtini seç.' :
-      fast ? 'Kilon bu hızla düşerken yalnız kolay koşu veriyorum. Düşüş haftada ' + sinir + ' kg altına inince sert ve uzun koşular geri gelir.' : '';
+      fast && !kgWant(v) ? 'Kilon bu hızla düşerken yalnız kolay koşu veriyorum. Düşüş haftada ' + sinir + ' kg altına inince sert ve uzun koşular geri gelir.' : '';
     const doc = W.p6 <= -5 ? ' Son altı ayda vücut ağırlığının %' + r0(-W.p6) + ' kadarı gitti; isteyerek vermediysen bir doktora görün.' : ' Düşüş iki hafta daha sürerse bir doktora görün.';
     if (v === 'scale') return ['O zaman bu farkı gerçek kilo değişimi saymıyorum. Hep aynı tartıda, sabah aç karnına tartılırsan gidişi doğru görürüz.', 'Planın aynı kalıyor.'];
     if (dn) return v === 'dry' ? ['Öyleyse giden yağ değil, su. Birkaç ölçüm içinde geri gelmesini beklerim. Susuz koşmak aynı tempoyu ağırlaştırır; koşudan önce suyunu iç.', 'Planın aynı kalıyor.'] :
-      v === 'diet' ? [e.jump ? 'Birkaç günde giden kilonun çoğu su ve kaslarındaki karbonhidrattır; yağ daha yavaş gider. Asıl gidişi sonraki ölçümler gösterir.' : fast ? hizli + 'Biraz daha ye; haftada yarım kilo yeterli bir hız.' : 'Hızın yerinde; bu tempoda kasını koruyarak kilo verebilirsin.', plan || 'Planın aynı kalıyor. Az yemeyi kolay günlere bırak, sert koşudan önce ve sonra öğün atlama.'] :
-      v === 'move' ? [(fast ? hizli : '') + 'Daha çok harcayıp aynı kadar yemişsin.' + km + ' Koştuğun günlerde bir öğün daha ekle, yoksa toparlanman gecikir.', plan || 'Planın aynı kalıyor.'] :
+      v === 'diet' ? [e.jump ? 'Birkaç günde giden kilonun çoğu su ve kaslarındaki karbonhidrattır; yağ daha yavaş gider. Asıl gidişi sonraki ölçümler gösterir.' : fast ? hizli + 'Kasını korumak için her öğünde protein ye.' : 'Hızın yerinde; bu tempoda kasını koruyarak kilo verebilirsin.', 'Kilo verdiğin için planını kolaylaştırmıyorum. Az yemeyi kolay günlere bırak, sert koşudan önce ve sonra öğün atlama.'] :
+      v === 'move' ? [(fast ? hizli : '') + 'Daha çok harcayıp aynı kadar yemişsin.' + km + ' Koştuğun günlerde bir öğün daha ekle, yoksa toparlanman gecikir.', 'Kilo verdiğin için planını kolaylaştırmıyorum.'] :
       v === 'app' ? [(fast ? hizli : '') + 'Az yediğin günlerde vücut koşunun yıprattığını onarmakta zorlanır. Az ama sık yemeyi dene.' + doc, plan || 'Planın aynı kalıyor. Aç hissettiğin bir günde sert koşuyu yapma, kolay koş.'] :
       v === 'ill' ? ['Geçmiş olsun. Hastalıkta giden kilonun bir kısmı su ve kastır; iştahın dönünce büyük kısmı geri gelir.', plan || 'Kolay geçen haftan bitti, plan eski hâline döndü.'] :
       [(fast ? hizli : '') + 'Sebebi belli değilse izleyelim: haftada iki kez, sabah aç karnına tartıl.' + doc, plan || 'Planın aynı kalıyor.'];

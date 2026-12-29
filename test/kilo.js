@@ -30,7 +30,8 @@ console.log({ yalanciGidis: fd + '/200', yalanciIliski: fr + '/200', yalanciSicr
   let q = C.kgAsk(run(hizli)); assert(q && q.f === 'dn' && !q.say && /kg düştü\. Sence sebebi ne\?$/.test(q.q), JSON.stringify(q)); assert(C.kgAsk(run(yavas)), 'yavaş ama belirgin düşüş sorulur'); assert.strictEqual(C.kgAsk(run(artis)).f, 'up');
   assert(sert(run(hizli)), 'cevap yokken plan değişmez');
   const cv = (f, k, v, gun = 0) => run(f, { ['kilo' + (D - gun)]: { [k]: v } });
-  for (const v of ['diet', 'move', 'app', 'unk', 'ill']) { const A = cv(hizli, 'dn', v), w = C.coach(A); assert(!sert(A) && C.limits(A).why.some(x => /kilo/.test(x)), v + ' haftayı kolaylaştırmalı'); assert(!['thr', 'int', 'spd', 'long'].includes(w.kind), v + ' ' + w.kind); assert(/yalnız kolay koşu/.test(C.kgAsk(A).an[1]), v); }
+  for (const v of ['app', 'unk', 'ill']) { const A = cv(hizli, 'dn', v), w = C.coach(A); assert(!sert(A) && C.limits(A).why.some(x => /kilo/.test(x)), v + ' haftayı kolaylaştırmalı'); assert(!['thr', 'int', 'spd', 'long'].includes(w.kind), v + ' ' + w.kind); assert(/yalnız kolay koşu/.test(C.kgAsk(A).an[1]), v); }
+  for (const v of ['diet', 'move']) { const A = cv(hizli, 'dn', v); assert(sert(A) && !C.limits(A).why.length && !/yalnız kolay/.test(C.kgAsk(A).say), v + ': isteyerek verilen kilo sert koşuyu kaldırmaz'); }
   assert(sert(cv(hizli, 'dn', 'scale')) && sert(cv(yavas, 'dn', 'diet')) && sert(cv(artis, 'up', 'eat')), 'tartı farkı, güvenli hız ve artış planı değiştirmez');
   assert(!sert(cv(yavas, 'dn', 'ill', 6)) && sert(cv(yavas, 'dn', 'ill', 7)), 'hastalık cevabı bir hafta geçerli');
   assert.strictEqual(C.kgAsk(cv(yavas, 'dn', 'diet', 20)).a, 'diet'); assert(!C.kgAsk(cv(yavas, 'dn', 'diet', 28)).a, 'dört hafta sonra yeniden sorulur'); assert(!C.kgAsk(cv(yavas, 'up', 'eat')).a, 'artış cevabı düşüşü açıklamaz');
