@@ -266,9 +266,33 @@
       rd: med(recs.map(c => c.dur)), rd1: avg(c1, c => c.dur), rd2: avg(c2, c => c.dur), vr: avg(recs, c => c.vRun), lo: avg(recs, c => c.lo), min: hr ? Math.min(...recs.map(c => c.lo || 999)) : null, lo1: avg(c1, c => c.lo), lo2: avg(c2, c => c.lo), d60: avg(recs, c => c.d60) } };
   }
 
-  // Akıştan tür: tekrarlı (interval) ya da hızlanarak biten (progresif) koşu, değilse null. Koşu raporu ve kalıcı özet (DATA.decOf) aynı kuralı kullanır.
+  // Yarım kalan tempo (Kerem, 29 Ara): sert tempoda yürümek zorunda kalınıp yeniden aynı tempoya dönülen koşu. İntervalden farkı: hızlı bölümler
+  // birbirine eşit değildir (en uzunu en kısasının ≥ 1,3 katı; üç ve daha çok bölümde yarım kalabilecek sonuncusu sayılmaz), en uzunu ≥ 7 dakikadır, ara en çok 4 tanedir.
+  // Yürümeden önce nabız eşiğe yakın olmalı (≥ %95 LTHR; o.cap = %90 LTHR): yavaş koşuya giren yürüyüş molası sayılmaz.
+  // Dönüş null ya da { walk: false } (aralar yürüyüş değil duruş, ör. trafik ışığı: ne interval ne yarım kalan tempo) ya da
+  // { n yürüyüş, walk sn, d1 ilk yürüyüşe kadar m, t1 sn, p1 o bölümün temposu, p0 ilk km temposu, h1 o bölümün nabzı, at }.
+  function broken(s, o = {}) {
+    if (!s || !s.time || !s.velocity_smooth || !s.heart_rate || !(o.cap > 0) || s.time.length < 20) return null;
+    const { N, sp, g, hr, at } = gait(s), run = sp.filter((x, k) => g[k] === 2).sort((x, y) => x - y); if (run.length < 600) return null;
+    const th = 0.88 * run[Math.floor(run.length * 0.75)], P = []; let st = null;
+    for (let k = 0; k <= N; k++) { const y = k < N && g[k] === 2 && sp[k] > th; if (y && st == null) st = k; if (!y && st != null) { const p = P.at(-1); if (p && st - p[1] < 25) p[1] = k; else P.push([st, k]); st = null; } }
+    const R = P.filter(([a, b]) => b - a >= 60), D = R.map(([a, b]) => b - a), E = D.length > 2 ? D.slice(0, -1) : D;
+    if (R.length < 2 || R.length > 5 || Math.max(...D) < 420 || Math.max(...E) < 1.3 * Math.min(...E)) return null;
+    const G = R.slice(1).map(([b], i) => { const a = R[i][1], c = [0, 0]; for (let k = a; k < b; k++) if (g[k] < 2) c[g[k]]++; return c; });
+    if (G.some(([a, b]) => a + b < 20)) return null; // arada koşmayı hiç bırakmamış: hız oyunu ya da yokuş
+    const avg = (a, b) => { let x = 0, w = 0; for (let k = Math.max(0, a); k < b; k++) if (hr[k]) { x += hr[k]; w++; } return w ? x / w : 0; };
+    if (R.slice(0, -1).some(([, b]) => avg(b - 45, b) < o.cap * 0.95 / 0.9)) return null;
+    const W = G.filter(([a, b]) => b >= 20 && b > a), [, b1] = R[0], d1 = at(b1); if (!W.length) return { walk: false };
+    let k1 = 0; while (k1 < b1 && at(k1) < 1000) k1++;
+    return { n: W.length, walk: W.reduce((x, c) => x + c[1], 0), d1, t1: b1, p1: b1 / d1 * 1000, p0: d1 >= 2000 ? k1 / at(k1) * 1000 : null, h1: avg(0, b1), at: s.time[0] + b1 };
+  }
+  // Ortalaması tek bir tempoyu anlatmayan koşu türleri: nabız–hız modeline, eşik kestirimine ve yarış eforlarına girmez
+  const mixed = k => k === 'int' || k === 'brk';
+
+  // Akıştan tür: yarım kalan tempo, tekrarlı (interval) ya da hızlanarak biten (progresif) koşu, değilse null. Koşu raporu ve kalıcı özet (DATA.decOf) aynı kuralı kullanır.
   function streamKind(s, o = {}) {
     if (!s || !s.time || !s.velocity_smooth) return null;
+    const br = broken(s, o); if (br) return br.walk ? { k: 'brk', brk: br } : null;
     const iv = intervals(s, o); if (iv) return { k: 'int', iv };
     const full = kmSplits(s).filter(x => x.len >= 900);
     if (full.length >= 5) { const n = Math.max(2, Math.floor(full.length / 3)), p1 = full.slice(0, n).reduce((a, x) => a + x.pace, 0) / n, p2 = full.slice(-n).reduce((a, x) => a + x.pace, 0) / n; if (p2 <= 0.93 * p1) return { k: 'prog', prog: [p1, p2] }; }
@@ -389,6 +413,6 @@
     const V = vdot(DIST[k], T.oc[k] / T.f[k][Math.round(age) - 5]); return vAtVO2(3.5 + (FAIR_X - 0.015) / 1.03 * (V - 3.5));
   }
 
-  const api = { pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
+  const api = { broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);
