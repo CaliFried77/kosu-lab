@@ -217,5 +217,12 @@ const findL = cal => cal.days.find(x => x.k === 'long');
   chk('Ek hamle + soğuk havada uzun pazara kayar ve ASCII eksi yok', lC && lC.dow === 6 && !/(^|[\s(:])-\d/.test(lC.why), lC && lC.why);
 }
 
+// Ara uzayınca alışık gün beklenmez (Kerem, 29 Ara): çarşamba sert koşan, haftada 3 hedefli koşucu cumadan beri koşmadıysa salı dinlenme değildir
+{ const D = { runs: [], perf: {}, dec: {}, lt: {} }; for (let w = 8; w >= 1; w--) { const m = MON - w * 7 * DAY; addRun(D, m + 2 * DAY + 22 * 36e5, 7.5, 0.98); addRun(D, m + 4 * DAY + 22 * 36e5, 7.5, 0.85); if (w > 1) addRun(D, m + 6 * DAY + 22 * 36e5, 10.7, 0.85); }
+  const gun = (d, n) => { const A = C.analyze(D, { ...S2, wkN: n }, MON + d * DAY + 20 * 36e5); return { w: C.coach(A), k: C.calendar(A, C.weekPlan(A)) }; }, sali = gun(1, 3), pzt = gun(0, 3);
+  chk('4 gün aradan sonra salı koşu var', sali.w.kind !== 'rest' && /üzerinden 4 gün geçti/.test(sali.w.why), sali.w.type + ' ' + sali.w.why);
+  chk('uzun koşu pazarda kalır', sali.k.days.some(x => x.k === 'long' && x.dow === 6)); chk('pazartesi, salının koşusunu önceden söyler', pzt.k.days.some(x => x.si != null && x.dow <= 1));
+  chk('haftada 2 koşanda 4 gün olağan aralıktır', gun(1, 2).w.kind === 'rest' && /2 koşuyu, aralarında boş gün/.test(gun(1, 2).w.why), gun(1, 2).w.why); }
+
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('takvim tamam');

@@ -939,7 +939,7 @@
     const T = (type, kind, texts, why) => ({ type, kind, km: s.km, text: pick(texts, seed + type), why: Array.isArray(why) ? pick(why, seed + 'w') : why });
     const dk = f => EZ ? [f / (s.k === 'long' ? EZ.v : EZ.vHi) / 60, f / EZ.vLo / 60] : WP.minutes ? [WP.minutes * f / 1100, WP.minutes * f / 900] : null, D = dk(s.km * 1000), dur = D ? Math.floor(D[0]) + '–' + Math.ceil(D[1]) + ' dk' : '';
     const lastTxt = last ? (cd === 1 ? 'Dün' : cd + ' gün önce') + ' ' + num1(session(A, last.r).dist / 1000) + ' km ' + KRUN[last.k].toLocaleLowerCase('tr') + ' yaptın' + (last.hr ? ' (nabız ' + r0(last.hr) + ', eşiğin ' + pcP(last.f) + ')' : '') + '.' : '';
-    const open = WP.ses.filter(q => !q.done && !q.opt), pos = (WP.deload && open.length === WP.n ? 'Bu hafta hafifletme haftası; koşular biraz kısa, kazanımlar dinlenirken oturuyor. ' : '') + (WP.n > 1 ? 'Haftanın ' + (open.length === 1 ? 'son' : ['ilk', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci', 'altıncı'][WP.n - open.length] || 'sıradaki') + ' koşusu. ' : '');
+    const lr = lastRun(A), ara = lr ? calDays(A.now, lr.t) : 0, open = WP.ses.filter(q => !q.done && !q.opt), pos = (WP.deload && open.length === WP.n ? 'Bu hafta hafifletme haftası; koşular biraz kısa, kazanımlar dinlenirken oturuyor. ' : '') + (WP.n > 1 ? 'Haftanın ' + (open.length === 1 ? 'son' : ['ilk', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci', 'altıncı'][WP.n - open.length] || 'sıradaki') + ' koşusu. ' : '') + (ara >= 4 && ara < 10 ? 'Son koşunun üzerinden ' + ara + ' gün geçti. ' : '');
     if (s.k === 'long') return T('Uzun koşu', 'long', [KM + ' km uzun koşu, nabız ' + hi + ' altında.' + (dur ? ' Yaklaşık ' + dur + ' sürer; baştan sona aynı rahatlıkta koş.' : ''), KM + ' km uzun koşu' + (dur ? ', yaklaşık ' + dur : '') + '. İlk yarıyı bilerek sakin aç, nabız ' + hi + ' altında kalsın.', KM + ' km uzun koşu' + (dur ? ', yaklaşık ' + dur : '') + '. Nabız ' + acc(hi) + ' geçerse yavaşla; 40. dakikadan sonra bir iki yudum su iç.'],
       ['Dayanıklılığın en çok bu koşudan beslenir.', 'Kılcal damarları ve kasların oksijen kullanımını en çok bu koşu geliştirir.', 'Uzun ve rahat koşu, aynı nabızda daha hızlı koşabilmenin temelini atar.'].map(x => pos + (lastL ? 'Son uzun koşun ' + sinceL + ' gün önceydi (' + num1(session(A, lastL.r).dist / 1000) + ' km). ' : '') + x));
     if (CAL_Q.includes(s.k)) { const weak = WP.q.weak; return T(s.name === 'Eşik' ? 'Eşik antrenmanı' : s.name, s.k, [s.say ? KM + ' km. ' + s.say : s.text], G && G.phase === 'Azaltma' ? pos + 'Yarışa az kaldı: kilometreyi azaltıyorum ama sert koşuları bırakmıyorum. Kısa tekrarlar bacaklara yarış temposunu hatırlatır, yorgunluk biriktirmez.' :
@@ -2096,7 +2096,7 @@
       const left=plan.ses.filter(q=>!q.done&&!q.opt).length, done=plan.ses.filter(q=>q.done).length;
       const why=hardY?'Dün '+num1(session(A,st.last.r).dist/1000)+' km '+KRUN[st.last.k].toLocaleLowerCase('tr')+' yaptın'+(st.last.hr?' (nabız '+r0(st.last.hr)+', eşiğin '+pcP(st.last.f)+')':'')+'. '+pick(isDoneQ(st.last,A)?['Sert koşunun ertesi dinlenme günü; vücut asıl gelişimi dinlenirken yapar.','Yüksek efordan sonra bir gün koşusuz geçsin; kazanım dinlenirken gelir.']:['Uzun koşunun ertesi bacakları dinlendir; tendonlar uzun yükü 36–72 saatte toparlar.','Uzun koşudan sonra bir gün ara veriyoruz; kaslar depolarını doldursun.'],seed+'rw')+swap:
         x.soft?x.reason+' Bugün zaten koşu yoktu, dinlenmeye bak.':
-        nx?(!/^(Dinlenme günü|Bu haftanın)/.test(day.why)?day.why+' ':'')+'Koşuyu '+(nx.d-day.d===1?'yarına':CAL_DAT[nx.dow])+' koydum: '+lc1(nx.why):
+        nx?(!/^(Dinlenme günü|Bu haftanın)/.test(day.why)?day.why+' ':A.wkN<=4?'Haftadaki '+plan.n+' koşuyu, aralarında boş gün kalacak şekilde dağıtıyorum. ':'')+'Koşuyu '+(nx.d-day.d===1?'yarına':CAL_DAT[nx.dow])+' koydum: '+lc1(nx.why):
         left?'Kalan koşu bu haftaya sığmıyor; yeni haftaya da eklemiyorum.':
         plan.doneKm>=plan.targetKm&&done<plan.n?'Haftanın mesafe hedefine ulaştın; kalan günler dinlenme.':'Bu haftanın koşularını tamamladın.';
       return {...rest((preview?'':missedTxt(A))+why+(plan.lim.ret&&!nx&&!left?' Aradan sonraki '+(plan.lim.ret.n+1)+'. koşun da kolay olsun.':'')),cal:!!nx};
@@ -2137,7 +2137,7 @@
   function snapAt(A,t) {
     const addDays=lday(t)-lday(A.now),L={...A.L};
     for(let i=0;i<addDays;i++){L.tsb=L.ctl-L.atl;L.ctl*=Math.exp(-1/42);L.atl*=Math.exp(-1/7)}
-    return {...A,now:t,L,rec:null,kg:null,recent:A.runs.filter(r=>r.t>dayStart(t)+DAY-1-WIN.recent*DAY)};
+    return {...A,now:t,L,rec:null,kg:null,nextWk:addDays>1&&weekStart(t)!==weekStart(A.now),recent:A.runs.filter(r=>r.t>dayStart(t)+DAY-1-WIN.recent*DAY)};
   }
 
   // ---- Sohbet: antrenörün günde tek sorusu, tek dokunuşluk cevaplar ve cevaba göre sözü (22 Ara) ----
@@ -2470,10 +2470,15 @@
     };
     // uzun aradan dönüşte ilk koşu alışık gün beklenmeden bugüne
     const back = wp.lim && wp.lim.ret && !wp.lim.ret.n && !ranToday;
+    // son koşudan bu yana olağan aralık geçildiyse alışık gün beklenmez (Kerem, 29 Ara: "4 gün ara vermişim ama hâlâ dinlenme günü diyor"):
+    // haftada 3 koşanda 4, 2 koşanda 5. günden sonra ilk koşuyu geciktiren her gün 4 puan. Sert günü bir iki gün öne alır, uzun koşuyu pazardan salıya taşımaz
+    const lastD = ranD.size ? Math.max(...ranD) : null, gapMax = Math.ceil(7 / Math.max(1, A.wkN || 3)) + 1;
+    const late = () => { if (lastD == null || A.nextWk) return 0; const w = Math.min(7, ...cur.filter(x => x >= 0)); return 4 * Math.max(0, monD + w - lastD - gapMax); };
     function search(idx, cost, skips, sum) {
       if (best && cost > best.cost + 1e-9) return;
       if (idx === todo.length) {
         if (back && !used[todayDow]) cost += 50;
+        cost += late();
         if (better(cost, skips, sum, cur)) best = { cost, skips, sum, assign: cur.slice() };
         return;
       }
@@ -2526,8 +2531,10 @@
               : null;
           if (checkW != null && calWxCost(wxByDow[checkW]) > calWxCost(wx)) wxShift = calWxWhy(wxByDow[checkW], checkW);
         }
+        const wait = d - (lastD ?? d), first = !days.some(x => x.si != null);
         if (back && w === todayDow) why = 'Uzun bir ara oldu; ilk fırsatta kısa ve kolay bir koşu.';
         else if (wxShift) why = wxShift + '.';
+        else if (first && !A.nextWk && wait >= gapMax && (hard ? pref != null && pref > w : hasHabit && !dows[w])) why = 'Son koşunun üzerinden ' + wait + ' gün geçti; alıştığın günü beklemeyelim.';
         else if (hard && wp.lim && wp.lim.from === d) why = 'Son 14 günün kilometresi yüksekti; yük o gün normale dönüyor.';
         else if (!hasHabit) {
           if (l && w === 6) why = 'Alışkanlığını öğrenecek kadar koşu yok henüz; uzun koşu için pazarı seçtim.';
