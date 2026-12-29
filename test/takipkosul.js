@@ -41,7 +41,7 @@ assert.deepEqual(cool.say(cool.fu), cool.text);
 
 // B ve D. Eşit koşullarda ve eski kayıtlarda metin noktasına kadar korunur.
 const original = { k: 'Takip', fk: 'drift', s: 0.88, tone: 'good', conf: 0.9,
-  obs: 'Geçen sefer uzun koşuyu biraz yavaş koş demiştim. Bu koşuda nabız kayması %3 (geçen sefer %6).',
+  obs: 'Geçen sefer uzun koşuyu biraz yavaş koş demiştim. Bu koşuda nabız kayması %3 (geçen sefer %6).', page: 'geçen seferki önerim tuttu; nabız kayması %3 (geçen sefer %6).',
   why: 'Bu süre artık seni zorlamıyor. Bir sonraki uzun koşuyu biraz uzatabiliriz.', act: null, id: 'k1' };
 assert.deepEqual(pair({ T: 18 }, { T: 18 }).text, original);
 const old = JSON.parse(JSON.stringify(cool.pending));

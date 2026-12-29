@@ -270,7 +270,7 @@
   // birbirine eşit değildir (en uzunu en kısasının ≥ 1,3 katı; üç ve daha çok bölümde yarım kalabilecek sonuncusu sayılmaz), en uzunu ≥ 7 dakikadır, ara en çok 4 tanedir.
   // Yürümeden önce nabız eşiğe yakın olmalı (≥ %95 LTHR; o.cap = %90 LTHR): yavaş koşuya giren yürüyüş molası sayılmaz.
   // Dönüş null ya da { walk: false } (aralar yürüyüş değil duruş, ör. trafik ışığı: ne interval ne yarım kalan tempo) ya da
-  // { n yürüyüş, walk sn, d1 ilk yürüyüşe kadar m, t1 sn, p1 o bölümün temposu, p0 ilk km temposu, h1 o bölümün nabzı, at }.
+  // { n yürüyüş, walk sn, d1 ilk yürüyüşe kadar m, t1 sn, p1 o bölümün temposu, p0 ilk km temposu, h1 o bölümün nabzı, at, parts bölüm süreleri }.
   function broken(s, o = {}) {
     if (!s || !s.time || !s.velocity_smooth || !s.heart_rate || !(o.cap > 0) || s.time.length < 20) return null;
     const { N, sp, g, hr, at } = gait(s), run = sp.filter((x, k) => g[k] === 2).sort((x, y) => x - y); if (run.length < 600) return null;
@@ -284,7 +284,7 @@
     if (R.slice(0, -1).some(([, b]) => avg(b - 45, b) < o.cap * 0.95 / 0.9)) return null;
     const W = G.filter(([a, b]) => b >= 20 && b > a), [, b1] = R[0], d1 = at(b1); if (!W.length) return { walk: false };
     let k1 = 0; while (k1 < b1 && at(k1) < 1000) k1++;
-    return { n: W.length, walk: W.reduce((x, c) => x + c[1], 0), d1, t1: b1, p1: b1 / d1 * 1000, p0: d1 >= 2000 ? k1 / at(k1) * 1000 : null, h1: avg(0, b1), at: s.time[0] + b1 };
+    return { n: W.length, walk: W.reduce((x, c) => x + c[1], 0), d1, t1: b1, p1: b1 / d1 * 1000, p0: d1 >= 2000 ? k1 / at(k1) * 1000 : null, h1: avg(0, b1), at: s.time[0] + b1, parts: D };
   }
   // Ortalaması tek bir tempoyu anlatmayan koşu türleri: nabız–hız modeline, eşik kestirimine ve yarış eforlarına girmez
   const mixed = k => k === 'int' || k === 'brk';

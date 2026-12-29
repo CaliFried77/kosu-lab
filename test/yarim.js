@@ -39,12 +39,17 @@ chk('özet kalıcı, interval özeti yok', q.k === 'brk' && q.brk.n === 2 && !q.
 chk('modele girmez, yükü sayılır', Math.abs(A.reg.b - base.reg.b) < 1e-9 && A.loadOf(r) > 0);
 chk('eski interval kaydı ve nabzı düşen eski kayıt yeniden okunur', !DATA.decCur({ ...q, algo: 6, k: 'int' }) && !DATA.decCur({ ...q, algo: 6, k: null }) && DATA.decCur({ ...q, algo: 6, k: null, hs: q.hs.map(() => 170) }) && DATA.decCur(q));
 chk('tür adı', rep.kind.name === 'Yarım kalan tempo' && C.krun(C.classify(r, A)) === 'Yarım kalan tempo koşusu' && rep.kind.k !== 'race', JSON.stringify(rep.kind));
-chk('rapor', /2 kez yürümek zorunda kaldın/.test(rep.items[0].t) && !rep.items.some(i => /[Ii̇]nterval antrenmanı/.test(i.t)), rep.items[0].t);
+chk('rapor', /2 seferde toplam .* yürüdün/.test(rep.items[0].t) && !rep.items.some(i => /[Ii̇]nterval antrenmanı/.test(i.t)), rep.items[0].t);
 chk('eski kayıt interval dese de koşu sayfası akışa bakar', C.runReport(r, s, C.analyze({ runs, perf, lt: {}, dec: { x: { ...q, k: 'int' } } }, S, NOW)).kind.name === 'Yarım kalan tempo');
 chk('plandaki sert gün yapılmış sayılıp övülmez', C.runReview(r, s, rep, A, { adv }).plan.ok === false && !/Eline sağlık/.test(C.note(A, A, { mem: { adv } }).paras.join(' ')));
-const n = C.note(A, A, { mem: { adv: [] } }); chk('not bununla açılır', /yürümek zorunda kaldın/.test(n.lead) && /yabancı değil/.test(n.paras[0]), n.lead);
+const n = C.note(A, A, { mem: { adv: [] } }); chk('not bununla açılır', /iki kez yürümen gerekti/.test(n.lead) && /seni aşan bir tempo değildi/.test(n.paras[0]), n.lead);
 const ak = C.ask(A), F = an({ runx: { reason: 'food' } }); chk('sebep sorulur, efor sorulmaz', ak.f === 'reason' && ak.a == null && ak.opts.length === 6);
 chk('her cevabın karşılığı var', ak.opts.every(([k]) => { const x = C.ask(an({ runx: { reason: k } })); return x.a === k && x.say.length > 20 && !/undefined/.test(x.say); }));
 chk('sebep nota ve öneriye geçer', /az yemek/.test(C.note(F, F, { mem: { adv: [] } }).paras.join(' ')) && /karbonhidratlı/.test(C.brkSay(F, r, q.brk).act));
+// aynı koşu iki sayfada aynı cümleyle anlatılmaz (Kerem, 30 Ara)
+{ const cum = t => t.split(/(?<=[.!?;:]) /).map(x => x.toLocaleLowerCase('tr')).filter(x => x.length > 20), L = [];
+  for (const kind of ['', 'rest', 'easy', 'long', 'thr']) for (const j of [{}, { reason: 'food' }, { effort: 8 }]) { const A = an({ runx: j }), adv = kind ? [{ d: C.dayStart(r.t), kind, type: 'Kolay koşu', km: 4, text: '4 km' }] : [];
+    const rp = C.runReport(r, s, A), V = C.runReview(r, s, rp, A, { adv }), P = new Set(cum([...rp.items.map(i => i.t), V.plan && V.plan.say || ''].join(' '))); L.push(...cum(C.note(A, A, { mem: { adv } }).paras.join(' ')).filter(x => P.has(x))); }
+  chk('not ile koşu sayfası aynı cümleyi kurmaz', !L.length, [...new Set(L)].join(' | ')); }
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('yarım kalan tempo tamam');
