@@ -985,18 +985,24 @@ function kgTrend(days, now = Date.now()) {
   const pts = (days || []).filter(x => x.kg > 30 && x.kg < 200).map(x => ({x: new Date(x.d + 'T12:00').getTime(), y: x.kg})).filter(p => p.x > now - 366 * DAY);
   if (!pts.length) return null; const last = pts[pts.length - 1];
   const at = m => { const t = last.x - m * 30.44 * DAY; let b = null; for (const p of pts) if (Math.abs(p.x - t) <= 20 * DAY && (!b || Math.abs(p.x - t) < Math.abs(b.x - t))) b = p; return b; };
-  return {pts, last, rows: [1, 3, 6, 12].map(m => ({m, p: at(m)})).filter(r => r.p && r.p !== last)};
+  const rows = [1, 3, 6, 12].map(m => ({m, p: at(m)})).filter(r => r.p && r.p !== last), r = rows.find(x => x.m === 6) || rows[rows.length - 1] || null, d = r ? last.y - r.p.y : null;
+  return {pts, last, rows, r, d, W: COACH.weight(pts, A, d, now)};
 }
 function renderKg() {
   const box = $('kgCard'), K = kgTrend(HC.d && HC.d.days); if (!box) return; box.hidden = !K; if (!K) return;
   const sg = x => { const q = Math.round(x * 10) / 10; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), 1); }, dt = t => new Date(t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'});
   chart('chKg', K.pts, {smooth: K.pts.length > 5, alan: true, cols: ['var(--ink-2)'], yf: v => num(v, 1), vf: v => num(v, 1)});
-  const r = K.rows.find(x => x.m === 6) || K.rows[K.rows.length - 1], d = r ? K.last.y - r.p.y : 0, per = r ? (r.m === 12 ? 'Son bir yılda' : 'Son ' + r.m + ' ayda') : '';
+  const r = K.r, d = K.d || 0, W = K.W, per = r ? (r.m === 12 ? 'Son bir yılda' : 'Son ' + r.m + ' ayda') : '';
   $('kgNow').innerHTML = oz(num(K.last.y, 1), 'kg', '<b>' + (!r ? 'son ölçüm' : Math.abs(d) < 0.5 ? per + ' sabit' : per + ' ' + num(Math.abs(d), 1) + ' kg ' + (d < 0 ? 'verdin' : 'aldın')) + '</b><br>' + (r ? 'Çizgi son 5 ölçümün ortalaması.' : 'Karşılaştırmak için daha eski ölçüm yok.'));
-  $('kgTxt').innerHTML = more('Aylara göre',
+  const satir = (lab, v, sub) => '<div class="zone"><span>' + lab + '</span><b>' + v + '</b></div><p class="sub rsub">' + sub + '</p>';
+  $('kgTxt').innerHTML = (W.rate != null ? satir('Son dört hafta', W.dir ? 'haftada ' + sg(W.rate) + ' kg' : 'belirgin değişim yok', W.n28 + ' ölçüme göre. ' + (W.sd >= 0.2 ? 'Tartın ölçümden ölçüme ' + num(W.sd, 1) + ' kg kadar oynuyor; bu çoğunlukla su ve yemektir.' : '')) : '') +
+    (W.s5 ? satir('5K\'ya etkisi', 'yaklaşık ' + W.s5 + ' sn', (r.m === 12 ? 'Bir yıl' : r.m + ' ay') + ' öncesine göre ' + (d < 0 ? 'hafifledin' : 'ağırlaştın') + '. Kondisyonun hiç değişmeseydi 5K süren bu kadar ' + (d < 0 ? 'kısalırdı.' : 'uzardı.')) : '') +
+    (W.rel ? satir('Koşuyla ilişkisi', W.rel.sig ? 'çok koşunca düşüyor' : 'belirgin değil', 'Kilo verdiğin dönemlerde haftada ortalama ' + num(W.rel.dn) + ' km, aldığın dönemlerde ' + num(W.rel.up) + ' km koşmuşsun.' + (W.rel.sig ? '' : ' Kilon koştuğun kilometreyi izlemiyor; yeme düzenin daha belirleyici olabilir.')) : '') +
+    more('Aylara göre',
     (K.rows.length ? '<div class="scroll"><table class="nums"><tr><th>Ne zaman</th><th class="r">Kilo</th><th class="r">Fark</th></tr><tr><td>Son ölçüm (' + esc(dt(K.last.x)) + ')</td><td class="r">' + num(K.last.y, 1) + '</td><td class="r">–</td></tr>' +
       K.rows.map(x => '<tr><td>' + (x.m === 12 ? '1 yıl' : x.m + ' ay') + ' önce</td><td class="r">' + num(x.p.y, 1) + '</td><td class="r">' + sg(K.last.y - x.p.y) + '</td></tr>').join('') + '</table></div>' : '') +
-    '<p class="sub">' + K.pts.length + ' ölçüm, tartından Huawei Health üzerinden geldi. Her satırda o tarihe en yakın ölçüm yazar.</p>');
+    '<p class="sub">' + K.pts.length + ' ölçüm, tartından Huawei Health üzerinden geldi. Her satırda o tarihe en yakın ölçüm yazar.</p>') +
+    more('Nasıl hesaplandı?', '<p class="sub">Son dört haftanın gidişi, ölçümlerin üzerinden geçen doğrunun eğimidir. Eğim ölçümlerin kendi oynamasını aşmıyorsa değişim sayılmaz. 5K etkisinde ağırlıktaki %1 değişim hızda %0,57 değişim sayılır; bu oran, gövdeye ek ağırlık takılan koşuculardan ölçüldü (Cureton 1978). Verilen kilonun yağ olduğu varsayılır, kas kaybında kazanç daha az olur. Koşuyla ilişki, son bir yılın dört haftalık dönemlerinden bulunur. Hızlı kilo kaybı sınırı haftada vücut ağırlığının %1\'idir (Garthe 2011).</p>');
 }
 // Koşudan sonraki üç sabah: sert ve hafif koşular iki iz, altında sayıları. Kırmızı: %95 aralığı tamamen kötü tarafta, tesadüf değil.
 // yon: kötü tarafın işareti (nabızda +, HRV'de −); en: dikey ölçeğin en az kapladığı aralık, küçük oynama dağ gibi görünmesin
@@ -1605,7 +1611,16 @@ const CN = {
     const y = [ok(PF.sleep, -1) ? 'az uyuduğun gecenin ertesinde' : null, ok(PF.rhr, 1) ? 'dinlenik nabzın yüksekken' : null, ok(PF.hrv, -1) ? 'HRV\'n düşükken' : null].filter(Boolean);
     return [y.length ? 'Senin verinde ' + y.join(', ').replace(/, ([^,]*)$/, ' ve $1') + ' aynı tempo daha ağır geliyor. Böyle günlerde temponu değil nabzını hedef al.' : 'Şimdilik uyku, dinlenik nabız ya da HRV\'nin koşu nabzına belirgin bir etkisi görünmüyor; veri arttıkça değişebilir.',
       y.length ? 'Böyle bir günde sana bunu hatırlatırım; sert antrenman kararını bu kart değiştirmez.' : 'Planını etkilemiyor. Belirgin bir etki çıkarsa böyle günlerde nabzına göre koşmanı söylerim.']; },
-  chKg: () => { const K = kgTrend(HC.d && HC.d.days); if (!K) return null; return [null, 'Kilon yalnız rüzgâr hesabında kullanılır; antrenman önerisini değiştirmez.']; },
+  chKg: () => { const K = kgTrend(HC.d && HC.d.days), W = K && K.W; if (!W) return null;
+    if (W.old > 21) return ['Son ölçümün üzerinden ' + W.old + ' gün geçti, bu yüzden şu anki gidişini söyleyemiyorum. Haftada bir iki kez, sabah aç karnına tartılman yeter.', null];
+    if (W.rate == null) return ['Son dört haftada ' + W.n28 + ' ölçüm var; kilonun gidişini söylemek için en az 5 ölçüm gerekiyor. Haftada iki kez, sabah aç karnına tartılırsan yorumlayabilirim.', null];
+    const dk = W.km - W.km0, fark = Math.abs(dk) >= 3 && Math.abs(dk) >= 0.2 * Math.max(W.km, W.km0), tempo = 'Antrenman tempolarını kilondan değil en iyi koşularından hesaplıyorum; bu değişim koşularına yansıdıkça tempoların da değişir.';
+    if (W.fast) return ['Kilon hızlı düşüyor: haftada vücut ağırlığının %' + num(-W.pct, 1) + ' kadarı. Bu hızda yağla birlikte kas da gidebilir ve toparlanman zorlaşır (Garthe 2011). Koşu günlerinde öğün atlama, yeterince protein ve karbonhidrat ye. Bilerek kilo vermiyorsan bir doktora görün.',
+      REC && REC.level >= 2 ? 'Toparlanman da eksik göründüğü için bugün sert antrenman yok.' : 'Bu tek başına planını değiştirmez. Uykun, dinlenik nabzın ya da HRV\'n de kötüleşirse sert antrenmanı kolaya çeviririm.'];
+    if (W.jump) { const j = W.jump, up = j.d > 0; return [new Date(j.x).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ' ölçümünde kilon ' + j.days + ' gün öncekinden ' + num(Math.abs(j.d), 1) + ' kg ' + (up ? 'fazlaydı' : 'azdı') + (j.back >= 0.5 ? '; sonra farkın çoğu geri ' + (up ? 'indi' : 'geldi') + '.' : '.') + ' Bu kadar kısa sürede ' + (up ? 'alınan' : 'verilen') + ' kilonun çoğu yağ değil, su ve yemektir' + (up ? '; tuzlu yemek ya da karbonhidratlı günler bunu yapar.' : '; terle kaybettiğin suyu yerine koy.') + (j.back >= 0.5 ? '' : ' Kalıcı olup olmadığını sonraki birkaç ölçüm gösterir.'), 'Planını etkilemiyor. Kilonun gidişine tek ölçümle değil, dört haftanın bütün ölçümleriyle bakıyorum.']; }
+    if (W.dir < 0) return ['Kilon son dört haftada yavaş yavaş düşüyor. Bu hız güvenli sınırın içinde; toparlanman ve uykun iyi kaldıkça sorun değil.' + (fark && dk > 0 ? ' Bu sürede daha çok da koştun: haftada ' + num(W.km0) + ' km yerine ' + num(W.km) + ' km.' : '') + ' Sert koşu günlerinde az yeme, antrenmanın verimi düşer.', tempo];
+    if (W.dir > 0) return ['Kilon son dört haftada artıyor.' + (fark && dk < 0 ? ' Aynı sürede daha az koştun: haftada ' + num(W.km0) + ' km yerine ' + num(W.km) + ' km. Sebeplerden biri bu olabilir.' : fark && dk > 0 ? ' Bu sürede daha çok koştun; artan antrenmanda vücut kasta daha çok su ve karbonhidrat tutar, artışın bir kısmı bundan olabilir.' : ' Koştuğun kilometre pek değişmedi; sebep daha çok yeme düzenin olabilir.') + ' Sürerse aynı tempo biraz daha ağır gelir.', tempo];
+    return ['Kilonda son dört haftada belirgin bir değişim yok. Bu dönemde tempon ya da nabzın değiştiyse sebebi büyük olasılıkla kilon değil; antrenmana, uykuya ve havaya bak.', 'Planını etkilemiyor.']; },
   // Gelişim ve yük
   chLoad: () => { if (!A) return null; const t = A.L.tsb, c = A.L.ctl, c4 = A.load.length > 28 ? A.load[A.load.length - 29].ctl : null;
     return [(t < -25 ? 'Yorgunluğun kondisyonunun çok üstünde; sakatlık riski artar.' : t < -10 ? 'Yorgunsun: son günlerin yükü kondisyonunun üstünde. Birkaç gün hafif tut.' : t > 15 ? 'Çok dinlenmişsin; uzun sürerse kondisyon düşer, yükü artırabilirsin.' : t > 5 ? 'Dinçsin: sert antrenman ya da yarış için iyi bir zaman.' : 'Yükün ve dinlenmen dengede.') +

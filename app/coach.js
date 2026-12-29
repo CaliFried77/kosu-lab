@@ -2520,6 +2520,40 @@
     return when + ' ' + hh + ' civarı ' + (Number.isFinite(row.km) && row.km > 0 ? num1(row.km) + ' km ' : '') + label + ' var.';
   }
 
-  const api = { levels, XP, causeSay, ask, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  /* ---------- Kilo: son dört haftanın gidişi, 5K'ya etkisi, koşulan km ile ilişkisi ----------
+     pts: [{x: ms, y: kg}] eskiden yeniye; d: uzun dönem farkı (kg). Her sonuç ölçümün kendi oynamasını aşarsa söylenir. */
+  const KG_HIZ = 0.0057; // ağırlık %1 değişince hız %0,57 değişir: %15 ek yük 12 dk koşu hızını %8,6 düşürdü (Cureton 1978)
+  function weight(pts, A, d, now = Date.now()) {
+    const n = pts.length; if (!n) return null; const last = pts[n - 1], o = { last, old: calDays(now, last.x) }, D28 = 28 * DAY;
+    const w = pts.filter(p => p.x > last.x - D28), kmIn = (a, b) => A ? A.runs.reduce((s, r) => s + (r.t > a && r.t <= b ? r.dist / 1000 : 0), 0) / ((b - a) / (7 * DAY)) : null;
+    o.n28 = w.length;
+    if (w.length >= 5 && last.x - w[0].x >= 14 * DAY) { // doğrusal eğilim, haftalık kg; anlamlılık için t ≥ 2,6 (5–6 serbestlikte %5) ve dönemde en az 0,6 kg
+      const X = w.map(p => (p.x - last.x) / (7 * DAY)), mx = mean(X), my = mean(w.map(p => p.y)), sx = X.reduce((s, x) => s + (x - mx) ** 2, 0), b = w.reduce((s, p, i) => s + (X[i] - mx) * (p.y - my), 0) / sx;
+      const sd = Math.sqrt(w.reduce((s, p, i) => s + (p.y - my - b * (X[i] - mx)) ** 2, 0) / (w.length - 2));
+      o.rate = b; o.sd = sd; o.pct = b / last.y * 100; o.dir = Math.abs(b) * Math.sqrt(sx) >= 2.6 * sd && Math.abs(b * X[0]) >= 0.6 ? Math.sign(b) : 0;
+      // haftada %1 ve üstü kayıp: kas korunmuyor (Garthe 2011). Geçici bir sıçramanın geri inmesi kayıp değildir: önceki dönemin de altına inmiş olmalı
+      const old = pts.filter(p => p.x <= last.x - D28 && p.x > last.x - 2 * D28).map(p => p.y), son = mean(w.slice(-2).map(p => p.y));
+      o.fast = o.dir < 0 && o.pct <= -1 && (!old.length || median(old) - son >= 0.015 * last.y);
+      if (A) { o.km = kmIn(last.x - D28, last.x); o.km0 = kmIn(last.x - 2 * D28, last.x - D28); }
+    }
+    // birkaç günde olan sıçrama (son dört haftada): en az 1,5 kg ve tartının her zamanki oynamasının 3 katı. geri: sonradan geri dönen kısım
+    if (n >= 10) {
+      const sd = median(pts.slice(1).map((p, i) => Math.abs(p.y - pts[i].y))) / 0.6745, lim = Math.max(1.5, 3 * sd);
+      for (const q of w) for (const p of pts) if (p.x < q.x && q.x - p.x <= 10 * DAY && Math.abs(q.y - p.y) >= lim && (!o.jump || Math.abs(q.y - p.y) > Math.abs(o.jump.d))) o.jump = { d: q.y - p.y, x: q.x, days: calDays(q.x, p.x), back: (q.y - last.y) / (q.y - p.y) };
+    }
+    const t5 = A && A.pred(5000); if (t5 && d != null && Math.abs(d) >= 1) o.s5 = Math.round(Math.abs(t5 * KG_HIZ * d / last.y * 100) / 5) * 5;
+    if (A && A.runs.length) { // art arda 28 günlük dönemler: kilo değişimi ile haftalık km
+      const at = t => { const q = pts.filter(p => Math.abs(p.x - t) <= 10 * DAY); return q.length >= 2 ? mean(q.map(p => p.y)) : null; }, B = [];
+      for (let k = 0; k < 13; k++) { const b = last.x - k * D28, a = b - D28; if (a < A.runs[0].t) break; const y1 = at(b), y0 = at(a); if (y1 != null && y0 != null) B.push({ dk: y1 - y0, km: kmIn(a, b) }); }
+      const up = B.filter(x => x.dk >= 0.3), dn = B.filter(x => x.dk <= -0.3);
+      if (B.length >= 8 && up.length >= 2 && dn.length >= 2) {
+        const mk = mean(B.map(x => x.km)), md = mean(B.map(x => x.dk)), S = f => B.reduce((s, x) => s + f(x), 0), r = S(x => (x.km - mk) * (x.dk - md)) / (Math.sqrt(S(x => (x.km - mk) ** 2) * S(x => (x.dk - md) ** 2)) || 1);
+        o.rel = { n: B.length, r, up: mean(up.map(x => x.km)), dn: mean(dn.map(x => x.km)), sig: r < 0 && -r * Math.sqrt((B.length - 2) / Math.max(1e-9, 1 - r * r)) >= 2.3 };
+      }
+    }
+    return o;
+  }
+
+  const api = { weight, levels, XP, causeSay, ask, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
