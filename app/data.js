@@ -335,7 +335,7 @@
       let last = -1; for (let k = wt.length - 1; k >= 0; k--) if (wt[k] >= 15) { last = k; break; }
       if (last >= 0) { hs = []; for (let k = 0; k <= last; k++) hs.push(wt[k] > 0 ? Math.round(sum[k] / wt[k]) : 0); }
     }
-    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 7, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0, ...(hs ? { hs } : {}), ...(iv ? { iv: Object.fromEntries(Object.entries(iv.sum).map(([k, x]) => [k, Number.isFinite(x) ? rd(x, k === 'vr' ? 3 : 1) : x])) } : {}), ...(brk ? { brk: Object.fromEntries(Object.entries(brk).filter(([k]) => k !== 'parts').map(([k, x]) => [k, x == null ? null : rd(x, 1)])) } : {}), ...(E && E.hrF ? { lo: Math.round(E.ev.reduce((a, x) => a + (x.k === 'lo' ? x.t1 - x.t0 : 0), 0)) } : {}),
+    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 8, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0, ...(hs ? { hs } : {}), ...(iv ? { iv: Object.fromEntries(Object.entries(iv.sum).map(([k, x]) => [k, Number.isFinite(x) ? rd(x, k === 'vr' ? 3 : 1) : x])) } : {}), ...(brk ? { brk: Object.fromEntries(Object.entries(brk).filter(([k]) => k !== 'parts').map(([k, x]) => [k, x == null ? null : rd(x, 1)])) } : {}), ...(E && E.hrF ? { lo: Math.round(E.ev.reduce((a, x) => a + (x.k === 'lo' ? x.t1 - x.t0 : 0), 0)) } : {}),
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' || x.k === 'lo' ? { k: x.k, t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
   const decFull = q => !!(q && q.e && 'k' in q && 'c' in q && q.m === 1); // eksik alanlı eski kayıt yeniden işlenir
@@ -343,9 +343,9 @@
   // algo 5 bant teması kopmasını düzeltir (lo = düzeltilen süre, sn); algo 4 kaydı yalnız nabız dizisinde 1 dk içinde 20+ atım sıçrama varsa yeniden okunur
   const hsJump = hs => !!hs && hs.some((x, i) => i > 1 && x > 40 && Math.max(hs[i + 1] || 0, hs[i + 2] || 0) - x >= 20);
   // algo 6 tekrarları yeniden bulur (RM.intervals) ve özetini iv olarak yazar; eski kayıtlardan yalnız interval ya da progresif sayılanlar yeniden okunur
-  // algo 7 yarım kalan tempoyu ayırır (RM.broken); eski kayıtlardan interval sayılanlar ve sert koşarken nabzı 90 sn içinde 15+ atım düşenler yeniden okunur
+  // algo 8 yarım kalan tempoyu ayırır (RM.broken; 7 dalgalı tempoda kaçırıyordu); eski kayıtlardan interval sayılanlar ve sert koşarken nabzı 90 sn içinde 15+ atım düşenler yeniden okunur
   const hsDip = hs => !!hs && hs.some((x, i) => i > 14 && x > 40 && Math.max(hs[i - 1], hs[i - 2], hs[i - 3]) - x >= 15);
-  const decCur = q => decFull(q) && (q.algo >= 7 || q.k !== 'int' && !hsDip(q.hs) && (q.algo === 6 || q.k !== 'prog' && (q.algo === 5 || q.algo === 4 && !hsJump(q.hs))));
+  const decCur = q => decFull(q) && (q.algo >= 8 || q.k !== 'int' && !hsDip(q.hs) && (q.algo >= 6 || q.k !== 'prog' && (q.algo === 5 || q.algo === 4 && !hsJump(q.hs))));
   async function syncDec(src, st, b, cap) {
     const RM = root.RM; st.dec = st.dec || {};
     const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && !(st.dec[r.id] === 0 || decCur(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);

@@ -269,20 +269,24 @@
   // Yarım kalan tempo (Kerem, 29 Ara): sert tempoda yürümek zorunda kalınıp yeniden aynı tempoya dönülen koşu. İntervalden farkı: hızlı bölümler
   // birbirine eşit değildir (en uzunu en kısasının ≥ 1,3 katı; üç ve daha çok bölümde yarım kalabilecek sonuncusu sayılmaz), en uzunu ≥ 7 dakikadır, ara en çok 4 tanedir.
   // Yürümeden önce nabız eşiğe yakın olmalı (≥ %95 LTHR; o.cap = %90 LTHR): yavaş koşuya giren yürüyüş molası sayılmaz.
-  // Dönüş null ya da { walk: false } (aralar yürüyüş değil duruş, ör. trafik ışığı: ne interval ne yarım kalan tempo) ya da
+  // Dönüş null ya da { walk: false } (aralar duruş ya da dik yokuşta yürüyüş, ör. trafik ışığı: ne interval ne yarım kalan tempo) ya da
   // { n yürüyüş, walk sn, d1 ilk yürüyüşe kadar m, t1 sn, p1 o bölümün temposu, p0 ilk km temposu, h1 o bölümün nabzı, at, parts bölüm süreleri }.
   function broken(s, o = {}) {
     if (!s || !s.time || !s.velocity_smooth || !s.heart_rate || !(o.cap > 0) || s.time.length < 20) return null;
     const { N, sp, g, hr, at } = gait(s), run = sp.filter((x, k) => g[k] === 2).sort((x, y) => x - y); if (run.length < 600) return null;
-    const th = 0.88 * run[Math.floor(run.length * 0.75)], P = []; let st = null;
-    for (let k = 0; k <= N; k++) { const y = k < N && g[k] === 2 && sp[k] > th; if (y && st == null) st = k; if (!y && st != null) { const p = P.at(-1); if (p && st - p[1] < 25) p[1] = k; else P.push([st, k]); st = null; } }
+    // koşarken yavaşlama (yokuş, rüzgâr, yorgunluk) bölümü bölmez: kısa ya da hafifse iki yanı birleşir; yalnız yürüyüş, duruş ve uzun yavaş koşu böler
+    const top = run[Math.floor(run.length * 0.75)], th = 0.88 * top, P = []; let st = null;
+    const same = (a, b) => { let r = 0; for (let k = a; k < b; k++) if (g[k] < 2) r++; return b - a < 25 || r < 20 && (b - a < 60 || (at(b) - at(a)) / (b - a) >= 0.8 * top); };
+    for (let k = 0; k <= N; k++) { const y = k < N && g[k] === 2 && sp[k] > th; if (y && st == null) st = k; if (!y && st != null) { const p = P.at(-1); if (p && same(p[1], st)) p[1] = k; else P.push([st, k]); st = null; } }
     const R = P.filter(([a, b]) => b - a >= 60), D = R.map(([a, b]) => b - a), E = D.length > 2 ? D.slice(0, -1) : D;
     if (R.length < 2 || R.length > 5 || Math.max(...D) < 420 || Math.max(...E) < 1.3 * Math.min(...E)) return null;
     const G = R.slice(1).map(([b], i) => { const a = R[i][1], c = [0, 0]; for (let k = a; k < b; k++) if (g[k] < 2) c[g[k]]++; return c; });
     if (G.some(([a, b]) => a + b < 20)) return null; // arada koşmayı hiç bırakmamış: hız oyunu ya da yokuş
     const avg = (a, b) => { let x = 0, w = 0; for (let k = Math.max(0, a); k < b; k++) if (hr[k]) { x += hr[k]; w++; } return w ? x / w : 0; };
     if (R.slice(0, -1).some(([, b]) => avg(b - 45, b) < o.cap * 0.95 / 0.9)) return null;
-    const W = G.filter(([a, b]) => b >= 20 && b > a), [, b1] = R[0], d1 = at(b1); if (!W.length) return { walk: false };
+    // dik yokuşu (≥ %5) yürüyerek çıkmak tempoyu taşıyamamak değildir
+    const alt = k => s.altitude[Math.max(0, s.time.findIndex(t => t >= s.time[0] + k))], steep = i => { const a = R[i][1], b = R[i + 1][0]; return s.altitude && s.altitude.length === s.time.length && (alt(b) - alt(a)) / Math.max(1, at(b) - at(a)) >= 0.05; };
+    const W = G.filter(([a, b], i) => b >= 20 && b > a && !steep(i)), [, b1] = R[0], d1 = at(b1); if (!W.length) return { walk: false };
     let k1 = 0; while (k1 < b1 && at(k1) < 1000) k1++;
     return { n: W.length, walk: W.reduce((x, c) => x + c[1], 0), d1, t1: b1, p1: b1 / d1 * 1000, p0: d1 >= 2000 ? k1 / at(k1) * 1000 : null, h1: avg(0, b1), at: s.time[0] + b1, parts: D };
   }
