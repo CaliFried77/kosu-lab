@@ -67,7 +67,7 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   chk('1.11 yarış planı seçilen koşu sayısıyla', R.weeks.every(w => w.runs === 2));
   chk('1.11 Sıklık notu seçilen sayıyı aşmıyor', !C.insights(A, null).some(i => i.k === 'Sıklık' && /3 koşu/.test(i.t))); }
 // 1.12 aynı ekranda çelişen öneri yok: kısıt (ör. son 7 günün yükü alışık olduğunun > 1,3 katı) varken hiçbir kartta kalite/uzun yok
-{ const days = []; for (let d = 90; d > 10; d -= 4) days.push(d); days.push(6, 5, 4, 3, 2); // son hafta her gün koşu
+{ const days = []; for (let d = 90; d > 10; d -= 4) days.push(d); days.push(8, 7, 6, 5, 4, 3, 2); // yedi gün üst üste koşu: yük bu hafta içinde normale dönmez
   const D = hist(days), A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, NOW), L = C.limits(A), w = C.coach(A), P = C.weekPlan(A), R = C.racePlan(A, 10000, NOW + 10 * 7 * DAY), n = C.note(A, A, { mem: {} });
   console.log('kısıt:', L.why.join('; '), '| bugün:', w.type, '| plan:', P.ses.map(s => s.name).join(', '), '| yarış 1. hafta:', R.weeks[0].key);
   chk('1.12 kısıt bulundu', !L.hard && L.why.length > 0, JSON.stringify(L));
@@ -76,6 +76,15 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   chk('1.12 yarış planı 1. hafta kalite yok', /yalnız kolay/.test(R.weeks[0].key), R.weeks[0].key);
   chk('1.12 antrenör notu kalite/uzun önermiyor', !/eşik|uzun koşu var|interval/i.test(n.paras.join(' ')), n.paras.join(' | '));
   const A2 = C.analyze(hist(regular.map(d => d - 39)), { rest: 50, max: 192, lthr: 182 }, NOW); chk('1.12 düzenli koşucuda kısıt yok', C.limits(A2).hard, C.limits(A2).why.join('; ')); }
+// Yük penceresi gün sınırında değişir: 14 gün önceki koşunun saati gelince akşam birden uzun koşu çıkmaz; hafta içinde normale dönecek yük uzun koşuyu silmez, bekletir
+{ const t0 = new Date(2026, 11, 27, 12).getTime(), at = (d, h, km) => ({ d, h, km }), R = []; // 27 Aralık pazar
+  for (let d = 80; d > 16; d -= 5) R.push(at(d, 21, 6)); R.push(at(14, 22.5, 10.7), at(11, 23, 5), at(8, 21, 7.5), at(4, 22, 7.5), at(2, 23, 7.5));
+  const runs = [], perf = {}; R.forEach((q, i) => { const id = 's' + i, v = 2.6; runs.push({ id, t: new Date(2026, 11, 27 - q.d).getTime() + q.h * 36e5, dist: q.km * 1000, time: q.km * 1000 / v, v, name: 'Run', sport: 'Run', wx: null }); perf[id] = { hr: 160, mx: 170, be: {} }; });
+  const G = t => { const A = C.analyze({ runs, perf, lt: {} }, { rest: 50, max: 200, lthr: 188, wkN: 3 }, t); return { A, w: C.coach(A), P: C.weekPlan(A) }; };
+  const cmt = G(t0 - DAY), sab = G(t0 - 7 * 36e5), gece = G(t0 + 11.4 * 36e5);
+  chk('yük penceresi senaryosu: cumartesi yük yüksek, pazar değil', C.load14(cmt.A).spike && !C.load14(sab.A).spike, JSON.stringify([C.load14(cmt.A), C.load14(sab.A)]));
+  chk('pazar önerisi sabah ve gece aynı', sab.w.kind === gece.w.kind && sab.w.text === gece.w.text, sab.w.text + ' / ' + gece.w.text);
+  chk('cumartesi, pazar günkü koşuyu önceden söyler', sab.w.kind === 'long' && cmt.w.kind === 'rest' && /Yarın/.test(cmt.w.text), cmt.w.text + ' / ' + sab.w.text); }
 // 1.12 (Aşama 3'te bulundu): bugün kartı uzun koşu derse km'si Bu hafta planındaki uzun oturumla aynı (önce 12 km / 5 km)
 { let hit = null;
   for (let s = 0; s < 14 && !hit; s++) for (let gap = 2; gap < 7 && !hit; gap++) { const days = regular.map(d => d - 40).filter(d => d >= gap); const A = C.analyze(hist(days), { rest: 50, max: 192, lthr: 182 }, NOW + s * DAY), c = C.coach(A); /* 8.4: uzun koşu hafta sonu, gün de kaydırılır */ if (c.kind === 'long') hit = { c, P: C.weekPlan(A) }; }
