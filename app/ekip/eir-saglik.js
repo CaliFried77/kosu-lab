@@ -95,19 +95,19 @@
     },
     // Ağrı cevabından sonra önce eksik kalan yer ve dinlenirken sorusu gelir
     yon: {
-      'hasta.ates': X => hastaGun(X) >= 3 ? 'hasta.uzun' : null,
+      'hasta.ates': X => hastaGun(X) >= 3 ? 'hasta.uzun' : null, 'k.dur.bitti': X => E.serbest(X.S) ? 'k.gunluk.dur' : null,
       ...Object.fromEntries(['agri.hafif', 'agri.artiyor', 'agri.topal'].map(q => [q, X => eksik(X) || (q === 'agri.topal' ? null : uzunYa(X))])),
       'agri.yer': X => eksik(X) || son(X),
     },
     soz: { 'neden.hasta': (X, v) => /^dun\.hasta|^gun\.|^neden\./.test(X.E.k?.q || '') && X.E.k.ac?.includes(0) ? [1] : null },
     veri: {
       'hasta.uzun': X => ({ n: SAY(hastaGun(X)) }),
-      'k.dur.bitti': X => ({ ...C.ilkGun(X.A, X.d + 1), dk: AY.durDk }),
+      'k.gunluk.dur': () => ({ dk: AY.durDk }), 'k.dur.bitti': X => ({ ...C.ilkGun(X.A, X.d + 1), dk: AY.durDk }),
     },
     // ---- Kheiron'un kendi kartları ----
     kart: [
       [1, X => X.S.dur ? { q: X.S.dur.ne === 'artan' ? 'k.agri.artan' : 'k.dur' } : null],
-      [2, (X, K) => X.S.durSon && X.S.durSon.d === X.d && !(K && K.q === 'k.dur.bitti') ? { q: 'k.dur.bitti' } : null],
+      [2, (X, K) => X.S.durSon && X.S.durSon.d === X.d && !(K && ['k.dur.bitti', 'k.gunluk.dur'].includes(K.q)) ? { q: 'k.dur.bitti' } : null],
       // uzayan ve dönen ağrı: beklemenin başında bir kez, sürerse haftada bir söylenir
       [8, (X, K) => { if (K || X.S.dur) return null; const J = E.gunluk(X.A, X.J), b = +gun({ J, d: X.d }).pain >= 2 ? null : E.agriBekle(X.A, J, C.BEKLE); const q = b && (b.donen ? 'k.agri.donen' : b.uzun ? 'k.agri.uzun' : null); if (!q || olaylar(X, 'kart.' + q, 7).length) return null; olay(X, 'kart.' + q); return { q }; }],
     ],

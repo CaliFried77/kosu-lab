@@ -20,7 +20,7 @@
     zor: (X, n) => ({ tempo: ['def.tur.zor', 0, {}, n.son > X.d], buyuk: ['def.tur.zor', 1, {}, n.son > X.d] })[n.deger],
     egilim: () => ['def.egilim', 0, {}], uzuyor: () => ['def.egilim', 1, {}],
     kaydir: () => ['def.kaydir', 0, {}], iyigelen: (X, n) => ({ bos: ['def.iyigelen', 0, {}], uyku: ['def.iyigelen', 1, {}] })[n.deger], biri: (X, n) => ['def.biri', 0, { gun: n.w }],
-    kuvvet: (X, n) => n.deger === 'duzenli' ? ['def.kuvvet', 0, {}] : null, kotu: (X, n) => ({ rahat: ['def.kotu', 0, {}], neden: ['def.kotu', 1, {}] })[n.deger], saatsiz: () => ['def.saatsiz', 0, {}], hafta: (X, n) => n.deger === 'degisken' ? ['def.hafta', 0, {}] : null,
+    kuvvet: (X, n) => n.deger === 'duzenli' ? ['def.kuvvet', 0, {}] : null, kotu: (X, n) => ({ rahat: ['def.kotu', 0, {}], neden: ['def.kotu', 1, {}] })[n.deger], saatsiz: () => ['def.saatsiz', 0, {}], hafta: (X, n) => ({ degisken: ['def.hafta', 0, {}], gunluk: ['def.hafta', 1, {}] })[n.deger],
   };
   const PLAN = ['gun', 'yer', 'gunsec', 'sev', 'sakat', 'zor', 'egilim', 'kaydir', 'biri', 'hafta'], GORDU = ['saat', 'egilim', 'uzuyor', 'kaydir', 'yer']; // GORDU: koşulardan görülüp koşucunun doğruladığı
   // "Artık değil" hangi soruyu getirir; o sorunun düğmesi aynı işi yapar. Silinen konu da bu soruyla on iki hafta sorulmaz

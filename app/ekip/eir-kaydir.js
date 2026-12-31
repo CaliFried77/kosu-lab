@@ -5,6 +5,8 @@
 (function (root) {
   const E = root.EKIP ? root.EKIP.eir : require('./eir.js'), T = root.EKIP ? root.EKIP.ertele : require('./ertele.js'), { say: SAY, GUN, buyuk, e: YE } = root.EKIP ? root.EKIP.eirEk : require('./eir-ek.js'), { AY, gun, olay, olaylar, sorali, kosular } = E; let C = null;
   E.kurunca(c => { C = c; });
+  // Koşularını güne bağlamak istemeyen (S.eir.not 'hafta': 'gunluk'): koşu başka güne yazılmaz, sırada bekler
+  const serbest = S => (S.eir && S.eir.not || []).some(n => n.konu === 'hafta' && n.deger === 'gunluk');
   const { HARD, SERT } = T, pzt = d => d - C.dowOf(d), grup = k => SERT.includes(k) ? 'q' : k === 'long' ? 'long' : 'easy', yonel = s => s === 'dört' ? 'dörde' : YE(s);
   const OL = A => A.prefs.eir && A.prefs.eir.olay || [], gecti = (o, t) => !o.gece || t > o.d;
 
@@ -34,6 +36,7 @@
   const kimlik = H => ({ d: H.gun, i0: H.i0, k: H.k, km: H.km, hf: H.mon });
   function uygula(X, hs, nereye, gece) {
     X.E.olay = X.E.olay.filter(o => !(['tasi', 'dus'].includes(o.ne) && o.hf === hs.hf && o.i0 === hs.i0) && !(o.ne === 'bos' && o.d === hs.d)); if (!nereye) return; const g = gece ? { gece: 1 } : {};
+    if (serbest(X.S)) { if (nereye.yeni === X.d) olay(X, 'tasi', { ...hs, yeni: X.d }); else olay(X, 'bos', { d: hs.d, ...g }); return; }
     olay(X, 'bos', { d: hs.d, ...g }); olay(X, nereye.dus ? 'dus' : 'tasi', { ...hs, ...(nereye.dus ? {} : { yeni: nereye.yeni }), ...g }); if (!nereye.dus && !X.E.olay.some(o => o.ne === 'kez' && o.d === X.d && o.i0 === hs.i0)) olay(X, 'kez', { hf: hs.hf, i0: hs.i0 }); // aynı koşu haftada en çok iki kez kayar
   }
   const yerV = (X, d) => ({ yeni: C.dowOf(d), yarin: d === X.d + 1 });
@@ -55,7 +58,9 @@
   }
   // Bu haftanın koşusunu kaydırır; Kheiron'un söyleyeceği durumu ve bilgisini döner. o: {d, enErken, kotu, q: gün düğmeli söz, tekQ: başka uyan gün yoksa, bosQ: yer yoksa, bugunYok}
   function kaydirQ(X, o = {}) {
-    const H = o.H || hesap(X, o); if (!H) return null; diziYaz(X, H); const L = H.uygun, sec = L.filter(x => secilir(H, x)), en = sec[0] || L[0]; let v = bilgiV(X, H);
+    const H = o.H || hesap(X, o); if (!H) return null;
+    if (serbest(X.S)) { const v = bilgiV(X, H); uygula(X, v.hs, { dus: 1 }); if (HARD.includes(H.k)) for (let d = H.gun + 1; d < (o.enErken || 0); d++) olay(X, 'bos', { d }); return { q: 'k.gunluk.bekler', v }; }
+    diziYaz(X, H); const L = H.uygun, sec = L.filter(x => secilir(H, x)), en = sec[0] || L[0]; let v = bilgiV(X, H);
     if (!en) { const b = birak(X, H); return { q: o.bosQ || b.q, v: { ...v, ...(!o.bosQ && b.v) } }; }
     uygula(X, v.hs, { yeni: en.d }); v = { ...bilgiV(X, H, sec.slice(1)), ...yerV(X, en.d), kaydi: en.b.includes('oteki') ? 1 : 0, yd: en.d };
     return { q: en.hafta ? 'k.pazartesi' : en.b.includes('sor') ? 'k.hickosmadi' : v.gunA ? o.q || 'k.engel' : o.tekQ || 'k.tekgun', v };
@@ -96,7 +101,7 @@
   function bugunVar(A) { const X = E.ctx(A), c = C.calendar(A, C.weekPlan(A)), d0 = c.days[0]; return !C.sozlu(A).runs.some(r => r.t <= A.now && C.lday(r.t) === X.d) && !!d0 && d0.d === X.d && d0.si == null && c.days.some(x => x.si != null) && !olaylar(X, 'kolay', 1).length && !engelli(X); }
   function bugunKos(A) {
     const X = E.ctx(A); if (!bugunVar(A)) return null; const S = C.sozlu(A), P = C.weekPlan(A), c0 = C.calendar(A, P), m0 = T.dizi(c0), y = c0.days.find(x => x.si != null), G = new Set(S.runs.filter(r => r.t <= A.now).map(r => C.lday(r.t))), n = +A.wkN; let u = 0; while (G.has(X.d - 1 - u)) u++;
-    const hard = HARD.includes(y.k), s = P.ses[y.si], v = { gun: C.dowOf(X.d), tur: y.k, ...yerV(X, y.d), dk: P.ekip ? P.ekip.cap : 20 }, koy = q => E.kartKoy(X, q, v), c1 = C.calendar(A, P, { zor: { si: y.si, d: X.d } }), m = T.dizi(c1), var0 = Object.keys(m0), eksik = var0.some(i => m[i] == null), ileri = new Set(Object.values(m)); let dz = u + 1; while (ileri.has(X.d + dz - u)) dz++;
+    const hard = HARD.includes(y.k), s = P.ses[y.si], v = { gun: C.dowOf(X.d), tur: y.k, ...yerV(X, y.d), dk: P.ekip ? P.ekip.cap : 20 }, koy = q => E.kartKoy(X, serbest(X.S) && { 'k.bugun': 'k.gunluk.bugun', 'k.bugun.uc': 'k.gunluk.dinlen' }[q] || q, v), c1 = C.calendar(A, P, { zor: { si: y.si, d: X.d } }), m = T.dizi(c1), var0 = Object.keys(m0), eksik = var0.some(i => m[i] == null), ileri = new Set(Object.values(m)); let dz = u + 1; while (ileri.has(X.d + dz - u)) dz++;
     v.ust = u >= AY.ustUste[n <= 4 ? 0 : 1]; if (v.ust || n >= 5 && dz > AY.ustUste[2]) return koy('k.bugun.uc');
     const sonH = Math.max(-99, ...kosular(S).slice(-8).filter(r => { const c = { r, ...C.classify(r, S) }; return C.isDoneQ(c, S) || C.isL(c); }).map(r => C.lday(r.t)));
     if (hard && (X.d - sonH <= 1 || m[y.si] !== X.d && X.d - sonH < 3)) return koy('k.bugun.olmaz'); if (hard && n <= 4 && u >= 1) return koy('k.bugun.dun'); if (m[y.si] !== X.d || eksik) return koy('k.bugun.uc');
@@ -111,9 +116,11 @@
   };
   const hg = (X, K) => K.v.hg ?? X.d;
   // Haftası hep değişende ve yarışa az kala "genelde böyle" sorulmaz
-  const duzensiz = X => E.not(X, 'hafta')?.deger === 'degisken' || (C.goalContext(X.A)?.left ?? 99) <= 14;
+  const duzensiz = X => ['degisken', 'gunluk'].includes(E.not(X, 'hafta')?.deger) || (C.goalContext(X.A)?.left ?? 99) <= 14;
   const secGun = h => (X, o, K) => { const d = K.v['d' + h[o.n]]; if (d == null) return; uygula(X, K.v.hs, { yeni: d }); Object.assign(K.v, yerV(X, d)); };
   E.ekle({
+    // koşu günü olmayana o günün koşusu sorulmaz
+    sus: [X => serbest(X.S) ? /^(?!gun\.|dun\.|duzen\.(plansiz|kaydir|saat))/ : null],
     sec: {
       'k.engel': secGun({ 1: 'A', 2: 'B' }), 'k.baska': secGun({ 0: 'A', 1: 'B' }),
       'k.pazartesi': (X, o, K) => { if (o.n) uygula(X, K.v.hs, null); }, 'k.hickosmadi': (X, o, K) => { if (o.n) { uygula(X, K.v.hs, null); const h = hesap(X, { d: K.v.hs.d, bugunYok: K.v.hs.d !== X.d }), L = h ? h.uygun.filter(x => secilir(h, x)) : []; if (!L.length) return 'k.haftaya'; Object.assign(K.v, { gunA: null, gunB: null, dA: null, dB: null }, bilgiV(X, h, L)); uygula(X, K.v.hs, { yeni: L[0].d }); } },
@@ -146,6 +153,6 @@
     bak: [X => { const t = X.d; X.E.not = NOT(X).filter(n => !(n.konu === 'gun' && n.son && n.son < t - 28)); }],
   });
   // Plan sayfasındaki kapalı gün satırları; [Değiştir] günü açar
-  Object.assign(E, { hesap, uygula, kimlik, kaydirQ, kaydir, birak, bilgiV, yerV, secilir, diziYaz, kapatKart, gunKapat, gunAc, kalici, yerSec, kapali, acikSay, sonKapat, sayi, sayiYaz, sayiV, bugunVar, bugunKos, kolayKos, engelli, ekGun, ekKosu, tasindi, NIYET, hg, duzensiz, grup, pzt: d => pzt(d) });
+  Object.assign(E, { serbest, hesap, uygula, kimlik, kaydirQ, kaydir, birak, bilgiV, yerV, secilir, diziYaz, kapatKart, gunKapat, gunAc, kalici, yerSec, kapali, acikSay, sonKapat, sayi, sayiYaz, sayiV, bugunVar, bugunKos, kolayKos, engelli, ekGun, ekKosu, tasindi, NIYET, hg, duzensiz, grup, pzt: d => pzt(d) });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

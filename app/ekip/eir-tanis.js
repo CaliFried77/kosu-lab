@@ -14,11 +14,16 @@
   const baslat = X => { X.S.eirTan = { d: X.d, yol: 'yavas', kalan: [1, 2, 3, 4, 5].filter(i => !(i === 1 && X.S.goalT)), sonra: X.d + T.aralik, ...((X.A.adv || []).length > 3 && { eski: 1 }) }; };
   const oldu = (X, i) => { const t = X.S.eirTan; if (t) t.kalan = (t.kalan || []).filter(k => k !== i); };
   const ISTEK = ['hiz', 'uzun', 'saglik', 'kafa', 'yaris'], ENGEL = ['vakit', 'yorgun', 'usen', 'agri', 'pek'], SEV = ['uzun', 'hizli', 'fartlek', 'fark'], DK = [10, 10, 20, 30];
+  // Haftanın düzeni değişince eski düzenin günleri kalkar
+  function haftaYaz(X, deger) {
+    notYaz(X, 'hafta', deger); oldu(X, 2); if (deger !== 'degisken') X.E.not = X.E.not.filter(n => n.konu !== 'pazar');
+    if (deger === 'gunluk') X.E.olay = X.E.olay.filter(o => !(o.ne === 'tasi' && o.yeni >= X.d || o.ne === 'bos' && o.d > X.d));
+  }
   const cevap = {
-    1: (X, n) => notYaz(X, 'istek', ISTEK[n]), 2: (X, n) => n ? notYaz(X, 'hafta', 'degisken') : notYaz(X, 'hafta', 'ayni'), 3: (X, n) => { notYaz(X, 'engel', ENGEL[n]); if (ENGEL[n] === 'agri' && !dn(X, 'sakat')) notYaz(X, 'sakat', 'agri'); },
+    1: (X, n) => notYaz(X, 'istek', ISTEK[n]), 2: (X, n) => haftaYaz(X, ['ayni', 'degisken', 'degisken', 'gunluk'][n]), 3: (X, n) => { notYaz(X, 'engel', ENGEL[n]); if (ENGEL[n] === 'agri' && !dn(X, 'sakat')) notYaz(X, 'sakat', 'agri'); },
     4: (X, n) => notYaz(X, 'sev', SEV[n]), 5: (X, n) => notYaz(X, 'sakat', ['yok', 'gecti', 'suruyor'][n]),
   };
-  const yaz = i => (X, o) => { cevap[i](X, o.n); oldu(X, i); }, hep = (L, f) => Object.fromEntries(L.map(q => [q, f])), AC = ['', '.nabizsiz', '.bos', '.eski'].map(a => 'tanis.ac' + a), IKI = ['hiz', 'uzun', 'saglik', 'kafa', 'yaris'].map(a => 'tanis.2.' + a), UC = ['tanis.3', 'tanis.3.degisen'], DORT = ['', '.usen', '.agri', '.pek'].map(a => 'tanis.4' + a);
+  const yaz = i => (X, o) => { cevap[i](X, o.n); oldu(X, i); }, hep = (L, f) => Object.fromEntries(L.map(q => [q, f])), AC = ['', '.nabizsiz', '.bos', '.eski'].map(a => 'tanis.ac' + a), IKI = ['hiz', 'uzun', 'saglik', 'kafa', 'yaris'].map(a => 'tanis.2.' + a), UC = ['tanis.3', 'tanis.3.degisen', 'tanis.3.gunluk'], DORT = ['', '.usen', '.agri', '.pek'].map(a => 'tanis.4' + a);
   const dkYaz = (X, o) => { if (X.S.eirTan) X.S.eirTan.dk = DK[o.n]; };
 
   // ---- Zamana yayılan sorular ----
@@ -35,7 +40,7 @@
   }
   E.NIYET.tanis = (X, K) => {
     const t = X.S.eirTan || {}, cev = K.yol.length > 1; if (!kosular(X.A).length) return E.kartKoy(X, 'k.tanis.bos', {}); if (t.eski) return cev ? E.kartKoy(X, 'k.tanis.eski', {}) : null;
-    if (dn(X, 'hafta') === 'degisken') return E.kartKoy(X, 'k.tanis.degisen', {}); const h = t.yol === 'hizli' && ozet(X); return E.kartKoy(X, h ? 'k.tanis.gecmis' : 'k.tanis.yavas', { haftaOzet: h });
+    if (dn(X, 'hafta') === 'degisken') return E.kartKoy(X, 'k.tanis.degisen', {}); if (dn(X, 'hafta') === 'gunluk') return E.kartKoy(X, 'k.tanis.gunluk', {}); const h = t.yol === 'hizli' && ozet(X); return E.kartKoy(X, h ? 'k.tanis.gecmis' : 'k.tanis.yavas', { haftaOzet: h });
   };
   const bitir = (X, K) => { K.niyet = { ne: 'tanis' }; };
 
@@ -70,7 +75,7 @@
     sec: {
       ...hep(AC, (X, o) => { baslat(X); if (!o.n) { X.S.eirTan.yol = 'hizli'; if (X.S.goalT) return 'tanis.y2'; } else if (!kosular(X.A).length) return 'tanis.yavas.bos'; }),
       'tanis.1': yaz(1), ...hep(IKI, yaz(2)), ...hep(UC, (X, o) => { yaz(3)(X, o); if (!kosular(X.A).length) { oldu(X, 4); return 'tanis.4.bos'; } }), ...hep(DORT, yaz(4)), 'tanis.4.bos': dkYaz, 'tanis.5': yaz(5), 'tanis.yavas.bos': dkYaz,
-      'tanis.y1': yaz(1), 'tanis.y2': (X, o, K) => { yaz(2)(X, o); if (/^tanis\.ac/.test(K.ilk)) return o.n ? 'tanis.3.degisen' : 'tanis.3'; }, 'tanis.y3': yaz(3), 'tanis.y4': yaz(4), 'tanis.y5': yaz(5),
+      'tanis.y1': yaz(1), 'tanis.y2': (X, o, K) => { yaz(2)(X, o); if (/^tanis\.ac/.test(K.ilk)) return ['tanis.3', 'tanis.3.degisen', 'tanis.3.degisen', 'tanis.3.gunluk'][o.n]; }, 'tanis.y3': yaz(3), 'tanis.y4': yaz(4), 'tanis.y5': yaz(5),
       'pazar': (X, o, K) => { pazarYaz(X, K, o.n === 0 ? K.v.gs : o.n === 1 ? haftaNot(X, hedef(X) - 7).gunler : []); if (o.n < 2) K.niyet = { ne: 'pazar' }; },
     },
     gir: {
@@ -88,6 +93,6 @@
   const pazarBildirim = (A, i) => { const X = E.ctx(A), d = X.d + i; if (!degisken(X) || X.S.eirBil === 0 || C.dowOf(d) !== 6 || haftaNot(X, E.pzt(d) + 7) || X.S.dur || X.S.ara) return null; const K = { q: 'pazar', si: E.sozSec({ ...X, E: { ...X.E, soz: { ...X.E.soz } } }, 'pazar', {}), v: {} }; return { sa: T.pazarSa, metin: E.metin(K), si: K.si, d }; };
   // Pencerede "Atla" yerine: "Sonra devam edelim"
   function birak(A) { const X = E.ctx(A), K = X.E.k; if (!K || K.bit) return; K.yol.push([K.q, -1, E.SOZ['ay.sonra'].s[0]]); if (!X.S.eirTan) baslat(X); E.gec(X, K, 'tanis.birak'); }
-  Object.assign(E, { tanisAc, pazarBildirim, tanisBirak: birak, anlat, notYaz });
+  Object.assign(E, { tanisAc, pazarBildirim, tanisBirak: birak, anlat, notYaz, haftaYaz });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

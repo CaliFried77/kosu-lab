@@ -4,7 +4,7 @@
 // b okunur ad, k kim konuşur (E Eir, K Kheiron, A uygulama), yer, z ne zaman, s sözler (sırayla karıştırılır), c seçenekler [yazı, gittiği başlık], ek koşula bağlı seçenek, not uygulayana.
 // sabit: güvenlik ya da onaylı söz, uzunluk sınırı 200. Yer tutucuları ekler.js üretir.
 const C = {
-  hafta: [["Aynı düzende","tanis.3"],["Vardiyalı","tanis.3.degisen"],["Her hafta değişiyor","tanis.3.degisen"]],
+  hafta: [["Aynı düzende","tanis.3"],["Vardiyalı","tanis.3.degisen"],["Her hafta değişiyor","tanis.3.degisen"],["Günden güne değişiyor","tanis.3.gunluk"]],
   erteleten: [["Vakit","tanis.4"],["Yorgunluk","tanis.4"],["Üşenmek","tanis.4.usen"],["Ağrı","tanis.4.agri"],["Pek ertelemem","tanis.4.pek"]],
   seven: [["Uzun ve sakin","tanis.5"],["Kısa ve hızlı","tanis.5"],["Bir hızlı bir yavaş","tanis.5"],["Fark etmez","tanis.5"]],
   once: [["Evet, çıkacağım","gun.cikacak"],["Emin değilim","gun.emin"],["Bugün koşamayacağım","gun.neden"]],
@@ -65,6 +65,10 @@ const S = {
     s: [
       "O zaman pazar akşamları sana hangi günlerin boş olduğunu sorarım. Koşuyu en çok ne erteletiyor?"],
     c: "erteleten" },
+  "tanis.3.gunluk": { g: "Tanışma", b: "Üçüncü soru, günü günden güne değişene", k: "E", yer: "Eir'in penceresi", z: "Günden güne değişiyor",
+    s: [
+      "O zaman koşularını günlere bağlamayız, hangi gün uygunsan o gün koşarsın. Koşuyu en çok ne erteletiyor?"],
+    c: "erteleten" },
   "tanis.4": { g: "Tanışma", b: "Dördüncü soru", k: "E", yer: "Eir'in penceresi", z: "Vakit, yorgunluk ya da ağrı",
     s: [
       "Anlaştık, buna dikkat ederiz. Hangi koşuyu daha çok seversin?"],
@@ -115,10 +119,13 @@ const S = {
   "tanis.y2": { g: "Tanışma", b: "Yavaş yol, 6. gün", k: "E", yer: "Eir'in satırı", z: "",
     s: [
       "Koşuları günlerine göre koyuyoruz ama haftanı daha bilmiyorum. Genelde nasıl geçiyor?"],
-    c: [["Aynı düzende","tesekkur"],["Vardiyalı","tanis.y2.degisen"],["Her hafta değişiyor","tanis.y2.degisen"]] },
+    c: [["Aynı düzende","tesekkur"],["Vardiyalı","tanis.y2.degisen"],["Her hafta değişiyor","tanis.y2.degisen"],["Günden güne değişiyor","tanis.y2.gunluk"]] },
   "tanis.y2.degisen": { g: "Tanışma", b: "Haftası değişene karşılık", k: "E", yer: "Eir'in satırı", z: "",
     s: [
       "O zaman pazar akşamları sana hangi günlerin boş olduğunu sorarım. Haftan da ona göre kurulur."] },
+  "tanis.y2.gunluk": { g: "Tanışma", b: "Günü günden güne değişene karşılık", k: "E", yer: "Eir'in satırı", z: "",
+    s: [
+      "O zaman koşularını günlere bağlamayız. Hangi gün uygunsan o gün sıradakini koşarsın."] },
   "tanis.y3": { g: "Tanışma", b: "Yavaş yol, 9. gün", k: "E", yer: "Eir'in satırı", z: "",
     s: [
       "Herkesin koşuyu ertelettiği bir şey vardır. Sende en çok hangisi?"],
@@ -143,6 +150,24 @@ const S = {
   "k.tanis.degisen": { g: "Tanışma", b: "Kheiron, haftası değişene", k: "K", yer: "Bugün kartı", z: "", sabit: 1,
     s: [
       "Merhaba, ben Kheiron. Haftan sık değiştiği için koşularını her hafta söylediğin boş günlere dizeceğim. İlk koşun hazır, sana uygun olan gün çık."] },
+  "k.tanis.gunluk": { g: "Tanışma", b: "Kheiron, günü günden güne değişene", k: "K", yer: "Bugün kartı", z: "", sabit: 1,
+    s: [
+      "Merhaba, ben Kheiron. Koşularını sıraya koydum ama günlere bağlamadım. Vaktin olduğu gün sıradakini koş, dinlenmen gereken günü ben söylerim."] },
+  "k.gunluk.bekler": { g: "Kheiron'un kararı", b: "Günü günden güne değişen bugün koşmayacak", k: "K", yer: "Bugün kartı", z: "",
+    s: [
+      "Olur, bugün koşu yok. {Adin} sırada bekliyor, uygun olduğun gün koşarsın.",
+      "Tamam, bugünü boş bırak. {Adin} yerini koruyor, vaktin olunca çıkarsın."] },
+  "k.gunluk.bugun": { g: "Kheiron'un kararı", b: "Günü günden güne değişen boş günde koşmak istedi", k: "K", yer: "Bugün kartı", z: "",
+    s: [
+      "Olur, {adini} bugüne aldım.",
+      "Uygun görünüyor, bugün çık. Kalan koşuların sırası değişmiyor."] },
+  "k.gunluk.dinlen": { g: "Kheiron'un kararı", b: "Günü günden güne değişen koşmak istedi ama dinlenmesi gerek", k: "K", yer: "Bugün kartı", z: "",
+    s: [
+      "Birkaç gündür üst üste koşuyorsun, bugün bacakların dinlensin. {Adin} sırada bekliyor."],
+    c: [["Tamam",null]] },
+  "k.gunluk.dur": { g: "Kheiron'un kararı", b: "Durdurma bitti, günü günden güne değişene", k: "K", yer: "Bugün kartı", z: "",
+    s: [
+      "Yeniden başlıyoruz. İlk koşun {dk} dakika ve kolay, hazır hissettiğin gün çık. Kötü hissedersen hemen dur."] },
   "k.tanis.yavas": { g: "Tanışma", b: "Kheiron, yavaş yolda", k: "K", yer: "Bugün kartı", z: "Geçmişi olan koşucu",
     s: [
       "Merhaba, ben Kheiron. İlk haftanı geçmiş koşularına bakarak kurdum, seni tanıdıkça sana daha çok uyacak."] },
@@ -1920,7 +1945,8 @@ const S = {
       "Bazen saatini takmadan koşuyorsun. Öyle günlerde sözün bana yeter."] },
   "def.hafta": { g: "Eir'in defteri", b: "Haftası değişen", k: "E", yer: "Eir'in defteri", z: "",
     s: [
-      "Haftaların birbirine benzemiyor. Bu yüzden her pazar boş günlerini soruyorum."] },
+      "Haftaların birbirine benzemiyor. Bu yüzden her pazar boş günlerini soruyorum.",
+      "Günlerin birbirine uymuyor. Bu yüzden koşularını günlere bağlamıyoruz, uygun olduğun gün koşuyorsun."] },
   "def.dokun.soyledi": { g: "Eir'in defteri", b: "Nota dokununca, söylediyse", k: "E", yer: "Eir'in defteri", z: "",
     s: [
       "Bunu {tarihte} söylemiştin. Hâlâ öyle mi?"],

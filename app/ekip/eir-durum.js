@@ -10,6 +10,7 @@
   const yolBitti = X => { delete X.S.yol; X.E.not = X.E.not.filter(n => n.konu !== 'yolda'); };
   // Aşıdan ve kan bağışından sonraki sert koşu nereye geçti (Kheiron'un sözü için): önceki ve sonraki dizilim
   function asiKart(X) {
+    if (E.serbest(X.S)) { olay(X, 'asi'); return null; } // sert koşu etki'deki sertten ile bekler
     const s0 = sert(X), t = X.d + AY.asi; if (!s0 || s0.d >= t) { olay(X, 'asi'); return null; } const H = E.hesap(X, { d: s0.d, enErken: t }); olay(X, 'asi');
     if (H && H.en) { E.uygula(X, E.kimlik(H), { yeni: H.en.d }); return E.kartKoy(X, 'k.asi', { ...E.bilgiV(X, H), ...E.yerV(X, H.en.d) }); } if (!H) return null; const b = E.birak(X, H); return E.kartKoy(X, b.q, { ...E.bilgiV(X, H), ...b.v });
   }
