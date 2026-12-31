@@ -65,7 +65,7 @@
     olay(X, 'diret'); E.birak(X, H, 1); const o = E.usenOzet(X); if (o && o.s === 'gerekyok') { const D = { ...v, ...z.v }, i = E.sozSec(X, z.q, D); return koy('k.boz.defter', { ...z.v, n: say(o.n), kSay: o.y, devam: E.dolu(E.SOZ[z.q].s[i], D).split(/(?<=[.?!]) /)[0] }); }
     return koy(z.q, z.v);
   }
-  E.NIYET.usen = (X, K, d) => { if (d !== X.d || K.usen === 'adim') return null; const H = E.hesap(X); if (!H) return null; const o = E.usenOzet(X); return K.usen === 'isaret' || K.usen === 'normal' && o && o.s === 'hakli' ? isaretKart(X, H) : K.usen === 'normal' ? normalKart(X, H) : E.kaydir(X); };
+  E.NIYET.usen = (X, K, d) => { if (d !== X.d || K.usen === 'adim') return null; if (E.serbest(X.S)) return E.kaydir(X, K.usen === 'isaret' ? { enErken: X.d + 2 } : {}); const H = E.hesap(X); if (!H) return null; const o = E.usenOzet(X); return K.usen === 'isaret' || K.usen === 'normal' && o && o.s === 'hakli' ? isaretKart(X, H) : K.usen === 'normal' ? normalKart(X, H) : E.kaydir(X); };
   const kolaySil = X => { X.E.olay = X.E.olay.filter(o => !(o.ne === 'kolay' && o.d === X.d)); }, al = (X, K) => { if (K.v.yd != null) E.uygula(X, K.v.hs, { yeni: K.v.yd }); };
   const isaretSec = (X, o, K) => { if (!o.n) return; kolaySil(X); if (o.n === 2) E.uygula(X, K.v.hs, null); }; // dinlenince asıl koşunun yeni yeri kalır
   const bozSec = (X, o, K) => {

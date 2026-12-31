@@ -103,6 +103,7 @@
       perfV: 2, // eski sürümün eşleyemediği en iyi eforlar için kayıtlar bir kez yeniden çekilir
       hrStream: id => streams(id, ['time', 'heartrate'], 4000).then(p => ({ time: p.time, hr: p.heart_rate })),
       profile: () => get(API + '/athlete').then(a => ({ id:a.id_str || (a.id==null?null:String(a.id)), first_name: a.firstname, last_name: a.lastname, weight: a.weight, location: { city: a.city }, shoes: (a.shoes || []).map(g => ({ id: g.id, name: g.name || g.nickname || 'Ayakkabı', km: (g.distance || 0) / 1000, primary: !!g.primary, retired: !!g.retired })) })),
+      ayak: id => get(API + '/gear/' + encodeURIComponent(id)).then(g => ({ name: g.name || g.nickname || 'Ayakkabı', km: (g.distance || 0) / 1000 })),
       allBest: async () => [], // REST'te yok: rekorlar koşu başına en iyi eforlardan çıkarılır (app.js best())
       zones: () => get(API + '/athlete/zones'),
       wxSearch: q => get('https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name=' + encodeURIComponent(q))

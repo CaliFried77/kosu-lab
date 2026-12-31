@@ -501,6 +501,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
     <div class="card"><h3 data-ik="takvim">Antrenman</h3>
       <div class="form">
         <label>Haftada kaç koşu<select id="sWkN"><option value="">2 (varsayılan)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+        <label id="sHfL" hidden>Koşu günlerin<select id="sHf"><option value="ayni">Her hafta aynı düzende</option><option value="degisken">Haftadan haftaya değişiyor</option><option value="gunluk">Günden güne değişiyor</option></select><small id="sHfN"></small></label>
         <div id="sEirB" class="nat" hidden></div><label class="nat" hidden>Antrenör mesajları<select id="sNotif"><option value="auto">Koşudan önce, saati antrenör seçsin</option><option value="">Kapalı</option><option value="06:00">06:00</option><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option><option value="22:00">22:00</option><option value="23:00">23:00</option></select></label>
         <label>Ayakkabı uyarısı (km)<input type="number" id="shoeReminder" min="100" max="3000" step="50"><small>Ayakkabın bu mesafeye gelince uyarı çıkar</small></label>
         <label>Nabız modelinin koşuları<select id="modelSport"><option value="">Yol</option><option value="TrailRun">Patika</option><option value="VirtualRun">Sanal</option></select></label>
@@ -591,6 +592,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
 <script src="ekip/eir-sor.js"></script>
 <script src="ekip/eir-haber.js"></script>
 <script src="ekip/eir-ufak.js"></script>
+<script src="ekip/eir-gordu.js"></script>
 <script src="coach.js"></script>
 <script src="report.js"></script>
 <script src="data.js"></script>

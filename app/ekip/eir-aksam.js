@@ -38,7 +38,7 @@
   const yorgunHafta = X => [0, 1, 2].every(i => X.E.olay.some(o => o.ne === 'neden' && o.n === 'yorgun' && X.d - o.d >= 7 * i && X.d - o.d < 7 * (i + 1)));
 
   // ---- Kheiron ----
-  const birakQ = (X, K, r) => { Object.assign(K.v, r.v); return r.v && r.v.yd != null ? 'k.birak' : r.v && r.v.tek ? 'k.haftaya' : 'k.birak'; }; // "Bugün olmayacak": konu kapanır
+  const birakQ = (X, K, r) => { Object.assign(K.v, r.v); if (r.q === 'k.gunluk.bekler') return r.q; return r.v && r.v.yd != null ? 'k.birak' : r.v && r.v.tek ? 'k.haftaya' : 'k.birak'; }; // "Bugün olmayacak": konu kapanır
   const bugunBirak = (X, K, o = {}) => { const r = E.kaydirQ(X, o); return r ? birakQ(X, K, r) : 'k.haftaya'; };
   function yorgunKart(X, K, d) {
     const n = X.E.olay.filter(o => o.ne === 'neden' && o.n === 'yorgun' && X.d - o.d < 14).length, H = E.hesap(X, { d }), r = E.kaydirQ(X, { d, enErken: Math.max(d, X.d) + (H && ![...SERT, 'long'].includes(H.k) ? 1 : 2), q: 'k.yorgun', tekQ: 'k.yorgun' });

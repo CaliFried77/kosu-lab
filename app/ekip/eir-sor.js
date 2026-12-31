@@ -14,7 +14,7 @@
     return X.sorH = { w, P, K, bitti, yasak, var: !bitti && y && y.d === X.d && y.si != null && w.kind !== 'rest', y, neden: X.S.dur ? DUR[X.S.dur.ne] || DUR.belirti : G.ill === 'down' ? AD['beden.hasta'] : +G.pain >= 3 ? AD['beden.agri'] : s ? AD[s.kim + '.' + s.sinyal] : b.agri ? AD['beden.agri'] : null, dun: kosular(A).some(r => C.lday(r.t) === X.d - 1) };
   }
   const sirada = X => { const y = C.ilkGun(X.A, X.d + 1); return y.yeni != null ? y : null; }; // {yeni, yarin}
-  const kacti = X => { for (let k = E.pzt(X.d); k < X.d; k++) { const a = (X.A.adv || []).filter(a => C.lday(a.d + 12 * 36e5) === k).at(-1); if (a && !['rest', 'done'].includes(a.kind) && !kosular(X.A).some(r => C.lday(r.t) === k) && !E.tasindi(X.A, k)) return true; } return false; };
+  const kacti = X => { if (E.serbest(X.S)) return null; for (let k = E.pzt(X.d); k < X.d; k++) { const a = (X.A.adv || []).filter(a => C.lday(a.d + 12 * 36e5) === k).at(-1); if (a && !['rest', 'done'].includes(a.kind) && !kosular(X.A).some(r => C.lday(r.t) === k) && !E.tasindi(X.A, k)) return true; } return false; };
   const kapali = X => X.E.not.filter(n => n.konu === 'gun' && n.son == null).slice(-2);
   const KISA = ['kisa', 'tekrarAz', 'uzunAz', 'erteleKolay', 'sigmadi'];
   // [soru, koşul]; önce güne özgü olanlar, en çok AY.sor soru; ağrı, hastalık ve defter her zaman yer bulur

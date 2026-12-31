@@ -11,7 +11,7 @@
   const bekle = f => Math.min(UF.saatGun, Math.ceil(Math.abs(f) * (f > 0 ? 1 : 0.5))); // doğuya saat başına bir gün, batıya yarım
   function saatSoru(X) { const o = olaylar(X, 'saatfarki', 2).at(-1); return o && !o.don && !X.S.dur && !X.S.ara && !sorular(X, 'saatfarki', X.d - o.d + 1).length ? { q: 'saatfarki', tur: 'kosu', v: { n: String(Math.abs(o.fark)).replace('.', ',') } } : null; }
   function saatV(X) { // sert ya da uzun koşu bu hafta beklemeden sonraya kaldıysa Kheiron söyler, bir kez
-    const o = olaylar(X, 'saatfarki', 2).at(-1); if (!o || o.kart || X.S.dur || X.S.ara) return null; o.kart = 1; const n = bekle(o.fark), y = C.calendar(X.A, C.weekPlan(X.A)).days.find(y => y.si != null && C.HARD.includes(y.k) && y.d >= o.d + n); return y ? { n: String(n), tur: y.k, ...E.yerV(X, y.d) } : null;
+    const o = olaylar(X, 'saatfarki', 2).at(-1); if (!o || o.kart || X.S.dur || X.S.ara || E.serbest(X.S)) return null; o.kart = 1; const n = bekle(o.fark), y = C.calendar(X.A, C.weekPlan(X.A)).days.find(y => y.si != null && C.HARD.includes(y.k) && y.d >= o.d + n); return y ? { n: String(n), tur: y.k, ...E.yerV(X, y.d) } : null;
   }
   // Bildirimler yeni yerin saatine kayar (saat); orada dört koşu birikince olağan saat zaten oraya göredir
   function saatKay(A) { const o = (A.prefs.eir && A.prefs.eir.olay || []).filter(o => o.ne === 'saatfarki').at(-1); return o && !o.don && kosular(A).filter(r => C.lday(r.t) >= o.d).length < 4 ? o.fark : 0; }

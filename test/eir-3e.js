@@ -1,6 +1,6 @@
 // Eir 3e: defterdeki notlar: söz, düzeltme, silme, geri alma, baştan tanıma, yirmi not sınırı
 const { C, kosucu, chk, bitir } = require('./eir-kosucu.cjs'), E = C.eir;
-const kur = N => { const x = kosucu({ n: 3, saat: 17 }), a = x.A(0, 9), X = E.ctx(a); X.E.not.push(...N.map(n => ({ d: X.d - 10, ...n }))); return { x, a, X, L: () => E.defter(x.A(0, 9)) }; }, m = (N, ...r) => kur(N).L().map(n => n.metin);
+const kur = N => { const x = kosucu({ n: 3, saat: 17 }), a = x.A(0, 9), X = E.ctx(a); X.E.not.push(...N.map(n => ({ d: X.d - 10, ...n }))); return { x, a, X, L: () => E.defter(x.A(0, 9)).filter(n => !n.id.startsWith('g.')) }; }, m = (N, ...r) => kur(N).L().map(n => n.metin);
 { // her not kendi cümlesi, en yenisi üstte; sözü olmayan bilgi görünmez
   const { L, a, X } = kur([{ konu: 'istek', deger: 'kafa' }, { konu: 'engel', deger: 'yorgun' }, { konu: 'sakat', deger: 'gecti' }, { konu: 'sakat2', deger: 1 }, { konu: 'gun', deger: 'kapali', w: 2, bas: 1, d: C.lday(Date.now()) * 0 + 1 }, { konu: 'rast', ad: 'x', bit: 1e9 }, { konu: 'saatsiz', deger: 1 }, { konu: 'saatsiz', deger: 1 }]); X.E.not[0].d = X.d; const l = L();
   chk('sıra ve sayı', l.length === 4 && l[0].id === 'istek' && l.at(-1).id === 'gun2', l.map(n => n.id)); chk('tarih', /^Bunu \d+ \S+'(ta|da|te|de) söylemiştin/.test(E.defterDokun(a, 'istek')), E.defterDokun(a, 'istek'));

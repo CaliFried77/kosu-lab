@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim', '-tani', '-sor', '-haber', '-ufak'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim', '-tani', '-sor', '-haber', '-ufak', '-gordu'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -607,7 +607,7 @@
   const guvenliK = K => Object.assign(K, { metin: ORTAK.guvenli.hoca, konu: [], kayit: null, satir: EKA.sira.map(kim => ({ kim, ad: EKA.ad[kim], is: EKA.is[kim], sinyal: 'guvenli', yon: 0, puan: 0, acik: false, olc: null, metin: ORTAK.guvenli.alt, key: kim + ':guvenli.ilk.0' })) });
   function ekipPlan(A) {
     const P = weekSkel(A);
-    const today = lday(A.now), g = ekipGirdi(A), LM = P.lim, G = goalContext(A), bitti = A.runs.some(r => r.t <= A.now && lday(r.t) === today), cal = calendar(A, P), d0 = bitti ? null : cal.days[0], s = d0 && d0.si != null ? P.ses[d0.si] : null;
+    const SR = serbest(A), today = lday(A.now), g = ekipGirdi(A), LM = P.lim, G = goalContext(A), bitti = A.runs.some(r => r.t <= A.now && lday(r.t) === today), cal = calendar(A, P), d0 = bitti ? null : cal.days[0], s = d0 && d0.si != null ? P.ses[d0.si] : null;
     if (g.yuk && s && s.k === 'long') { const L30 = A.runs.filter(r => r.t > A.now - 30 * DAY && !isPart(A, r)).reduce((m, r) => Math.max(m, session(A, r).dist / 1000), 0), ust = Math.min(Math.floor(L30 * 11) / 10, P.uzunKm || Infinity); if (L30 >= 3 && s.km < ust) g.yuk.uzun = { L30, ust }; }
     const K = P.ekip = HOCA.karar(g, s ? s.k : null);
     const haftalik = K.raporlar.filter(r => r.haftalik).sort((a, b) => b.net - a.net), r1 = x => Math.round(x * 10) / 10, Q = s && CAL_Q.includes(s.k), ad = s ? CAL_SES_NAME[s.k] || lc1(s.name) : '';
@@ -635,14 +635,14 @@
       // sert ya da uzun koşu silinmez, bu hafta uygun başka gün varsa oraya kayar
       const LM0 = [LM.from, LM.wait]; LM.from = Math.max(today + 1, LM.from || 0); LM.wait = K.sebep.map(r => r.kisa).join('; ');
       const C2 = calendar(A, P), y = C2.days.find(d => d.si === d0.si);
-      if (y) { K.kay = y.d; K.kes = C2.days[0].si != null; K.d.gun = y.d === today + 1 ? 'yarına' : CAL_DAT[y.dow]; K.karar = K.kes ? 'erteleKolay' : 'ertele'; }
+      if (y) { K.kay = y.d; K.kes = C2.days[0].si != null; K.d.gun = SR ? 'başka güne' : y.d === today + 1 ? 'yarına' : CAL_DAT[y.dow]; K.karar = K.kes ? 'erteleKolay' : 'ertele'; }
       else { [LM.from, LM.wait] = LM0; K.kes = true; K.karar = 'sigmadi'; }
     }
     K.d.cap = K.cap; g.temiz = !K.raporlar.some(r => r.yon < 0);
-    const y1 = cal.days[1], gecen = new Set(A.runs.filter(r => r.t >= P.ws - 7 * DAY && r.t < P.ws && !isPart(A, r)).map(r => lday(r.t))).size, bakYok = (b, n) => !g.gecmis.some(q => q.k < today && q.k >= today - n && q.a.some(a => a.startsWith('hoca:' + b + '.')));
+    const y1 = SR ? null : cal.days[1], gecen = new Set(A.runs.filter(r => r.t >= P.ws - 7 * DAY && r.t < P.ws && !isPart(A, r)).map(r => lday(r.t))).size, bakYok = (b, n) => !g.gecmis.some(q => q.k < today && q.k >= today - n && q.a.some(a => a.startsWith('hoca:' + b + '.')));
     // Kheiron'un kendi bakışı, önceliğe göre: yarış, haftanın kalan asıl koşusu, hafta tamam, hafta başı, orta, düzen
     // koşucunun kapattığı ya da boş olmadığını söylediği günler yüzünden sığmayan koşu, Kheiron'un haftayı anlatan sözlerinde sayılmaz
-    const acik0 = P.ses.filter(q => !q.done && !q.opt).length, sigan = EIR.etki(A).kapali ? cal.days.filter(d => d.si != null && !P.ses[d.si].opt).length : acik0, acik = Math.min(acik0, sigan), hn = P.n - acik0 + acik, yap = P.n - acik0, h28 = A.runs.filter(r => r.t > A.now - 28 * DAY && r.t <= A.now && !isPart(A, r)), cok = h28.length >= 4 * (P.n + 2) && A.runs[0].t < A.now - 28 * DAY, uzunYok = !!s && s.k === 'long' && h28.length >= 6 && A.runs[0].t < A.now - 42 * DAY && !h28.some(r => session(A, r).dist / 1000 >= 0.8 * s.km || isL({ r, ...classify(r, A) })), nx = cal.days.slice(1).find(d => d.si != null && HARD.includes(d.k)), duzen = [1, 2, 3, 4].every(i => new Set(A.runs.filter(r => r.t >= P.ws - i * 7 * DAY && r.t < P.ws - (i - 1) * 7 * DAY && !isPart(A, r)).map(r => lday(r.t))).size >= P.n);
+    const acik0 = P.ses.filter(q => !q.done && !q.opt).length, sigan = EIR.etki(A).kapali ? cal.days.filter(d => d.si != null && !P.ses[d.si].opt).length : acik0, acik = Math.min(acik0, sigan), hn = P.n - acik0 + acik, yap = P.n - acik0, h28 = A.runs.filter(r => r.t > A.now - 28 * DAY && r.t <= A.now && !isPart(A, r)), cok = h28.length >= 4 * (P.n + 2) && A.runs[0].t < A.now - 28 * DAY, uzunYok = !!s && s.k === 'long' && h28.length >= 6 && A.runs[0].t < A.now - 42 * DAY && !h28.some(r => session(A, r).dist / 1000 >= 0.8 * s.km || isL({ r, ...classify(r, A) })), nx = SR ? null : cal.days.slice(1).find(d => d.si != null && HARD.includes(d.k)), duzen = [1, 2, 3, 4].every(i => new Set(A.runs.filter(r => r.t >= P.ws - i * 7 * DAY && r.t < P.ws - (i - 1) * 7 * DAY && !isPart(A, r)).map(r => lday(r.t))).size >= P.n);
     const bk = LM.bekle, bkN = q => q.from - Math.max(today, q.gun != null ? q.gun + 1 : today), bekBak = bk.nabiz ? ['bakNabizUzun', {}] : bk.yaris && !(bk.agri && bk.agri.from > bk.yaris.from) ? [{ yaris: 'bakYarisSonra', efor: 'bakEforSonra', mesafe: 'bakMesafeSonra' }[bk.yaris.ad], { n: bkN(bk.yaris) }] : bk.agri && !g.beden.temkin && !g.beden.dur ? ['bakAgriSonra', {}] : null;
     K.bak = [bekBak, Q && g.saat && !(g.uyku && g.uyku.h != null) && !(g.gece && (g.gece.kalan || g.gece.hrv && g.gece.hrv.bugun || g.gece.nabiz && g.gece.nabiz.taze)) && ['bakGece', {}], !s && G && G.left > 0 && G.left <= 35 && ['bakYaris', { g: G.left }], cok && !K.adim && [A.wkN < 5 && P.n === A.wkN ? 'bakFazla' : 'bakSik', { n: P.n }], uzunYok && !K.adim && ['bakUzunYok', {}], !K.adim && s && g.gecmis.some(q => q.k >= today - 7 && q.k < today - 1 && q.n[0] >= 3) && ['bakTuttu', {}], !haftalik.length && !K.kay && nx && !Q && (s || nx !== cal.days.slice(1).find(d => d.si != null)) && ['bakAsil', { gunde: nx.d === today + 1 ? 'yarın' : CAL_DOW[nx.dow] + ' günü', asil: CAL_SES_NAME[nx.k] }], !acik && yap && !G && !cok && ['bakTamam', {}], !s && !yap && dowOf(today) < 2 && hn > 1 && ['bakBasi', { n: hn }], !s && yap > 0 && acik > 0 && ['bakOrta', { y: yap, k: acik }], duzen && !K.adim && !haftalik.length && !(g.beden.agirGun >= 5) && ['bakDuzen', {}], !K.adim && s && y1 && y1.si == null && ['bakYarinBos', {}], !K.adim && !yap && dowOf(today) < 2 && P.n > 1 && gecen >= P.n && ['bakGecen', {}]].filter(x => x && bakYok(x[0], EKA.bakGun[x[0]]));
     K.fazla = cok && !acik; K.km = !bitti && s && !K.kes && !K.kay ? s.km : null; g.bugunKm = bitti ? gunKos(A, today).km : 0; g.izinli = +contextOf(A).limit > 0;
@@ -744,7 +744,7 @@
   function besinGun(A, now = A.now) { // now: kart açıkken saat ilerlemiş olabilir
     const w = decisionCore(A), x = contextOf(A), today = lday(A.now), J = A.prefs?.journal || {}, tur = k => CAL_Q.includes(k) ? 'sert' : k === 'long' ? 'uzun' : k ? 'kolay' : null;
     const gun = k => A.runs.filter(r => r.t <= A.now && lday(r.t) === k), kosulan = k => { const C = gun(k).filter(r => !isPart(A, r)).map(r => ({ r, ...classify(r, A) })); return !C.length ? null : C.some(c => isDoneQ(c, A) || hedefKos(A, c.r)) ? 'sert' : C.some(isL) ? 'uzun' : C.every(c => ['easy', 'rec'].includes(c.k)) ? 'kolay' : 'baska'; };
-    const cal = calendar(A, weekPlan(A)), d0 = cal.days[0], bitti = kosulan(today), T = cal.days[1] ? null : snapAt(A, dayStart(A.now) + DAY + 5 * 36e5), d1 = cal.days[1] || calendar(T, weekPlan(T)).days[0]; // pazar günü yarın yeni haftanın planındadır
+    const cal = calendar(A, weekPlan(A)), d0 = cal.days[0], bitti = kosulan(today), T = cal.days[1] ? null : snapAt(A, dayStart(A.now) + DAY + 5 * 36e5), d1 = serbest(A) ? null : cal.days[1] || calendar(T, weekPlan(T)).days[0]; // pazar günü yarın yeni haftanın planındadır
     const saatOf = (t, k) => (t - (k * DAY - 3 * 36e5)) / 36e5, bitis = r => r.t + r.time * 1e3, gec = (k, zor) => gun(k).some(r => saatOf(bitis(r), k) >= BESIN.GECE && (!zor || (c => isDoneQ(c, A) || isL(c) || hedefKos(A, r))({ r, ...classify(r, A) }))); // k gününün gece yarısından saat: 00:30 → 24,5
     const simdi = gun(today - 1).some(r => now - bitis(r) < 2 * 36e5); // 04:00'ü aşan koşudan yeni dönen için gece sürer
     const left = goalContext(A)?.left, e = kgEvent(A), a = kgAns(A, 'dn'), az = gun(today).some(r => J['run' + r.id]?.reason === 'food');
@@ -891,6 +891,7 @@
     for (const s of R) if (s.k === 'long' && !s.opt && (!deload || s.km < 0.8 * (pk.get(s) || 0)) && (ses.some(q => Qs.includes(q.k) && q.km > s.km) || dists.length >= 3 && s.km < median(dists))) Object.assign(s, { k: 'easy', name: NM.easy, text: T.easy(s.km) });
     for(const s of R) if(!s.opt)fitSession(A,s,minutes);
     if (yeni(A)) EIR.ekKosu(A, ses, k => k === 'long' || k === 'easy' || k === 'rec' ? { name: NM[k], text: T[k] } : { name: NM[k], text: T[k], sonra: s => fitSession(A, s, minutes) }); // geçen haftadan pazartesi ya da salıya alınan koşu: haftanın sayısına ve km'sine girmez
+    if (yeni(A)) EIR.yolaYaz(A, ses, T.easy);
     if (taper) for (const s of R) if (s.dose && s.dose.count > 3) fitSession(A, s, minutes, 3); // yarış öncesi en çok 3 tekrar
     return { ...(cik && { cik }), targetKm: kmT, usual: A.recent.length ? median(A.recent.map(r => session(A, r).time / 60)) : null, minutes:minutes, n: n - cik, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30, deload, taper, ...(uzunKm < Infinity && { uzunKm, uzunSinir: uzunSinir && ses.some(s => s.k === 'long' && !s.done) }) };
   }
@@ -1881,7 +1882,7 @@
   // Öğüt boşta kalmasın: takvimdeki sıradaki uygun koşunun adıyla söylenir ("cuma günkü kolay koşuda")
   function nextIn(A, kinds) {
     const NM = { easy: 'kolay koşuda', rec: 'toparlanma koşusunda', long: 'uzun koşuda' }, X = contextOf(A), days = calendar(A, weekPlan(A)).days, i = days.findIndex((d, j) => kinds.includes(d.k) && (j || !X.soft)), x = days[i];
-    return (i < 0 ? 'bir dahaki' : i === 0 ? 'bugünkü' : i === 1 ? 'yarınki' : CAL_DOW[x.dow] + ' günkü') + ' ' + NM[x ? x.k : kinds[0]];
+    return (i < 0 || i && serbest(A) ? 'bir dahaki' : i === 0 ? 'bugünkü' : i === 1 ? 'yarınki' : CAL_DOW[x.dow] + ' günkü') + ' ' + NM[x ? x.k : kinds[0]];
   }
   function topics(A, A30, P, ctx) {
     // v: konunun sayısı, again(v0): aynı konu günler sonra yeniden açılınca ne değiştiğini söyleyen cümle (not bunu hafızadaki v ile çağırır)
@@ -2537,8 +2538,9 @@
 
   // Dün koşu önermiştim ve koşu yoksa söylenir (telafi istenmez): plan sessizce değişince sporcu neyin kaybolduğunu anlamıyordu.
   // Üst üste kaçırılan günlerde yalnız ilkinde söylenir.
+  const serbest = A => yeni(A) && EIR.serbest(A.prefs); // koşularını güne bağlamak istemeyen
   function missed(A) {
-    A = sozlu(A);
+    A = sozlu(A); if (serbest(A)) return null; // koşu güne bağlı değilse kaçan gün de yoktur
     const k = lday(A.now) - 1, miss = k => { const a = (A.adv || []).filter(x => lday(x.d + 12 * 36e5) === k).at(-1); return a && !['rest', 'done'].includes(a.kind) && !A.runs.some(r => lday(r.t) === k) && !(yeni(A) && EIR.tasindi(A, k)) ? a : null; };
     const a = miss(k); return a && !miss(k - 1) ? a : null;
   }
@@ -2577,7 +2579,7 @@
       const S0=session(A,st.last.r), dv=offPlan(A,st.last.r,A.adv,''), nS=S0.runs.length, hS=S0.hr||st.last.hr, tomorrow=forecast(A,dayStart(A.now)+DAY+12*36e5);
       return {type:'Koşu tamam',kind:'done',text:num1(S0.dist/1000)+' km '+krun(st.last).toLocaleLowerCase('tr')+' tamam'+(dv?' ('+dv.short+')':'')+(hS?(yeni(A)?', ortalama nabzın ':', ortalama nabız ')+r0(hS):'')+'.'+(yeni(A)&&nS<2?'':' ')+(nS>1?(['','','İki','Üç'][nS]||nS)+(yeni(A) ? ' kaydı tek koşu saydım.' : ' kaydı tek antrenman saydım. '):'')+(yeni(A) ? '' : (A.now-dayStart(A.now)>=20*36e5?'Bu gece':'Bugünün geri kalanında')+' bol su ve uyku.'),tomorrow,
         // yarının "Bugün dinlen" metni bugünün kartında "bugün dinlen" gibi okunuyordu (Gemini günlük okuması, 20 Ara)
-        why:tomorrow.kind==='rest'?(yeni(A) ? N(A,'hoca','gun.yarin',{},0) : 'Yarın dinlenme günü; bacaklar toparlansın.'):(yeni(A) ? 'Yarın '+(CAL_Q.includes(tomorrow.kind)?lc1(tomorrow.type)+': ':'') : 'Yarın için planım '+lc1(tomorrow.type)+': ')+lc1(tomorrow.text)};
+        why:serbest(A)?(n=>n?calSay(cal,n.d)+' '+N(A,'hoca','gun.serbest'):N(A,'hoca','gun.haftatamam',{},1))(cal.days.find(d=>d.si!=null)):tomorrow.kind==='rest'?(yeni(A) ? N(A,'hoca','gun.yarin',{},0) : 'Yarın dinlenme günü; bacaklar toparlansın.'):(yeni(A) ? 'Yarın '+(CAL_Q.includes(tomorrow.kind)?lc1(tomorrow.type)+': ':'') : 'Yarın için planım '+lc1(tomorrow.type)+': ')+lc1(tomorrow.text)};
     }
     const K=plan.ekip;
     const day=cal.days[0], nx=cal.days.slice(1).find(d=>d.si!=null), nxt=nx?' '+calSay(cal,nx.d):'';
@@ -2626,6 +2628,7 @@
     if(!K&&R&&R.level===1)out.why+=' Yalnız '+R.flags[0]+'; ısınmada kendini dinle, ağır gelirse kolaya çevir.';
     // hedef yarış: temel dönemde yalnız pazartesi, sonra her koşu günü bir cümle (azaltmadaki kalite gerekçesi bunu zaten söylüyor)
     if(x.goal&&(x.goal.phase!=='Temel dönem'||!dow)&&!(x.goal.phase==='Azaltma'&&CAL_Q.includes(s.k)))out.why='Yarışına '+x.goal.left+(yeni(A) ? ' gün var'+({'Azaltma':', mesafeyi azaltıyorum. ','Yarışa hazırlık':', artık yarış temposuna yakın çalışıyoruz. '}[x.goal.phase]||'. Önce düzeni ve mesafeyi kuruyoruz, hız sonra. ') : ' gün var; '+({'Azaltma':'mesafeyi azaltıyoruz','Yarışa hazırlık':'artık yarış temposuna yakın çalışıyoruz'}[x.goal.phase]||'önce düzen ve mesafe')+'. ')+out.why;
+    if(cal.serbest&&!preview)out.why+=' '+N(A,'hoca','gun.serbest.bugun');
     const rm=fuToday(A,out.kind); if(rm)out.text+=' '+rm;
     return {...out,ses:out.kind===s.k?ses:-1};
   }
@@ -2733,7 +2736,7 @@
   // takvimde bugünden sonraki ilk koşu: "Yarın 3 km kolay koşu var."
   function nextSay(A) {
     const days = calendar(A, weekPlan(A)).days, i = days.findIndex((d, j) => j && d.si != null), x = days[i];
-    return x ? (i === 1 ? 'Yarın ' : cap1(CAL_DOW[x.dow]) + ' günü ') + num1(x.km) + ' km ' + CAL_SES_NAME[x.k] + ' var.' : '';
+    return x ? serbest(A) ? 'Sıradaki koşun ' + num1(x.km) + ' km ' + CAL_SES_NAME[x.k] + '.' : (i === 1 ? 'Yarın ' : cap1(CAL_DOW[x.dow]) + ' günü ') + num1(x.km) + ' km ' + CAL_SES_NAME[x.k] + ' var.' : '';
   }
   function runSay(A, last, e) {
     // kolay önerilen günde ortalaması tempoya kaçan koşu sert gün değil, hızlı kaçmış kolay gündür
@@ -2770,12 +2773,14 @@
     const SH = { easy: 'kolay koşu', rec: 'toparlanma koşusu', long: 'uzun koşu', thr: 'eşik antrenmanı', int: 'interval', spd: '5K temposu' }, seed = i => dayStart(A.now) + i;
     // ekip açıkken metinler Kheiron'un: ilk cümle başlık olur
     const HB = yeni(A) && ((g, k, d, i) => NOT.soyle(d0 + g, 'hoca', 'bildirim.' + k, d, i)), iki = (t, ad) => { const m = /^(.+?[.?!]) (.+)$/s.exec(t); return [m[1].replace(/\.$/, ''), ad && nm ? nm + lc1(m[2]) : m[2]]; };
+    const SR = serbest(A), sonG = Math.max(...A.runs.filter(r => r.t <= A.now).map(r => lday(r.t)), -1e9), araG = sonG + Math.ceil(7 / Math.max(1, A.wkN || 3)) + 1; // günden güne değişen: koşu günü hatırlatması yok, ara uzayınca bir kez
     const say = { n: 0, havasiz: o.havasiz }; let seen = !!o.stale; // eşitleme eskiyse yapılmış koşu görünmüyor olabilir
     rows.forEach((x, i) => {
       if (G && G.left === i) { if (HB) add(i, 8, 'msg', ...iki(HB(i, 'yaris', {}, 0), 1)); else add(i, 8, 'msg', 'Bugün yarış günün', nm + 'yeni bir şey deneme, alıştığın gibi yap. İlk kilometreyi hedefinden biraz yavaş aç, son üçte birde hızlan. Kolay gelsin!'); seen = true; return; }
       if (G && G.left === i + 1) { if (i && HB) add(i, 20, 'msg', ...iki(HB(i, 'yaris', {}, 1))); else if (i) add(i, 20, 'msg', 'Yarın yarış var', 'Eşyalarını bu akşamdan hazırla, erken yat. Bugün yapılacak başka bir şey kalmadı.'); return; }
       if (w0.health && i < 3) { if (i === 1 && HB) add(i, 11, 'msg', ...iki(HB(i, 'iyimisin'))); else if (i === 1) add(i, 11, 'msg', 'Bugün nasılsın?', 'Dün iyi değildin. Uygulamaya bugünkü durumunu yaz; geçtiyse koşulara yavaş yavaş döneriz.'); return; }
-      if (x.s) {
+      if (SR && !(i && x.dow === 0)) { if (d0 + i === araG && !o.stale && EIR.etki(A).hatirlat !== 'yok') { const y = serbestGunler(A)[i].s; if (y) add(i, Math.max(9, x.at < 4 ? 21 : x.at - 2), 'run', ...iki(HB(i, 'serbest', { g: araG - sonG, km: num1(y.km), tur: SH[y.k] }), 1)); } return; }
+      if (x.s && !SR) {
         // koşu günü sorusu: geç koşana hatırlatmanın yerine, ötekilere koşu saatinden sonra; sonraki günlerde de kurulur çünkü uygulama açılmayabilir
         const EB = HB && o.eir && EIR.gunBildirim(A, i, x, x.s, say), eb = (an, y) => { const at = dayStart(ldayT(d0 + i)) + an * HR; if (at > A.now + 5 * 6e4) out.push({ at, k: 'run', title: EKA.ad.beden, body: y.metin, eir: { q: y.q, si: y.si, d: d0 + i, sor: y.sor ? 1 : 0 } }); };
         if (EB && EB.sus) { seen = true; return; } if (EB && EB.q && EB.sor !== undefined && !EB.yerine) eb(EB.an, EB); if (EB && EB.yerine) { eb(Math.max(8, EB.an), EB); seen = true; return; }
@@ -2800,6 +2805,7 @@
   }
   // Önümüzdeki 7 günün önerileri, öneri kaydı (kl.cm.adv) biçiminde: uygulama o gün hiç açılmadıysa sporcunun bildirimde ve planda gördüğü budur
   function upcoming(A) {
+    if (serbest(A)) return serbestGunler(A).slice(1).map(x => ({ d: dayStart(ldayT(x.d)), at: A.now, kind: x.k || 'rest', type: x.s ? x.s.name : 'Dinlenme günü', text: x.s ? x.s.text : '', e2: easyHi(A), km: x.km }));
     const nx = snapAt(A, ldayT(lday(A.now) + 7 - dowOf(lday(A.now))) + 8 * 36e5);
     return [A, nx].flatMap(X => { const P = weekPlan(X); return calendar(X, P).days.map(x => { const s = P.ses[x.si]; return { d: dayStart(ldayT(x.d)), at: A.now, kind: x.k || 'rest', type: s ? s.name : 'Dinlenme günü', text: s ? s.text : '', e2: easyHi(A), km: x.km }; }); }).slice(1, 8);
   }
@@ -2807,7 +2813,7 @@
   // days: koşu gününe (04:00 sınırı) göre önerim; listede olmayan gün "other". cap: kolay günün nabız sınırı (3 atım pay, easyOver ile aynı).
   function runPings(A) {
     const P = weekPlan(A), nx = snapAt(A, ldayT(lday(A.now) + 7 - dowOf(lday(A.now))) + 8 * 36e5), G = k => k === 'long' ? 'long' : CAL_Q.includes(k) ? 'hard' : k ? 'easy' : 'rest', days = {};
-    for (const x of [...calendar(A, P).days, ...calendar(nx, weekPlan(nx)).days]) days[new Date(dayStart(ldayT(x.d)) + 12 * 36e5).toLocaleDateString('sv-SE')] = G(x.k);
+    for (const x of serbest(A) ? serbestGunler(A) : [...calendar(A, P).days, ...calendar(nx, weekPlan(nx)).days]) days[new Date(dayStart(ldayT(x.d)) + 12 * 36e5).toLocaleDateString('sv-SE')] = G(x.k);
     const today = new Date(dayStart(A.now) + 12 * 36e5).toLocaleDateString('sv-SE'), w = coach(A); if (days[today]) days[today] = w.kind === 'done' ? 'rest' : G(w.kind === 'rest' ? null : w.kind);
     const hi = easyHi(A), aç = ' Uygulamayı aç, nasıl geldiğini söyle.';
     if (yeni(A)) { const B = (k, i) => N(A, 'hoca', 'bildirim.' + k, { n: '{hr}', cap: hi }, i); // {n} yerine Java'nın dolduracağı {hr} yazılır
@@ -2883,6 +2889,7 @@
     const now = A.now, todayD = lday(now), todayDow = dowOf(todayD), monD = todayD - todayDow;
     const runs = A.runs || [];
 
+    const SR = serbest(A); // günü günden güne değişen: koşu güne bağlanmaz, bugün koşulabiliyorsa sıradaki koşu bugündür; yalnız dinlenme kuralları geçerli
     const HF = yeni(A) && ((k, d, i) => N(A, 'hoca', 'hafta.' + k, d, i)); // ekip açıkken gerekçeler Kheiron'un dilinde
     // 1. Alışkanlık (son 84 gün, parça olmayan koşular)
     const EY = eirNe(A), TER = EY && EY.tercih || {}; // Eir'in defterinden: kapalı günler, başka güne alınan koşu, alışığın yerine seçilen gün
@@ -2910,16 +2917,16 @@
       for (let w = 1; w < 7; w++) if (cnt[w] > cnt[best] || (cnt[w] === cnt[best] && last[w] > last[best])) best = w;
       return best;
     };
-    const hasHabit = hRuns.length >= 6;
+    const cokKos = hRuns.length >= 6, hasHabit = !SR && cokKos;
     const allMed = allHrs.length ? Math.round(median(allHrs)) % 24 : 18;
     const hour = hasHabit
       ? hrsByDow.map(a => a.length >= 2 ? Math.round(median(a)) % 24 : allMed)
-      : [18, 18, 18, 18, 18, 18, 18];
+      : Array(7).fill(SR && cokKos ? allMed : 18);
     // saati değişen: son 4 koşunun 3'ü ortancadan 2 saat ve daha çok ayrıysa bu dördünün ortancası (yoksa yeni saate altı haftada yetişiyor)
-    if (yeni(A) && hasHabit) { const S4 = allHrs.slice(-4), m = median(allHrs); if (S4.length === 4 && S4.filter(h => Math.abs(h - m) >= 2).length >= 3) hour.fill(Math.round(median(S4)) % 24); }
+    if (yeni(A) && cokKos) { const S4 = allHrs.slice(-4), m = median(allHrs); if (S4.length === 4 && S4.filter(h => Math.abs(h - m) >= 2).length >= 3) hour.fill(Math.round(median(S4)) % 24); }
     if (EY && EY.saatHep != null) hour.fill(EY.saatHep); if (EY && EY.kolayGun) for (const w of EY.kolayGun) if (dows[w]) dows[w] = Math.max(...dows) + 1; if (EY && EY.biri != null) dows[EY.biri] = Math.max(...dows) + 2;
-    const longDow0 = TER.long != null ? TER.long : hasHabit ? topDow(longCnt, longLast, longTot) : 6, longDow = EY && EY.gunsec === 'son' && TER.long == null && !(longDow0 > 4) ? (dows[5] > dows[6] ? 5 : 6) : longDow0; // hafta sonu rahat koşan
-    const hardDow0 = TER.q != null ? TER.q : hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2, hardDow = EY && EY.gunsec === 'ici' && TER.q == null && hardDow0 > 4 ? [1, 2, 3, 4, 0].reduce((a, w) => dows[w] > dows[a] ? w : a) : hardDow0;
+    const longDow0 = TER.long != null ? TER.long : hasHabit ? topDow(longCnt, longLast, longTot) : 6, longDow = SR ? null : EY && EY.gunsec === 'son' && TER.long == null && !(longDow0 > 4) ? (dows[5] > dows[6] ? 5 : 6) : longDow0; // hafta sonu rahat koşan
+    const hardDow0 = TER.q != null ? TER.q : hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2, hardDow = SR ? null : EY && EY.gunsec === 'ici' && TER.q == null && hardDow0 > 4 ? [1, 2, 3, 4, 0].reduce((a, w) => dows[w] > dows[a] ? w : a) : hardDow0;
     const habit = { dows, hour, longDow, hardDow, n: hRuns.length };
 
     // 2. Hava tahmini eşleşmesi (her günün alışık saatine en yakın dilim)
@@ -2963,12 +2970,12 @@
       } else if (CAL_Q.includes(k)) {
         if (hardDow != null) c += Math.abs(w - hardDow) * 2;
         else if (hasHabit) c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
-      } else if (TER.easy === w) {
+      } else if (!SR && TER.easy === w) {
         c -= 1;
       } else if (hasHabit) {
         c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
       }
-      if (HARD.includes(k)) c += calWxCost(wxByDow[w]) + (EY && EIR.sevmez(EY.hava, wxByDow[w]) ? 2 : 0);
+      if (HARD.includes(k)) c += calWxCost(wxByDow[w]) + (EY && EIR.sevmez(EY.hava, wxByDow[w]) ? 2 : 0) + (EY && EY.sicakZor && EIR.sevmez('sicak', wxByDow[w]) ? 2 : 0);
       return c;
     };
 
@@ -3006,7 +3013,7 @@
     const ranD = new Set(runs.filter(r => r.t <= now && !isPart(A, r)).map(r => lday(r.t)));
     // haftada 5 koşanda toparlanma koşusunun yeri sert ya da uzun koşunun ertesi: o komşuluk toparlanmaya cezasız, kolay koşuya biraz daha pahalı
     const after = (w, cur) => (pastQ.includes(monD + w - 1) || pastL.includes(monD + w - 1) || cur.some((cw, i) => cw >= 0 && cw === w - 1 && HARD.includes(todo[i].k)));
-    const adj = (w, cur, k) => 3 * (({ rec: -1, easy: 0.5 }[k] || 0) * after(w, cur) + cur.filter(cw => cw >= 0 && Math.abs(cw - w) === 1).length + (ranD.has(monD + w - 1) ? 1 : 0) + (ranD.has(monD + w + 1) ? 1 : 0));
+    const adj = (w, cur, k) => 3 * (({ rec: -1, easy: 0.5 }[k] || 0) * after(w, cur) + cur.filter(cw => cw >= 0 && Math.abs(cw - w) === 1).length + (ranD.has(monD + w - 1) ? 1 : 0) + (ranD.has(monD + w + 1) ? 1 : 0)) * (EY && EY.ardi ? 1.5 : 1) + (EY && EY.topar && after(w - 1, cur) ? 2 : 0); // ardi, topar: koşucunun kendi nabzında görülen (eir-gordu.js)
     let best = null;
     const used = Array(7).fill(false);
     const cur = [];
@@ -3032,6 +3039,7 @@
       if (best && cost > best.cost + 1e-9) return;
       if (idx === todo.length) {
         if (back && !used[todayDow]) cost += 50;
+        if (SR && !used[todayDow] && !ranToday) cost += 2; // dün koşulduysa (3 puan) yine boş kalır
         cost += late();
         if (better(cost, skips, sum, cur)) best = { cost, skips, sum, assign: cur.slice() };
         return;
@@ -3087,8 +3095,9 @@
           if (checkW != null && calWxCost(wxByDow[checkW]) > calWxCost(wx)) wxShift = calWxWhy(wxByDow[checkW], checkW);
         }
         const wait = d - (lastD ?? d), first = !days.some(x => x.si != null), sikGun = dows[w] >= 2 && dows[w] >= maxDow / 2;
-        if (HF && w > todayDow) { const G1 = { gun: d === todayD + 1 ? 'yarın' : CAL_DOW[w] + ' günü', g: wait }, say = i => N(A, 'hoca', 'gun.sirada', G1, i); uzak = (hard ? pref == null || pref !== w : true) && first && !A.nextWk && wait >= gapMax && (hard ? pref != null && pref > w : hasHabit && !dows[w]) ? say(2) : !hasHabit && !(l && w === 6) && !(q && w === 2) ? say(3) : hasHabit && !(hard && pref != null) ? say(sikGun ? 0 : 1) : null; }
-        if (back && w === todayDow) why = HF ? wp.lim.ret.sik ? HF('gun', {}, 1) : HF('ilkfirsat') : 'Uzun bir ara oldu; ilk fırsatta kısa ve kolay bir koşu.';
+        if (HF && !SR && w > todayDow) { const G1 = { gun: d === todayD + 1 ? 'yarın' : CAL_DOW[w] + ' günü', g: wait }, say = i => N(A, 'hoca', 'gun.sirada', G1, i); uzak = (hard ? pref == null || pref !== w : true) && first && !A.nextWk && wait >= gapMax && (hard ? pref != null && pref > w : hasHabit && !dows[w]) ? say(2) : !hasHabit && !(l && w === 6) && !(q && w === 2) ? say(3) : hasHabit && !(hard && pref != null) ? say(sikGun ? 0 : 1) : null; }
+        if (SR && !(back && w === todayDow)) why = '';
+        else if (back && w === todayDow) why = HF ? wp.lim.ret.sik ? HF('gun', {}, 1) : HF('ilkfirsat') : 'Uzun bir ara oldu; ilk fırsatta kısa ve kolay bir koşu.';
         else if (wxShift) why = wxShift + '.';
         else if (first && !A.nextWk && wait >= gapMax && (hard ? pref != null && pref > w : hasHabit && !dows[w])) why = HF ? HF('bekleme', { g: wait }) : 'Son koşunun üzerinden ' + wait + ' gün geçti; alıştığın günü beklemeyelim.';
         else if (hard && wp.lim && wp.lim.bk != null && wp.lim.bk === d) why = HF('bekle.' + wp.lim.bkAd);
@@ -3131,9 +3140,11 @@
       }
       days.push({ d, dow: w, ...(HF && bos && { bos }), ...(uzak && { uzak }), at, si: item ? item.si : null, k: item ? item.k : null, name: item ? item.s.name : null, km: item ? item.s.km : null, why, wx });
     }
-    return { habit, days, skip, ...(HF && { yeni: true }) };
+    return { habit, days, skip, ...(HF && { yeni: true }), ...(SR && { serbest: true }) };
   }
 
+  // Günden güne değişenin önündeki yedi günü: o güne kadar hiç koşmamış gibi, her gün sıradaki koşu
+  const serbestGunler = A => Array.from({ length: 7 }, (_, i) => { const X = i ? snapAt(A, dayStart(ldayT(lday(A.now) + i)) + 8 * 36e5) : A, P = weekPlan(X), x = calendar(X, P).days[0]; return { ...x, s: x.si != null ? P.ses[x.si] : null }; });
   function calSay(cal, d) {
     if (!cal || !Array.isArray(cal.days) || !cal.days.length) return '';
     const d0 = cal.days[0].d;
@@ -3143,6 +3154,7 @@
     const when = diff === 0 ? 'Bugün' : diff === 1 ? 'Yarın' : cap1(CAL_DOW[row ? row.dow : dowOf(key)]);
     if (!row) return when + (cal.yeni ? ' için yeni haftayı pazar akşamı kurarım.' : ' için yeni hafta planı hazırlanacak.');
     if (row.si == null) return when + ' dinlenme günü.';
+    if (cal.serbest) return 'Sıradaki koşun ' + (Number.isFinite(row.km) && row.km > 0 ? num1(row.km) + ' km ' : '') + (CAL_SES_NAME[row.k] || 'koşu') + '.';
     const hh = String(row.at).padStart(2, '0') + ':00';
     const label = CAL_SES_NAME[row.k] || lc1(String(row.name || 'koşu').replace(/\//g, ' '));
     return when + ' ' + hh + ' civarı ' + (Number.isFinite(row.km) && row.km > 0 ? num1(row.km) + ' km ' : '') + label + ' var.';
@@ -3185,7 +3197,7 @@
 
   const api = { eir: EIR, N, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   // from ve sonrasında planın ilk koşusu: {yeni: haftanın günü, yarin}
-  const ilkGun = (A, from) => { const t = lday(A.now), S1 = snapAt(A, ldayT(t + 7 - dowOf(t)) + 8 * 36e5), x = [A, S1].flatMap(X => calendar(X, weekPlan(X)).days).find(x => x.si != null && x.d >= from); return x ? { yeni: x.dow, yarin: x.d === t + 1 } : {}; };
-  EIR.kur({ ...api, isPart, dowOf, gecBitti, snapAt, ilkGun, isDoneQ, isL, goalContext, hourOf, etkenOf, aralik, advOn, missed, isQ, sozlu, ekli, HARD, CAL_Q, BEKLE: EKA.bekle });
+  const ilkGun = (A, from) => { if (serbest(A)) return {}; const t = lday(A.now), S1 = snapAt(A, ldayT(t + 7 - dowOf(t)) + 8 * 36e5), x = [A, S1].flatMap(X => calendar(X, weekPlan(X)).days).find(x => x.si != null && x.d >= from); return x ? { yeni: x.dow, yarin: x.d === t + 1 } : {}; };
+  EIR.kur({ ...api, isPart, dowOf, gecBitti, snapAt, ilkGun, serbest, isDoneQ, isL, goalContext, hourOf, etkenOf, aralik, advOn, missed, isQ, sozlu, ekli, HARD, CAL_Q, BEKLE: EKA.bekle });
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

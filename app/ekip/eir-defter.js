@@ -1,4 +1,4 @@
-// Eir'in defteri: S.eir.not içindeki notlar Eir'in bir iki cümlesi olur. Sorulmamış tahmin burada görünmez. Sayfayı defter.js çizer.
+// Eir'in defteri: S.eir.not içindeki notlar Eir'in bir iki cümlesi olur. Koşu kayıtlarından görülenler (eir-gordu.js) onların altında durur; tahmin yazılmaz. Sayfayı defter.js çizer.
 // Satır: {id, metin, d, soru: dokununca ne denir, deg: "Artık değil" hangi soruyu getirir, plan: planı değiştiriyor mu}
 (function (root) {
   const E = root.EKIP ? root.EKIP.eir : require('./eir.js'), { say } = root.EKIP ? root.EKIP.eirEk : require('./eir-ek.js'), { AY, SOZ, olay, olaylar, kosular, dolu } = E, SERT = ['thr', 'int', 'spd'], DF = AY.defter; let C = null;
@@ -20,7 +20,7 @@
     zor: (X, n) => ({ tempo: ['def.tur.zor', 0, {}, n.son > X.d], buyuk: ['def.tur.zor', 1, {}, n.son > X.d] })[n.deger],
     egilim: () => ['def.egilim', 0, {}], uzuyor: () => ['def.egilim', 1, {}],
     kaydir: () => ['def.kaydir', 0, {}], iyigelen: (X, n) => ({ bos: ['def.iyigelen', 0, {}], uyku: ['def.iyigelen', 1, {}] })[n.deger], biri: (X, n) => ['def.biri', 0, { gun: n.w }],
-    kuvvet: (X, n) => n.deger === 'duzenli' ? ['def.kuvvet', 0, {}] : null, kotu: (X, n) => ({ rahat: ['def.kotu', 0, {}], neden: ['def.kotu', 1, {}] })[n.deger], saatsiz: () => ['def.saatsiz', 0, {}], hafta: (X, n) => n.deger === 'degisken' ? ['def.hafta', 0, {}] : null,
+    kuvvet: (X, n) => n.deger === 'duzenli' ? ['def.kuvvet', 0, {}] : null, kotu: (X, n) => ({ rahat: ['def.kotu', 0, {}], neden: ['def.kotu', 1, {}] })[n.deger], saatsiz: () => ['def.saatsiz', 0, {}], hafta: (X, n) => ({ degisken: ['def.hafta', 0, {}], gunluk: ['def.hafta', 1, {}] })[n.deger],
   };
   const PLAN = ['gun', 'yer', 'gunsec', 'sev', 'sakat', 'zor', 'egilim', 'kaydir', 'biri', 'hafta'], GORDU = ['saat', 'egilim', 'uzuyor', 'kaydir', 'yer']; // GORDU: koşulardan görülüp koşucunun doğruladığı
   // "Artık değil" hangi soruyu getirir; o sorunun düğmesi aynı işi yapar. Silinen konu da bu soruyla on iki hafta sorulmaz
@@ -38,7 +38,8 @@
     if (g >= DF.agri && !gizli('agri')) koy('agri', ['def.agri.tarih', 0, { ay: AYLAR[ayi(O.bas)], n: g }], { d: O.son, sor: 'def.dokun.soyledi' });
     const u = E.usenOzet(X); if (u && u.s !== 'yari' && !gizli('usen')) koy('usen', u.s === 'gerekyok' ? ['def.usen', 0, { n: say(u.n), kSay: u.y }] : ['def.usen', 1, {}], { d: olaylar(X, 'usenson').at(-1).d, sor: 'def.dokun.gordu' });
     const y = X.S.goalT && C.goalContext(A), hf = y ? Math.floor(y.left / 7) : 0; if (hf >= 1 && X.S.goalD) koy('yaris', ['def.yaris', 0, { yaris: { 5000: '5 km yarışı', 10000: '10 km yarışı', 21097: 'yarı maraton', 42195: 'maraton' }[Math.round(+X.S.goalD)] || 'yarış', n: hf }], { d: 0, sor: null, sabit: 1 }); // hedef Ayarlar'dadır, buradan silinmez
-    return L.sort((a, b) => b.d - a.d).slice(0, DF.not);
+    const G = E.gordukleri(A).filter(([k]) => k !== 'yagmur' || !L.some(n => n.id === 'hava')).map(([k, q, i, v, plan]) => ({ id: 'g.' + k, metin: cumle(q, i, v), d: -1, sor: 'def.dokun.kayit', plan: !!plan })).filter(n => n.metin);
+    return [...L.sort((a, b) => b.d - a.d).slice(0, DF.not), ...G]; // söyledikleri önce, kayıtlardan görülenler sonra
   }
   const satir = (A, id) => defter(A).find(n => n.id === id), notu = (X, id) => X.E.not.find(n => SATIR[n.konu] && n.konu + (n.konu === 'gun' ? n.w : n.konu === 'yer' ? n.k : '') === id);
   const dokun = (A, id) => { const s = satir(A, id); return s && s.sor ? dolu(SOZ[s.sor].s[0], { tarihte: tarihte(s.d) }) : null; };
