@@ -62,16 +62,17 @@
     if (en && en.oteki.length) { const i = en.oteki[0]; E.uygula(X, hs, { yeni: en.d }, 1); return koy('k.kucuk', { ...E.yerV(X, en.d), yd: en.d, oteki: H.P.ses[i].k, otekiYeni: C.dowOf(en.m[i]) }); }
     if (!en && H.uygun.length) { const r = E.kaydirQ(X, { H }); return r && koy(r.q, r.v); } // yalnız hiç koşmadığı gün ya da pazartesi: sorulur
     const z = !en && diretir(X) && bozSoz(X, H); if (!z) { const r = E.kaydirQ(X, { H }); return r && koy(r.q, r.v); }
-    olay(X, 'diret'); E.birak(X, H, 1); return koy(z.q, z.v);
+    olay(X, 'diret'); E.birak(X, H, 1); const o = E.usenOzet(X); if (o && o.s === 'gerekyok') { const D = { ...v, ...z.v }, i = E.sozSec(X, z.q, D); return koy('k.boz.defter', { ...z.v, n: say(o.n), kSay: o.y, devam: E.dolu(E.SOZ[z.q].s[i], D).split(/(?<=[.?!]) /)[0] }); }
+    return koy(z.q, z.v);
   }
-  E.NIYET.usen = (X, K, d) => { if (d !== X.d || K.usen === 'adim') return null; const H = E.hesap(X); if (!H) return null; return K.usen === 'isaret' ? isaretKart(X, H) : K.usen === 'normal' ? normalKart(X, H) : E.kaydir(X); };
+  E.NIYET.usen = (X, K, d) => { if (d !== X.d || K.usen === 'adim') return null; const H = E.hesap(X); if (!H) return null; const o = E.usenOzet(X); return K.usen === 'isaret' || K.usen === 'normal' && o && o.s === 'hakli' ? isaretKart(X, H) : K.usen === 'normal' ? normalKart(X, H) : E.kaydir(X); };
   const kolaySil = X => { X.E.olay = X.E.olay.filter(o => !(o.ne === 'kolay' && o.d === X.d)); }, al = (X, K) => { if (K.v.yd != null) E.uygula(X, K.v.hs, { yeni: K.v.yd }); };
   const isaretSec = (X, o, K) => { if (!o.n) return; kolaySil(X); if (o.n === 2) E.uygula(X, K.v.hs, null); }; // dinlenince asıl koşunun yeni yeri kalır
   const bozSec = (X, o, K) => {
     if (o.n === 1) { E.uygula(X, K.v.hs, null); olay(X, 'ondk'); E.kisaSay(X, K.v.hs.km); E.kolayKos(X, 10); X.E.olay.at(-1).yerine = 1; }
     if (o.n === 2) { const dk = cap(X); E.uygula(X, K.v.hs, { dus: 1 }); E.kolayKos(X, dk); K.v.dk = dk; } if (o.n === 3) { E.uygula(X, K.v.hs, null); return E.bugunBirak(X, K); }
   };
-  const BOZ = ['sigmaz', 'son', 'ara', 'gun', 'gelecek', 'dun'].map(a => 'k.boz.' + a), hep = (L, f) => Object.fromEntries(L.map(q => [q, f]));
+  const BOZ = ['sigmaz', 'son', 'ara', 'gun', 'gelecek', 'dun', 'defter'].map(a => 'k.boz.' + a), hep = (L, f) => Object.fromEntries(L.map(q => [q, f]));
   E.ekle({
     soru: [[8, X => olaylar(X, 'usen', 7).filter(o => o.is).length >= 3 && E.sorali(X, 'agir.bes') >= 14 ? { q: 'agir.bes', tur: 'saglik' } : null]], // haftada üç kez işaretli üşenme: bir değişiklik mi var
     yon: { 'neden.usen.yok': yon },

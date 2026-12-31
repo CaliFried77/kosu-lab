@@ -33,7 +33,7 @@
     for (const serbest of [0, 1]) for (let j = 0; j < 2 * L.length; j++) { const i = sirada(q, L.length, n + j); if (uy(i, serbest)) { X.E.soz[q] = n + j + 1; if (K) K.ac = [...dedi, ...ACILIS.map((r, k) => r.test(L[i]) ? k : -1).filter(k => k >= 0)]; return i; } }
     hata('eir ' + q, 'söylenecek söz yok'); return 0;
   }
-  const metin = K => dolu(SOZ[K.q].s[K.si], K.v) || '';
+  const metin = K => (dolu(SOZ[K.q].s[K.si], K.v) || '') + (K.q === 'k.boz.defter' ? ' ' + K.v.devam : ''); // defterden hatırlatma, ardından neyi bozduğu
   // Durumun düğmeleri: {y yazı, h gittiği durum, n sırası}. {} içi dolmayan düğme (gün yoksa) çıkmaz
   function dugmeler(X, K) {
     const x = SOZ[K.q]; let L = (x.c || []).map(([y, h], n) => ({ y, h, n })); if (P.dugme[K.q]) L = P.dugme[K.q](X, L, (x.ek || []).map(([y, h], n) => ({ y, h, n: 50 + n })), K);

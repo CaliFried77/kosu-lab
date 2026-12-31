@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -861,7 +861,7 @@
     if (LM.bekle?.yaris?.uzun && minutes) for (const s of ses) if (!s.done && s.km > EKA.bekle.kolayDk / minutes) { s.km = Math.max(3, r1(EKA.bekle.kolayDk / minutes)); s.text = T[s.k](s.km); }
     // on gündür yüksek nabız: yalnız sert koşu kalkar, uzun koşu durur
     if (LM.bekle?.nabiz) for (const s of ses) if (!s.done && isQk(s.k)) Object.assign(s, { was: s.k, k: 'easy', name: NM.easy, text: T.easy(s.km) });
-    const cik = yeni(A) ? EIR.hafta(A, ses, { kolay: T.easy, dakika: minutes }) : 0; // sağlık durdurması ve Kheiron'un kaldırdığı koşu haftadan çıkar, km'si dağıtılmaz
+    const cik = yeni(A) ? EIR.hafta(A, ses, { kolay: T.easy, uzun: T.long, dakika: minutes }) : 0; // sağlık durdurması ve Kheiron'un kaldırdığı koşu haftadan çıkar, km'si dağıtılmaz
     const kmT = r1(ses.reduce((a, s) => a + s.km, 0));
     // kalan km kalan oturumlara planlanan paylarıyla dağılır; hedef dolduysa kalanlar isteğe bağlı
     const pk = new Map(ses.map(s => [s, s.km])); // dağıtımdan önceki planlanan km (hafifletme haftasında uzunun kısalıp kısalmadığına bakmak için)
@@ -2910,6 +2910,7 @@
       : [18, 18, 18, 18, 18, 18, 18];
     // saati değişen: son 4 koşunun 3'ü ortancadan 2 saat ve daha çok ayrıysa bu dördünün ortancası (yoksa yeni saate altı haftada yetişiyor)
     if (yeni(A) && hasHabit) { const S4 = allHrs.slice(-4), m = median(allHrs); if (S4.length === 4 && S4.filter(h => Math.abs(h - m) >= 2).length >= 3) hour.fill(Math.round(median(S4)) % 24); }
+    if (EY && EY.saatHep != null) hour.fill(EY.saatHep);
     const longDow = TER.long != null ? TER.long : hasHabit ? topDow(longCnt, longLast, longTot) : 6;
     const hardDow = TER.q != null ? TER.q : hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2;
     const habit = { dows, hour, longDow, hardDow, n: hRuns.length };

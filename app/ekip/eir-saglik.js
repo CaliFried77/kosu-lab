@@ -58,7 +58,7 @@
   const agirSoru = X => sorali(X, 'agir.bes') >= 7 && C.ekipGirdi(X.A).beden.sor ? { q: 'agir.bes', tur: 'saglik' } : null;
   const taramaGun = X => X.E.not.some(n => n.konu === 'sakat' && n.deger !== 'yok') ? AY.tarama[1] : AY.tarama[0];
   function taramaSoru(X) {
-    const n = taramaGun(X), r = kosular(X.A).at(-1); if (!r || X.d - C.lday(r.t) > 7 || sorali(X, 'tarama') < n || X.S.eirTan && X.d - X.S.eirTan.d < 7) return null;
+    const n = taramaGun(X), r = kosular(X.A).at(-1); if (!r || X.E.soru.some(s => s.d === X.d) || X.d - C.lday(r.t) > 7 || sorali(X, 'tarama') < n || X.S.eirTan && X.d - X.S.eirTan.d < 7) return null;
     for (let i = 0; i < 14; i++) if (g(X, i).pain != null) return null;
     return { q: 'tarama', tur: 'saglik' };
   }
