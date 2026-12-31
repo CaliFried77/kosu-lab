@@ -42,7 +42,7 @@
     return null;
   }
   function bosSoru(X) {
-    const K = [...new Set(kosular(X.A).filter(r => X.A.now - r.t < 240 * 864e5).map(r => C.lday(r.t)))]; if (X.h >= 14 || K.length < DZ.bosKosu || E.duzensiz(X) || kacanGun(X)) return null; const V = new Set(K.map(C.dowOf)), bos = [0, 1, 2, 3, 4, 5, 6].filter(w => !V.has(w));
+    const K = [...new Set(kosular(X.A).filter(r => X.A.now - r.t < 240 * 864e5).map(r => C.lday(r.t)))]; if (X.h >= 14 || K.length < DZ.bosKosu || !X.S.eirTan || X.d - X.S.eirTan.d < 14 || E.duzensiz(X) || kacanGun(X)) return null; const V = new Set(K.map(C.dowOf)), bos = [0, 1, 2, 3, 4, 5, 6].filter(w => !V.has(w));
     const w = bos.find(w => !E.kapali(X, w) && !rast(X, 'gun' + w) && !gunS(X, w, 'duzen.bosgun').length); return w == null || E.acikSay(X, w) < Math.max(AY.enAzGun, +X.A.wkN) + 1 ? null : { q: 'duzen.bosgun', tur: 'olagan', grup: 'duzen', konu: 'duzen.bosgun', v: { gun: w, w } };
   }
   // Koşucunun seçtiği yeni gün: dört fırsat sonra nasıl gittiği sorulur

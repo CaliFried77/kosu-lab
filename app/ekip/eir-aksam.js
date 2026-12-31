@@ -19,7 +19,7 @@
   const onceQ = k => SERT.includes(k) ? 'gun.once.sert' : k === 'long' ? 'gun.once.uzun' : 'gun.once.kolay', sozV = o => ({ kmDeg: o.km, km: String(Math.round(o.km * 10) / 10).replace('.', ','), tur: o.k, saat: E.saatYazi(o.at) });
   // Bugün hiç soru sorulmayacak hâl
   function engel(X) {
-    const S = X.S, g = E.gunluk(X.A, X.J)['day' + X.d] || {}; if (S.dur || S.ara || +g.pain > 0 || ['up', 'down'].includes(g.ill) || g.belirsiz || g.state === 'stop' || C.goalContext(X.A)?.left === 0) return true;
+    const S = X.S, g = E.gunluk(X.A, X.J)['day' + X.d] || {}; if (S.dur || S.ara || S.eirTan && S.eirTan.d === X.d || +g.pain > 0 || ['up', 'down'].includes(g.ill) || g.belirsiz || g.state === 'stop' || C.goalContext(X.A)?.left === 0) return true;
     if (E.etki(X.A).yolda?.has(X.d) || olaylar(X, 'sorma', 7).length || olaylar(X, 'saatfarki', 1).length || sorular(X, SOHBET, 1).some(s => s.a != null) || sonra(X)) return true;
     return sorular(X, /^(hasta|agri|dur)\./, 1).some(s => s.a == null); // sabahki sağlık sorusu cevapsız duruyor
   }

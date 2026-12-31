@@ -1184,7 +1184,7 @@ async function ekKiyas() {
 const X0 = () => document.visibilityState === 'visible' && !$('antrenor').hidden && !$('eirP'); // Kheiron'un kartı ekranda mı
 const eirYaz = () => LS.set('kl.set', S);
 const eirDugme = (v, ad) => (v.ben ? '<p class="me">' + esc(v.ben) + (v.degistir && ad === 'data-eir' ? '<button type="button" data-eir="degistir">' + eirSoz('ay.degistir') + '</button>' : '') + '</p>' : '') + (v.sec.length ? '<div class="opts" role="group">' + v.sec.map(o => '<button type="button" ' + ad + '="' + o.n + '" data-q="' + esc(v.q) + '"' + (o.on != null ? ' aria-pressed="' + !!o.on + '"' : '') + '>' + esc(o.y) + '</button>').join('') + '</div>' : '') +
-  (ad === 'data-eir' && v.atla ? '<div class="eira">' + (v.baska ? '<button type="button" data-eir="baska">' + eirBaska() + '</button>' : '') + (v.birdaha ? '<button type="button" data-eir="birdaha">' + eirSoz('ay.birdaha') + '</button>' : '') + '<button type="button" data-eir="atla">' + eirSoz('ay.atla') + '</button></div>' : '');
+  (ad === 'data-eir' && v.atla ? '<div class="eira">' + (v.baska ? '<button type="button" data-eir="baska">' + eirBaska() + '</button>' : '') + (v.birdaha ? '<button type="button" data-eir="birdaha">' + eirSoz('ay.birdaha') + '</button>' : '') + (/^tanis\.(\d|y2)/.test(v.q) && /^tanis\.ac/.test(v.ilk) ? '<button type="button" data-eir="sonra">' + eirSoz('ay.sonra') : '<button type="button" data-eir="atla">' + eirSoz('ay.atla')) + '</button></div>' : '');
 const eirBaska = () => esc(COACH.eir.SOZ['gun.neden'].c.at(-1)[0]); // "Başka bir şey var"
 const eirSoz = k => esc(COACH.eir.SOZ[k].s[0]);
 let EIRV = null; // bu çizimde Eir'in satırında görünen
@@ -1205,7 +1205,7 @@ document.addEventListener('click', e => {
   if (b.dataset.eirac) return eirAc(b.dataset.eirac, b.dataset.gun ? {v: {hg: +b.dataset.gun}} : {});
   // Kheiron'a doğrudan söylenenler: "Bugün koşabilirim", kapalı günü yeniden açmak
   if (b.dataset.eiris) { if (b.dataset.eiris === 'bugun') COACH.eir.bugunKos(A); else COACH.eir.gunAc(COACH.eir.ctx(A), +b.dataset.gun); eirYaz(); recompute(); return scrollTo(0, b.dataset.eiris === 'bugun' ? 0 : y); }
-  if (b.dataset.kart != null) COACH.eir.kartSec(A, b.dataset.q, +b.dataset.kart); else if (n === 'atla') COACH.eir.atla(A); else if (n === 'degistir') COACH.eir.degistir(A); else if (n === 'birdaha') { COACH.eir.birdaha(A); eirAy(); } else if (n === 'baska') return eirAc('durum.liste'); else COACH.eir.cevapla(A, b.dataset.q, +n);
+  if (b.dataset.kart != null) COACH.eir.kartSec(A, b.dataset.q, +b.dataset.kart); else if (n === 'atla') COACH.eir.atla(A); else if (n === 'sonra') COACH.eir.tanisBirak(A); else if (n === 'degistir') COACH.eir.degistir(A); else if (n === 'birdaha') { COACH.eir.birdaha(A); eirAy(); } else if (n === 'baska') return eirAc('durum.liste'); else COACH.eir.cevapla(A, b.dataset.q, +n);
   eirYaz(); kartKur(); if (!b.closest('#eirP') && n != null && COACH.eir.simdi(A).yer === 'p' && n !== 'atla') return eirAc(); // koşu günü sorusu satırda başlar, pencerede sürer
   if (b.closest('#eirP')) return n === 'atla' ? b.closest('.sheet').querySelector('.x').click() : eirCiz();
   recompute(); scrollTo(0, y);
@@ -1213,10 +1213,12 @@ document.addEventListener('click', e => {
 // Bugünkü koşunun saati: dokununca saat seçilir, o gün için söz budur (hatırlatma ve Eir'in sorusu ona göre gelir)
 const eirSaat = () => { const b = S.ekip && !S.dur && !S.ara && COACH.eir.havaBugun(COACH.eir.ctx(A)); return b ? '<label class="eirt">Koşu saati<input type="time" data-eirsaat value="' + COACH.eir.saatYazi(b.at) + '"></label>' : ''; };
 document.addEventListener('change', e => { const b = e.target.closest('[data-eirsaat]'), m = b && /^(\d\d):(\d\d)$/.exec(b.value); if (!m || !A) return; const X = COACH.eir.ctx(A); COACH.eir.saatYaz(X, +m[1] + m[2] / 60); X.E.olay.at(-1).secili = 1; eirYaz(); recompute(); });
+// Tanışma penceresi bir kez kendiliğinden açılır: Antrenör sayfası görünürken, eşitleme bitince ve başka pencere yokken
+function eirTanis() { if (!A || !S.ekip || busy || !A.runs.length || document.visibilityState !== 'visible' || $('antrenor').hidden || document.querySelector('.sheet')) return; const q = COACH.eir.tanisAc(A); if (q) eirAc(q); }
 // Bildirimden gelen cevap: önce eşitleme biter; koşu bu arada geldiyse soru kapanmıştır
 let EIRB = null;
 function eirBekleyen() {
-  if (!EIRB || !A || busy || !S.ekip) return; const {q, si, d, n} = EIRB; EIRB = null; const X = COACH.eir.ctx(A); if (d !== X.d || S.dur || S.ara || !COACH.eir.havaBugun(X)) return renderAntrenor();
+  if (!EIRB || !A || busy || !S.ekip) return eirTanis(); const {q, si, d, n} = EIRB; EIRB = null; const X = COACH.eir.ctx(A); if (q === 'pazar' && d === X.d) return eirAc(q, {tur: 'pazar', si}); if (d !== X.d || S.dur || S.ara || !COACH.eir.havaBugun(X)) return renderAntrenor();
   eirAc(q, {tur: 'gun', si, v: COACH.eir.gunV(X)}); if (n != null) { COACH.eir.cevapla(A, COACH.eir.simdi(A).q, n); eirYaz(); kartKur(); eirCiz(); }
 }
 // Kheiron'un sözü (Bugün kartında) ve alt antrenörler ("Neden bu antrenman?" açılınca)
@@ -1240,7 +1242,7 @@ function renderBesin() {
   box.innerHTML = K.acik ? bas + ic : '<details class="bsd"' + (acik ? ' open' : '') + '><summary>' + bas + '</summary><div class="mc">' + ic + '</div></details>';
 }
 function renderAntrenor() {
-  if (!A) return;
+  if (!A) return; setTimeout(eirTanis, 800);
   havaKoy();
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), S0 = st.runs[0] ? COACH.session(A, st.runs[0]) : null, last = S0 && S0.main; // bölünmüş koşu: ana kayıt ve toplam
@@ -2515,7 +2517,7 @@ async function reminderChannel(plugin){
     await plugin.createChannel({id,name:'Antrenör',description:'Koşudan önce, koşudan sonra ve hafta başında antrenörün mesajları',importance:4,vibration:true});
     return {channelId:id};
  }
-const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', ...(x.eir && {actionTypeId: EIR_TIP[/hatirlat/.test(x.eir.q) ? 2 : /gecti/.test(x.eir.q) ? 1 : 0]}), extra: {tab: 'antrenor', k: x.k, ...(x.eir && {eir: x.eir})}});
+const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', ...(x.eir && x.eir.q !== 'pazar' && {actionTypeId: EIR_TIP[/hatirlat/.test(x.eir.q) ? 2 : /gecti/.test(x.eir.q) ? 1 : 0]}), extra: {tab: 'antrenor', k: x.k, ...(x.eir && {eir: x.eir})}});
 if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value;
   const plugin=NATIVE&&Capacitor.Plugins.LocalNotifications;
   if(S.notif&&plugin?.requestPermissions)try{

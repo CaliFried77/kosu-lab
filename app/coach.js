@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -2785,6 +2785,7 @@
       else if (prev && HB) add(i, 12, 'ask', ...iki(HB(i, 'dun', { tur: SH[prev.k] }), 1));
       else if (prev) add(i, 12, 'ask', 'Dünkü ' + SH[prev.k] + ' nasıl geçti?', nm + 'uygulamayı aç, koşuna bakayım. Olmadıysa dert değil, haftayı yeniden dizerim.');
     });
+    if (HB && o.eir !== undefined) for (let i = 0; i < 7; i++) { const y = EIR.pazarBildirim(A, i), at = y && dayStart(ldayT(d0 + i)) + y.sa * HR; if (y && at > A.now + 5 * 6e4) out.push({ at, k: 'msg', title: EKA.ad.beden, body: y.metin, eir: { q: 'pazar', si: y.si, d: y.d } }); }
     if (HB) { add(9, 19, 'msg', ...iki(HB(9, 'sessiz', {}, 0))); add(16, 19, 'msg', ...iki(HB(16, 'sessiz', {}, 1))); }
     if (!HB) add(9, 19, 'msg', 'Bir haftadan fazladır haberleşmedik', nm + 'nasılsın? Dönüş için 20–25 dakikalık rahat bir koşu yeter. Uygulamayı aç, planı bugüne göre kurayım.');
     if (!HB) add(16, 19, 'msg', 'İki haftayı geçti', 'Geçen zamanı telafi etmeye çalışma. İlk koşu kısa ve kolay olsun, gerisini birlikte kurarız.');

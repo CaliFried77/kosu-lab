@@ -80,7 +80,7 @@
   function goster(A) {
     const X = ctx(A); let K = X.E.k; if (K && K.d !== X.d) K = X.E.k = null;
     const surer = K && !K.bit && K.yol.length; let yeni = false;
-    if (!surer) { const s = aday(X, s => !K || (K.bit ? ['saglik', 'kosu'].includes(s.tur) && s.q !== K.ilk && !sorular(X, s.q, 1).length : s.q !== K.ilk && s.p < (K.p ?? 1e9))); if (s) { K = basla(X, s.q, s); K.p = s.p; yeni = true; } }
+    if (!surer) { const s = aday(X, s => !K || (K.bit ? ['saglik', 'kosu', 'pazar'].includes(s.tur) && s.q !== K.ilk && !sorular(X, s.q, 1).length : s.q !== K.ilk && s.p < (K.p ?? 1e9))); if (s) { K = basla(X, s.q, s); K.p = s.p; yeni = true; } }
     if (!K || K.gizli || !K.yol.length && !K.bit && K.tur !== 'dugme' && !K.kal && gece(X) && !yeni) return null;
     // penceredeki konuşma bitince satırda o gün kısa bir söz durur
     if (K.bit && K.yer === 'p' && K.yol.length) { if (K.kon == null) { K.kon = sozSec(X, 'satir.konustuk', { kh: K.kh }); yeni = true; } return { q: null, metin: SOZ['satir.konustuk'].s[K.kon], sec: [], ben: null, degistir: false, bit: true, yeni }; }
