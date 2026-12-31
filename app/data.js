@@ -79,8 +79,8 @@
       return r.json();
     }
     const RUN = ['Run', 'TrailRun', 'VirtualRun'];
-    // Strava adları büyük harfli gelir ("5K", "Half-Marathon"); küçük harfle eşle
-    const BE = { '400m': 'Fastest400', '1/2 mile': 'FastestHalfMile', '2k': 'Fastest2k', '3k': 'Fastest3k', '5 mile': 'Fastest5Mile', '1k': 'Fastest1k', '1 mile': 'FastestMile', '2 mile': 'Fastest2Mile', '5k': 'Fastest5k', '10k': 'Fastest10k', '15k': 'Fastest15k', '10 mile': 'Fastest10Mile', '20k': 'Fastest20k', 'half-marathon': 'FastestHalfMarathon', '30k': 'Fastest30k', 'marathon': 'FastestMarathon' }, be = n => BE[String(n).toLowerCase()];
+    // Strava en iyi eforun adını hesabın dilinde yollar ("Half-Marathon", "Yarı Maraton"): mesafesiyle eşlenir (metre, Strava yuvarlar: 805, 3219, 16090, 21097), mesafe yoksa İngilizce adıyla
+    const BE = { '400m': 'Fastest400', '1/2 mile': 'FastestHalfMile', '2k': 'Fastest2k', '3k': 'Fastest3k', '5 mile': 'Fastest5Mile', '1k': 'Fastest1k', '1 mile': 'FastestMile', '2 mile': 'Fastest2Mile', '5k': 'Fastest5k', '10k': 'Fastest10k', '15k': 'Fastest15k', '10 mile': 'Fastest10Mile', '20k': 'Fastest20k', 'half-marathon': 'FastestHalfMarathon', '30k': 'Fastest30k', 'marathon': 'FastestMarathon' }, be = b => Object.keys(root.RM.DIST).find(k => Math.abs(b.distance / root.RM.DIST[k] - 1) < 0.005) || BE[String(b.name).toLowerCase()];
     const page = (offset, n) => get(API + '/athlete/activities?per_page=' + n + '&page=' + (Math.floor(offset / n) + 1));
     // Strava akışları tam çözünürlükte gelir; MCP'deki gibi ~600 noktaya seyrelt
     const thin = (o, max) => { const n = (o.time || []).length, k = Math.max(1, Math.ceil(n / max)), out = {}; for (const key in o) out[key] = o[key].filter((_, i) => i % k === 0 || i === n - 1); return out; };
@@ -98,9 +98,9 @@
       streams: id => streams(id, ['time', 'distance', 'heartrate', 'velocity_smooth', 'altitude', 'cadence', 'latlng'], Infinity),
       perf: id => get(API + '/activities/' + id).then(p => ({
         hr: p.has_heartrate ? p.average_heartrate : null, mx: p.has_heartrate ? p.max_heartrate : null,
-        be: Object.fromEntries((p.best_efforts || []).filter(b => be(b.name)).map(b => [be(b.name), b.elapsed_time])), v: 2
+        be: Object.fromEntries((p.best_efforts || []).filter(b => be(b) && b.elapsed_time > 0).map(b => [be(b), b.elapsed_time])), v: 3
       })),
-      perfV: 2, // eski sürümün eşleyemediği en iyi eforlar için kayıtlar bir kez yeniden çekilir
+      perfV: 3, // eski sürümün eşleyemediği en iyi eforlar için kayıtlar bir kez yeniden çekilir (syncPerf)
       hrStream: id => streams(id, ['time', 'heartrate'], 4000).then(p => ({ time: p.time, hr: p.heart_rate })),
       profile: () => get(API + '/athlete').then(a => ({ id:a.id_str || (a.id==null?null:String(a.id)), first_name: a.firstname, last_name: a.lastname, weight: a.weight, location: { city: a.city }, shoes: (a.shoes || []).map(g => ({ id: g.id, name: g.name || g.nickname || 'Ayakkabı', km: (g.distance || 0) / 1000, primary: !!g.primary, retired: !!g.retired })) })),
       ayak: id => get(API + '/gear/' + encodeURIComponent(id)).then(g => ({ name: g.name || g.nickname || 'Ayakkabı', km: (g.distance || 0) / 1000 })),
@@ -323,15 +323,15 @@
   // Nabız/en iyi efor verisi eksik koşuları sırayla tamamlar (Strava istek sınırına saygılı: tur başına ≤ max)
   async function syncPerf(src, st, onProg, max = 40) {
     // err: başarısız indirmenin zamanı; 3 gün sonra yeniden denenir (eski kayıtlardaki err: 1 hemen denenir)
-    const need = r => { const p = st.perf[r.id]; return r.time > 0 && (!src.var || src.var(r)) && (!p || (p.err ? Date.now() - p.err > 3 * DAY : src.perfV && p.v !== src.perfV)); };
-    const todo = st.runs.filter(need).slice(0, max);
+    const need = r => { const p = st.perf[r.id]; return r.time > 0 && (!src.var || src.var(r)) && (!p || (p.err ? Date.now() - p.err > 3 * DAY : src.perfV && p.v !== src.perfV && !(p.v === 2 && p.be?.Fastest400))); }; // 2: yalnız İngilizce adları tanıyan sürüm. 400 m'si olan kaydın adları zaten eşlenmiş
+    const yeni = r => !st.perf[r.id], todo = st.runs.filter(need).sort((a, b) => yeni(b) - yeni(a) || (yeni(a) ? 0 : b.dist - a.dist)).slice(0, max); // önce hiç okunmamış koşular, sonra uzundan kısaya: eksik rekor en çok uzun koşularda
     let done = 0, stop = null;
     const worker = async () => {
       while (todo.length && !stop) {
         const r = todo.shift();
         try { st.perf[r.id] = await src.perf(r.id); }
         catch (e) { const c = e && e.code ? errCode(e) : 'offline'; // kodsuz hata = bağlantı yok: koşuyu işaretleme, senkronu durdur
-          if (['offline', 'server_unavailable', 'rate_limited', 'needs_reauth', 'server_not_connected'].includes(c)) stop = c; else st.perf[r.id] = { hr: null, mx: null, be: {}, err: Date.now() }; }
+          if (['offline', 'server_unavailable', 'rate_limited', 'needs_reauth', 'server_not_connected'].includes(c)) stop = c; else st.perf[r.id] = { hr: null, mx: null, be: {}, ...st.perf[r.id], err: Date.now() }; } // yeniden okunamayan koşunun eldeki kaydı durur
         done++; onProg && onProg(done, todo.length + done);
         if (done % 8 === 0) save(st);
       }
