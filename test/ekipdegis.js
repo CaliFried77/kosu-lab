@@ -1,0 +1,47 @@
+// Gün içinde değişen kayıt: sabah yazılan ağrı, hastalık, yorgunluk geri alınınca, koşu ya da uyku geç gelince karar yeniden kurulur ve hiçbir söz yarım kalmaz (31 Ara 2026).
+// Sonda: ekip hesabının herhangi bir yeri hata verse de uygulama güvenli sözle açılır.   Çalıştır: TZ=Europe/Istanbul node test/ekipdegis.js
+const path = require('path'), SRC = process.env.KOSU_SRC || path.join(__dirname, '../app');
+global.RM = require(SRC + '/model.js'); const C = require(SRC + '/coach.js'), H = require(SRC + '/ekip/hoca.js'), SOZ = require(SRC + '/ekip/soz.js'), NOT = require(SRC + '/ekip/not.js'), O = require(SRC + '/ekip/ortak.js'), AY = require(SRC + '/ekip/ayar.js');
+const DAY = 864e5, HR = 36e5, T0 = Date.parse('2026-06-01T00:00:00+03:00'), fails = [], chk = (n, ok, i) => { if (!ok) fails.push(n + (i != null ? ' (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };
+const ymd = t => new Date(t).toLocaleDateString('sv-SE'), temiz = n => { if (!O.hatalar) return; chk(n, !O.hatalar.length, O.hatalar[0]); O.hatalar.length = 0; };
+// haftada üç koşu: pazartesi kolay, çarşamba tempolu, pazar uzun
+function gecmis(bas = 0) { const runs = [], perf = {}, ek = (t, km, v, hr) => { const id = 'r' + t; runs.push({ id, t, dist: km * 1000, time: km * 1000 / v, v, name: 'Run', sport: 'Run' }); perf[id] = { hr, mx: 190, be: {} }; };
+  for (let i = -112; i < bas; i++) { const d = ((i % 7) + 7) % 7; if (d === 0) ek(T0 + i * DAY + 19 * HR, 5, 2.55, 148); if (d === 2) ek(T0 + i * DAY + 19 * HR, 6.5, 3.1, 170); if (d === 6) ek(T0 + i * DAY + 19 * HR, 10, 2.5, 150); } return { runs, perf, ek }; }
+const saat = (gun, son = {}) => Array.from({ length: 90 }, (_, i) => { const d = gun - 89 + i; return { d: ymd(T0 + d * DAY + 9 * HR), rhr: 52 + d % 3, sl: 7.2 + (d % 4) * 0.2, hrv: 60 + (d % 5), ...(d === gun && son) }; });
+function an({ runs, perf }, J, t, { ekg = [], days = null, ekip = 1, S = {} } = {}) { const A = C.analyze({ runs: runs.filter(r => r.t < t), perf, lt: {}, dec: {} }, { rest: 54, max: 198, lthr: 176, wkN: 3, journal: JSON.parse(JSON.stringify(J)), ekip, ...S }, t); A.adv = []; A.ekg = ekg; A.rec = days ? C.wellness({ days }, A, t) : null; return A; }
+const hepsi = A => { const w = C.coach(A), P = C.weekPlan(A), c = C.calendar(A, P); return JSON.stringify([w, C.ekip(A), P.ses, C.planView(P, w), c.days.map(d => C.calSay(c, d.d)), C.note(A, A, { mem: { adv: [], said: [], judged: [], fu: [] }, slot: 0 }), C.ask(A), C.pings(A, { name: 'Deniz' }), C.runPings(A), C.ekipDurum(A)], (k, v) => k === 'g' || k === 'raporlar' ? undefined : v); };
+const ozet = A => { const w = C.coach(A), K = C.ekip(A); return [w.kind, w.cap || 0, K.adim, K.karar].join('|'); };
+// ---- Ağrı, hastalık, yorgunluk: sabah ne yazılıp sonra neye çevrilirse çevrilsin ----
+const HAL = [{}, { pain: '0' }, { pain: '1' }, { pain: '2' }, { pain: '3' }, { ill: 'no' }, { ill: 'up' }, { ill: 'down' }, { state: 'normal' }, { state: 'tired' }, { state: 'stop' }, { pain: '2', state: 'tired' }, { ill: 'up', pain: '1' }]; let n = 0;
+for (const gun of [1, 2, 6, 7]) { const G = gecmis(gun), t = T0 + gun * DAY + 8 * HR, k = C.lday(t);
+  for (const dun of [{}, { pain: '2' }, { ill: 'down' }]) for (const a of HAL) for (const b of HAL) { if (a === b || (Object.keys(dun).length && a !== HAL[0])) continue; const e = 'gün ' + gun + ', dün ' + JSON.stringify(dun) + ', sabah ' + JSON.stringify(a) + ', sonra ' + JSON.stringify(b); n++;
+    const J = { ['day' + (k - 1)]: dun, ['day' + k]: a }, A1 = an(G, J, t), ekg = H.isle([], C.ekip(A1).kayit); J['day' + k] = b;
+    const A2 = an(G, J, t + HR, { ekg }), fresh = an(G, J, t + HR); chk(e + ': karar hiç yazılmamış gibi yeniden kurulur', ozet(A2) === ozet(fresh), [ozet(A2), ozet(fresh)]);
+    const K = C.ekip(A2); chk(e + ': sebepsiz yavaşlatma yok', !(K.adim > 0 && !K.sebep.length), K.karar); if (n % 5 === 0) hepsi(A2); temiz(e + ': söz tam'); } }
+// ---- Koşu, uyku ve kayıt gün içinde gelir, değişir, silinir ----
+{ let s = 11; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, sec = a => a[Math.floor(rnd() * a.length)];
+  for (let gun = 1; gun <= 28; gun++) { const G = gecmis(gun), t = T0 + gun * DAY, k = C.lday(t + 9 * HR), J = {}; let ekg = [], days = saat(gun, sec([{}, { sl: 4 }, { sl: 3, hrv: 40, rhr: 62 }])), iz = [];
+    for (let q = 0; q < 6; q++) { const ne = q ? sec(['ağrı', 'hasta', 'yorgun', 'sil', 'uyku yok', 'uyku', 'koşu', 'geç gelen koşu', 'koşu silindi', 'dün']) : 'sabah', now = t + (8 + q * 2) * HR; iz.push(ne);
+      if (ne === 'ağrı') J['day' + k] = { pain: sec(['0', '1', '2', '3']) }; if (ne === 'hasta') J['day' + k] = { ill: sec(['no', 'up', 'down']) }; if (ne === 'yorgun') J['day' + k] = { state: sec(['tired', 'stop', 'normal']) }; if (ne === 'sil') delete J['day' + k]; if (ne === 'dün') J['day' + (k - 1)] = { pain: sec(['0', '2']) };
+      if (ne === 'uyku yok') days = days.slice(0, -1); if (ne === 'uyku') days = saat(gun, sec([{ sl: 8 }, { sl: 5, hrv: 50 }, { sl: 3.5, hrv: 42, rhr: 60 }]));
+      if (ne === 'koşu') G.ek(now - 1.5 * HR, 4 + rnd() * 8, 2.6, 150); if (ne === 'geç gelen koşu') { G.ek(now - DAY - rnd() * HR, 9, 3, 172); G.runs.sort((a, b) => a.t - b.t); } if (ne === 'koşu silindi') G.runs.pop();
+      const A = an(G, J, now, { ekg, days }); hepsi(A); const K = C.ekip(A); chk('gün ' + gun + ', ' + iz.join(' > ') + ': sebepsiz karar yok', !(K.adim > 0 && !K.sebep.length && !['bitti', 'bos'].includes(K.karar)), K.karar); ekg = H.isle(ekg, K.kayit); temiz('gün ' + gun + ', ' + iz.join(' > ')); } } }
+// ---- Gün içi kararlılık yerinde: puan az oynayınca karar değişmez, uyarı kalmayınca tutulmaz, ağrının adımı saklanmaz ----
+{ const g = (h, once) => ({ gun: 9, uyku: { h, avg7: 7.2, avg60: 7.3, son5: [7.2, 7.3, 7.1, 7.4, h] }, gece: null, saat: true, etki: {}, gecmis: [], once }), taze = H.karar(g(5.2, null), 'thr'), az = H.karar(g(5.3, { adim: taze.sabit, net: taze.net }), 'thr');
+  chk('küçük oynamada karar aynı kalır', az.adim === taze.adim && taze.adim > 0, [taze.adim, az.adim]); const iyi = H.karar(g(7.5, { adim: 3, net: 0 }), 'thr'); chk('uyarı kalmayınca eski adım tutulmaz', iyi.adim === 0 && !iyi.sebep.length, iyi.adim);
+  const dur = H.karar({ ...g(5.2, null), beden: { dur: 'topal' } }, 'thr'); chk('ağrı varken verilen karar tutulmaz', dur.adim === 4 && dur.sabit === null, [dur.adim, dur.sabit]);
+  for (const adim of [0, 1]) for (let h = 4; h <= 7; h += 0.1) { const X = { ...g(h, null), gece: { hrv: { bugun: true, z: 1.2, low7: false, drop: null, both: false, iyi: true, now: 75, base: 62, r7: 70, n7: 7 }, nabiz: null } }, K0 = H.karar(X, 'thr'), K = H.karar({ ...X, once: { adim, net: K0.net } }, 'thr'); if (K.hafifleten) chk('iyi haberin değiştirdiği bir karar vardır', K.hamAdim >= 2, [h, K.hamAdim]); } }
+// ---- Hata ağı: ekibin hangi hesabı hata verirse versin uygulama açılır, duruş kuralları sürer, hata kayda düşer ----
+{ const boz = (o, k, f) => { const e = o[k]; o[k] = () => { throw new Error('deneme'); }; const ce = console.error; console.error = () => {}; try { f(); } finally { o[k] = e; console.error = ce; O.hatalar.length = 0; } };
+  const G = gecmis(3), t = T0 + 3 * DAY + 8 * HR, k = C.lday(t); let yazilan = 0; O.kaydet = () => yazilan++;
+  for (const [ad, o, f] of [['söz seçimi', SOZ, 'sec'], ['sebep sözü', SOZ, 'neden'], ['bağlam', SOZ, 'baglam'], ['karar', H, 'karar'], ['haftanın kararı', H, 'hafta'], ['satırlar', H, 'satirlar'], ['Kheiron sözü', H, 'hocaSozu'], ['kayıt', H, 'kayit'], ['toparlanma', H, 'toparlanma']])
+    for (const [j, dinlen] of [[{}, false], [{ state: 'tired' }, false], [{ pain: '3' }, true], [{ ill: 'down' }, true], [{ state: 'stop' }, true]]) boz(o, f, () => { const e = ad + ' bozuk, ' + JSON.stringify(j); let A;
+      try { A = an(G, { ['day' + k]: j }, t, { days: saat(3, { sl: 4 }) }); const m = hepsi(A), K = C.ekip(A), w = C.coach(A); chk(e + ': Kheiron konuşur', K.metin.length > 10 && K.satir.length === 5 && K.satir.every(r => r.metin && r.key), K.metin); chk(e + ': yazı temiz', !/undefined|NaN/.test(m)); if (dinlen) chk(e + ': dinlenme sürer', w.kind === 'rest', w.kind); H.isle([], K.kayit); } catch (x) { chk(e + ': uygulama durmaz', false, x.stack.split('\n').slice(0, 3).join(' ')); } });
+  chk('yakalanan hata kaydedilir', yazilan > 0, yazilan); O.kaydet = null;
+  // değeri olmayan söz atlanır, aynı başlıktan başka söz gelir; başlık yoksa boş döner
+  const ce = console.error; console.error = () => {}; const x = SOZ.sec('hoca', 'kisa', 'ilk', { ad: 'kolay koşu', adi: 'kolay koşuyu', cap: 25 }, { gun: 5, gecmis: [] }, true); chk('sebepsiz söz yarım çıkmaz', !/[{}]|undefined|null/.test(x.metin) && x.metin.length > 10, x.metin); chk('olmayan not boş', NOT.soyle(3, 'hoca', 'olmayan') === ''); console.error = ce; O.hatalar.length = 0;
+  chk('güvenli sözler kurala uyar', Object.values(O.guvenli).every(m => /^[A-ZÇĞİÖŞÜ].*\.$/.test(m) && m.length <= 170)); }
+// ---- Eski düzende ekip hiç çalışmaz ----
+{ const e = H.karar; H.karar = () => { throw new Error('eski düzen'); }; try { const A = an(gecmis(3), {}, T0 + 3 * DAY + 8 * HR, { ekip: 0 }); chk('eski düzende ekip yok', C.coach(A).text && !C.ekip(A) && !C.weekPlan(A).ekip); } finally { H.karar = e; } temiz('eski düzen'); }
+if (fails.length) { console.error('KALDI (' + fails.length + '):\n  ' + [...new Set(fails)].slice(0, 25).join('\n  ')); process.exit(1); }
+console.log(n + ' gün içi değişiklik'); console.log('ekipdegis tamam');

@@ -1,6 +1,17 @@
 // Kişisel model ve antrenör mantığı. Girdi: normalize koşular + performans önbelleği. Saf; tarayıcıda window.COACH.
 (function (root) {
   const RM = root.RM || require('./model.js');
+  // Antrenör ekibi (app/ekip). Anahtar: ayarlardaki ekip (A.prefs.ekip); kapalıyken bu dosya eskisi gibi karar verir
+  const HOCA = root.EKIP ? root.EKIP.hoca : require('./ekip/hoca.js'), EKA = root.EKIP ? root.EKIP.ayar : require('./ekip/ayar.js'), yeni = A => !!(A && A.prefs && A.prefs.ekip);
+  // Ekip dilindeki notlar (ekip/not.js): söz, güne göre sırayla. i: o durumun kaçıncı sözü (sırası anlam taşıyanlarda)
+  const EKG = root.EKIP ? root.EKIP.gelisim : require('./ekip/gelisim.js');
+  const NOT = root.EKIP ? root.EKIP.not : require('./ekip/not.js'), { saat: SA, sayi: SY } = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js'), gunde = (A, n) => lday(A ? A.now : Date.now()) % n, N = (A, kim, k, d, i) => NOT.soyle(lday(A.now), kim, k, d, i), BIR = (...a) => a.filter(Boolean).join(' ');
+  // alt antrenörün uyarısı bugün Kheiron'un kararına girdi mi: "istedim" sözü ancak o zaman söylenir
+  const istedi = (A, kim) => { if (!yeni(A)) return false; const K = weekPlan(A).ekip; return K.adim > 0 && K.sebep.some(r => r.kim === kim) || K.raporlar.some(r => r.kim === kim && r.haftalik); };
+  // Koşu 22:00'den sonra mı bitti (00:30 da o güne sayılır): o gece sözler uykuya göre seçilir, ertesi gün lday değişince biter.
+  // 1: koşunun günündeyiz. 2: gün 04:00'te dönmüş ama koşudan geleli iki saat olmamış, gece sürüyor. Kararı ve planı etkilemez
+  const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
+  const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -273,6 +284,7 @@
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
+    if (S.ekip) NOT.gec(lday(now), gecBitti({ now, prefs: S, runs }));
     return { now, part: sessParts(runs), prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
   }
 
@@ -305,6 +317,7 @@
   const easyTxt = es => es < 0.03 ? 'son 8 haftada kolay sayılacak koşun neredeyse yok' : 'son 8 haftada koşu sürenin yalnız ' + pcP(es) + ' kolay koşulardan', cap1 = x => x[0].toLocaleUpperCase('tr') + x.slice(1);
   const pcP = x => '%' + Math.round(Math.abs(x) * 100) + '\'' + sfx(Math.abs(x) * 100), acc = n => n + '\'' + sfx(n, true);
   const r0 = x => Math.round(x), sg0 = x => { const q = Math.round(x); return (q < 0 ? '−' : '') + Math.abs(q); } /* 11.5 metinde eksi işareti */, pctS = x => '%' + Math.round(Math.abs(x) * 100);
+  const yz = x => 'yüzde ' + r0(Math.abs(x) * 100), yzi = x => yz(x) + '\'' + sfx(Math.abs(x) * 100); // ekip dili: "yüzde 42", "yüzde 42'si"
   const dayStart=t=>lday(t)*DAY-3*36e5;
   const calDays = (a, b) => Math.round((dayStart(a) - dayStart(b)) / DAY);
   // 8.5 Tek hafta başı: antrenman gününün (04:00 sınırı) pazartesisi, gece yarısı. Koşu bir haftaya dayStart(r.t) ile atanır.
@@ -408,30 +421,107 @@
   const weekN = (A, t) => A.prefs?.weekGoals?.[lday(weekStart(t) + 12 * 36e5)] || A.wkN;
   // Son 8 haftanın hedef koşu sayısı (o haftaların kendi hedeflerinin ortalaması): sayıyı yeni artıran sporcuya geçmiş haftalar eksik gösterilmez
   const goal8 = A => Math.min(A.wkN, mean([1, 2, 3, 4, 5, 6, 7, 8].map(i => weekN(A, dayStart(A.now) + (0.5 - i * 7) * DAY))));
+  // Uzun aradan dönüş (limits ve ekipGirdi okur)
+  function donus(A) { const d = donusHam(A), o = d && yeni(A) ? aralik(A) : null; return o && d.g <= o * 1.5 ? { ...d, sik: true } : d; } // sik: bu kadar gün onun olağan aralığı, "aradan dönüyorsun" denmez (kural aynı)
+  // Koşu günleri arasındaki olağan gün sayısı (son 12 aralığın ortancası), yalnız haftada birden seyrek koşanda
+  function aralik(A) { const K = [...new Set(A.runs.filter(r => r.t <= A.now && r.t > A.now - 240 * DAY && !isPart(A, r)).map(r => lday(r.t)))].slice(-13), m = K.length > 4 ? median(K.slice(1).map((k, i) => k - K[i])) : 0; return m >= 7 ? m : null; }
+  // Bir günün bütün koşuları (iki ayrı koşu yapılan gün): {n, km}
+  const gunKos = (A, k) => { const L = A.runs.filter(r => r.t <= A.now && lday(r.t) === k && !isPart(A, r)); return { n: L.length, km: L.reduce((t, r) => t + session(A, r).dist, 0) / 1000 }; };
+  const hedefKos = (A, r) => !!A.prefs?.goalT && lday(r.t) === lday(Date.parse(A.prefs.goalT + 'T09:00:00+03:00')) && session(A, r).dist >= 0.9 * A.prefs.goalD; // hedef yarışın kendisi mi
+  const kosAd = (A, c) => yeni(A) && hedefKos(A, c.r) ? 'yarış koşusu' : yeni(A) && c.k === 'race' && c.r.dist < 3000 ? 'sert koşu' : krun(c).toLocaleLowerCase('tr'); // birkaç dakikalık koşuya yarış eforu denmez
+  const ciftSay = n => ['', '', 'iki', 'üç', 'dört'][n] || n;
+  // Sert ve uzun koşuyu bekleten üç durum (Kerem, 30 Ara): ağrıdan sonra arka arkaya iki ağrısız gün, yarıştan sonra 3, 7 ya da 14 gün,
+  // Atalanta'nın "son koşularda nabzın yüksek" uyarısı on gündür sürüyorsa nabız düzelene kadar (yalnız sert koşu). from: sert ve uzun koşunun yeniden konabileceği ilk gün.
+  function agirGun(A) { const t = lday(A.now); let ilk = null; for (const q of (A.ekg || []).filter(q => q.k < t).sort((a, b) => b.k - a.k)) { const x = q.s?.gelisim?.[0]; if ((ilk ?? t) - q.k > 3) break; if (['az', 'etken'].includes(x)) continue; if (x !== 'agir') break; ilk = q.k; } return ilk == null ? 0 : t - ilk; } // uyarı kaç gündür sürüyor
+  function bekle(A, kisa) { // kisa: nabza bakmadan (ekipGirdi okur)
+    const o = { agri: null, yaris: null, nabiz: null }; if (!yeni(A)) return o;
+    const B = EKA.bekle, today = lday(A.now), J = A.prefs?.journal || {}, ag = k => +(J['day' + k] || {}).pain || 0; let p = null;
+    for (let k = today - 28; k <= today; k++) if (ag(k) >= 2 || p != null && ag(k) && k - p <= B.agri) p = k; // büyük ağrıdan sonraki hafif sızı da ağrısız gün sayılmaz; yazılmayan gün ağrısız sayılır
+    if (p != null && p + B.agri >= today) o.agri = { from: p + B.agri + 1 };
+    // yarış: hedef yarış koşulduysa o; değilse 5K ve 10K'da yarış gibi koşulan koşu, yarı maratonda yüksek tempolu koşu, 40 km ve üstü her koşu (son sekiz haftada benzerini koşan ultracıda yalnız yarış gibi koşulan)
+    const son = A.runs.filter(r => r.t <= A.now && !isPart(A, r) && today - lday(r.t) <= B.yaris[0][1]);
+    for (const r of son) { const km = session(A, r).dist / 1000, k = lday(r.t), hedef = hedefKos(A, r), c = classify(r, A).k, sert = c === 'race' || c === 'ltempo', L = hedef ? A.prefs.goalD / 1000 : km, x = B.yaris.find(q => L >= q[0]);
+      if (!x || !hedef && !(km >= 40 && (sert || !A.runs.some(q => q.t < r.t && q.t > r.t - 56 * DAY && lday(q.t) !== k && q.dist / 1000 >= 0.9 * km)) || km >= 20 && km < 23 && sert || c === 'race' && (km < 5.6 || km > 9.6 && km < 11))) continue;
+      const from = k + x[1] + 1; if (from > today && (!o.yaris || from > o.yaris.from)) o.yaris = { from, gun: k, g: today - k, hedef, ad: hedef ? 'yaris' : sert ? 'efor' : 'mesafe', uzun: x[1] >= 7 }; }
+    if (!kisa && agirGun(A) >= B.nabiz && EKG(ekipGirdi(A))[0].sinyal === 'agir') o.nabiz = { g: agirGun(A) };
+    return o;
+  }
+  function donusHam(A) {
+    const now = A.now, rs = A.runs.filter(r => !isPart(A, r)), limit = 10, gap = rs.length ? calDays(now, rs.at(-1).t) : 0; if (gap >= limit) return {g:gap,n:0,d:0,need:gap < 15 ? 1 : gap < 29 ? 3 : 5};
+    for (let i = rs.length - 1; i > 0; i--) { const d = calDays(now, rs[i].t), g = calDays(rs[i].t, rs[i - 1].t); if (d > 42) return null;
+      if (g >= limit) { const n = new Set(rs.slice(i).map(r => lday(r.t))).size, need = g < 15 ? 1 : g < 29 ? 3 : 5; return n >= need ? null : { g, n, d, need }; } }
+    return null;
+  }
+  // Son günlerde alışılanı aşan tek koşu: o koşudan önceki 30 günün en uzununa oranı (Frandsen 2025). O 30 günde en az 3 koşu yoksa ölçülmez.
+  function tekAsim(A) {
+    const today = lday(A.now), rs = A.runs.filter(r => r.t <= A.now && r.t > A.now - 40 * DAY && !isPart(A, r)), km = r => session(A, r).dist / 1000; let en = null;
+    for (const r of rs) { const gun = today - lday(r.t); if (gun < 1 || gun > EKA.yuk.tekGun) continue;
+      const on = rs.filter(x => x.t < r.t && x.t > r.t - 30 * DAY).map(km), L = Math.max(0, ...on); if (on.length < 3 || L < 3) continue;
+      const o = km(r) / L - 1; if (o > 0.1 && (!en || o > en.oran)) en = { oran: o, km: km(r), L30: L, gun }; }
+    return en;
+  }
+  // ---- Antrenör ekibi: girdi (düz nesne), haftanın ve günün kararı. Kurallar app/ekip/ içinde. ----
+  // Bir koşunun nabzını yorgunluk dışında yükselten açık sebep: aradan sonraki ilk iki koşu, olağandan yokuşlu yol, sıcak hava
+  function etkenOf(A, r) {
+    const G = EKA.gelisim, i = A.runs.indexOf(r), ara = [i, i - 1].some(j => j > 0 && calDays(A.runs[j].t, A.runs[j - 1].t) >= G.ara && calDays(r.t, A.runs[j].t) < G.ara), egim = x => x.elev / (x.dist / 1000), E = (A.pool || []).filter(x => Number.isFinite(x.elev)).map(egim), T = r.wx?.temperature;
+    return ara ? 'aradan yeni dönmüştün' : Number.isFinite(r.elev) && E.length >= G.n && egim(r) - median(E) > G.yokus ? 'yol her zamankinden yokuşluydu' : !A.regT && T >= G.sicak && !(T - A.Tref <= 5) ? 'hava sıcaktı' : null;
+  }
+  function ekipGirdi(A, R = A && A.rec) {
+    const h = R && R.rhr, v = R && R.hrv, u = R && R.sleep, P = R && R.perf, g = { gun: A ? lday(A.now) : 0 };
+    g.uyku = u ? { h: u.h ?? null, avg7: u.avg7 ?? null, avg60: u.avg60 ?? null, son5: u.series.slice(-5).map(x => x.v) } : null;
+    g.gece = v && v.base != null || h && h.base != null ? { hrv: v && v.base != null ? { bugun: v.today, z: v.z ?? null, low7: !!v.low7, drop: v.drop, both: !!v.both, iyi: v.st7 === 1 || !!v.rise, now: v.now, base: v.base, r7: v.r7 ?? null, n7: v.n7 ?? null } : null,
+      nabiz: h && h.base != null ? { up: !!h.up, d: h.d, thr1: h.thr1, trend: h.trend || 0, d7: h.d7 ?? null, thr7: h.thr7, taze: h.fresh, tahminsiz: !!(h.live && h.live.est == null) } : null, sebep: R.cause ? R.cause.k : null } : v || h ? { kalan: Math.max(1, Math.min(v ? HRV_MIN + 7 - v.n : 99, h ? 18 - h.n : 99)) } : null;
+    g.saat = !!R; // son üç günde saatten bir şey geldi
+    g.etki = P ? { uyku: P.sleep, hrv: P.hrv, nabiz: P.rhr } : {};
+    if (!A || !A.L) return g;
+    g.gec = gecBitti(A);
+    const L = load14(A), x = contextOf(A), ret = donus(A), J = x.check, neden = x.pattern && x.pattern.active;
+    g.yuk = A.runs.length ? { asiri: A.L.tsb < -25, form: A.L.tsb, tek: tekAsim(A), sicrama: L.spike, km14: L.kNow, taban14: L.kBase, donus: ret && { g: ret.g, n: ret.n, need: ret.need, sik: !!ret.sik } } : null;
+    g.beden = { dur: J.state === 'stop' ? 'dur' : x.ill === 'down' ? 'hasta' : x.pain >= 3 ? 'topal' : x.illCarry ? 'hastaSordu' : null, agriGun: x.painDays, hastaGun: x.illDays, sizi: x.pain === 1, son: !!x.postIll && x.postIll.need === x.postIll.day, temkin: x.pain === 2 ? 'agri' : x.ill === 'up' ? 'nezle' : x.postIll ? 'iyilesme' : x.carry ? 'sordu' : null,
+      his: !x.soft ? null : J.state === 'tired' ? 'yorgun' : /zorlukta/.test(x.reason) ? 'zor' : neden ? 'desen' : 'kolayzor', kilo: A.kg ? kgWhy(A) || null : null, yazdi: Object.keys(J).some(k => k !== 'miss') };
+    { const gn = i => A.prefs?.journal?.['day' + (g.gun - i)] || {}, B = g.beden; let q = 0; while (q < 60 && gn(q).state === 'tired') q++; B.yorgunGun = q;
+      // koşular günlerdir ağır geçiyor ama ağrı ya da hastalık yazılmamış: Eir sorar, üç günde bir
+      const E = A.ekg || [], agir = n => E.filter(z => z.k < g.gun && z.k >= g.gun - n && z.s?.gelisim?.[0] === 'agir').length, yazmis = [...Array(10).keys()].some(i => +gn(i).pain >= 1 || ['up', 'down'].includes(gn(i).ill));
+      { const bk = bekle(A, 1); B.agriSonra = !!bk.agri && !x.pain && !x.carry; if (g.yuk && bk.yaris && bk.yaris.hedef) g.yuk.yaris = bk.yaris.g; }
+      B.sor = agir(7) >= 5 && !yazmis && !E.some(z => z.k < g.gun && z.k >= g.gun - 3 && z.a.some(a => a.startsWith('beden:sessiz.soru'))) ? agir(21) >= 14 ? 'soruUzun' : 'soru' : null; B.agirGun = agir(7); }
+    g.gelisim = A.reg ? { r2: A.reg.r2, n: (A.pool || []).length, sapma: A.runs.filter(r => r.t <= A.now && A.now - r.t < 10 * DAY && !isPart(A, r) && A.perf[r.id]?.hr > 0 && A.dec?.[r.id]?.k !== 'int').map(r => { const e = pulseAt(A, r.v, r.wx?.temperature); return e == null ? null : { e: A.perf[r.id].hr - e, ne: etkenOf(A, r) }; }).filter(e => e != null) } : null;
+    if (g.gelisim) { const L = g.gelisim.sapma, son = L.at(-1); g.gelisim.agirGun = agirGun(A); g.gelisim.uzun = g.gelisim.agirGun >= EKA.bekle.nabiz; g.gelisim.sapma = L.filter(x => !(x.ne && x.e > 0)).map(x => x.e).slice(-2); g.gelisim.etken = son && son.ne && son.e >= EKA.gelisim.sapma ? son.ne : null; }
+    // kişinin kendi geçmişinden, yalnız sözü seçmek için: son koşudan bu yana gün, aradan önceki boşluk, hiç koşmamış, nabızla hız neden okunamıyor
+    { const rs = A.runs.filter(r => r.t <= A.now && !isPart(A, r)), y = rs.filter(r => r.t > A.now - 180 * DAY), nb = y.filter(r => A.perf[r.id]?.hr > 0).length, P = A.pool || [], hz = P.map(r => r.v), o = hz.length ? hz.reduce((a, x) => a + x, 0) / hz.length : 0;
+      g.sonKosu = rs.length ? g.gun - lday(rs.at(-1).t) : 999; g.ara = ret ? ret.g : g.sonKosu; g.hicKosu = !rs.length;
+      g.iz = rs.length < 15 ? null : y.length >= 8 && nb < y.length / 3 ? 'nabizsiz' : P.length < EKA.gelisim.n ? nb >= 15 ? 'kisa' : null : A.reg && A.reg.r2 > EKA.gelisim.r2 ? null : Math.sqrt(hz.reduce((a, x) => a + (x - o) ** 2, 0) / hz.length) < 0.05 * o ? 'benzer' : 'cok'; }
+    g.gecmis = A.ekg || []; const b = g.gecmis.find(q => q.k === g.gun); g.once = b && b.n[2] != null ? { adim: b.n[2], net: b.n[1] } : null;
+    return g;
+  }
+  // haftanın uyku ve gece uyarıları; ileri günlerde (snapAt) bugünkü sonuç aynı hafta için taşınır
+  const ekipHafta = A => { try { return A.ekH || (A.rec ? HOCA.hafta(ekipGirdi(A)).map(r => r.kisa) : []); } catch (e) { ORTAK.hata('hafta', e); return []; } };
   function limits(A) {
     const now = A.now, why = [], R = A.rec;
     // Uzun aradan dönüş, koşu sayısıyla (Mujika ve Padilla 2000: ≤ 4 haftalık arada kayıp hızlı geri gelir; Warden 2021: önce hacim, sonra hız).
     // 10–14 gün ara → ilk koşu kolay; 15–28 → ilk 3 koşu; 29+ → ilk 5 koşu. Haftada 2 koşanın 7 günlük arası olağan sayılır (önce 7 günde 3 koşu kolaydı).
     // Aynı gün açılan iki kayıt (ısınma + koşu) tek koşu sayılır.
-    const ctx=contextOf(A), ret = (() => { const rs = A.runs.filter(r => !isPart(A, r)), limit = 10, gap = rs.length ? calDays(now, rs.at(-1).t) : 0; if (gap >= limit) return {g:gap,n:0,d:0,need:gap < 15 ? 1 : gap < 29 ? 3 : 5};
-      for (let i = rs.length - 1; i > 0; i--) { const d = calDays(now, rs[i].t), g = calDays(rs[i].t, rs[i - 1].t); if (d > 42) return null;
-        if (g >= limit) { const n = new Set(rs.slice(i).map(r => lday(r.t))).size, need = g < 15 ? 1 : g < 29 ? 3 : 5; return n >= need ? null : { g, n, d, need }; } } return null; })();
+    const ctx=contextOf(A), ret = donus(A);
     // Yük sıçraması (load14; ACWR ve Form kapısı yerine: Lolli 2019, Impellizzeri 2020, Frandsen 2025) varken kalite ve uzun koşu yok
     const L14 = load14(A);
     // Bugünkü his ve efor girişi (ctx.reason) haftanın planını değiştirmez: yalnız bugünün kararında (decision, x.soft) kullanılır
-    if (ctx.ill) why.push(ctx.ill === 'down' ? 'hastasın' : 'hafif soğuk algınlığı belirtilerin var');
+    if (ctx.ill) why.push(ctx.ill === 'down' ? 'hastasın' : yeni(A) ? 'biraz üşütmüşsün' : 'hafif soğuk algınlığı belirtilerin var');
     else if (ctx.postIll) why.push('hastalıktan yeni çıktın');
     if (ctx.pain >= 2 || ctx.carry) why.push('ağrın var');
     // Yük bu hafta içinde kendiliğinden normale dönecekse (eski koşu pencereden çıkınca) sert ve uzun koşu haftadan silinmez, o güne kadar bekler:
     // cumartesi "haftan bitti" deyip pazar uzun koşu önermeyelim (Kerem, 27 Ara 2026)
-    let from = null; if (L14.spike) for (let t = dayStart(now) + 1.5 * DAY; lday(t) < lday(weekStart(now) + 7.5 * DAY); t += DAY) if (!load14(A, t).spike) { from = lday(t); break; }
+    let from = null; if (L14.spike && !yeni(A)) for (let t = dayStart(now) + 1.5 * DAY; lday(t) < lday(weekStart(now) + 7.5 * DAY); t += DAY) if (!load14(A, t).spike) { from = lday(t); break; }
     const yuk = 'son 14 günde ' + r0(L14.kNow) + ' km koştun, ondan önceki altı haftada iki haftalık en yüksek toplamın ' + r0(L14.kBase) + ' km';
-    if (L14.spike && from == null) why.push(yuk);
-    if (R && R.level >= 2) why.push('toparlanma göstergelerin düşük');
+    // yeni düzende 14 günlük artış haftayı silmez (Frandsen 2025), uyku ve gece uyarılarını ekip yazar
+    if (yeni(A)) why.push(...ekipHafta(A));
+    // ağrıdan ve yarıştan sonra: bu hafta içinde bitiyorsa sert ve uzun koşu o güne kadar bekler, sonraki haftaya sarkıyorsa bu haftadan kalkar
+    const B = bekle(A), bk = [B.yaris, B.agri].filter(Boolean).sort((a, b) => b.from - a.from)[0], bkNe = bk && (bk === B.agri ? 'ağrın yeni geçiyor' : { yaris: 'yarıştan yeni çıktın', efor: 'son sert günün yarış gibi geçti', mesafe: 'son uzun koşun maraton kadar uzundu' }[bk.ad]), bkFrom = bk && !why.length && bk.from <= lday(weekStart(now) + 6.5 * DAY) ? bk.from : null;
+    if (bk && bkFrom == null && !why.includes('ağrın var')) why.push(bkNe);
+    else if (L14.spike && from == null) why.push(yuk);
+    if (yeni(A)) ; else if (R && R.level >= 2) why.push('toparlanma göstergelerin düşük');
     else if (R && R.hrv && R.hrv.low7) why.push('HRV\'nin haftalık ortalaması normal aralığının altında');
     const kg = kgWhy(A); if (kg) why.push(kg);
-    if (ret) why.push(ret.g + ' günlük aradan dönüyorsun');
-    return { hard: !why.length, rest: A.L.tsb < -25, why, ret, from, wait: from != null ? yuk : null };
+    if (ret) why.push(ret.sik ? ret.n ? 'koşularının arası uzun' : 'son koşunun üstünden ' + ret.g + ' gün geçti' : ret.g + ' günlük aradan dönüyorsun');
+    return { hard: !why.length, rest: A.L.tsb < -25, why, ret, from: from ?? bkFrom, bos: null, wait: from != null ? yuk : bkFrom != null ? bkNe : null, ...(yeni(A) && { bekle: B, bk: bkFrom, bkAd: bk && (bk === B.agri ? 'agri' : bk.ad) }) }; // yeni düzende from, wait ve bos'u ekibin bugünkü kararı (weekPlan) yazar
   }
   // Haftalık km hedefi (tek kaynak: Bu hafta halkaları, plan kartı, yarış planının ilk haftası). Taban 10 km yalnız son 4 haftada hiç koşu yokken.
   function weekKm(A) {
@@ -475,7 +565,176 @@
   }
   const isInt = (A, c, r) => c.k === 'int' || c.brk || RM.mixed(A.dec?.[r.id]?.k); // tekrarlı koşuda ortalama nabız, ortalama tempoya göre beklenenle kıyaslanmaz
   const isDoneQ = (c, A) => isQ(c) || (A.dec && A.dec[c.r.id] && A.dec[c.r.id].k === 'int');
+  // Haftanın planı: iskelet (weekSkel) ve ekibin bugünkü kararı. Kart, plan satırları, not, bildirim ve rapor aynı sonucu okur.
+  // Karar hesabı hata verirse uygulama yine açılır: haftanın iskeleti ve güvenli söz. Ağrı, hastalık ve 'dinleneceğim' için duruş decisionCore'da ayrıca durur
   function weekPlan(A) {
+    if (!yeni(A)) return weekSkel(A);
+    try { return ekipPlan(A); } catch (e) { ORTAK.hata('karar', e); }
+    const P = weekSkel({ ...A, prefs: { ...A.prefs, ekip: '' } });
+    P.ekip = guvenliK({ g: { gun: lday(A.now) }, karar: 'plan', adim: 0, net: 0, sabit: 0, arti: false, sebep: [], raporlar: [], hafifleten: null, fren: null, kes: false, kay: null, kosu: false, cap: EKA.kisaDk.alt, d: {} }); return P;
+  }
+  // Sözü yazılamayan günün hâli: satırların biçimi aynı, kayıt yok (ertesi gün bozuk kayda bakmasın)
+  const guvenliK = K => Object.assign(K, { metin: ORTAK.guvenli.hoca, konu: [], kayit: null, satir: EKA.sira.map(kim => ({ kim, ad: EKA.ad[kim], is: EKA.is[kim], sinyal: 'guvenli', yon: 0, puan: 0, acik: false, olc: null, metin: ORTAK.guvenli.alt, key: kim + ':guvenli.ilk.0' })) });
+  function ekipPlan(A) {
+    const P = weekSkel(A);
+    const today = lday(A.now), g = ekipGirdi(A), LM = P.lim, G = goalContext(A), bitti = A.runs.some(r => r.t <= A.now && lday(r.t) === today), cal = calendar(A, P), d0 = bitti ? null : cal.days[0], s = d0 && d0.si != null ? P.ses[d0.si] : null;
+    if (g.yuk && s && s.k === 'long') { const L30 = A.runs.filter(r => r.t > A.now - 30 * DAY && !isPart(A, r)).reduce((m, r) => Math.max(m, session(A, r).dist / 1000), 0), ust = Math.min(Math.floor(L30 * 11) / 10, P.uzunKm || Infinity); if (L30 >= 3 && s.km < ust) g.yuk.uzun = { L30, ust }; }
+    const K = P.ekip = HOCA.karar(g, s ? s.k : null);
+    const haftalik = K.raporlar.filter(r => r.haftalik).sort((a, b) => b.net - a.net), r1 = x => Math.round(x * 10) / 10, Q = s && CAL_Q.includes(s.k), ad = s ? CAL_SES_NAME[s.k] || lc1(s.name) : '';
+    Object.assign(K, { g, kes: false, kay: null, kosu: !!s, cap: RM.clamp(Math.round((P.usual || 30) * EKA.kisaDk.pay / 5) * 5, EKA.kisaDk.alt, EKA.kisaDk.ust), d: { ad, adi: ad && ad + (/koşu$/.test(ad) ? 'yu' : /koşusu$/.test(ad) ? 'nu' : 'nı') } });
+    const arti = K.arti && Q && s.dose && !P.taper && !P.deload && !LM.ret && P.minutes; K.arti = false;
+    if (bitti) { const son = lastRun(A); K.karar = 'bitti'; K.yarim = !!(son && A.dec?.[son.id]?.brk); K.yaris = !!son && hedefKos(A, son); }
+    else if (G && G.left === 0) K.karar = 'yaris';
+    else if (K.adim === 4) { LM.bos = today; K.karar = 'dinlen'; }
+    else if (!s) K.karar = K.adim ? 'bosUyari' : 'bos';
+    else if (K.adim >= 2 && !HARD.includes(s.k)) { K.kes = true; K.karar = 'kisa'; } // kolay koşu: süre kısalır (decisionCore)
+    else if (haftalik.length && K.adim < 2) { K.sebep = haftalik; K.karar = haftalik[0].sinyal === 'donus' ? 'donus' : 'hafta'; }
+    else if (!K.adim) { K.karar = K.raporlar.some(r => r.yon < 0 && !r.bilgi) ? 'planYine' : 'plan';
+      // kolay pay düşükse (Atlas'ın isteği) kolay günde nabız sınırını Kheiron söyler, üç gün arayla; koşunun türü ve mesafesi değişmez
+      if (K.karar === 'plan' && !HARD.includes(s.k) && A.easyShare != null && A.easyShare < 0.6 && !g.gecmis.some(q => q.k < today && q.k >= today - 3 && q.h === 'kolayNabiz')) { K.karar = 'kolayNabiz'; K.d.hi = easyHi(A); }
+      // iyi gün: fazladan tekrar yalnız seans sınırının ve son 30 günün en uzununun %110'unun içindeyse, değilse kısa hızlanmalar önerilir
+      if (arti) { const n = s.dose.count + 1; K.arti = true; K.karar = n <= (s.k === 'thr' ? 3 : 4) && qualCost(A, s.k, P.minutes).cost(n) <= P.L30 * 1.1 ? 'artiTekrar' : 'artiHiz'; } }
+    else if (K.adim === 1) K.karar = Q ? 'nabizSert' : 'nabizKolay';
+    else if (K.adim === 2 && Q) {
+      const n = s.dose ? s.dose.count - 1 : 0;
+      if (n < EKA.kisalt.enAzTekrar) K.karar = 'nabizSert';
+      else { const c = qualCost(A, s.k, P.minutes).cost; s.km = r1(Math.max(c(n), s.km - (c(n + 1) - c(n)))); fitSession(A, s, P.minutes, n); K.karar = 'tekrarAz'; }
+    } else if (K.adim === 2) {
+      s.km = r1(Math.max(Math.min(s.km, EKA.kisalt.enAzUzun), s.km * EKA.kisalt.uzun)); s.text = num1(s.km) + ' km uzun koşu, nabız ' + easyHi(A) + ' altında.'; K.d.km = num1(s.km); K.karar = 'uzunAz';
+    } else {
+      // sert ya da uzun koşu silinmez, bu hafta uygun başka gün varsa oraya kayar
+      const LM0 = [LM.from, LM.wait]; LM.from = Math.max(today + 1, LM.from || 0); LM.wait = K.sebep.map(r => r.kisa).join('; ');
+      const C2 = calendar(A, P), y = C2.days.find(d => d.si === d0.si);
+      if (y) { K.kay = y.d; K.kes = C2.days[0].si != null; K.d.gun = y.d === today + 1 ? 'yarına' : CAL_DAT[y.dow]; K.karar = K.kes ? 'erteleKolay' : 'ertele'; }
+      else { [LM.from, LM.wait] = LM0; K.kes = true; K.karar = 'sigmadi'; }
+    }
+    K.d.cap = K.cap; g.temiz = !K.raporlar.some(r => r.yon < 0);
+    const y1 = cal.days[1], gecen = new Set(A.runs.filter(r => r.t >= P.ws - 7 * DAY && r.t < P.ws && !isPart(A, r)).map(r => lday(r.t))).size, bakYok = (b, n) => !g.gecmis.some(q => q.k < today && q.k >= today - n && q.a.some(a => a.startsWith('hoca:' + b + '.')));
+    // Kheiron'un kendi bakışı, önceliğe göre: yarış, haftanın kalan asıl koşusu, hafta tamam, hafta başı, orta, düzen
+    const acik = P.ses.filter(q => !q.done && !q.opt).length, yap = P.n - acik, h28 = A.runs.filter(r => r.t > A.now - 28 * DAY && r.t <= A.now && !isPart(A, r)), cok = h28.length >= 4 * (P.n + 2) && A.runs[0].t < A.now - 28 * DAY, uzunYok = !!s && s.k === 'long' && h28.length >= 6 && A.runs[0].t < A.now - 42 * DAY && !h28.some(r => session(A, r).dist / 1000 >= 0.8 * s.km || isL({ r, ...classify(r, A) })), nx = cal.days.slice(1).find(d => d.si != null && HARD.includes(d.k)), duzen = [1, 2, 3, 4].every(i => new Set(A.runs.filter(r => r.t >= P.ws - i * 7 * DAY && r.t < P.ws - (i - 1) * 7 * DAY && !isPart(A, r)).map(r => lday(r.t))).size >= P.n);
+    const bk = LM.bekle, bkN = q => q.from - Math.max(today, q.gun != null ? q.gun + 1 : today), bekBak = bk.nabiz ? ['bakNabizUzun', {}] : bk.yaris && !(bk.agri && bk.agri.from > bk.yaris.from) ? [{ yaris: 'bakYarisSonra', efor: 'bakEforSonra', mesafe: 'bakMesafeSonra' }[bk.yaris.ad], { n: bkN(bk.yaris) }] : bk.agri && !g.beden.temkin && !g.beden.dur ? ['bakAgriSonra', {}] : null;
+    K.bak = [bekBak, Q && g.saat && !(g.uyku && g.uyku.h != null) && !(g.gece && (g.gece.kalan || g.gece.hrv && g.gece.hrv.bugun || g.gece.nabiz && g.gece.nabiz.taze)) && ['bakGece', {}], !s && G && G.left > 0 && G.left <= 35 && ['bakYaris', { g: G.left }], cok && !K.adim && [A.wkN < 5 && P.n === A.wkN ? 'bakFazla' : 'bakSik', { n: P.n }], uzunYok && !K.adim && ['bakUzunYok', {}], !K.adim && s && g.gecmis.some(q => q.k >= today - 7 && q.k < today - 1 && q.n[0] >= 3) && ['bakTuttu', {}], !haftalik.length && !K.kay && nx && !Q && (s || nx !== cal.days.slice(1).find(d => d.si != null)) && ['bakAsil', { gunde: nx.d === today + 1 ? 'yarın' : CAL_DOW[nx.dow] + ' günü', asil: CAL_SES_NAME[nx.k] }], !acik && !G && !cok && ['bakTamam', {}], !s && !yap && dowOf(today) < 2 && P.n > 1 && ['bakBasi', { n: P.n }], !s && yap > 0 && acik > 0 && ['bakOrta', { y: yap, k: acik }], duzen && !K.adim && !haftalik.length && !(g.beden.agirGun >= 5) && ['bakDuzen', {}], !K.adim && s && y1 && y1.si == null && ['bakYarinBos', {}], !K.adim && !yap && dowOf(today) < 2 && P.n > 1 && gecen >= P.n && ['bakGecen', {}]].filter(x => x && bakYok(x[0], EKA.bakGun[x[0]]));
+    K.fazla = cok && !acik; K.km = !bitti && s && !K.kes && !K.kay ? s.km : null; g.bugunKm = bitti ? gunKos(A, today).km : 0; g.izinli = +contextOf(A).limit > 0;
+    g.olgu = olgular(A, g, { s, ad, yarin: y1 && y1.si != null ? y1 : null, haftada: cok ? 0 : P.n, hedef: !!G, acik });
+    return P;
+  }
+  // Sakin günde alt antrenörlerin söyleyebileceği doğru bilgiler: {kim: {olgu: yer tutucular}}. Kararı etkilemez, sözleri ekip/soz-ek.js 'olgu' başlığındadır.
+  // Koşulu tutmayan bilgi listeye girmez; sayılar kişinin kendi kaydından, yuvarlama sözde geçtiği gibi.
+  function olgular(A, g, { s, ad, yarin, haftada, hedef, acik }) {
+    const o = { hoca: {}, uyku: {}, gece: {}, yuk: {}, beden: {}, gelisim: {} }, today = lday(A.now), dow = dowOf(today), R = A.rec || {}, r1 = x => num1(Math.round(x * 10) / 10), ort = a => a.reduce((x, y) => x + y, 0) / a.length, say = r0;
+    const zor = k => HARD.includes(k), yAd = yarin && (CAL_SES_NAME[yarin.k] || ''), rs = A.runs.filter(r => r.t <= A.now && !isPart(A, r)), kos = rs.map(r => ({ r, k: lday(r.t), km: session(A, r).dist / 1000, dk: session(A, r).time / 60 }));
+    const dun = kos.filter(x => x.k === today - 1), dunC = dun.length ? { r: dun.at(-1).r, ...classify(dun.at(-1).r, A) } : null, dunZor = !!dunC && (isDoneQ(dunC, A) || isL(dunC)), son = kos.at(-1), km = (a, b) => kos.filter(x => x.k > today - a && x.k <= today - b).reduce((t, x) => t + x.km, 0);
+    const gunAd = k => today - k === 0 ? 'bugünkü' : today - k === 1 ? 'dünkü' : today - k < 7 ? CAL_DOW[dowOf(k)] + ' günkü' : 'son';
+    // Kheiron: takvim ve plan
+    { const Q = o.hoca, tam = levels(A).rows.filter(x => x.b.includes('w')).length;
+      if (!hedef) Q.hedefsiz = {}; if (tam >= 4) Q.tamHafta = { n: tam };
+      if (!s) { if (haftada >= 2 && haftada <= 5) Q.bosSayi = { k: 7 - haftada }; if (dow !== 1 || acik > 0) Q['gun' + dow] = {}; } }
+    // uyku
+    const u = R.sleep; if (u && u.h != null && u.series) {
+      const v = u.series.map(x => x.v), n = v.length, U = o.uyku, a7 = v.slice(-7), b7 = v.slice(-14, -7), m5 = h => Math.round(h * 12) * 5;
+      if (b7.length === 7) { const f = ort(a7) - ort(b7); if (f >= 1 / 3) U.uzadi = { m: m5(f) }; if (f <= -1 / 3) U.kisaldi = { m: m5(-f) }; }
+      let q = 0; while (q < n && v[n - 1 - q] >= 7) q++; if (q >= 4) U.seri = { n: q };
+      if (n >= 25 && u.h > Math.max(...v.slice(-30, -1))) U.ayinUzun = {};
+      const fark = Math.max(...a7) - Math.min(...a7); if (a7.length === 7 && fark <= 0.9) U.duzgun = { m: Math.max(5, Math.ceil(fark * 12) * 5) };
+      const k30 = v.slice(-30).filter(x => x >= 7).length; if (n >= 30 && k30 >= 20 && k30 <= 27) U.say30 = { k: k30 };
+      if (n >= 2 && u.h >= 6.5 && u.h - v[n - 2] >= 0.75) U.dunden = { m: m5(u.h - v[n - 2]) };
+      if (s && zor(s.k) && u.h >= 7) U.bugunZor = { ad };
+      if (dunZor && u.h >= 7) U.ertesi = {};
+      if (n >= 45 && u.avg7 != null && u.avg60 != null && SA(u.avg7) === SA(u.avg60)) U.ayniAy = { a: SA(u.avg7) };
+    }
+    { const U = o.uyku; if (!s) U.bosGun = {}; if (dow === 4) U.cuma = {}; if (dow === 6) U.pazar = {}; if (yarin && zor(yarin.k)) U.yarinZor = { yarin: yAd }; }
+    // HRV ve dinlenik nabız
+    const h = R.rhr, w = R.hrv, G = o.gece; if (h && h.base != null || w && w.base != null) {
+      const hv = w && w.base != null && w.today && w.series ? w.series.map(x => x.v) : null, nv = h && h.base != null && h.fresh && !h.live && h.series ? h.series.map(x => x.v) : null, sert = dunC && isDoneQ(dunC, A);
+      if (hv && nv) G.sayilar = { v: say(w.now), rn: say(h.now) };
+      if (hv && sert && w.z != null && w.z >= 0) G.ertesiSert = { v: say(w.now) };
+      if (nv && h.lt != null && h.lt <= -Math.max(2, h.ltThr)) G.nabizAy = { m: say(-h.lt) };
+      if (hv && w.d14 != null && w.d14 >= 3) G.hrvIkiHafta = { p: say(w.d14) };
+      if (nv && nv.length >= 7) { const a = nv.slice(-7).map(say), x = Math.min(...a), y = Math.max(...a); if (y > x && y - x <= 4) G.nabizBant = { a: x, b: y }; }
+      if (hv && w.low1 != null) { let q = 0; while (q < hv.length && hv[hv.length - 1 - q] >= w.low1) q++; if (q >= 7) G.hrvSeri = { n: q }; }
+      if (hv && hv.length > 1 && say(hv.at(-1)) - say(hv.at(-2)) >= 5) G.hrvDunden = { f: say(hv.at(-1)) - say(hv.at(-2)) };
+      if (hv && hv.length >= 14 && hv.at(-1) > Math.max(...hv.slice(-14, -1))) G.ikiHaftaEnIyi = { v: say(w.now) };
+      if (nv && nv.length >= 28 && nv.at(-1) < Math.min(...nv.slice(-30, -1))) G.enDusukNabiz = { rn: say(h.now) };
+      if (yarin && CAL_Q.includes(yarin.k)) G.yarinSert = { yarin: yAd };
+      if (s && CAL_Q.includes(s.k)) G.bugunSert = { ad };
+      if (!s) G.bosGun = {};
+    }
+    // yük
+    if (kos.length >= 4) {
+      const Y = o.yuk, a = km(7, 0), b = km(14, 7), a30 = km(30, 0), b30 = km(60, 30), k14 = kos.filter(x => x.k > today - 14), d = new Date(ldayT(today) + 6 * 36e5), ay = kos.filter(x => { const t = new Date(ldayT(x.k) + 6 * 36e5); return t.getMonth() === d.getMonth() && t.getFullYear() === d.getFullYear(); });
+      if (a > 5 && b > 5) { const q = a / b - 1, f = r1(Math.abs(a - b)); if (Math.abs(q) <= 0.1) Y.haftaAyni = { a: r1(a), b: r1(b) }; else if (q > 0 && q <= 0.3) Y.haftaCok = { a: r1(a), b: r1(b), f }; else if (q < 0 && q >= -0.5) Y.haftaAz = { a: r1(a), f }; }
+      if (d.getDate() >= 8 && ay.length >= 3) Y.buAy = { ay: d.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleLowerCase('tr'), k: ay.length, km: say(ay.reduce((t, x) => t + x.km, 0)) };
+      if (b30 > 15 && Math.abs(a30 / b30 - 1) <= 0.15) Y.otuz = { a: say(a30), b: say(b30) };
+      if (k14.length >= 3) { Y.sure = { s: SA(k14.reduce((t, x) => t + x.dk, 0) / 60) }; Y.ortalama = { o: r1(k14.reduce((t, x) => t + x.km, 0) / k14.length) }; if (k14.every(x => !kos.some(y => y.k === x.k - 1))) Y.arkaArkaya = {}; }
+      if (son && today - son.k >= 2 && today - son.k <= 3) Y.ara = { g: today - son.k };
+      const ws = weekStart(A.now); let z = 0; while (z < 52 && new Set(rs.filter(r => r.t >= ws - (z + 1) * 7 * DAY && r.t < ws - z * 7 * DAY).map(r => lday(r.t))).size >= 2) z++; if (z >= 4) Y.zincir = { n: z };
+      if (son && today - son.k <= 3 && son.k !== today && kos.filter(x => x.k > today - 60).length >= 8 && kos[0].k <= today - 60 && son.km > Math.max(...kos.slice(0, -1).filter(x => x.k > today - 60).map(x => x.km))) Y.enUzun = { gun: gunAd(son.k), km: r1(son.km) };
+      if (s && s.km && !(g.yuk && g.yuk.sicrama)) { const t = km(14, 0) + s.km, L = load14(A); if (!(L.max < Infinity) || t <= L.max) Y.bugunle = { km: r1(s.km), t: say(t) }; }
+      if (yarin && yarin.k === 'long' && yarin.km) Y.yarinUzun = { km: r1(yarin.km) };
+      if (!s) Y.bosGun = {};
+    }
+    // söyledikleri
+    { const B = o.beden, J = A.prefs && A.prefs.journal || {}, gun = i => J['day' + (today - i)] || {}, d14 = [...Array(14).keys()]; let q = 0; while (q <= 60 && !(+gun(q).pain >= 1)) q++;
+      if (q >= 7 && q <= 60) B.agrisiz = { n: q };
+      if (dun.length && !dunZor) B.dunKosu = { km: r1(dun.reduce((t, x) => t + x.km, 0)) }; if (dun.length && dunC && isL(dunC)) B.dunUzun = { km: r1(dun.at(-1).km) };
+      if (s && CAL_Q.includes(s.k)) B.bugunSert = { ad }; if (s && s.k === 'long') B.bugunUzun = {}; if (!s) B.bosGun = {};
+      const ef = rs.slice(-6).map(r => +(J['run' + r.id] || {}).effort || 0); let z = 0; while (z < ef.length && ef[ef.length - 1 - z] >= 1 && ef[ef.length - 1 - z] <= 4) z++; if (z >= 3) B.rahat = { n: z };
+      const yz = d14.filter(i => Object.keys(gun(i)).some(k => k !== 'miss')).length; if (yz >= 3) B.yazSayi = { n: yz }; if (!yz && kos.length && kos[0].k < today - 14 && !d14.some(i => kos.some(x => x.k === today - i && (J['run' + x.r.id] || {}).effort))) B.hic = {};
+      if (yarin) B.yarinKosu = { yarin: yAd }; B[['pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi', 'pazar'][dow]] = {}; }
+    // gelişim
+    if (kos.length >= 6) {
+      const Z = o.gelisim, c = son && classify(son.r, A), top = kos.reduce((t, x) => t + x.km, 0), H = trendOf(A);
+      if (c && c.measured && today - son.k <= 3) Z.sonKosu = { gun: gunAd(son.k), km: r1(son.km), n: say(c.hr) };
+      const e5 = bestEfforts(A.runs, A.perf, 0, A.now).find(e => e.k === 'Fastest5k'); if (e5 && calDays(A.now, e5.t) >= 14) Z.rekorYas = { t: fmtT(e5.s), g: calDays(A.now, e5.t) };
+      if (kos.length >= 20) Z.toplam = { n: kos.length, km: say(top) };
+      const hedef = Math.ceil((top + 0.5) / 100) * 100; if (hedef - top <= 15) Z.yuvarlak = { hedef, kalan: Math.max(1, Math.ceil(hedef - top)) };
+      const ko = rs.slice(-20).map(r => ({ r, c: classify(r, A) })).filter(x => ['easy', 'rec'].includes(x.c.k)).slice(-5).map(x => 1000 / x.r.v); if (ko.length === 5 && Math.max(...ko) - Math.min(...ko) <= 15) Z.kolayYakin = { s: Math.max(1, Math.ceil(Math.max(...ko) - Math.min(...ko))) };
+      if (c && c.measured && today - son.k <= 3) { const p = peers(A, son.r); if (p && p.n >= 3 && Math.abs(p.d) < 2) Z.benzer = { n: p.n }; }
+      if (H && H.rows.length > 4) { const x = H.rows[H.rows.length - 4], y = H.rows.at(-1), i = H.main; if (x.hr[i] != null && y.hr[i] != null && r0(x.hr[i]) - r0(y.hr[i]) >= 3) Z.aylar = { m: r0(x.hr[i]) - r0(y.hr[i]), ay: new Date(x.t).toLocaleDateString('tr-TR', { month: 'long' }).toLocaleLowerCase('tr') }; }
+      const C = cadence(A); if (C.now && C.prev && Math.abs(C.now - C.prev) < 2) Z.adim = { c: say(C.now) };
+      const T5 = A.pred(5000); if (T5 && A.V.v) Z.tahmin = { t: fmtT(T5) };
+      const uz = kos.reduce((m, x) => x.km > m.km ? x : m, kos[0]); if (kos.length >= 20 && today - uz.k >= 21) Z.enUzunKosu = { km: r1(uz.km), tarih: new Date(uz.r.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) };
+      const ayK = {}; for (const x of kos) { const q = new Date(x.r.t).toLocaleDateString('sv-SE').slice(0, 7); ayK[q] = (ayK[q] || 0) + x.km; } const AY = Object.entries(ayK).sort((x, y) => y[1] - x[1])[0];
+      if (Object.keys(ayK).length >= 4 && AY[0] !== new Date(A.now).toLocaleDateString('sv-SE').slice(0, 7)) Z.enCokAy = { ay: new Date(AY[0] + '-02T12:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }), km: say(AY[1]) };
+      if (s && CAL_Q.includes(s.k)) Z.bugunSert = { ad }; if (!s) Z.bosGun = {};
+    }
+    return o;
+  }
+  // Ekibin bugünkü sözleri: Kheiron, satırlar ve ertesi günler için kayıt (app.js kRecord saklar)
+  function ekipSoz(P) {
+    const K = P.ekip; if (K.metin) return K;
+    try { return sozYaz(K); } catch (e) { ORTAK.hata('söz', e); return guvenliK(K); }
+  }
+  function sozYaz(K) {
+    const h = HOCA.hocaSozu(K, K.g, K); K.metin = h.metin; K.konu = h.konu; K.satir = HOCA.satirlar(K.raporlar, K.g, K.kosu, K); K.kayit = HOCA.kayit(K, K.g, K.satir, h, K.karar);
+    return K;
+  }
+  const ekip = A => yeni(A) ? { ad: EKA.ad.hoca, is: EKA.is.hoca, ...ekipSoz(weekPlan(A)) } : null;
+  // Çizimlerin hâli (app/ekip/durum.js): {hoca, uyku, gece, yuk, beden, gelisim} → 1, 2, … Kararı etkilemez.
+  function ekipDurum(A) {
+    try { return durumHesap(A); } catch (e) { ORTAK.hata('çizim', e); return Object.fromEntries(['hoca', ...EKA.sira].map(k => [k, 1])); }
+  }
+  function durumHesap(A) {
+    const durum = root.EKIP ? root.EKIP.durum : require('./ekip/durum.js'), g = ekipGirdi(A), now = weekStart(A.now), rs = A.runs.filter(r => !isPart(A, r)), H = hrTrend(A), dakika = [];
+    for (let w = rs.length ? weekStart(rs[0].t) : now, i = 0; w < now; w = weekStart(w + 7.5 * DAY), i++) dakika[i] = rs.filter(r => weekStart(r.t) === w).reduce((s, r) => s + r.time / 60, 0); // yalnız tamamlanan haftalar
+    const nb = H ? H.rows.map(r => r.hr[H.main]).filter(x => x != null) : [];
+    return durum({ uyku: g.uyku, raporlar: HOCA.karar(g, null).raporlar, dakika, tamam: levels(A).rows.filter(x => x.b.includes('w')).length, kosu: rs.length, dusus: nb.length ? Math.max(...nb.map(x => nb[0] - x)) : 0 });
+  }
+  // Sessiz deneme: geçmiş günlerde eski ve yeni karar yan yana. D, S: analyze girdileri; H: saat verisi. Her gün sabah 08:00'deki bilgiyle, koşudan önce.
+  // Üreteç: app.js günleri parça parça ister ki ekran donmasın.
+  function* ekipGunler(D, S, H, gun = 60, now = Date.now()) {
+    const ekg = []; let adv = [];
+    for (let i = gun; i >= 1; i--) {
+      const t = dayStart(now) - i * DAY + 4 * 36e5 + DAY / 48, D1 = { ...D, runs: D.runs.filter(r => r.t < t) }; if (D1.runs.length < 5) continue;
+      const kur = ek => { const A = analyze(D1, { ...S, ekip: ek }, t); A.adv = adv; A.ekg = ekg; A.rec = H ? wellness({ ...H, days: H.days.filter(x => x.d <= new Date(t).toLocaleDateString('sv-SE')) }, A, t) : null; A.kg = null; return A; };
+      const E0 = coach(kur(0)), A1 = kur(1), E1 = coach(A1), K = ekipSoz(weekPlan(A1)), ran = D.runs.filter(r => lday(r.t) === lday(t));
+      ekg.splice(0, ekg.length, ...HOCA.isle(ekg, K.kayit));
+      const oz = w => w.kind + '|' + (w.cut ? w.cap : w.km ?? ''); adv = [...adv.slice(-20), { d: dayStart(t), kind: E0.kind, type: E0.type, text: E0.text }];
+      yield { t, eski: { kind: E0.kind, type: E0.type, km: E0.km ?? null, cap: E0.cap ?? null }, yeni: { kind: E1.kind, type: E1.type, km: E1.km ?? null, cap: E1.cap ?? null, adim: K.adim, karar: K.karar }, ayni: oz(E0) === oz(E1), soz: K.metin, kosu: ran.reduce((a, r) => a + r.dist, 0) / 1000 };
+    }
+  }
+  const ekipKiyas = (...a) => [...ekipGunler(...a)];
+  function weekSkel(A) {
     const { ws, k4, km } = weekKm(A), n = planN(A, km), Q = qualKind(A);
     // Azaltma döneminde (yarışa 5K'da 7, yarı maratonda 14, maratonda 21 gün) kalite seansı yarışa özgü kısa tekrarlar olur; yarış haftasında uzun koşu yok
     // (Bosquet ve ark. 2007: hacim %40–60 azalır, yoğunluk ve sıklık korunur). Hacmi weekKm (goal.scale) düşürür.
@@ -516,6 +775,8 @@
       }
       for (let g = 0; g < 999 && sum() < top - 0.05; g++) { let m = -1; kms.forEach((v, i) => { if (i !== li && v < capOf(i) - 0.05 && (m < 0 || v < kms[m])) m = i; }); if (m < 0) break; kms[m] = r1(kms[m] + Math.min(0.1, top - sum())); }
     }
+    // Uzun koşu süreyle de sınırlı (Kerem, 30 Ara): en çok 3 saat; hedef yarışı maraton olana sınır yok. Kısalan km başka koşuya eklenmez.
+    const uzunKm = yeni(A) && minutes && !(+A.prefs.goalD >= 42000 && Date.parse(A.prefs.goalT + 'T09:00:00+03:00') > A.now - DAY) ? Math.floor(EKA.uzunDk / minutes * 10) / 10 : Infinity, uzunSinir = kms.some(v => v > uzunKm); if (uzunSinir) kms = kms.map(v => Math.min(v, uzunKm));
     // Hafifletme haftası, kendiliğinden (Aşama 5; sabit 3 + 1 takviminin deneysel dayanağı zayıf, Kiely 2012): son 4 haftanın hepsinde planın koşu
     // sayısını tamamladıysan ve hiçbiri doğal hafif hafta değilse (km'si 4 haftanın ortancasının %85'inden az) bu hafta koşu sayısı aynı, her oturum
     // %25 kısa. Hafifletilen hafta kendisi hafif sayıldığından sonraki dört hafta yeniden birikir. Atlanan ya da kısa geçen hafta zaten dinlenme yerine geçer.
@@ -555,6 +816,10 @@
       if (limited && HARD.includes(s.k)) Object.assign(s, { was: s.k, km: Math.min(s.km, Math.max(3, r1(Math.min(med(dists) || s.km, L30 * 0.7 || s.km)))) });
       Object.assign(s, { k: 'easy', name: NM.easy, text: T.easy(s.km) });
     }
+    // yarı maraton ve maratondan sonraki sakin günlerde kolay koşu da bir saati geçmez: 18 km'lik "kolay" koşu uzun koşu demektir
+    if (LM.bekle?.yaris?.uzun && minutes) for (const s of ses) if (!s.done && s.km > EKA.bekle.kolayDk / minutes) { s.km = Math.max(3, r1(EKA.bekle.kolayDk / minutes)); s.text = T[s.k](s.km); }
+    // on gündür yüksek nabız: yalnız sert koşu kalkar, uzun koşu durur
+    if (LM.bekle?.nabiz) for (const s of ses) if (!s.done && isQk(s.k)) Object.assign(s, { was: s.k, k: 'easy', name: NM.easy, text: T.easy(s.km) });
     const kmT = r1(ses.reduce((a, s) => a + s.km, 0));
     // kalan km kalan oturumlara planlanan paylarıyla dağılır; hedef dolduysa kalanlar isteğe bağlı
     const pk = new Map(ses.map(s => [s, s.km])); // dağıtımdan önceki planlanan km (hafifletme haftasında uzunun kısalıp kısalmadığına bakmak için)
@@ -567,19 +832,19 @@
       weight += s.km;
       const target = s === R.at(-1) ? rem : Math.round(rem * weight * 10 / (w || 1))/10, k = Math.round((target - used) * 10) / 10;
       used = target;
-      if (doneKm > 0 && rem < 3 * R.length && floorL(s) < 3 && rem - R.reduce((a, q) => a + floorL(q), 0) < 1.5) { s.opt = true; s.km = Math.max(0,k); s.text = 'İsteğe bağlı. Kalan mesafe kısa, dinlenebilirsin.'; }
+      if (doneKm > 0 && rem < 3 * R.length && floorL(s) < 3 && rem - R.reduce((a, q) => a + floorL(q), 0) < 1.5) { s.opt = true; s.km = Math.max(0,k); s.text = yeni(A) ? N(A, 'hoca', 'hafta.istege', {}, 0) : 'İsteğe bağlı. Kalan mesafe kısa, dinlenebilirsin.'; }
       else {
         s.km = Math.max(Math.min(k, s.km), floorL(s), Math.min(3, s.km)); s.text = T[s.k](s.km); // eksik kalan km sonraki koşuya eklenmez; 3 km'nin altında koşu önerilmez
       }
     }
     // haftanın koşu sayısı dolduysa (plan dışı kısa bir koşu da sayılır) kalan oturumlar isteğe bağlı: haftada 2 koşana 3. koşu önerilmez
-    if (wr.length >= n) for (const s of R) if (!s.opt) Object.assign(s, { opt: true, text: 'İsteğe bağlı. Bu haftanın koşu sayısı tamam.' });
+    if (wr.length >= n) for (const s of R) if (!s.opt) Object.assign(s, { opt: true, text: yeni(A) ? N(A, 'hoca', 'hafta.istege', {}, 1) : 'İsteğe bağlı. Bu haftanın koşu sayısı tamam.' });
     for (const s of R) if (s.opt && s.k !== 'rec' && s.k !== 'easy') Object.assign(s, { k: 'easy', name: NM.easy }); // isteğe bağlı kısa artığa "uzun" ya da "eşik" denmez
     // kalan uzun koşu kısaldıysa ilk dağıtımdaki ölçütle yeniden adlandır (ChatGPT incelemesi 2, 19 Ara)
     for (const s of R) if (s.k === 'long' && !s.opt && (!deload || s.km < 0.8 * (pk.get(s) || 0)) && (ses.some(q => Qs.includes(q.k) && q.km > s.km) || dists.length >= 3 && s.km < median(dists))) Object.assign(s, { k: 'easy', name: NM.easy, text: T.easy(s.km) });
     for(const s of R) if(!s.opt)fitSession(A,s,minutes);
     if (taper) for (const s of R) if (s.dose && s.dose.count > 3) fitSession(A, s, minutes, 3); // yarış öncesi en çok 3 tekrar
-    return { targetKm: kmT, minutes:minutes, n, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30, deload, taper };
+    return { targetKm: kmT, usual: A.recent.length ? median(A.recent.map(r => session(A, r).time / 60)) : null, minutes:minutes, n, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30, deload, taper, ...(uzunKm < Infinity && { uzunKm, uzunSinir: uzunSinir && ses.some(s => s.k === 'long' && !s.done) }) };
   }
   // Planın gösterilen hâli: bugün kısaltıldıysa (decision cut) bugünkü satırın türü, adı ve metni günlük karardan gelir.
   // Plan kartı ve PDF raporu aynı satırı gösterir; haftalık taslak (WP.ses) değişmez.
@@ -605,6 +870,7 @@
   // Son 5 kolay/uzun öneri gününün 3'ü ya da fazlası sınırın üstünde mi: tek koşuluk uyarı yetmiyor demektir, somut başlangıç temposu verilir
   function easyPattern(A, adv) {
     const D = A.runs.filter(r => r.t > A.now - 60 * DAY && r.t <= A.now && !isPart(A, r)).map(r => ({ a: advOn(adv, r.t), hr: (A.perf[r.id] || {}).hr })).filter(x => x.hr && x.a && ['easy', 'rec', 'long'].includes(x.a.kind)).slice(-5), n = D.filter(x => easyOver(A, x.a, x.hr)).length, EZ = easyZone(A);
+    if (n >= 3 && yeni(A)) return { n, of: D.length, obs: ' ' + N(A, 'hoca', 'uyum.desen', { k: D.length, m: n }, 0), act: N(A, 'hoca', 'uyum.desen', { tempo: EZ && fmtPace(1000 / EZ.vLo), lo: easyLo(A) }, EZ ? 1 : 2) };
     return n < 3 ? null : { n, of: D.length, obs: ' Son ' + D.length + ' kolay günün ' + n + ' tanesinde böyle oldu.', act: (EZ ? 'Bir dahaki kolay koşuya ' + fmtPace(1000 / EZ.vLo) + '/km ile başla, sana fazla yavaş gelse de; ' : 'Bir dahaki kolay koşuya bilerek çok yavaş başla; ') + '10 dakika sonra nabız hâlâ ' + easyLo(A) + ' altındaysa biraz hızlanabilirsin.' };
   }
   function easyZone(A) {
@@ -908,6 +1174,7 @@
       const rAt = k => RM_.has(k) ? RM_.get(k) : k === kNow && live ? live.est : null;
       out.at = k => ({ sl: SM.has(k) ? SM.get(k).sl : null, rdev: rAt(k) != null && loc(k) != null ? rAt(k) - loc(k) : null, hrv: VM.has(k) ? Math.exp(VM.get(k)) : null, hdev: VM.has(k) && hloc(k) != null ? hpct(k, hloc(k)) : null });
     }
+    if (yeni(A)) try { const T = HOCA.toparlanma(ekipGirdi(A, out)); out.level = T.seviye; out.flags = T.flags; } catch (e) { ORTAK.hata('toparlanma', e); } // kartlardaki iyi / orta / eksik: uyku ve gece antrenörünün ortak puanı
     return out.rhr || out.hrv || out.sleep ? out : null;
   }
   const recovery = (H, now) => wellness(H, null, now);
@@ -920,7 +1187,20 @@
     if (x.k === 'long') return AGO[x.g] + ' koşu hem uzun hem ağırdı (' + hm(x.h) + '); böyle koşulardan sonraki günlerde hastalanmak kolaylaşabiliyor.';
     return AGO[x.g] + ' koşun soğukta ve yağmurda geçti (' + r0(x.T) + ' °C). Üşümek soğuk algınlığını kolaylaştırabilir ama bunun kanıtı zayıf.';
   }
-  function causeSay(R) {
+  // aynı sebep, Maat'ın dilinde
+  function causeEkip(A) {
+    const R = A.rec, c = R && R.cause; if (!c) return '';
+    const M = (k, d) => N(A, 'gece', 'sebep.' + k, d), k = AGO[c.g], e = ['', 'ertesi gün', 'ikinci gün', 'üçüncü gün'][c.g], d = c.exp ? num1(c.exp) : null, f = c.f.slice(0, 2), nt = f.find(x => x.k === 'nights');
+    const F = x => x.k === 'nights' ? BIR(x.avg ? M('geceler.ort', { h: SA(x.avg) }) : M('geceler.say', { n: x.l.length }), M(R.dose && R.dose.sig && R.dose.b < 0 && R.rhr && (R.rhr.up || R.rhr.trend === 1) ? 'geceler.nabiz' : 'geceler.genel')) : x.k === 'load' ? M('yuk', { km: r0(x.km) }) : x.k === 'long' ? M('uzun', { k: AGO[x.g], h: SA(x.h) }) : '';
+    const L = f.map(F), hasta = R.hrv && R.hrv.drop ? '' : M('hasta'); // HRV düşüşünde belirtiyi zaten not ve kart soruyor
+    return c.k === 'run' ? BIR(c.exp ? M('kosu.kisisel', { k, e: ['', 'ertesi günü', 'ikinci günü', 'üçüncü günü'][c.g], d }) : M('kosu', { k }), nt && F(nt)) :
+      c.k === 'week' ? (L.some(Boolean) ? BIR(...L, hasta) : '') :
+      c.k === 'sleep' ? (nt ? BIR(...L, hasta) : M('gece', { h: SA(c.sl) })) :
+      c.k === 'part' ? BIR(c.pre ? M('kismen.once', { k }) : c.over === 'hrv' ? M('kismen.hrv', { k }) : c.exp ? M('kismen.nabiz', { e, d }) : M('kismen.nabiz2', { k }), ...L, hasta) :
+      L.some(Boolean) ? BIR(M('yok.etken'), ...L, hasta) : M('yok');
+  }
+  function causeSay(R, A) {
+    if (yeni(A)) return causeEkip(A);
     const c = R && R.cause; if (!c) return '';
     const nm = AGO[c.g], eb = ['', 'ertesi gün', 'ikinci gün', 'üçüncü gün'][c.g], f = c.f.slice(0, 2), nt = f.find(x => x.k === 'nights'), F = f.map(x => factorSay(x, R)).join(' '), join = (...a) => a.filter(Boolean).join(' ');
     const mv = c.win ? '; bu aylarda soğuk algınlığı ve grip yaygın.' : '.', ill = 'Başlayan bir hastalık' + (F ? ' da olabilir' : c.k === 'none' ? ' ya da stres olabilir' : ' ya da stres de aynı şeyi yapar') + mv, oth = R.hrv && R.hrv.drop ? '' : ill; // HRV düşüşünde hastalığı zaten not ve kart söylüyor
@@ -930,6 +1210,8 @@
       c.k === 'part' ? join(c.pre ? nm + ' sert koşunun payı var ama HRV\'n ondan önceki sabah da düşüktü, yani tek sebep koşu değil.' : nm + ' sert koşu bunu tek başına açıklamıyor: ' + (c.over === 'hrv' ? 'HRV\'n böyle koşulardan sonra bu kadar düşmüyor.' : c.exp ? 'sende ' + eb + ' yükselme ortalama ' + num1(c.exp) + ' atım, bugün bundan belirgin fazla.' : 'dinlenik nabzın böyle koşulardan sonra bu kadar yükselmiyor.'), F, oth) :
       F ? join('Son günlerde bunu açıklayacak sert bir koşu yok.', F, ill) : 'Son günlerde bunu açıklayacak sert bir koşu ya da kısa bir gece yok. ' + ill + ' Hastalıkta bu değişim belirtilerden önce başlayabiliyor (Mishra 2020).';
   }
+  // "49 dakika 12 saniyede", "49 dakikada": bulunma ekiyle konuşma dilinde süre
+  const suredeDe = t => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sn = t % 60; if (h && sn >= 30) return suredeDe(t + 60 - sn); return h ? h + ' saat' + (m ? ' ' + m + ' dakikada' : 'te') : sn ? m + ' dakika ' + sn + ' saniyede' : m + ' dakikada'; };
   const num1 = x => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 }).replace('-', '−');
   // Son koşular ve üzerinden geçen gün sayıları (Bugün kartı)
   function lastState(A) {
@@ -941,70 +1223,79 @@
     const { cd, last, sinceQ, sinceL, lastL } = st, seed = dayStart(A.now), hi = easyHi(A), EZ = easyZone(A), LM = WP.lim, R = A.rec, G = goalContext(A), KM = num1(s.km);
     const T = (type, kind, texts, why) => ({ type, kind, km: s.km, text: pick(texts, seed + type), why: Array.isArray(why) ? pick(why, seed + 'w') : why });
     const dk = f => EZ ? [f / (s.k === 'long' ? EZ.v : EZ.vHi) / 60, f / EZ.vLo / 60] : WP.minutes ? [WP.minutes * f / 1100, WP.minutes * f / 900] : null, D = dk(s.km * 1000), dur = D ? Math.floor(D[0]) + '–' + Math.ceil(D[1]) + ' dk' : '';
-    const lastTxt = last ? (cd === 1 ? 'Dün' : cd + ' gün önce') + ' ' + num1(session(A, last.r).dist / 1000) + ' km ' + krun(last).toLocaleLowerCase('tr') + ' yaptın' + (last.hr ? ' (nabız ' + r0(last.hr) + ', eşiğin ' + pcP(last.f) + ')' : '') + '.' : '';
-    const lr = lastRun(A), ara = lr ? calDays(A.now, lr.t) : 0, open = WP.ses.filter(q => !q.done && !q.opt), pos = (WP.deload && open.length === WP.n ? 'Bu hafta hafifletme haftası; koşular biraz kısa, kazanımlar dinlenirken oturuyor. ' : '') + (WP.n > 1 ? 'Haftanın ' + (open.length === 1 ? 'son' : ['ilk', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci', 'altıncı'][WP.n - open.length] || 'sıradaki') + ' koşusu. ' : '') + (ara >= 4 && ara < 10 ? 'Son koşunun üzerinden ' + ara + ' gün geçti. ' : '');
-    if (s.k === 'long') return T('Uzun koşu', 'long', [KM + ' km uzun koşu, nabız ' + hi + ' altında.' + (dur ? ' Yaklaşık ' + dur + ' sürer; baştan sona aynı rahatlıkta koş.' : ''), KM + ' km uzun koşu' + (dur ? ', yaklaşık ' + dur : '') + '. İlk yarıyı bilerek sakin aç, nabız ' + hi + ' altında kalsın.', KM + ' km uzun koşu' + (dur ? ', yaklaşık ' + dur : '') + '. Nabız ' + acc(hi) + ' geçerse yavaşla; 40. dakikadan sonra bir iki yudum su iç.'],
-      ['Dayanıklılığın en çok bu koşudan beslenir.', 'Kılcal damarları ve kasların oksijen kullanımını en çok bu koşu geliştirir.', 'Uzun ve rahat koşu, aynı nabızda daha hızlı koşabilmenin temelini atar.'].map(x => pos + (lastL ? 'Son uzun koşun ' + sinceL + ' gün önceydi (' + num1(session(A, lastL.r).dist / 1000) + ' km). ' : '') + x));
-    if (CAL_Q.includes(s.k)) { const weak = WP.q.weak; return T(s.name === 'Eşik' ? 'Eşik antrenmanı' : s.name, s.k, [s.say ? KM + ' km. ' + s.say : s.text], G && G.phase === 'Azaltma' ? pos + 'Yarışa az kaldı: kilometreyi azaltıyorum ama sert koşuları bırakmıyorum. Kısa tekrarlar bacaklara yarış temposunu hatırlatır, yorgunluk biriktirmez.' :
-      pos + (sinceQ <= 30 ? 'Son sert koşun ' + sinceQ + ' gün önceydi. ' : 'Bir aydan uzun süredir sert koşmadın. ') + (s.k !== WP.q.k && WP.n < 5 ? cap1(CAL_SES_NAME[WP.q.k]) + ' bu haftanın mesafesine sığmadı, daha kısasını koydum.' : weak ? 'Şu an en çok yol alabileceğin yer ' + lc1(weak.name) + '; bu antrenman tam onu çalıştırıyor.' : G ? 'Tekrarlar bacaklarını yarış temposuna alıştırmak için.' : '')); }
-    if (s.k === 'rec' || cd === 1 && st.hard) return T('Toparlanma koşusu', 'rec', [KM + ' km çok hafif koşu, nabız ' + RM.hrZones(A.lthr)[0].hi + ' altında.'], pos + (cd === 1 && st.hard ? lastTxt + ' Bugün amaç yalnız bacakları açmak.' : 'Sert koşuyla uzun koşunun arasında hafif bir gün.'));
+    const GK = yeni(A) && last ? gunKos(A, lday(last.r.t)) : { n: 1 }, lastTxt = GK.n > 1 ? (cd === 1 ? 'Dün' : cd + ' gün önce') + ' ' + ciftSay(GK.n) + ' koşuda toplam ' + num1(GK.km) + ' km koştun.' : last ? (cd === 1 ? 'Dün' : cd + ' gün önce') + ' ' + num1(session(A, last.r).dist / 1000) + ' km ' + kosAd(A, last) + ' yaptın' + (last.hr ? (yeni(A) ? ', nabzın ' + r0(last.hr) + ' civarındaydı' : ' (nabız ' + r0(last.hr) + ', eşiğin ' + pcP(last.f) + ')') : '') + '.' : '';
+    const lr = lastRun(A), ara = lr ? calDays(A.now, lr.t) : 0, open = WP.ses.filter(q => !q.done && !q.opt), pos = (WP.deload && open.length === WP.n ? (yeni(A) ? 'Bu haftayı bilerek hafif kurdum. Dört haftadır planı tam koştun, koşular bu hafta dörtte bir kadar kısa. ' : 'Bu hafta hafifletme haftası; koşular biraz kısa, kazanımlar dinlenirken oturuyor. ') : '') + (WP.n > 1 ? (yeni(A) ? 'Bu, haftanın ' : 'Haftanın ') + (open.length === 1 ? 'son' : ['ilk', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci', 'altıncı'][WP.n - open.length] || 'sıradaki') + ' koşusu. ' : '') + (ara >= 4 && ara < 10 ? (yeni(A) ? 'Son koşunun üstünden ' + ara : 'Son koşunun üzerinden ' + ara) + ' gün geçti. ' : '');
+    if (s.k === 'long') return T('Uzun koşu', 'long', [KM + ' km uzun koşu, nabız ' + hi + ' altında.' + (dur ? ' Yaklaşık ' + dur + (yeni(A) ? ' sürer, baştan sona aynı rahatlıkta koş.' : ' sürer; baştan sona aynı rahatlıkta koş.') : ''), KM + ' km uzun koşu' + (dur ? ', yaklaşık ' + dur : '') + '. İlk yarıyı bilerek sakin aç, nabız ' + hi + ' altında kalsın.', KM + ' km uzun koşu' + (dur ? ', yaklaşık ' + dur : '') + (yeni(A) ? '. Nabzın ' + acc(hi) + ' geçerse yavaşla, 40. dakikadan sonra bir iki yudum su iç.' : '. Nabız ' + acc(hi) + ' geçerse yavaşla; 40. dakikadan sonra bir iki yudum su iç.'), ...(yeni(A) ? [KM + ' km uzun koşu' + (dur ? ', yaklaşık ' + dur : '') + '. Nabzın ' + hi + ' altında kalsın, ilk kilometreler sana fazla yavaş gelsin.', KM + ' km uzun koşu' + (dur ? ', yaklaşık ' + dur : '') + '. Nabız ' + hi + ' altında, bitirdiğinde bir iki kilometre daha koşabilecek gibi ol.'] : [])],
+      (yeni(A) ? [N(A, 'hoca', 'kosu.uzun.neden')] : ['Dayanıklılığın en çok bu koşudan beslenir.', 'Kılcal damarları ve kasların oksijen kullanımını en çok bu koşu geliştirir.', 'Uzun ve rahat koşu, aynı nabızda daha hızlı koşabilmenin temelini atar.']).map(x => pos + (lastL ? 'Son uzun koşun ' + sinceL + (yeni(A) ? ' gün önceydi, ' + num1(session(A, lastL.r).dist / 1000) + ' km. ' : ' gün önceydi (' + num1(session(A, lastL.r).dist / 1000) + ' km). ') : '') + x));
+    if (CAL_Q.includes(s.k)) { const weak = WP.q.weak, K1 = !!yeni(A) && WP.ekip && WP.ekip.raporlar.some(r => r.yon < 0); return T(s.name === 'Eşik' ? 'Eşik antrenmanı' : s.name, s.k, [s.say ? KM + ' km. ' + s.say : s.text], G && G.phase === 'Azaltma' ? pos + (yeni(A) ? 'Yarışa az kaldı, kilometreyi azaltıyorum ama hızı bırakmıyorum. Kısa tekrarlar yarış temposunu unutturmaz, seni de yormaz.' : 'Yarışa az kaldı: kilometreyi azaltıyorum ama sert koşuları bırakmıyorum. Kısa tekrarlar bacaklara yarış temposunu hatırlatır, yorgunluk biriktirmez.') :
+      pos + (yeni(A) && sinceQ === ara ? '' : sinceQ <= 30 ? (yeni(A) && !K1 ? N(A, 'hoca', 'kosu.sert.son', { g: sinceQ }, 0) + ' ' : 'Son sert koşun ' + sinceQ + ' gün önceydi. ') : (yeni(A) ? 'Bir aydan uzun süredir sert koşmadın. İlk tekrarı ölçülü aç. ' : 'Bir aydan uzun süredir sert koşmadın. ')) + (s.k !== WP.q.k && WP.n < 5 ? cap1(CAL_SES_NAME[WP.q.k]) + ' bu haftanın mesafesine sığmadı, daha kısasını koydum.' : weak ? (yeni(A) ? 'Şu an en çok yol alacağın yer ' + lc1(weak.name) + '. Bugünkü koşuyu onun için seçtim.' : 'Şu an en çok yol alabileceğin yer ' + lc1(weak.name) + '; bu antrenman tam onu çalıştırıyor.') : G ? (yeni(A) ? 'Bu tekrarlar bacaklarını yarış temposuna alıştıracak.' : 'Tekrarlar bacaklarını yarış temposuna alıştırmak için.') : '')); }
+    if (s.k === 'rec' || cd === 1 && st.hard) return T('Toparlanma koşusu', 'rec', [KM + ' km çok hafif koşu, nabız ' + RM.hrZones(A.lthr)[0].hi + ' altında.'], pos + (cd === 1 && st.hard ? lastTxt + (yeni(A) ? ' Bugün yalnız bacaklarını açacaksın.' : ' Bugün amaç yalnız bacakları açmak.') : (yeni(A) ? 'İki zor koşunun arasına hafif bir gün koydum. Tadında bırak.' : 'Sert koşuyla uzun koşunun arasında hafif bir gün.')));
     // kolay koşu: kısıt varsa sebebi, uzun aradan dönülüyorsa dönüş kuralı, yoksa son koşu
-    const walk = A.longest < 5 ? ' Gerekirse yürüyüşle böl.' : '', G0 = gapEff(A, A.now), me = G0.k > 0 && G0.DT && cd <= G0.DT.maxGap ? G0.off : null, ret = LM.ret;
+    const walk = A.longest < 5 ? (yeni(A) ? ' Gerekirse yürüyüşle böl, o da koşudan sayılır.' : ' Gerekirse yürüyüşle böl.') : '', G0 = gapEff(A, A.now), me = G0.k > 0 && G0.DT && cd <= G0.DT.maxGap ? G0.off : null, ret = LM.ret;
     // sayı yerine aralık: 8–14 günlük arada kayıp kişiden kişiye değişir (Gemini denetimi, 20 Ara); nabız payı Ara konusuyla aynı kaynaktan (gapEff)
-    const why = ret && !ret.n ? cd + ' gündür koşmadın' + (ret.need === 1 ? '; ilk koşuyu kolay tut.' : '; ilk ' + ret.need + ' koşuyu kolay tutacağız.') + (cd >= gapAlert(A) ? me == null ? ' Kan hacmin biraz azalmış olabilir, ilk kilometrelerde nabız aynı tempoda 5–10 atım yüksek çıkabilir. Tempoya değil efora göre koş.' : me < 1 ? ' Senin verinde böyle araların nabza etkisi küçük; yine de ilk kilometreleri sakin aç.' : ' Senin verine göre ilk kilometrelerde nabız aynı tempoda ' + r0(me) + ' atım kadar yüksek çıkabilir.' : '') + (cd >= 14 ? ' İki haftayı geçen arada VO2max da düşmeye başlar; dönüşte önce mesafe, sonra hız.' : '') :
-      ret ? ret.g + ' günlük aradan sonraki ' + (ret.n + 1) + '. koşun; ilk ' + ret.need + ' koşuyu kolay tutuyoruz. ' + lastTxt :
-      s.was && R && R.hrv && R.hrv.low7 ? 'Son ' + R.hrv.n7 + ' gecenin HRV ortalaması ' + r0(R.hrv.r7) + ' ms, normal aralığın ' + r0(R.hrv.lo) + '–' + r0(R.hrv.hi) + ' ms. Haftalık HRV normalin altına inince sert antrenmanı erteleyip kolay koşan koşucular, plana bağlı kalanlardan daha çok gelişti (Javaloyes ve ark. 2019).' :
-      s.was ? cap1(LM.why.join('; ')) + '. Bugünkü ' + CAL_SES_NAME[s.was] + ' yerine kolay koşu koydum; bu durum geçince geri gelir.' : pos + (st.sinceQ === 2 ? 'İki gün önce sert koştun. ' : '') + pick(['Bugün hız aramıyoruz; yormadan süre biriktireceğiz.', 'Bu tempoda kalbin ve kılcal damarların gelişir, bacakların yorulmaz.', 'Kolay günler gerçekten kolay geçince sert günlerde daha iyi koşarsın.'], seed + 'kw');
-    return T('Kolay koşu', 'easy', [KM + ' km kolay koşu, nabız ' + hi + ' altında.' + (dur ? ' Yaklaşık ' + dur + ', konuşabileceğin tempoda.' : ' Konuşabileceğin tempoda kal.') + walk, KM + ' km rahat koşu' + (dur ? ', yaklaşık ' + dur : '') + '. Nabız ' + acc(hi) + ' geçerse yavaşla; tempoyu saat değil nabız belirlesin.' + walk], why);
+    const why = ret && ret.sik ? (ret.n ? 'Koşularının arası uzun, bu da kolay bir koşu. ' + lastTxt : 'Son koşunun üstünden ' + cd + ' gün geçti, bu senin olağan aralığın. Araları uzun olan koşuları hep kolay tutuyorum.') :
+      ret && !ret.n ? cd + ' gündür koşmadın' + (yeni(A) ? ret.need === 1 ? '. İlk koşuyu kolay tutuyoruz.' : '. İlk ' + ret.need + ' koşuyu kolay tutuyoruz, sertlik sonra.' : ret.need === 1 ? '; ilk koşuyu kolay tut.' : '; ilk ' + ret.need + ' koşuyu kolay tutacağız.') + (cd >= gapAlert(A) ? me == null ? (yeni(A) ? ' İlk kilometrelerde nabzın alıştığından 5 ile 10 atım yüksek çıkabilir. Tempoya bakma, rahat olduğun hızda koş.' : ' Kan hacmin biraz azalmış olabilir, ilk kilometrelerde nabız aynı tempoda 5–10 atım yüksek çıkabilir. Tempoya değil efora göre koş.') : me < 1 ? (yeni(A) ? ' Senin nabzın aradan pek etkilenmiyor, yine de ilk kilometreleri sakin aç.' : ' Senin verinde böyle araların nabza etkisi küçük; yine de ilk kilometreleri sakin aç.') : (yeni(A) ? ' İlk kilometrelerde nabzın alıştığından ' + r0(me) + ' atım kadar yüksek çıkabilir. Tempoya bakma, rahat olduğun hızda koş.' : ' Senin verine göre ilk kilometrelerde nabız aynı tempoda ' + r0(me) + ' atım kadar yüksek çıkabilir.') : '') + (cd >= 14 ? (yeni(A) ? ' İki haftadan uzun aradan dönerken sıra bellidir, önce mesafe, sonra hız.' : ' İki haftayı geçen arada VO2max da düşmeye başlar; dönüşte önce mesafe, sonra hız.') : '') :
+      ret ? ret.g + ' günlük aradan sonraki ' + (ret.n + 1) + (yeni(A) ? '. koşun. İlk ' + ret.need + ' koşu kolay kalacak, sözüm söz. ' + lastTxt : '. koşun; ilk ' + ret.need + ' koşuyu kolay tutuyoruz. ' + lastTxt) :
+      !yeni(A) && s.was && R && R.hrv && R.hrv.low7 ? 'Son ' + R.hrv.n7 + ' gecenin HRV ortalaması ' + r0(R.hrv.r7) + ' ms, normal aralığın ' + r0(R.hrv.lo) + '–' + r0(R.hrv.hi) + ' ms. Haftalık HRV normalin altına inince sert antrenmanı erteleyip kolay koşan koşucular, plana bağlı kalanlardan daha çok gelişti (Javaloyes ve ark. 2019).' :
+      s.was ? (yeni(A) ? 'Bugün ' + CAL_SES_NAME[s.was] + ' vardı, yerine kolay koşu koydum. Bu durum geçince geri getiririm.' : cap1(LM.why.join('; ')) + '. Bugünkü ' + CAL_SES_NAME[s.was] + ' yerine kolay koşu koydum; bu durum geçince geri gelir.') : pos + (st.sinceQ === 2 ? (yeni(A) ? 'İki gün önce sert koştun, bugünü o yüzden kolay seçtim. ' : 'İki gün önce sert koştun. ') : '') + pick((yeni(A) ? [N(A, 'hoca', 'kosu.kolay.neden')] : ['Bugün hız aramıyoruz; yormadan süre biriktireceğiz.', 'Bu tempoda kalbin ve kılcal damarların gelişir, bacakların yorulmaz.', 'Kolay günler gerçekten kolay geçince sert günlerde daha iyi koşarsın.']), seed + 'kw');
+    return T('Kolay koşu', 'easy', [KM + ' km kolay koşu, nabız ' + hi + ' altında.' + (dur ? ' Yaklaşık ' + dur + ', konuşabileceğin tempoda.' : ' Konuşabileceğin tempoda kal.') + walk, KM + ' km rahat koşu' + (dur ? ', yaklaşık ' + dur : '') + (yeni(A) ? '. Nabzın ' : '. Nabız ') + acc(hi) + (yeni(A) ? ' geçerse yavaşla, hızına saatin değil nabzın karar versin.' : ' geçerse yavaşla; tempoyu saat değil nabız belirlesin.') + walk, ...(yeni(A) ? [KM + ' km kolay koşu' + (dur ? ', yaklaşık ' + dur : '') + '. Cümle kurabiliyorsan doğru tempodasın, nabzın ' + hi + ' altında kalsın.' + walk, KM + ' km rahat koşu' + (dur ? ', yaklaşık ' + dur : '') + '. Yokuşta da nabzın ' + acc(hi) + ' geçmesin, gerekirse yürü.' + walk] : [])], why);
   }
 
   // Gözlemler: aday cümleler önem puanıyla (s) sıralanır, en önemli 4'ü öne çıkar. Gün tohumu küçük bir karıştırma ekler.
+  const tarihSay = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  // yeni rekorun sözü: iki gün ve sonrasında kaç gün önce olduğu da söylenir; önceki rekor yoksa ona değinilmez
+  function rekorSay(A, k, n, rec) {
+    const g = calDays(A.now, rec.t), p = bestEfforts(A.runs, A.perf, 0, rec.t - 1).find(e => e.k === k), d = { n, t: fmtT(rec.s), t0: p && fmtT(p.s), g };
+    return { kim: 'gelisim', obs: N(A, 'gelisim', 'rekor.yeni', d, g >= 2 ? 2 : p ? gunde(A, 2) : 0), get t() { return this.obs; }, why: '', act: null };
+  }
   function insights(A, A30, ctx = {}) {
-    const now = A.now, seed = dayStart(now), out = [], add = (k, s, t) => out.push({ k, s: s + ((hash(seed + k) % 100) / 1000), t: Array.isArray(t) ? pick(t, seed + k) : t });
+    const now = A.now, seed = dayStart(now), out = [], add = (k, s, t, y) => out.push({ k, s: s + ((hash(seed + k) % 100) / 1000), t: Array.isArray(t) ? pick(t, seed + k) : t, ...(y && yeni(A) ? y() : null) }), Y = (kim, k, d, i) => () => ({ kim, t: N(A, kim, k, d, i) }); // y: ekip açıkken aynı durumun sözü
     const km = (a, b) => A.runs.filter(r => r.t > now - a * DAY && r.t <= now - b * DAY).reduce((s, r) => s + r.dist, 0) / 1000;
     const k1 = km(28, 0), k0 = km(56, 28);
-    if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (Math.abs(c) >= 0.1) add('Hacim', Math.min(0.9, Math.abs(c)), c > 0 ? ['Son 4 haftada ' + r0(k1) + ' km koştun, önceki 4 haftadan ' + pctS(c) + ' fazla. ' + (c > 0.3 ? 'Artış hızlı; plana fazladan koşu ekleme.' : 'Kontrollü bir artış.'), 'Daha çok koşuyorsun: önceki 4 haftada ' + r0(k0) + ' km, son 4 haftada ' + r0(k1) + ' km. ' + (c > 0.3 ? 'Tendon ve kemik bu artışa kaslardan yavaş uyar; planın üstüne çıkma.' : 'Bu hızla artırmak güvenli.')] : ['Son 4 haftada ' + r0(k1) + ' km koştun; bu, önceki 4 haftadan ' + pctS(c) + ' az. ' + (c < -0.3 ? 'Kondisyon birkaç haftada geriler; plandaki koşuları aksatmamak yeter.' : 'Küçük bir düşüş, sorun değil.'), 'Daha az koşuyorsun: önceki 4 haftada ' + r0(k0) + ' km, son 4 haftada ' + r0(k1) + ' km. ' + (c < -0.3 ? 'Aerobik kazanımlar birkaç haftada geriler; kısa kolay koşular bunu önler.' : '')]); }
+    if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (Math.abs(c) >= 0.1) add('Hacim', Math.min(0.9, Math.abs(c)), c > 0 ? ['Son 4 haftada ' + r0(k1) + ' km koştun, önceki 4 haftadan ' + pctS(c) + ' fazla. ' + (c > 0.3 ? 'Artış hızlı; plana fazladan koşu ekleme.' : 'Kontrollü bir artış.'), 'Daha çok koşuyorsun: önceki 4 haftada ' + r0(k0) + ' km, son 4 haftada ' + r0(k1) + ' km. ' + (c > 0.3 ? 'Tendon ve kemik bu artışa kaslardan yavaş uyar; planın üstüne çıkma.' : 'Bu hızla artırmak güvenli.')] : ['Son 4 haftada ' + r0(k1) + ' km koştun; bu, önceki 4 haftadan ' + pctS(c) + ' az. ' + (c < -0.3 ? 'Kondisyon birkaç haftada geriler; plandaki koşuları aksatmamak yeter.' : 'Küçük bir düşüş, sorun değil.'), 'Daha az koşuyorsun: önceki 4 haftada ' + r0(k0) + ' km, son 4 haftada ' + r0(k1) + ' km. ' + (c < -0.3 ? 'Aerobik kazanımlar birkaç haftada geriler; kısa kolay koşular bunu önler.' : '')], Y('yuk', c > 0.3 ? 'km.cok' : c > 0 ? 'km.artis' : c < -0.3 ? 'km.azalma' : 'km.biraz', { k0: r0(k0), k1: r0(k1), p: yz(c), n: A.wkN })); }
     // Yük artışı 14 günlük pencereden (limits ile aynı kural); akut/kronik oran eşiği sakatlığı öngörmedi (Impellizzeri 2020, Frandsen 2025)
-    { const L14 = load14(A); if (L14.spike) add('Yük artışı', 0.85, 'Son 14 günde ' + r0(L14.kNow) + ' km koştun; ondan önceki altı haftada iki haftalık en yüksek toplamın ' + r0(L14.kBase) + ' km idi. Bu hızlı bir artış; birkaç gün kolay gidiyoruz.'); else if (L14.kBase > 5 && L14.kNow < L14.kBase * 0.6) add('Yük artışı', 0.45, ['Son 14 günde ' + r0(L14.kNow) + ' km koştun, alışık olduğunun altında. Bacakların taze; plandaki koşuları rahatça yapabilirsin.', 'Son iki hafta hafif geçti: ' + r0(L14.kNow) + ' km. Kısa süreli hafif dönem kondisyonu düşürmez, ama plana dönmenin zamanı.']); }
-    if (A.perWeek < goal8(A) - 0.5) add('Sıklık', 0.55 + (goal8(A) - A.perWeek) * 0.1, ['Son 8 haftanın ortalaması haftada ' + num1(A.perWeek) + ' koşu; hedefin ' + num1(goal8(A)) + ' idi. Aynı toplam km\'yi ' + A.wkN + ' koşuya bölmek her koşuyu kısaltır ve toparlanmayı kolaylaştırır.', 'Son 8 haftada ' + A.recent.length + ' koşu, yani haftada ' + num1(A.perWeek) + '. Gelişimin en ucuz yolu sıklık; plandaki koşular kısa da olsa hiçbirini atlamamak fark yaratır.']); // seçilen sayıdan fazlası önerilmez
+    { const L14 = load14(A); if (L14.spike) add('Yük artışı', 0.85, 'Son 14 günde ' + r0(L14.kNow) + ' km koştun; ondan önceki altı haftada iki haftalık en yüksek toplamın ' + r0(L14.kBase) + ' km idi. ' + (yeni(A) ? 'Bu hızlı bir artış; yorgunluk birikebilir, birkaç gün tempoya değil nabza bak.' : 'Bu hızlı bir artış; birkaç gün kolay gidiyoruz.'), Y('yuk', 'km.sicrama', { k: r0(L14.kNow), t: r0(L14.kBase) }, istedi(A, 'yuk') ? 2 : gunde(A, 2))); else if (L14.kBase > 5 && L14.kNow < L14.kBase * 0.6) add('Yük artışı', 0.45, ['Son 14 günde ' + r0(L14.kNow) + ' km koştun, alışık olduğunun altında. Bacakların taze; plandaki koşuları rahatça yapabilirsin.', 'Son iki hafta hafif geçti: ' + r0(L14.kNow) + ' km. Kısa süreli hafif dönem kondisyonu düşürmez, ama plana dönmenin zamanı.'], Y('yuk', 'km.hafif', { k: r0(L14.kNow) })); }
+    if (A.perWeek < goal8(A) - 0.5) add('Sıklık', 0.55 + (goal8(A) - A.perWeek) * 0.1, ['Son 8 haftanın ortalaması haftada ' + num1(A.perWeek) + ' koşu; hedefin ' + num1(goal8(A)) + ' idi. Aynı toplam km\'yi ' + A.wkN + ' koşuya bölmek her koşuyu kısaltır ve toparlanmayı kolaylaştırır.', 'Son 8 haftada ' + A.recent.length + ' koşu, yani haftada ' + num1(A.perWeek) + '. Gelişimin en ucuz yolu sıklık; plandaki koşular kısa da olsa hiçbirini atlamamak fark yaratır.'], Y('yuk', 'sik.az', { n: num1(A.perWeek), h: num1(goal8(A)), w: A.wkN })); // seçilen sayıdan fazlası önerilmez
     let wk = 0; const w0 = weekStart(now);
     while (A.runs.some(r => dayStart(r.t) >= w0 - (wk + 1) * 7 * DAY && dayStart(r.t) < w0 - wk * 7 * DAY)) wk++;
-    if (wk >= 4) add('Süreklilik', 0.35, [wk + ' haftadır her hafta en az bir kez koştun. Süreklilik, tek tek antrenmanlardan daha belirleyici.', wk + ' haftadır aralıksız her hafta koşuyorsun. Bu zinciri korumak gelişimin temeli.']);
+    if (wk >= 4) add('Süreklilik', 0.35, [wk + ' haftadır her hafta en az bir kez koştun. Süreklilik, tek tek antrenmanlardan daha belirleyici.', wk + ' haftadır aralıksız her hafta koşuyorsun. Bu zinciri korumak gelişimin temeli.'], Y('yuk', 'sik.zincir', { w: wk }));
     const r90 = A.runs.filter(r => r.t > now - 90 * DAY);
     if (r90.length >= 6) {
       const late = r90.filter(night).length / r90.length;
-      if (late >= 0.5) add('Saat', 0.4, ['Koşularının ' + pcP(late) + ' 21:00\'den sonra. Kolay koşu akşam da uykuyu genelde bozmaz (Stutz 2019); sert koşu yatmaya dört saatten az kala biterse uykuyu kısaltabiliyor (Leota 2025).', 'Gece koşucususun: son 90 gündeki koşularının ' + pcP(late) + ' 21:00\'dan sonra. Eşik ve interval günlerinde koşuyu öne almak uykunu korur (Leota 2025).']);
+      if (late >= 0.5) add('Saat', 0.4, ['Koşularının ' + pcP(late) + ' 21:00\'den sonra. Kolay koşu akşam da uykuyu genelde bozmaz (Stutz 2019); sert koşu yatmaya dört saatten az kala biterse uykuyu kısaltabiliyor (Leota 2025).', 'Gece koşucususun: son 90 gündeki koşularının ' + pcP(late) + ' 21:00\'dan sonra. Eşik ve interval günlerinde koşuyu öne almak uykunu korur (Leota 2025).'], Y('uyku', 'goz.saat.' + (1 + gunde(A, 2)), { p: pcP(late) }));
       const days = [0, 0, 0, 0, 0, 0, 0]; r90.forEach(r => days[new Date(ldayT(lday(r.t))).getUTCDay()]++); const mx = Math.max(...days);
-      if (mx / r90.length >= 0.35) add('Gün', 0.2, 'Koşularının ' + pcP(mx / r90.length) + ' ' + dayName(Date.UTC(2024, 0, 7 + days.indexOf(mx), 12)) + ' günleri. Bu günü kalite ya da uzun koşu için sabitleyebilirsin.');
+      if (mx / r90.length >= 0.35) add('Gün', 0.2, 'Koşularının ' + pcP(mx / r90.length) + ' ' + dayName(Date.UTC(2024, 0, 7 + days.indexOf(mx), 12)) + ' günleri. Bu günü kalite ya da uzun koşu için sabitleyebilirsin.', Y('yuk', 'sik.gun', { pi: yzi(mx / r90.length), gun: dayName(Date.UTC(2024, 0, 7 + days.indexOf(mx), 12)).toLocaleLowerCase('tr') }));
     }
     // Rekora yakınlık: son 60 günün en iyisi vs tüm zamanlar
     for (const [k, n] of [['Fastest5k', '5K'], ['Fastest10k', '10K'], ['FastestMile', '1 mil']]) {
       const all = bestEfforts(A.runs, A.perf, 0, now).find(e => e.k === k), rec = bestEfforts(A.runs, A.perf, now - 60 * DAY, now).find(e => e.k === k);
       if (!all || !rec) continue; const x = rec.s / all.s - 1;
-      if (x === 0 && rec.t > now - 21 * DAY) { add('Rekor', 0.95, ['Yeni ' + n + ' rekorun: ' + fmtT(rec.s) + ' (' + new Date(rec.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ').', n + ' rekoru tazelendi: ' + fmtT(rec.s) + '. Tebrikler!']); break; }
-      if (x === 0) { add('Rekor', 0.6, n + ' rekorun son 60 gün içinde geldi: ' + fmtT(rec.s) + ' (' + new Date(rec.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + '). Kısa mesafe hızın (yarış eforların) en iyi döneminde.'); break; }
-      if (x <= 0.03) { add('Rekor', 0.7, 'Son 60 günde ' + n + ' en iyin ' + fmtT(rec.s) + ', rekorun ' + fmtT(all.s) + ': sadece ' + pctS(x) + ' uzakta. Bir test koşusu rekoru getirebilir.'); break; }
+      if (x === 0 && rec.t > now - 21 * DAY) { add('Rekor', 0.95, ['Yeni ' + n + ' rekorun: ' + fmtT(rec.s) + ' (' + new Date(rec.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ').', n + ' rekoru tazelendi: ' + fmtT(rec.s) + '. Tebrikler!'], () => rekorSay(A, k, n, rec)); break; }
+      if (x === 0) { add('Rekor', 0.6, n + ' rekorun son 60 gün içinde geldi: ' + fmtT(rec.s) + ' (' + new Date(rec.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + '). Kısa mesafe hızın (yarış eforların) en iyi döneminde.', Y('gelisim', 'rekor.altmis', { n, tarih: tarihSay(rec.t), t: fmtT(rec.s) })); break; }
+      if (x <= 0.03) { add('Rekor', 0.7, 'Son 60 günde ' + n + ' en iyin ' + fmtT(rec.s) + ', rekorun ' + fmtT(all.s) + ': sadece ' + pctS(x) + ' uzakta. Bir test koşusu rekoru getirebilir.', Y('gelisim', 'rekor.kovala', { n, t: fmtT(rec.s), t0: fmtT(all.s), p: yz(Math.max(x, 0.01)) })); break; }
     }
     const CD = cadence(A);
     if (CD.n >= 12) {
       const c1 = CD.now, c0 = CD.prev;
-      if (c1 < 165) add('Adım', 0.55, 'Dakikada ' + r0(c1) + ' adım atıyorsun (son ' + CD.n + ' koşun). Bunu %5–10 artırmak (daha kısa, sık adım) diz ve kalçaya binen yükü azaltır (Heiderscheit 2011).');
-      else if (c0 != null && Math.abs(c1 - c0) >= 3) add('Adım', 0.35, 'Dakikadaki adım sayın ' + r0(c0) + ' iken ' + r0(c1) + ' oldu. ' + (c1 > c0 ? 'Genelde daha hızlı koşunca böyle artar.' : 'Yorgunluk ya da daha yavaş koşular bunu yapmış olabilir.'));
-      else add('Adım', 0.12, 'Dakikada ' + r0(c1) + ' adım atıyorsun; bu iyi bir aralık ve değişmiyor.');
+      if (c1 < 165) add('Adım', 0.55, 'Dakikada ' + r0(c1) + ' adım atıyorsun (son ' + CD.n + ' koşun). Bunu %5–10 artırmak (daha kısa, sık adım) diz ve kalçaya binen yükü azaltır (Heiderscheit 2011).', Y('gelisim', 'adim.az', { c: r0(c1) }));
+      else if (c0 != null && Math.abs(c1 - c0) >= 3) add('Adım', 0.35, 'Dakikadaki adım sayın ' + r0(c0) + ' iken ' + r0(c1) + ' oldu. ' + (c1 > c0 ? 'Genelde daha hızlı koşunca böyle artar.' : 'Yorgunluk ya da daha yavaş koşular bunu yapmış olabilir.'), Y('gelisim', 'adim.degisti', { c0: r0(c0), c1: r0(c1) }, c1 > c0 ? 0 : 1));
+      else add('Adım', 0.12, 'Dakikada ' + r0(c1) + ' adım atıyorsun; bu iyi bir aralık ve değişmiyor.', Y('gelisim', 'adim.ayni', { c: r0(c1) }));
     }
     if (A30) {
       const dl = A.lthr - A30.lthr, dv = (A.V.v || 0) - (A30.V.v || 0);
-      if (A30.V.v && Math.abs(dv) >= 0.8) add('VO2max', 0.65, 'VDOT değerin 30 gün önce ' + num1(A30.V.v) + ' idi, şimdi ' + num1(A.V.v) + '. ' + (dv > 0 ? 'Tempo bölgelerin de buna göre hızlandı.' : 'Son dönemde az sert koştun; bir 5K testi bugünkü hızını gösterir.'));
-      if (Math.abs(dl) >= 2) add('Eşik nabzı', 0.5, 'Eşik nabzın 30 gün önce ' + r0(A30.lthr) + ' idi, şimdi ' + r0(A.lthr) + '. Nabız bölgelerin de buna göre değişti.');
-      if (!trendTopic(A) && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) add('Kolay tempo', 0.6, 'Nabzın ' + r0(0.85 * A.lthr) + ' iken 30 gün önce ' + fmtPace(1000 / A30.vEasy) + '/km koşuyordun, şimdi ' + fmtPace(1000 / A.vEasy) + '/km koşuyorsun. ' + (c > 0 ? 'Dayanıklılığın gelişiyor.' : 'Yorgunluk ya da sıcak hava bunu yapmış olabilir.')); }
+      if (A30.V.v && Math.abs(dv) >= 0.8) add('VO2max', 0.65, 'VDOT değerin 30 gün önce ' + num1(A30.V.v) + ' idi, şimdi ' + num1(A.V.v) + '. ' + (dv > 0 ? 'Tempo bölgelerin de buna göre hızlandı.' : 'Son dönemde az sert koştun; bir 5K testi bugünkü hızını gösterir.'), Y('gelisim', dv > 0 ? 'hiz.vdot.iyi' : 'hiz.vdot.kotu', { v0: num1(A30.V.v), v1: num1(A.V.v) }));
+      if (Math.abs(dl) >= 2) add('Eşik nabzı', 0.5, 'Eşik nabzın 30 gün önce ' + r0(A30.lthr) + ' idi, şimdi ' + r0(A.lthr) + '. Nabız bölgelerin de buna göre değişti.', Y('gelisim', 'hiz.esik', { n0: r0(A30.lthr), n1: r0(A.lthr) }));
+      if (!trendTopic(A) && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) add('Kolay tempo', 0.6, 'Nabzın ' + r0(0.85 * A.lthr) + ' iken 30 gün önce ' + fmtPace(1000 / A30.vEasy) + '/km koşuyordun, şimdi ' + fmtPace(1000 / A.vEasy) + '/km koşuyorsun. ' + (c > 0 ? 'Dayanıklılığın gelişiyor.' : 'Yorgunluk ya da sıcak hava bunu yapmış olabilir.'), Y('gelisim', 'ay.hiz.sayi', { n: r0(0.85 * A.lthr), t0: fmtPace(1000 / A30.vEasy), t1: fmtPace(1000 / A.vEasy) })); }
     }
-    if (A.easyShare != null) add('Yoğunluk', A.easyShare < 0.6 ? 0.6 + (0.6 - A.easyShare) * 0.5 : 0.25, A.easyShare < 0.6 ? [cap1(easyTxt(A.easyShare)) + ' (kolay: ortalama nabız ' + (RM.hrZones(A.lthr)[1].hi + 1) + ' altında). Her koşu orta ya da sert olunca eşik ve dayanıklılık yavaş gelişir; kolay günleri gerçekten kolay koş.', cap1(easyTxt(A.easyShare)) + '. İyi dayanıklılık koşucularında bu pay %80 civarında (Seiler 2010); sende tersine dönmüş.'] : (A.easyShare >= 0.795 ? 'Kolay ve sert koşu dengen iyi: koşu sürenin ' + pcP(A.easyShare) + ' kolay koşulardan.' : 'Koşu sürenin ' + pcP(A.easyShare) + ' kolay koşulardan; hedef %80 civarı, yaklaşıyorsun.')); // 11.5 %60–79 "iyi" değil (hedef %80)
-    if (A.regT) add('Sıcaklık', Math.abs(A.regT.c) >= 0.3 ? 0.45 : 0.18, Math.abs(A.regT.c) < 0.3 ? 'Hava sıcaklığı nabzını neredeyse hiç etkilemiyor: son ' + A.poolWin + ' günün hava kaydı olan ' + A.regT.n + ' koşusunda, aynı hızda 10 derecelik fark nabzını ' + (Math.abs(A.regT.c) < 0.1 ? '1 atımdan az' : r0(Math.abs(A.regT.c) * 10) + ' atım kadar') + ' değiştiriyor.' : 'Aynı hızda hava 1 °C ısındıkça nabzın ' + num1(Math.abs(A.regT.c)) + ' atım ' + (A.regT.c > 0 ? 'artıyor' : 'azalıyor') + ' (son ' + A.poolWin + ' günün hava kaydı olan ' + A.regT.n + ' koşusu). ' + (A.regT.c > 0 ? 'Sıcak günlerde tempoyu düşür.' : ''));
-    if (A.slope != null) add('Dayanıklılık', A.slope < -2 ? 0.5 : 0.25, (A.slope < -2 ? 'Mesafe uzadıkça hızın belirgin düşüyor' : 'Mesafe uzayınca hızını iyi koruyorsun') + ': mesafe iki katına çıkınca VDOT\'un ' + num1(-A.slope * Math.LN2) + ' puan düşüyor.' + (A.slope < -2 ? ' Bunu en çok uzun koşular ve daha çok haftalık mesafe düzeltir.' : ''));
+    if (A.easyShare != null) add('Yoğunluk', A.easyShare < 0.6 ? 0.6 + (0.6 - A.easyShare) * 0.5 : 0.25, A.easyShare < 0.6 ? [cap1(easyTxt(A.easyShare)) + ' (kolay: ortalama nabız ' + (RM.hrZones(A.lthr)[1].hi + 1) + ' altında). Her koşu orta ya da sert olunca eşik ve dayanıklılık yavaş gelişir; kolay günleri gerçekten kolay koş.', cap1(easyTxt(A.easyShare)) + '. İyi dayanıklılık koşucularında bu pay %80 civarında (Seiler 2010); sende tersine dönmüş.'] : (A.easyShare >= 0.795 ? 'Kolay ve sert koşu dengen iyi: koşu sürenin ' + pcP(A.easyShare) + ' kolay koşulardan.' : 'Koşu sürenin ' + pcP(A.easyShare) + ' kolay koşulardan; hedef %80 civarı, yaklaşıyorsun.'), Y('yuk', A.easyShare < 0.03 ? 'denge.yok' : A.easyShare < 0.6 ? 'denge.dusuk' : A.easyShare >= 0.795 ? 'denge.iyi' : 'denge.yakin', { p: yz(A.easyShare), pi: yzi(A.easyShare) })); // 11.5 %60–79 "iyi" değil (hedef %80)
+    if (A.regT) add('Sıcaklık', Math.abs(A.regT.c) >= 0.3 ? 0.45 : 0.18, Math.abs(A.regT.c) < 0.3 ? 'Hava sıcaklığı nabzını neredeyse hiç etkilemiyor: son ' + A.poolWin + ' günün hava kaydı olan ' + A.regT.n + ' koşusunda, aynı hızda 10 derecelik fark nabzını ' + (Math.abs(A.regT.c) < 0.1 ? '1 atımdan az' : r0(Math.abs(A.regT.c) * 10) + ' atım kadar') + ' değiştiriyor.' : 'Aynı hızda hava 1 °C ısındıkça nabzın ' + num1(Math.abs(A.regT.c)) + ' atım ' + (A.regT.c > 0 ? 'artıyor' : 'azalıyor') + ' (son ' + A.poolWin + ' günün hava kaydı olan ' + A.regT.n + ' koşusu). ' + (A.regT.c > 0 ? 'Sıcak günlerde tempoyu düşür.' : ''), () => { const c = A.regT.c, m = Math.abs(c), d = { g: A.poolWin, k: A.regT.n, m: m < 0.3 ? r0(m * 10) : num1(m) }, t = m >= 0.3 ? N(A, 'gelisim', 'sicak.var', d, c > 0 ? 0 : 1) : N(A, 'gelisim', 'sicak.yok', d); return { kim: 'gelisim', t: m < 0.1 ? t.replace(/\d+ atım kadar oynatmış/, 'neredeyse hiç oynatmamış') : t }; });
+    if (A.slope != null) add('Dayanıklılık', A.slope < -2 ? 0.5 : 0.25, (A.slope < -2 ? 'Mesafe uzadıkça hızın belirgin düşüyor' : 'Mesafe uzayınca hızını iyi koruyorsun') + ': mesafe iki katına çıkınca VDOT\'un ' + num1(-A.slope * Math.LN2) + ' puan düşüyor.' + (A.slope < -2 ? ' Bunu en çok uzun koşular ve daha çok haftalık mesafe düzeltir.' : ''), Y('gelisim', A.slope < -2 ? 'hiz.uzak.dusuyor' : 'hiz.uzak.iyi', { m: num1(Math.max(0, -A.slope * Math.LN2)) }, A.slope * Math.LN2 > -0.05 ? 1 : undefined));
     // aynı nabza (eşik) taşınmış hız: metre/atım, koşu kolaylaşınca aynı formda bile düşüyordu
     const ef = A.reg && A.reg.b > 5 ? A.withHr.filter(r => r.t > now - 365 * DAY).map(r => r.v + (A.lthr - A.perf[r.id].hr) / A.reg.b) : [];
-    if (ef.length >= 10) { const m = a => a.reduce((s, x) => s + x, 0) / a.length, d = m(ef.slice(-5)) / m(ef.slice(-10, -5)) - 1; add('Verimlilik', Math.min(0.6, Math.abs(d) * 8), 'Son 5 koşunda aynı nabızla gittiğin hız, önceki 5 koşuna göre ' + (Math.round(Math.abs(d) * 100) === 0 ? 'değişmedi.' : pctS(d) + (d >= 0 ? ' arttı.' : ' düştü. Sebebi yorgunluk ya da sıcak hava olabilir.'))); }
-    const TT = trendTopic(A); if (TT) add(TT.k, TT.s, TT.obs + ' ' + TT.why + (TT.act ? ' ' + TT.act : ''));
+    // ekip açıkken on koşu on koşuyla karşılaştırılır, yüzde 1'in altı sayılmaz: formu değişmeyen koşucuda beşer koşu denemelerin yüzde 64'ünde boş yere konuşuyordu, bununla yüzde 13 (Atalanta 2)
+    if (yeni(A)) { if (ef.length >= 20) { const d = mean(ef.slice(-10)) / mean(ef.slice(-20, -10)) - 1; add('Verimlilik', Math.min(0.6, Math.abs(d) * 8), '', Y('gelisim', Math.abs(d) < 0.01 ? 'ay.bes.ayni' : d > 0 ? 'ay.bes.iyi' : 'ay.bes.kotu', { p: yz(d) })); } }
+    else if (ef.length >= 10) { const m = a => a.reduce((s, x) => s + x, 0) / a.length, d = m(ef.slice(-5)) / m(ef.slice(-10, -5)) - 1; add('Verimlilik', Math.min(0.6, Math.abs(d) * 8), 'Son 5 koşunda aynı nabızla gittiğin hız, önceki 5 koşuna göre ' + (Math.round(Math.abs(d) * 100) === 0 ? 'değişmedi.' : pctS(d) + (d >= 0 ? ' arttı.' : ' düştü. Sebebi yorgunluk ya da sıcak hava olabilir.'))); }
+    const TT = trendTopic(A); if (TT) add(TT.k, TT.s, BIR(TT.obs, TT.why, TT.act), () => ({ kim: TT.kim }));
     // ara ve toparlanma konuları burada yok: Ara verme ve Toparlanma kartları ile Analiz'deki Toparlanma bölümü anlatıyor
     return out.sort((a, b) => b.s - a.s);
   }
@@ -1028,9 +1319,20 @@
     const tired = up >= 5, late = slow >= 8;
     o.note = { tone: tired || late ? 'info' : 'good', tired, why: tired ? (short ? 'Son araları kısa tutmuşsun, nabzın inmeye vakit bulamamış.' : 'Sona doğru aralar seni dinlendirmez olmuş, yorgunluk birikmiş.') + (late ? ' Tempon da bundan düşmüş.' : '') : late ? 'Baştaki tekrarlar biraz fazla iddialıymış, gücün sona yetmemiş.' : 'Gücünü sona kadar iyi paylaştırmışsın; böylesi en çok geliştiren interval.',
       act: late ? 'Bir dahaki intervale bilerek tutuk başla' + (tired && short ? ', araları da kısaltma.' : '; hedefin son tekrarı da ilki gibi koşmak olsun.') : tired && short ? 'Bir dahakine araları kısaltma; tekrarın kalitesi oradan gelir.' : null };
+    if (yeni(A)) { // aynı durumlar, Atalanta'nın dilinde
+      const T = (k, d, i) => N(A, 'gelisim', 'tekrar.' + k, d, i), G = (k, i) => N(A, 'gelisim', 'son.interval.' + k, {}, i), gec = late && tired ? G('gec', short ? 1 : 0) : late ? G('gec', 0) : '';
+      o.how = T('ara', { t: v.vr && fmtPace(1000 / v.vr) }, { run: v.vr ? 0 : 1, walk: 2, stop: 3, mix: 4 }[v.md]);
+      if (v.lo) o.low = T('nabiz', { n0: r0(o.exp || v.lo), m: o.exp && r0(v.lo - o.exp), n1: r0(v.min) }, !o.exp ? 2 : v.lo - o.exp >= 2 ? 0 : 1);
+      if (up != null) o.lows = tired ? T('toparlanma.kotu', { n0: r0(v.lo1), n1: r0(v.lo2), s1: durS(v.rd1), s2: durS(v.rd2) }, short ? 0 : 1) : T('toparlanma.iyi');
+      o.fade = late ? T('yavas', { s: slow, t1: fmtPace(v.p1), t2: fmtPace(v.p2) }) : T('iyi', { s: -slow }, slow <= -8 ? 0 : 1);
+      if (late) o.tip = T('oneri', {}, tired ? v.md === 'run' ? 0 : 1 : 2);
+      o.note.why = tired ? BIR(short && late ? G('yorgun', 0).split('. ')[0] + '.' : G('yorgun', short ? 0 : 1), late && G('yorgun', 2)) : late ? '' : G('iyi');
+      o.note.act = late ? (tired && !short ? T('oneri', {}, 2) : gec) : null;
+    }
     // tekrar temposu Daniels'ın VO2max (interval) aralığına göre
     const Z = A.V.v ? RM.paceZones(A.V.v)[3] : null, w = 1000 / v.p;
-    if (Z) { const R = fmtPace(1000 / Z.slow) + '–' + f(1000 / Z.fast); o.zone = w > Z.fast * 1.01 ? 'Tekrarların VO2max tempondan (' + R + ') hızlıydı; bu hız süratini de çalıştırır.' : w >= Z.slow * 0.985 ? 'Tekrarların tam VO2max tempondaydı (' + R + ').' : 'Tekrarların VO2max tempondan (' + R + ') yavaştı; bu tempo daha çok eşiği çalıştırır.'; }
+    if (Z) { const R = fmtPace(1000 / Z.slow) + '–' + f(1000 / Z.fast); o.zone = w > Z.fast * 1.01 ? 'Tekrarların VO2max tempondan (' + R + ') hızlıydı; bu hız süratini de çalıştırır.' : w >= Z.slow * 0.985 ? 'Tekrarların tam VO2max tempondaydı (' + R + ').' : 'Tekrarların VO2max tempondan (' + R + ') yavaştı; bu tempo daha çok eşiği çalıştırır.';
+      if (yeni(A)) o.zone = N(A, 'gelisim', 'tekrar.tempo', { t: fmtPace(1000 / Z.slow) + '–' + fmtPace(1000 / Z.fast) }, w > Z.fast * 1.01 ? 0 : w >= Z.slow * 0.985 ? 1 : 2); }
     return o;
   }
   // Yarım kalan tempo (b: RM.broken özeti; kalıcı hâli dec.brk). Koşu sayfası ölçüleri söyler (facts, cmp), antrenörün notu anlamını ve sonraki adımı
@@ -1043,7 +1345,7 @@
     const dk = D && [b.t1, ...D.slice(1)].map(x => String(Math.max(1, Math.round(x / 60)))), facts = 'İlk yürüyüşe kadar ' + num1(b.d1 / 1000) + ' km koştun, ortalama ' + f(b.p1) + '. ' + (b.n > 1 ? b.n + ' seferde toplam ' : 'Sonra ') + durS(b.walk) + ' yürüdün.' + (dk ? ' Koşu ' + dk.slice(0, -1).join(', ') + ' ve ' + dk.at(-1) + ' dakikalık bölümlere ayrıldı; intervalde bölümler birbirine yakın olur, bu yüzden interval saymadım.' : '');
     const cmp = [q && 'Benzer tempoda en son ' + new Date(q.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' günü ' + num1(q.dist / 1000) + ' km koştun.', d != null && 'İlk bölümde ortalama nabzın ' + r0(b.h1) + ' idi; ' + (high ? 'bu tempo için beklenenden ' + r0(d) + ' atım yüksek.' : 'bu tempo için beklenenin üstünde değil.')].filter(Boolean).join(' ');
     const w = A.rec && A.rec.at ? A.rec.at(lday(r.t)) : null, J = A.prefs?.journal || {}, wr = WHY[session(A, r).runs.map(x => J['run' + x.id]?.reason).filter(Boolean).at(-1)], fast = b.p0 && b.p0 <= 0.97 * b.p1;
-    if (w && w.sl != null && w.sl < SLEEP_LOW) pre.push('önceki gece ' + hm(w.sl) + ' uyumuştun');
+    if (w && w.sl != null && w.sl < SLEEP_LOW) pre.push('önceki gece ' + (yeni(A) ? SA : hm)(w.sl) + ' uyumuştun');
     if (w && w.rdev != null && w.rdev >= 4) pre.push('dinlenik nabzın normalinden ' + r0(w.rdev) + ' atım yüksekti');
     const hd = A.runs.filter(x => x.t < r.t && lday(r.t) - lday(x.t) <= 2 && lday(x.t) < lday(r.t) && !isPart(A, x) && isDoneQ({ r: x, ...classify(x, A) }, A)).at(-1);
     if (hd) pre.push(['', 'bir', 'iki'][lday(r.t) - lday(hd.t)] + ' gün önce de sert koşmuştun');
@@ -1052,6 +1354,10 @@
     const why = (q ? high ? 'Bu tempo sana yabancı değil ama kalbin bu kez daha baştan fazla çalışmış; vücudun o gün yorgunmuş.' : 'Bu tempoyu daha uzun mesafede de koştun, yani seni aşan bir tempo değildi; o gün gücün yetmemiş.' : high ? 'Kalbin daha baştan fazla çalışmış; bu tempo o gün için ağırdı.' : 'Bu tempoyu bu kadar uzun taşımaya henüz alışık değilsin; zamanla gelir.') + ' ' +
       (wr ? 'Sebep olarak ' + wr[0] + ' yazdın.' : pre.length ? cap1(pre.slice(0, 2).join(', ')) + '; bunun payı olabilir.' : 'Kayıtlarında belirgin bir sebep göremiyorum; az yemek ya da yorucu bir gün aynı tempoyu çok daha ağır hissettirebilir.');
     const n = A.runs.filter(x => x.t <= r.t && x.t > r.t - 28 * DAY && x.id !== r.id && A.dec[x.id]?.brk).length + 1;
+    if (yeni(A)) { const G = (k, d, i) => N(A, 'gelisim', 'son.yarim' + k, d, i), S = (k, d, i) => N(A, 'gelisim', 'kosu.yarim.' + k, d, i); return { facts: BIR(S('olay', { d: num1(b.d1 / 1000), t: fmtPace(b.p1) }), S('yuruyus', { n: b.n, s: durS(b.walk) }, b.n > 1 ? 1 : 0), dk && S('bolum', { b: dk.slice(0, -1).join(', ') + ' ve ' + dk.at(-1) })),
+      cmp: BIR(q && S('benzer', { tarih: new Date(q.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }), km: num1(q.dist / 1000) }), d != null && S('nabiz', { n: r0(b.h1), m: r0(d) }, high ? 0 : 1)), kim: 'gelisim', obs: G('', { w: W, k: ['iki', 'üç', 'dört'][b.n - 2] || b.n }, b.n > 1 ? 1 : 0),
+      why: BIR(G('.neden', {}, q ? high ? 0 : 1 : high ? 2 : 3), G('.sebep', { neden: wr && wr[0], sebepler: pre.slice(0, 2).join(', ') }, wr ? 0 : pre.length ? 1 : 2)),
+      cok: n > 1, act: n > 1 ? G('.sonra', { n }, 0) : wr ? null : G('.sonra', {}, fast ? 2 : 1) }; } // sebep yazıldıysa öğüdü Eir verir (ask)
     return { facts, cmp, obs: W + ' tempoyu sonuna kadar götüremedin, ' + (b.n > 1 ? ['iki', 'üç', 'dört'][b.n - 2] + ' kez ' : '') + 'yürümen gerekti.', why, act: n > 1 ? 'Son dört haftada ' + n + ' tempo koşun yarım kaldı. Bir sonrakini kilometrede 10 saniye yavaş koş; rahat bitirirsen eski tempona dönersin.' : wr ? wr[1] : fast ? WHY.pace[1] : 'Tek koşu bir şey değiştirmez, eksik kalanı telafi etmeye çalışma. Bir dahaki tempoya tok ve dinlenmiş çık, ilk iki kilometreyi de biraz sakin aç.' };
   }
   // Önceki interval koşuları (kalıcı özetten), yeniden eskiye; same: tekrar süresi bu koşununkine en yakın olan son koşu
@@ -1060,9 +1366,14 @@
     return { rows: L.slice(0, 6), same: L.find(q => Math.abs(Math.log(q.dur / v.dur)) < 0.35) || null };
   }
 
+  // koşudan önceki gece ve sabah. ne: 0 yalnız nabız, 1 yalnız uyku, 2 ikisi; i: sözün sırası (payı olabilir, buna rağmen, genel)
+  function onceSay(A, W, ne, i) {
+    const d = { u: W.sl != null ? SA(W.sl) : '', m: r0(W.rdev || 0) }, bas = [['O sabah dinlenik nabzın ' + d.m + ' atım yüksekmiş'], ['Önceki gece ' + d.u + ' uyumuşsun'], ['Önceki gece ' + d.u + ' uyumuşsun, o sabah dinlenik nabzın da ' + d.m + ' atım yüksekmiş']][ne];
+    return N(A, 'gelisim', 'kosu.once.kotu', d, i).replace(/^.*?( ama |\. )/, bas + '$1');
+  }
   // Tek koşu raporu: akış verisinden (s) bulgular; her bulgu önem puanlı, en önemlileri gösterilir.
   function runReport(r, s, A, ctx = {}) {
-    const out = [], seed = r.id, add = (k, sc, t, tone) => out.push({ k, s: sc, t: Array.isArray(t) ? pick(t, seed + k) : t, tone });
+    const out = [], seed = r.id, add = (k, sc, t, tone, y) => out.push({ k, s: sc, t: y && yeni(A) ? y() : Array.isArray(t) ? pick(t, seed + k) : t, tone }), G = (k, d, i) => N(A, 'gelisim', k, d, i); // y: ekip açıkken aynı bulgunun sözü (Atalanta)
     const v = s && s.velocity_smooth, time = s && s.time, z = RM.hrZones(A.lthr);
     // koşu içi olaylar: nabız sapması yerine beklenen nabız (hrC); hızlanma ve kuyruğu kolay bölge yorumunun ve ayrışmanın dışında
     const E = s && s.heart_rate && v && time ? RM.events(time, v, s.heart_rate, { b: A.reg && A.reg.b, dist: s.distance, alt: s.altitude }) : null;
@@ -1085,33 +1396,33 @@
     const KS = { rec: 'Sakin bir toparlanma koşusu', easy: 'Kolay bir koşu', long: num1(r.dist / 1000) + ' kilometrelik uzun koşu', ltempo: num1(r.dist / 1000) + ' kilometrelik tempolu uzun koşu', tempo: 'Tempo koşusu', thr: 'Eşik temposunda bir koşu', race: 'Yarış temposunda bir koşu' };
     const PM = isPart(A, r) ? mainOf(A, r) : null;
     if (PM) { const S0 = session(A, r), gap = Math.max(1, Math.round((r.t > PM.t ? r.t - (PM.t + PM.time * 1000) : PM.t - (r.t + r.time * 1000)) / 60e3));
-      add('Tür', 1, 'Bu kayıt, ' + num1(PM.dist / 1000) + ' kilometrelik koşunla aynı antrenmanın parçası; aralarında ' + gap + ' dakika var. Antrenör ' + (S0.runs.length === 2 ? 'ikisini' : 'hepsini') + ' tek antrenman sayıyor: toplam ' + num1(S0.dist / 1000) + ' km.'); }
-    else if (c.k === 'prog' && c.prog) add('Tür', 1, 'Hızlanarak bitirdiğin bir koşu: ilk kilometreler ' + fp(c.prog[0]) + '/km, son kilometreler ' + fp(c.prog[1]) + '/km temposunda. Yorgun bacakla hızlanmak eşik gücünü ve yarış sonu dayanıklılığını geliştirir.');
+      add('Tür', 1, 'Bu kayıt, ' + num1(PM.dist / 1000) + ' kilometrelik koşunla aynı antrenmanın parçası; aralarında ' + gap + ' dakika var. Antrenör ' + (S0.runs.length === 2 ? 'ikisini' : 'hepsini') + ' tek antrenman sayıyor: toplam ' + num1(S0.dist / 1000) + ' km.', undefined, () => G('kosu.tur.parca', { km: num1(PM.dist / 1000), g: gap, k: S0.runs.length === 2 ? 'ikisini' : 'hepsini', t: num1(S0.dist / 1000) })); }
+    else if (c.k === 'prog' && c.prog) add('Tür', 1, 'Hızlanarak bitirdiğin bir koşu: ilk kilometreler ' + fp(c.prog[0]) + '/km, son kilometreler ' + fp(c.prog[1]) + '/km temposunda. Yorgun bacakla hızlanmak eşik gücünü ve yarış sonu dayanıklılığını geliştirir.', undefined, () => G('kosu.tur.prog', { t1: fp(c.prog[0]), t2: fp(c.prog[1]) }));
     else if (iv) { const V = iv.sum, S = ivSay(A, V, r.wx?.temperature);
-      add('Tür', 1, 'İnterval antrenmanı: ' + V.n + ' tekrar koştun, her biri ortalama ' + durS(V.dur) + ' ve ' + fp(V.p) + '/km.' + (iv.fin ? ' Bitirirken bir de ' + durS(iv.fin.dur) + ' süren bir depar attın.' : ''));
+      add('Tür', 1, 'İnterval antrenmanı: ' + V.n + ' tekrar koştun, her biri ortalama ' + durS(V.dur) + ' ve ' + fp(V.p) + '/km.' + (iv.fin ? ' Bitirirken bir de ' + durS(iv.fin.dur) + ' süren bir depar attın.' : ''), undefined, () => BIR(G('kosu.tur.int', { n: V.n, s: durS(V.dur), t: fp(V.p) }), iv.fin && G('kosu.tur.depar', { s: durS(iv.fin.dur) })));
       if (S.lows) add('Aralar', S.lowsTone ? 0.7 : 0.92, S.lows, S.lowsTone);
       if (V.n >= 3) add('Tekrarlar', S.fadeTone ? 0.72 : 0.85, S.fade + (S.tip ? ' ' + S.tip : ''), S.fadeTone); }
     else if (brk) { const B = brkSay(A, r, brk, '', brk.parts);
       add('Tür', 1, B.facts); if (B.cmp) add('Kıyas', 0.95, B.cmp); }
-    else add('Tür', 1, (KS[c.k] || KRUN[c.k]) + hrTxt + '.'); // akışsız raporda prog/int için KS yok
+    else add('Tür', 1, (KS[c.k] || KRUN[c.k]) + hrTxt + '.', undefined, () => BIR(NOT.NOT.gelisim['kosu.tur.' + c.k] ? G('kosu.tur.' + c.k, { km: num1(r.dist / 1000) }) : KRUN[c.k] + '.', c.f && (c.measured ? G('kosu.nabiz', { p: yzi(c.f) }) : G('kosu.nabizsiz')))); // akışsız raporda prog/int için KS yok
     // 2) niyet / bölge
     if (zt && ztT > 600) {
       // niyet kontrolü hızlanmalar hariç (ztE); ekrana yazılan paylar bölge kartıyla aynı: her bölgenin yuvarlanmış yüzdesinin toplamı
       const easyF = ztET ? (ztE[0] + ztE[1]) / ztET : (zt[0] + zt[1]) / ztT, zp = zt.map(t => Math.round(t / ztT * 100)), easyP = (zp[0] + zp[1]) / 100, hardF = zp.slice(3).reduce((a, b) => a + b, 0) / 100, srgX = ztE !== zt;
       if (['easy', 'rec', 'long'].includes(c.k) && easyF < 0.6) {
         const dv = A.reg && A.reg.b > 0 && c.hr ? (c.hr - z[1].hi) / A.reg.b : null, dp0 = dv > 0 ? 1000 / (rm.v - dv) - 1000 / rm.v : null, dp = dp0 >= 5 ? dp0 : null; // 5 sn/km altı öneri anlamsız
-        add('Bölge', 0.9, 'Kolay olması gereken bir koşuydu ama sürenin yalnız ' + pctS(easyF) + ' kadarı kolay bölgede (Z1–Z2) geçti' + (srgX ? ' (kısa hızlanmalar hariç)' : '') + ', gerisi Z3 ve üstünde.' + (dp ? ' Kolay bölgede kalmak için tempoyu kilometrede yaklaşık ' + r0(dp) + ' saniye yavaşlatman yeterdi.' : ' Nabzını biraz daha aşağıda tutmak bu koşuyu gerçekten kolay yapardı.'), 'warn');
+        add('Bölge', 0.9, 'Kolay olması gereken bir koşuydu ama sürenin yalnız ' + pctS(easyF) + ' kadarı kolay bölgede (Z1–Z2) geçti' + (srgX ? ' (kısa hızlanmalar hariç)' : '') + ', gerisi Z3 ve üstünde.' + (dp ? ' Kolay bölgede kalmak için tempoyu kilometrede yaklaşık ' + r0(dp) + ' saniye yavaşlatman yeterdi.' : ' Nabzını biraz daha aşağıda tutmak bu koşuyu gerçekten kolay yapardı.'), 'warn', () => { const t = G('kosu.bolge.sert', { p: yz(easyF), s: dp && r0(dp) }, dp ? 0 : 1); return srgX ? t : t.replace(' (kısa hızlanmalar hariç)', ''); });
       } else { const zi = zt.indexOf(Math.max(...zt)), P0 = x => '%' + r0(x * 100); const zn = z[zi].name.replace(/^(Z\S+) (.+)$/, (m, a, b) => a + ' (' + b.toLocaleLowerCase('tr') + ')');
-        add('Bölge', 0.35, zi >= 3 ? 'Sürenin ' + P0(hardF) + ' kadarı Z4 ve üstünde geçti, en çok da ' + zn + ' bölgesinde (' + P0(zp[zi] / 100) + '); kolay bölgede ' + P0(easyP) + '.' : zi <= 1 ? (easyP >= 1 ? 'Koşunun tamamı kolay bölgede (Z1–Z2) geçti' : 'Sürenin ' + P0(easyP) + ' kadarı kolay bölgede (Z1–Z2) geçti') + (hardF >= 0.05 ? '; Z4 ve üstünde ' + P0(hardF) + '.' : '.') : 'Sürenin çoğu ' + zn + ' bölgesinde geçti (' + P0(zp[zi] / 100) + '); kolay bölgede ' + P0(easyP) + ', Z4 ve üstünde ' + P0(hardF) + '.'); }
+        add('Bölge', 0.35, zi >= 3 ? 'Sürenin ' + P0(hardF) + ' kadarı Z4 ve üstünde geçti, en çok da ' + zn + ' bölgesinde (' + P0(zp[zi] / 100) + '); kolay bölgede ' + P0(easyP) + '.' : zi <= 1 ? (easyP >= 1 ? 'Koşunun tamamı kolay bölgede (Z1–Z2) geçti' : 'Sürenin ' + P0(easyP) + ' kadarı kolay bölgede (Z1–Z2) geçti') + (hardF >= 0.05 ? '; Z4 ve üstünde ' + P0(hardF) + '.' : '.') : 'Sürenin çoğu ' + zn + ' bölgesinde geçti (' + P0(zp[zi] / 100) + '); kolay bölgede ' + P0(easyP) + ', Z4 ve üstünde ' + P0(hardF) + '.', undefined, () => G('kosu.bolge.dagilim', { p4: yz(hardF), pk: yz(easyP), z: z[zi].name.split(' ')[0], pz: yz(zp[zi] / 100) }, zi >= 3 ? 3 : zi > 1 ? 4 : hardF < 0.05 ? easyP >= 1 ? 0 : 2 : easyP >= 1 ? 1 : 2)); }
     }
     // 3) model beklentisi
     if (c.measured && r.time >= 600 && !isInt(A, c, r) && A.reg && pulseAt(A,rm.v,r.wx?.temperature)!=null) { // birkaç dakikalık kayıtta nabız daha yükseliyor: ortalaması modele kıyaslanmaz
       const { gap, off } = gapEff(A, r.t);
       const T0 = r.wx && Number.isFinite(r.wx.temperature) ? r.wx.temperature : null, exp = pulseAt(A,rm.v,T0) + off, d = c.hr - exp;
-      const gT = Math.abs(off) >= 0.5 ? ' (' + gap + ' gün koşmamanın sende yaptığı ' + num1(Math.abs(off)) + ' atımlık ' + (off > 0 ? 'artış' : 'düşüş') + ' bunun içinde)' : '', far = r0(Math.abs(r0(c.hr) - r0(exp))), bk = 'Bu tempoda kişisel modelin ' + r0(exp) + ' nabız bekliyordu' + gT;
-      if (d <= -MODEL_D) add('Model', 0.75, bk + '; ortalama nabzın ' + r0(c.hr) + ' oldu, yani ' + far + ' atım daha düşük. Ya iyi dinlenmiştin ya da formun yükseliyor.', 'good');
-      else if (d >= MODEL_D) add('Model', 0.75, bk + '; ortalama nabzın ' + r0(c.hr) + ' oldu, yani ' + far + ' atım daha yüksek. Yorgunluk, kısa uyku, sıvı eksikliği ya da başlayan bir hastalık olabilir. Tek seferse önemsiz, tekrarlarsa birkaç gün kolay git.', 'warn');
-      else add('Model', 0.25, 'Nabzın bu tempo için beklenen düzeydeydi: ortalama ' + r0(c.hr) + ', kişisel modelin beklentisi ' + r0(exp) + gT + '.');
+      const gT = Math.abs(off) >= 0.5 ? ' (' + gap + ' gün koşmamanın sende yaptığı ' + num1(Math.abs(off)) + ' atımlık ' + (off > 0 ? 'artış' : 'düşüş') + ' bunun içinde)' : '', far = r0(Math.abs(r0(c.hr) - r0(exp))), bk = 'Bu tempoda kişisel modelin ' + r0(exp) + ' nabız bekliyordu' + gT, Yb = q => () => BIR(G('kosu.beklenen.' + q, { n0: r0(exp), n1: r0(c.hr), m: far }), gT && G('kosu.beklenen.ara', { g: gap, m: num1(Math.abs(off)) }));
+      if (d <= -MODEL_D) add('Model', 0.75, bk + '; ortalama nabzın ' + r0(c.hr) + ' oldu, yani ' + far + ' atım daha düşük. Ya iyi dinlenmiştin ya da formun yükseliyor.', 'good', Yb('iyi'));
+      else if (d >= MODEL_D) add('Model', 0.75, bk + '; ortalama nabzın ' + r0(c.hr) + ' oldu, yani ' + far + ' atım daha yüksek. Yorgunluk, kısa uyku, sıvı eksikliği ya da başlayan bir hastalık olabilir. Tek seferse önemsiz, tekrarlarsa birkaç gün kolay git.', 'warn', Yb('kotu'));
+      else add('Model', 0.25, 'Nabzın bu tempo için beklenen düzeydeydi: ortalama ' + r0(c.hr) + ', kişisel modelin beklentisi ' + r0(exp) + gT + '.', undefined, Yb('normal'));
     }
     // 3a) koşu içi olaylar: nabız sapması (sebep tahmini bağlamdan), hızlanma, duruş
     if (E && E.ev.length) {
@@ -1127,60 +1438,63 @@
         if (Tw != null && Tw >= 25) w.push('sıcakta güneşe çıkmak ya da susamak nabzı kısa süre yükseltir, gölgeye girince iner');
         if (!w.length) w.push('koşu dışı bir etkene benziyor; stres ya da dikkat dağılması gibi');
         return w.slice(0, 2).map(x => cap(x) + '.').join(' '); };
+      const whyY = e => { const w = [], lng = e.t1 - e.t0 > 180, S = i => G('kosu.olay.sebep', {}, i); // aynı sıra, Atalanta'nın dilinde
+        if (lng) w.push(0); else if (e.on != null && e.on <= 30) w.push(wet ? 1 : 2); if (e.dvp != null && e.dvp <= -0.02) w.push(3); if (Tw != null && Tw <= 5 && wet && !w.length) w.push(4); if (Tw != null && Tw >= 25) w.push(5); if (!w.length) w.push(6);
+        return w.slice(0, 2).map(S).join(' '); };
       for (const e of E.ev) {
-        if (e.k === 'hr') add('Olay', 0.8, mm(e.t0) + '. dakikada' + kmT(e.at) + ' tempo aynıyken nabzın ' + dur(e.t1 - e.t0) + ' boyunca beklenenden ortalama ' + r0(e.dh) + ' atım yüksek seyretti, sonra kendiliğinden indi. ' + why(e));
+        if (e.k === 'hr') add('Olay', 0.8, mm(e.t0) + '. dakikada' + kmT(e.at) + ' tempo aynıyken nabzın ' + dur(e.t1 - e.t0) + ' boyunca beklenenden ortalama ' + r0(e.dh) + ' atım yüksek seyretti, sonra kendiliğinden indi. ' + why(e), undefined, () => BIR(G('kosu.olay', { dk: mm(e.t0), yer: kmT(e.at), s: dur(e.t1 - e.t0), m: r0(e.dh) }), whyY(e)));
         else if (e.k === 'srg') { const easyK = ['easy', 'rec', 'long'].includes(c.k);
-          add('Hızlanma', 0.75, mm(e.t0) + '. dakikada' + kmT(e.at) + ' ' + r0(e.d) + ' metre hızlandın (tempo ' + fp(1000 / e.v) + '/km, nabız en çok ' + r0(e.hm) + ').' + (easyK ? ' Kısa sürdüğü için koşunun türünü ve bölge değerlendirmesini değiştirmedi.' : ''), 'good'); }
+          add('Hızlanma', 0.75, mm(e.t0) + '. dakikada' + kmT(e.at) + ' ' + r0(e.d) + ' metre hızlandın (tempo ' + fp(1000 / e.v) + '/km, nabız en çok ' + r0(e.hm) + ').' + (easyK ? ' Kısa sürdüğü için koşunun türünü ve bölge değerlendirmesini değiştirmedi.' : ''), 'good', () => BIR(G('kosu.hizlanma', { dk: mm(e.t0), yer: kmT(e.at), m: r0(e.d), t: fp(1000 / e.v), n: r0(e.hm) }), easyK && G('kosu.hizlanma.kolay'))); }
       }
       const LO = E.ev.filter(e => e.k === 'lo');
-      if (LO.length) add('Bant', 0.85, mm(LO[0].t0) + '. dakikadan sonra göğüs bandı cildinle temasını kaybetmiş: tempon değişmediği hâlde nabız ' + r0(Math.min(...LO.map(e => e.lo))) + ' atıma kadar düşük yazılmış, sonra birden yükselmiş. Toplam ' + dur(LO.reduce((a, e) => a + e.t1 - e.t0, 0)) + ' süren bu bölümü tempona uygun nabızla değiştirdim. Koşudan önce bandın elektrotlarını ıslatmak bunu önler.', 'warn');
+      if (LO.length) add('Bant', 0.85, mm(LO[0].t0) + '. dakikadan sonra göğüs bandı cildinle temasını kaybetmiş: tempon değişmediği hâlde nabız ' + r0(Math.min(...LO.map(e => e.lo))) + ' atıma kadar düşük yazılmış, sonra birden yükselmiş. Toplam ' + dur(LO.reduce((a, e) => a + e.t1 - e.t0, 0)) + ' süren bu bölümü tempona uygun nabızla değiştirdim. Koşudan önce bandın elektrotlarını ıslatmak bunu önler.', 'warn', () => G('kosu.bant', { dk: mm(LO[0].t0), n: r0(Math.min(...LO.map(e => e.lo))), s: dur(LO.reduce((a, e) => a + e.t1 - e.t0, 0)) }));
       const SP = E.ev.filter(e => e.k === 'stop');
       if (SP.length) { const tot = SP.reduce((a, e) => a + e.t1 - e.t0, 0), lg = SP.reduce((a, e) => e.t1 - e.t0 > a.t1 - a.t0 ? e : a);
-        add('Duruş', 0.4, (SP.length === 1 ? mm(lg.t0) + '. dakikada' + kmT(lg.at) + ' ' + dur(lg.t1 - lg.t0) + ' durdun' : SP.length + ' kez durdun, toplam ' + dur(tot) + '; en uzunu ' + mm(lg.t0) + '. dakikada' + kmT(lg.at) + ' ' + dur(lg.t1 - lg.t0)) + '. Trafik ışığı ya da kısa bir bekleme gibi görünüyor.'); }
+        add('Duruş', 0.4, (SP.length === 1 ? mm(lg.t0) + '. dakikada' + kmT(lg.at) + ' ' + dur(lg.t1 - lg.t0) + ' durdun' : SP.length + ' kez durdun, toplam ' + dur(tot) + '; en uzunu ' + mm(lg.t0) + '. dakikada' + kmT(lg.at) + ' ' + dur(lg.t1 - lg.t0)) + '. Trafik ışığı ya da kısa bir bekleme gibi görünüyor.', undefined, () => G('kosu.durus', { n: SP.length, t: dur(tot), dk: mm(lg.t0), yer: kmT(lg.at), s: dur(lg.t1 - lg.t0) }, SP.length === 1 ? 0 : 1)); }
       // nasıl ayıklandığı tek yerde: olay cümleleri yalnız ne olduğunu ve olası sebebi söyler (runNote bunu olayların ardına ekler)
       const h0 = A.perf[r.id] && (A.perf[r.id].hrBad || A.perf[r.id].hr0), chg = h0 && Math.abs(h0 - c.hr) >= 0.5, hasS = E.ev.some(e => e.k === 'srg');
       const vOut = A.runs.some(x => x.id === r.id && x.v0 != null); // hızlanma modelden gerçekten ayıklandı mı (D.dec)
       const sS = 'hızlanma antrenman yüküne sayıldı' + (vOut ? ' ama kişisel modeline girmedi.' : '.');
-      if (chg || hasS) add('Temiz', 0.5, (chg ? 'Hesaplarda bu anları saymadım; ortalama nabzın ' + r0(h0) + ' yerine ' + r0(c.hr) + ' alındı' + (hasS ? '; ' + sS : '.') : cap(sS)) + (chg || vOut ? ' Böyle anlar modelini bozmaz: koşu sırasında rahatça hızlanabilir, gerektiğinde durabilirsin.' : ''));
+      if (chg || hasS) add('Temiz', 0.5, (chg ? 'Hesaplarda bu anları saymadım; ortalama nabzın ' + r0(h0) + ' yerine ' + r0(c.hr) + ' alındı' + (hasS ? '; ' + sS : '.') : cap(sS)) + (chg || vOut ? ' Böyle anlar modelini bozmaz: koşu sırasında rahatça hızlanabilir, gerektiğinde durabilirsin.' : ''), undefined, () => BIR(chg && G('kosu.temiz', { n0: r0(h0), n1: r0(c.hr) }, 0), hasS && G('kosu.temiz', {}, vOut ? 1 : 2), (chg || vOut) && G('kosu.temiz', {}, 3)));
     }
     // 3b) koşudan önceki gece ve o sabah (Intervals.icu)
     const W0 = A.rec && A.rec.at ? A.rec.at(lday(r.t)) : null;
     if (W0 && (W0.sl != null || W0.rdev != null)) {
       const bad = [W0.sl != null && W0.sl < SLEEP_LOW ? 'önceki gece ' + hm(W0.sl) + ' uyumuşsun' : null, W0.rdev != null && W0.rdev >= 4 ? 'o sabah dinlenik nabzın normalinden ' + r0(W0.rdev) + ' atım yüksekti' : null].filter(Boolean);
       const md = out.find(i => i.k === 'Model');
-      if (bad.length) { const t = bad.join(', '); add('Öncesi', md && md.tone === 'warn' ? 0.7 : 0.45, t[0].toLocaleUpperCase('tr') + t.slice(1) + '. ' + (md && md.tone === 'warn' ? 'Nabzın beklenenden yüksek çıkmasında bunun payı olabilir.' : md ? 'Buna rağmen nabzın beklenen düzeydeydi.' : 'Böyle günlerde aynı tempo daha ağır gelebilir.'), 'warn'); }
-      else add('Öncesi', 0.2, 'Koşuya dinlenmiş girdin' + (W0.sl != null ? ': önceki gece ' + hm(W0.sl) + ' uyumuşsun' : '') + (W0.rdev != null ? (W0.sl != null ? ', dinlenik nabzın da normaldi' : ': dinlenik nabzın normaldi') : '') + '.');
+      if (bad.length) { const t = bad.join(', '); add('Öncesi', md && md.tone === 'warn' ? 0.7 : 0.45, t[0].toLocaleUpperCase('tr') + t.slice(1) + '. ' + (md && md.tone === 'warn' ? 'Nabzın beklenenden yüksek çıkmasında bunun payı olabilir.' : md ? 'Buna rağmen nabzın beklenen düzeydeydi.' : 'Böyle günlerde aynı tempo daha ağır gelebilir.'), 'warn', () => onceSay(A, W0, bad.length === 2 ? 2 : W0.sl != null && W0.sl < SLEEP_LOW ? 1 : 0, md ? md.tone === 'warn' ? 0 : 1 : 2)); }
+      else add('Öncesi', 0.2, 'Koşuya dinlenmiş girdin' + (W0.sl != null ? ': önceki gece ' + hm(W0.sl) + ' uyumuşsun' : '') + (W0.rdev != null ? (W0.sl != null ? ', dinlenik nabzın da normaldi' : ': dinlenik nabzın normaldi') : '') + '.', undefined, () => G('kosu.once.iyi', { u: W0.sl != null && SA(W0.sl) }, W0.sl == null ? 1 : W0.rdev == null ? 2 : 0));
     }
     // 4) ayrışma
-    if (dec && dec.steady) add('Ayrışma', 0.6, dec.pahr < 0.05 ? (Math.round(dec.pahr * 100) < 0 ? 'İkinci yarıda nabzın aynı tempoya göre ' + pctS(dec.pahr) + ' daha düşüktü.' : 'İkinci yarıda tempon aynıyken nabzın pek yükselmedi.') + ' Bu uzunlukta bir koşu dayanıklılığını zorlamıyor.' : 'İkinci yarıda aynı tempo için nabzın ' + pctS(dec.pahr) + ' daha yüksekti (ilk yarı ' + r0(dec.hr1) + ', ikinci yarı ' + r0(dec.hr2) + '). Bu uzunlukta bir koşu şu an dayanıklılığını biraz zorluyor; uzun ve kolay koşular bunu düzeltir.', dec.pahr < 0.05 ? 'good' : 'warn');
+    if (dec && dec.steady) add('Ayrışma', 0.6, dec.pahr < 0.05 ? (Math.round(dec.pahr * 100) < 0 ? 'İkinci yarıda nabzın aynı tempoya göre ' + pctS(dec.pahr) + ' daha düşüktü.' : 'İkinci yarıda tempon aynıyken nabzın pek yükselmedi.') + ' Bu uzunlukta bir koşu dayanıklılığını zorlamıyor.' : 'İkinci yarıda aynı tempo için nabzın ' + pctS(dec.pahr) + ' daha yüksekti (ilk yarı ' + r0(dec.hr1) + ', ikinci yarı ' + r0(dec.hr2) + '). Bu uzunlukta bir koşu şu an dayanıklılığını biraz zorluyor; uzun ve kolay koşular bunu düzeltir.', dec.pahr < 0.05 ? 'good' : 'warn', () => dec.pahr < 0.05 ? G('uzun.kosu.iyi', { p: yz(dec.pahr) }, Math.round(dec.pahr * 100) < 0 ? 0 : 1) : G('uzun.kosu.kotu', { p: yz(dec.pahr), n1: r0(dec.hr1), n2: r0(dec.hr2) }));
     // 5) tempo dağılımı
     if (full.length >= 4 && !brk && c.k !== 'prog' && c.k !== 'int') {
       const h = Math.floor(full.length / 2), p1 = full.slice(0, h).reduce((a, x) => a + x.pace, 0) / h, p2 = full.slice(-h).reduce((a, x) => a + x.pace, 0) / h, d = p2 - p1;
       const m = full.reduce((a, x) => a + x.pace, 0) / full.length, sd = Math.sqrt(full.reduce((a, x) => a + (x.pace - m) ** 2, 0) / full.length);
-      if (d <= -0.02 * p1) add('Tempo', 0.55, 'İkinci yarıyı kilometrede ' + r0(-d) + ' saniye daha hızlı koştun; enerjini iyi dağıttın.', 'good');
-      else if (d >= 0.03 * p1) add('Tempo', 0.6, 'İkinci yarıda kilometrede ' + r0(d) + ' saniye yavaşladın (ilk yarı ' + fp(p1) + ', ikinci yarı ' + fp(p2) + '). Başlangıcı biraz daha sakin almak koşunun tamamını hızlandırır.', 'warn');
-      else { const pf = full.map(x => x.pace); add('Tempo', 0.3, 'Tempoyu dengeli tuttun: tam kilometrelerin ' + fp(Math.min(...pf)) + '–' + fp(Math.max(...pf)) + ' arasında kaldı (koşunun ortalaması ' + fp(r.time / r.dist * 1000) + ').'); }
+      if (d <= -0.02 * p1) add('Tempo', 0.55, 'İkinci yarıyı kilometrede ' + r0(-d) + ' saniye daha hızlı koştun; enerjini iyi dağıttın.', 'good', () => G('kosu.tempo.hizlandi', { s: r0(-d) }));
+      else if (d >= 0.03 * p1) add('Tempo', 0.6, 'İkinci yarıda kilometrede ' + r0(d) + ' saniye yavaşladın (ilk yarı ' + fp(p1) + ', ikinci yarı ' + fp(p2) + '). Başlangıcı biraz daha sakin almak koşunun tamamını hızlandırır.', 'warn', () => G('kosu.tempo.yavasladi', { s: r0(d), t1: fp(p1), t2: fp(p2) }));
+      else { const pf = full.map(x => x.pace); add('Tempo', 0.3, 'Tempoyu dengeli tuttun: tam kilometrelerin ' + fp(Math.min(...pf)) + '–' + fp(Math.max(...pf)) + ' arasında kaldı (koşunun ortalaması ' + fp(r.time / r.dist * 1000) + ').', undefined, () => G('kosu.tempo.dengeli', { t1: fp(Math.min(...pf)), t2: fp(Math.max(...pf)), t: fp(r.time / r.dist * 1000) })); }
     }
-    if (full.length >= 3 && !iv) { const f = full.reduce((a, x) => x.pace < a.pace ? x : a), sl = full.reduce((a, x) => x.pace > a.pace ? x : a); const pt = sp.find(x => x.len < 900 && x.len >= 100 && x.pace < f.pace); add('Km', 0.3, 'En hızlı kilometren ' + f.km + '. km (' + fp(f.pace) + '), en yavaşı ' + sl.km + '. km (' + fp(sl.pace) + ').' + (pt ? ' Sondaki ' + r0(pt.len) + ' m\'lik parça ' + fp(pt.pace) + ' ile daha hızlıydı ama tam kilometre olmadığı için sayılmadı.' : '')); }
+    if (full.length >= 3 && !iv) { const f = full.reduce((a, x) => x.pace < a.pace ? x : a), sl = full.reduce((a, x) => x.pace > a.pace ? x : a); const pt = sp.find(x => x.len < 900 && x.len >= 100 && x.pace < f.pace); add('Km', 0.3, 'En hızlı kilometren ' + f.km + '. km (' + fp(f.pace) + '), en yavaşı ' + sl.km + '. km (' + fp(sl.pace) + ').' + (pt ? ' Sondaki ' + r0(pt.len) + ' m\'lik parça ' + fp(pt.pace) + ' ile daha hızlıydı ama tam kilometre olmadığı için sayılmadı.' : ''), undefined, () => BIR(G('kosu.km', { k1: f.km, t1: fp(f.pace), k2: sl.km, t2: fp(sl.pace) }), pt && G('kosu.km.son', { m: r0(pt.len), t: fp(pt.pace) }))); }
     // 6) adım
     const cs = sp.filter(x => x.cad);
     if (cs.length >= 4 && !iv) { const n = Math.max(1, Math.floor(cs.length / 3)), c1 = cs.slice(0, n).reduce((a, x) => a + x.cad, 0) / n, c2 = cs.slice(-n).reduce((a, x) => a + x.cad, 0) / n;
-      if (c2 - c1 >= 3) add('Adım', 0.3, 'Hızlandıkça adım frekansın da arttı (dakikada ' + r0(c1) + ' adımdan ' + r0(c2) + ' adıma); hızı yalnız adım boyuyla değil, frekansla da artırıyorsun.');
-      else if (c1 - c2 >= 3 && !brk) add('Adım', 0.45, 'Sona doğru adım frekansın düştü (dakikada ' + r0(c1) + ' adımdan ' + r0(c2) + ' adıma); bu bir yorgunluk belirtisi. Son kilometrelerde kısa ve sık adım atmayı düşün.', 'warn'); }
+      if (c2 - c1 >= 3) add('Adım', 0.3, 'Hızlandıkça adım frekansın da arttı (dakikada ' + r0(c1) + ' adımdan ' + r0(c2) + ' adıma); hızı yalnız adım boyuyla değil, frekansla da artırıyorsun.', undefined, () => G('adim.kosu', { c0: r0(c1), c1: r0(c2) }, 0));
+      else if (c1 - c2 >= 3 && !brk) add('Adım', 0.45, 'Sona doğru adım frekansın düştü (dakikada ' + r0(c1) + ' adımdan ' + r0(c2) + ' adıma); bu bir yorgunluk belirtisi. Son kilometrelerde kısa ve sık adım atmayı düşün.', 'warn', () => G('adim.kosu', { c0: r0(c1), c1: r0(c2) }, 1)); }
     // 7) en iyi eforlar
     const pb = A.perf[r.id] && A.perf[r.id].be;
     if (pb) { let best = null; for (const k in pb) { const d = RM.DIST[k]; if (!d || d < 1000) continue; const prev = bestEfforts(A.runs, A.perf, 0, r.t - 1).find(e => e.k === k); const x = prev ? pb[k] / prev.s - 1 : null; if (x != null && (!best || x < best.x)) best = { k, d, x, s: pb[k], prev: prev.s }; }
       const nm = k => ({ Fastest1k: '1K', Fastest1Mile: '1 mil', FastestMile: '1 mil', Fastest2Mile: '2 mil', Fastest3k: '3K', Fastest5k: '5K', Fastest10k: '10K', Fastest15k: '15K', FastestHalfMarathon: 'yarı maraton', FastestMarathon: 'maraton' })[k] || k.replace('Fastest', '').replace(/k$/, 'K').replace('Mile', ' mil');
-      if (best && best.x < 0) add('Rekor', 0.95, 'Yeni ' + nm(best.k) + ' rekoru: ' + fmtT(best.s) + '. Önceki en iyin ' + fmtT(best.prev) + ' idi.', 'good');
-      else if (best && best.x === 0) add('Rekor', 0.85, nm(best.k) + ' rekorunu tekrarladın. ' + fmtT(best.s) + '.', 'good');
-      else if (best && best.x <= 0.03) add('Rekor', 0.5, 'Bu koşudaki ' + nm(best.k) + ' süren ' + fmtT(best.s) + '; rekorunun yalnız ' + pctS(best.x) + ' gerisinde.'); }
-    if (c.k === 'race' || (c.f >= 0.95 && r.dist >= 3000 && !iv)) { const v = RM.vdot(r.dist, r.time); if (v > 20 && !(A.V.v && v < 0.9 * A.V.v)) add('VDOT', 0.65, 'Bu koşu tek başına VDOT ' + num1(v) + ' değerinde. Daniels tablosunda bu değerin karşılığı 5K için ' + fmtT(RM.danielsTime(v, 5000)) + ', 10K için ' + fmtT(RM.danielsTime(v, 10000)) + '.' + (A.pred(5000) ? ' Bütün eforlarına bakınca bugünkü 5K tahminin ' + fmtT(A.pred(5000)) + '.' : '')); }
+      if (best && best.x < 0) add('Rekor', 0.95, 'Yeni ' + nm(best.k) + ' rekoru: ' + fmtT(best.s) + '. Önceki en iyin ' + fmtT(best.prev) + ' idi.', 'good', () => G('rekor.yeni', { n: nm(best.k), t: fmtT(best.s), t0: fmtT(best.prev) }, 1));
+      else if (best && best.x === 0) add('Rekor', 0.85, nm(best.k) + ' rekorunu tekrarladın. ' + fmtT(best.s) + '.', 'good', () => G('rekor.tekrar', { n: nm(best.k), t: fmtT(best.s) }));
+      else if (best && best.x <= 0.03) add('Rekor', 0.5, 'Bu koşudaki ' + nm(best.k) + ' süren ' + fmtT(best.s) + '; rekorunun yalnız ' + pctS(best.x) + ' gerisinde.', undefined, () => G('rekor.yakin', { n: nm(best.k), t: fmtT(best.s), p: yz(Math.max(best.x, 0.01)) })); }
+    if (c.k === 'race' || (c.f >= 0.95 && r.dist >= 3000 && !iv)) { const v = RM.vdot(r.dist, r.time); if (v > 20 && !(A.V.v && v < 0.9 * A.V.v)) add('VDOT', 0.65, 'Bu koşu tek başına VDOT ' + num1(v) + ' değerinde. Daniels tablosunda bu değerin karşılığı 5K için ' + fmtT(RM.danielsTime(v, 5000)) + ', 10K için ' + fmtT(RM.danielsTime(v, 10000)) + '.' + (A.pred(5000) ? ' Bütün eforlarına bakınca bugünkü 5K tahminin ' + fmtT(A.pred(5000)) + '.' : ''), undefined, () => { const p = A.pred(5000), t = G('rekor.vdot', { v: num1(v), t5: fmtT(RM.danielsTime(v, 5000)), t10: fmtT(RM.danielsTime(v, 10000)), t: p ? fmtT(p) : '' }); return p ? t : t.replace(/ Bütün koşularına .*$/, ''); }); }
     // 8) rüzgâr ve sıcaklık (o saatin hava kaydı: Strava ya da Open-Meteo)
-    if (ctx.wind) { const w = ctx.wind; if (Math.abs(w.delta) >= 15) add('Rüzgâr', 0.55, 'O saatin hava kaydına göre ' + w.dirTr + ' ' + r0(w.kmh) + ' km/sa rüzgâr esiyordu; bu rotada sana yaklaşık ' + durS(Math.abs(w.delta)) + (w.delta > 0 ? ' kaybettirdi. Durgun havada süren ' + fmtT(r.time - w.delta) + ' civarında olurdu.' : ' kazandırdı.')); else add('Rüzgâr', 0.15, 'Rüzgârın süreye etkisi küçüktü (' + r0(Math.abs(w.delta)) + ' saniye).'); }
-    if (r.wx && Number.isFinite(r.wx.temperature)) { const T0 = r.wx.temperature; if (T0 >= 24) add('Sıcaklık', 0.5, 'Hava ' + T0.toFixed(0) + ' °C idi' + (A.regT && A.regT.c > 0.1 ? '; geçmiş koşularına göre bu sıcaklıkta nabzın, 15 °C\'dekinden yaklaşık ' + r0(A.regT.c * (T0 - 15)) + ' atım yüksek olur.' : '. Sıcakta aynı tempo nabzı daha çok yükseltir; böyle günlerde tempoya değil nabza bakarak koş.')); else if (T0 <= 4) add('Sıcaklık', 0.3, 'Hava ' + T0.toFixed(0) + ' °C idi; böyle soğukta ısınmayı uzatmak kas sakatlığı riskini azaltır.'); }
+    if (ctx.wind) { const w = ctx.wind; if (Math.abs(w.delta) >= 15) add('Rüzgâr', 0.55, 'O saatin hava kaydına göre ' + w.dirTr + ' ' + r0(w.kmh) + ' km/sa rüzgâr esiyordu; bu rotada sana yaklaşık ' + durS(Math.abs(w.delta)) + (w.delta > 0 ? ' kaybettirdi. Durgun havada süren ' + fmtT(r.time - w.delta) + ' civarında olurdu.' : ' kazandırdı.'), undefined, () => G('kosu.ruzgar', { yon: w.dirTr, h: r0(w.kmh), s: durS(Math.abs(w.delta)), t: fmtT(r.time - w.delta) }, w.delta > 0 ? 0 : 1)); else add('Rüzgâr', 0.15, 'Rüzgârın süreye etkisi küçüktü (' + r0(Math.abs(w.delta)) + ' saniye).', undefined, () => G('kosu.ruzgar', { s: r0(Math.abs(w.delta)) }, 2)); }
+    if (r.wx && Number.isFinite(r.wx.temperature)) { const T0 = r.wx.temperature; if (T0 >= 24) add('Sıcaklık', 0.5, 'Hava ' + T0.toFixed(0) + ' °C idi' + (A.regT && A.regT.c > 0.1 ? '; geçmiş koşularına göre bu sıcaklıkta nabzın, 15 °C\'dekinden yaklaşık ' + r0(A.regT.c * (T0 - 15)) + ' atım yüksek olur.' : '. Sıcakta aynı tempo nabzı daha çok yükseltir; böyle günlerde tempoya değil nabza bakarak koş.'), undefined, () => { const m = A.regT && A.regT.c > 0.1 ? r0(A.regT.c * (T0 - 15)) : 0; return G('kosu.sicak', { c: r0(T0), m }, m ? 0 : 1); }); else if (T0 <= 4) add('Sıcaklık', 0.3, 'Hava ' + T0.toFixed(0) + ' °C idi; böyle soğukta ısınmayı uzatmak kas sakatlığı riskini azaltır.', undefined, () => G('kosu.soguk', { c: r0(T0) })); }
     // 9) yük
     if  (c.hr) { const tr = A.loadOf(r), av = A.recent.map(A.loadOf).filter(Boolean); const m = av.length ? av.reduce((a, b) => a + b, 0) / av.length : null;
-      add('Yük', m && Math.abs(tr / m - 1) > 0.4 ? 0.45 : 0.2, 'Bu koşunun antrenman yükü ' + r0(tr) + (m ? (Math.abs(tr / m - 1) < 0.1 ? '; son 8 haftadaki ortalama bir koşun kadar.' : '; son 8 haftadaki ortalama koşunun ' + num1(tr / m) + ' katı.') : '.') + ' Ölçü şudur: eşik nabzında bir saat koşmak 100 eder.'); }
+      add('Yük', m && Math.abs(tr / m - 1) > 0.4 ? 0.45 : 0.2, 'Bu koşunun antrenman yükü ' + r0(tr) + (m ? (Math.abs(tr / m - 1) < 0.1 ? '; son 8 haftadaki ortalama bir koşun kadar.' : '; son 8 haftadaki ortalama koşunun ' + num1(tr / m) + ' katı.') : '.') + ' Ölçü şudur: eşik nabzında bir saat koşmak 100 eder.', undefined, () => BIR(G('kosu.yuk', { y: r0(tr), k: m && num1(tr / m) }, !m ? 2 : Math.abs(tr / m - 1) < 0.1 ? 0 : 1), G('kosu.yuk.olcu'))); }
     return { part: PM ? { id: PM.id, after: r.t > PM.t } : null, kind: c, splits: sp, zt, dec, iv, brk, ev: E ? E.ev : [], items: out.sort((a, b) => b.s - a.s) };
   }
 
@@ -1320,6 +1634,14 @@
     if (low !== b && !(low === m3 && Math.abs(d3) >= 2) && r0(low.hr[k]) < r0(a.hr[k]) && dd(b.hr[k], low.hr[k]) >= 2) L.push('En iyi olduğun zaman ' + mon(low.t) + ' sonuydu: o gün aynı tempoda nabzın ' + r0(low.hr[k]) + ' olurdu, bugünkünden ' + dd(b.hr[k], low.hr[k]) + ' atım düşük.');
     if (near < 3) L.push('Son altı ayda bu tempoya yakın ' + (near ? 'yalnız ' + near + ' koşun var' : 'hiç koşun yok') + '; buradaki sayılar başka tempolardaki koşularından tahmin edildi, o yüzden daha az kesin.');
     const why = ['Z2 aerobik tabanını gösterir: burada nabzın düşmesi kalbin her atımda daha çok kan pompaladığı anlamına gelir.', 'Z3 tempo koşularının bölgesidir: burada nabzın düşmesi tempolu koşuların sana daha hafif geldiğini gösterir.', 'Z4 eşik temposunun hemen altıdır: burada nabzın düşmesi eşik temponun hızlandığını gösterir.'][['Z2', 'Z3', 'Z4'].indexOf(z.name)] || '';
+    if (yeni(A)) {
+      const G = (q, d, i) => N(A, 'gelisim', 'kart.' + q, d, i), dus3 = Math.abs(d3) >= 2, pay = dus3 && Math.abs(d12) >= 2 && Math.sign(d3) === Math.sign(d12) && Math.abs(d3) >= 0.6 * Math.abs(d12) && Math.abs(D3) <= Math.abs(D12);
+      return { z, k, d12, d3, a, b, m3, low, near, mon, pace, why: G('anlam', {}, Math.max(0, ['Z2', 'Z3', 'Z4'].indexOf(z.name))), text: [
+        G(Math.abs(d12) < 2 ? 'ayni' : D12 < 0 ? 'iyi' : 'kotu', { bolge: z.name, tempo: fmtPace(1000 / z.v), ay: mon(a.t), n0: r0(a.hr[k]), n1: r0(b.hr[k]), m: Math.abs(D12) }),
+        m3 && ok.length > 4 && (dus3 ? G('uc', { m: Math.abs(D3), ay: mon(m3.t) }, pay ? 0 : D3 < 0 ? 1 : 2) : Math.abs(d12) >= 2 && G('uc', {}, 3)),
+        low !== b && !(low === m3 && dus3) && r0(low.hr[k]) < r0(a.hr[k]) && dd(b.hr[k], low.hr[k]) >= 2 && G('eniyi', { ay: mon(low.t), n: r0(low.hr[k]), m: dd(b.hr[k], low.hr[k]) }),
+        near < 3 && G('az', { n: near }, near ? 0 : 1)].filter(Boolean) };
+    }
     return { z, k, d12, d3, a, b, m3, low, near, mon, pace, text: L, why };
   }
   // Antrenör notu ve gözlemler için tek konu: en çok koştuğun bölgede son ~3 ayın değişimi (anlamlıysa), yoksa 12 ayın.
@@ -1329,6 +1651,9 @@
     const most = ({ Z2: 'Rahat temponda', Z3: 'Orta temponda', Z4: 'Eşik temponda' }[S.z.name] || 'En çok koştuğun tempoda') + ' (' + S.pace + ')';
     const use3 = S.d3 != null && Math.abs(S.d3) >= 3, d = use3 ? S.d3 : S.d12; if (!use3 && Math.abs(S.d12) < 4) return null;
     const since = use3 ? S.mon(S.m3.t) + ' sonundan' : S.mon(S.a.t) + ' sonundan', good = d < 0, conf = S.near >= 3 ? 0.8 : 0.5;
+    if (yeni(A)) { const G = (q, d, i) => N(A, 'gelisim', 'ay.' + q, d, i), M = G('tempo', { tempo: fmtPace(1000 / S.z.v) }, { Z2: 0, Z3: 1, Z4: 2 }[S.z.name] ?? 3), g = Math.abs(r0(S.b.hr[S.k]) - r0((use3 ? S.m3 : S.a).hr[S.k]));
+      return { k: 'Model beklentisi', kim: 'gelisim', s: (use3 ? 0.5 : 0.35) + Math.min(0.25, Math.abs(d) / 20), tone: good ? 'good' : 'warn', conf, v: S.b.hr[S.k], obs: G(good ? 'iyi' : 'kotu', { most: M, since, m: g }), why: '', act: null,
+        again: v0 => { const q = r0(S.b.hr[S.k]) - r0(v0), t = G('yine', { most: M, m: Math.abs(q) }, q <= -2 ? 0 : q >= 2 ? 1 : 2); return Math.abs(q) >= 2 ? t : { same: t }; } }; }
     return { k: 'Model beklentisi', s: (use3 ? 0.5 : 0.35) + Math.min(0.25, Math.abs(d) / 20), tone: good ? 'good' : 'warn', conf,
       v: S.b.hr[S.k], again: v0 => { const q = r0(S.b.hr[S.k]) - r0(v0); return q <= -2 ? most + ' nabzın geçen konuştuğumuzdan bu yana ' + -q + ' atım daha düştü.' : q >= 2 ? most + ' nabzın geçen konuştuğumuzdan bu yana ' + q + ' atım daha yükseldi.' : { same: most + ' nabzın geçen konuştuğumuz yerde duruyor.' }; },
       obs: most + ' nabzın ' + since + ' bu yana ' + Math.abs(r0(S.b.hr[S.k]) - r0((use3 ? S.m3 : S.a).hr[S.k])) + ' atım ' + (good ? 'düştü.' : 'yükseldi.'),
@@ -1342,7 +1667,7 @@
     for (let w = 7; w >= 0; w--) {
       const L = []; for (let i = 6; i >= 0; i--) L.push(byDay.get(dayStart(d0 - (w * 7 + i) * DAY + 12 * 36e5)) || 0);
       const m = mean(L), sd = Math.sqrt(mean(L.map(x => (x - m) ** 2))), mono = sd ? m / sd : null;
-      out.push({ t: d0 - w * 7 * DAY, load: m * 7, mono, strain: mono ? m * 7 * mono : m > 0 ? null : 0, days: L.filter(Boolean).length });
+      out.push({ t: d0 - w * 7 * DAY, load: m * 7, mono, strain: mono ? m * 7 * mono : m > 0 ? null : 0, days: L.filter(Boolean).length, cv: (k => k.length < 3 ? null : Math.sqrt(mean(k.map(x => (x - mean(k)) ** 2))) / mean(k))(L.filter(Boolean)) });
     }
     return out;
   }
@@ -1374,7 +1699,8 @@
       if (ph === 'Azaltma') { wk = km * (left === 1 ? 0.5 : 0.7); lg = left === 1 ? 0 : long * 0.6; }
       if (left > 1) lg = Math.min(lg, Math.max(wk * 0.5, A.longest), wk);
       const runs = A.wkN; // seçilen haftalık koşu sayısı
-      const key = left === 1 ? 'Yarış haftası. Son iki gün dinlen veya kısa, kolay bir koşu seç.'
+      const HY = yeni(A) && ((k, i) => N(A, 'hoca', 'yaris.' + k, {}, i));
+      const key = HY && left === 1 ? HY('hafta', 0) : HY && ph === 'Azaltma' ? '15 dk ısınma + 3 × 1 km yarış temposunda' + (pace ? ' (' + pace + '/km)' : '') + '. ' + HY('hafta', 1) : HY && rec ? HY('hafta', 2) : left === 1 ? 'Yarış haftası. Son iki gün dinlen veya kısa, kolay bir koşu seç.'
         : ph === 'Azaltma' ? '15 dk ısınma + 3 × 1 km yarış temposunda' + (pace ? ' (' + pace + '/km)' : '') + '. Hacim düşük, yoğunluk korunur.'
         : rec ? 'Toparlanma haftası: kalite yok, kolay koşu + 6 × 20 sn hızlanma.'
         : ph === 'Baz' ? (i % 2 ? '8 × 45 sn yokuş çıkışı, inişte yavaş koşu.' : 'Kolay koşu sonunda 6 × 20 sn hızlanma.')
@@ -1387,9 +1713,9 @@
       const room=(targetKm-longKm)/Math.max(1,sessions-(longKm?1:0));
       const minKm=ph==='Zirve'?({5000:10,10000:13,21097.5:15,42195:20})[d]:ph==='Azaltma'?8:10;
       const baseText=ph==='Baz'||rec||left===1?key:
-        room>=minKm&&okPace&&active.minutes&&active.minutes*room>=50?key+' Isınma ve soğuma ayrılan mesafenin içinde kalmalı.':'Kolay koşular. Ayrıntılı tekrar planını o haftanın güncel hacmiyle belirleyeceğim.';
-      const firstKey=!LM.hard?'Bu hafta yalnız kolay koşu. '+LM.why.join('. ')+'.':
-        active.ses.filter(x=>!x.done&&!x.opt).map(x=>x.text).join(' ')||'Bu hafta ek seans yok.';
+        room>=minKm&&okPace&&active.minutes&&active.minutes*room>=50?key+(HY?' '+HY('not',0):' Isınma ve soğuma ayrılan mesafenin içinde kalmalı.'):HY?HY('not',1):'Kolay koşular. Ayrıntılı tekrar planını o haftanın güncel hacmiyle belirleyeceğim.';
+      const firstKey=!LM.hard?HY?HY('not',2)+' '+cap1(LM.why.join(' ve '))+'.':'Bu hafta yalnız kolay koşu. '+LM.why.join('. ')+'.':
+        active.ses.filter(x=>!x.done&&!x.opt).map(x=>x.text).join(' ')||(HY?HY('not',3):'Bu hafta ek seans yok.');
       weeks.push({i:i+1,t:active.ws+i*7*DAY,ph,targetKm,km:Math.round(targetKm)||targetKm,long:longKm,runs,sessions,key:i===0?firstKey:baseText,rec});
     }
     return { W, days, weeks, nm, pred: A.pred(d), k0 };
@@ -1417,10 +1743,11 @@
     let cls;
     // sınıf metni yoğunluk dağılımının gerçek payını söyler (Antrenör'deki yoğunluk kartıyla aynı tanım, pencere: son 12 hafta)
     const wk = WIN.prof / 7, pE = M ? Math.round(M[0] * 100) : null, pMH = M ? 100 - pE : null, mixTxt = M ? 'Son ' + wk + ' haftada koşu süresinin %' + pMH + '\'' + sfx(pMH) + ' orta ve sert, %' + pE + '\'' + sfx(pE) + ' kolay' : 'Son ' + wk + ' haftada nabızlı koşu yok';
-    if (gap >= 14) cls = { k: 'donus', name: 'Geri Dönen', why: gap + ' gündür koşmuyorsun. İlk koşularını kolay tut.' };
-    else if (ft != null && ft >= 0.6) cls = (st.spd || 0) > (st.thr || 0) ? { k: 'hiz', name: '5K Avcısı', why: mixTxt + '. En güçlü yanın kısa mesafe hızı.' } : { k: 'esik', name: 'Eşik Avcısı', why: mixTxt + '. Tempoyu uzun süre taşıyabiliyorsun.' };
-    else if (ft != null && ft <= 0.35) cls = { k: 'dizel', name: 'Dizel', why: mixTxt + '. Dizel motor gibi yavaş ısınır ama uzun süre gidersin.' };
-    else cls = { k: 'denge', name: 'Dengeli', why: mixTxt + '. Kolay ve sert koşuların dengede; hıza da uzun mesafeye de yönelebilirsin.' };
+    const cy = (o, i) => yeni(A) ? { ...o, why: i == null ? N(A, 'gelisim', 'karakter.donen', { g: gap }) : N(A, 'gelisim', 'karakter.pay', { w: wk, p1: pMH, p2: pE }, M ? 0 : 1) + ' ' + N(A, 'gelisim', 'karakter.ad', {}, i) } : o;
+    if (gap >= 14) cls = { k: 'donus', name: 'Geri Dönen', why: gap + ' gündür koşmuyorsun. İlk koşularını kolay tut.' }, cls = cy(cls);
+    else if (ft != null && ft >= 0.6) cls = (st.spd || 0) > (st.thr || 0) ? cy({ k: 'hiz', name: '5K Avcısı', why: mixTxt + '. En güçlü yanın kısa mesafe hızı.' }, 0) : cy({ k: 'esik', name: 'Eşik Avcısı', why: mixTxt + '. Tempoyu uzun süre taşıyabiliyorsun.' }, 1);
+    else if (ft != null && ft <= 0.35) cls = cy({ k: 'dizel', name: 'Dizel', why: mixTxt + '. Dizel motor gibi yavaş ısınır ama uzun süre gidersin.' }, 2);
+    else cls = cy({ k: 'denge', name: 'Dengeli', why: mixTxt + '. Kolay ve sert koşuların dengede; hıza da uzun mesafeye de yönelebilirsin.' }, 3);
     return {
       ft, train, spd, loss, mix: M, n84: r84.length, drift, decN, cad, stride, gap, tsb, cls,
       look: { mus: ft ?? 0.5, sp: stride ? RM.clamp((stride - 0.8) / 0.6, 0, 1) : 0.5, cad: cad || 165, stride: stride || 1, fat: RM.clamp(-(tsb + 10) / 25, 0, 1), fade: gap >= 4 ? RM.clamp((gap - 3) / 25, 0, 0.7) : 0, drift: drift ? drift.med : 0, bpm: Math.round(0.85 * A.lthr) }
@@ -1443,46 +1770,50 @@
   const driftTxt = m => m < 0.005 ? 'neredeyse sıfır' : '%' + num1(m * 100);
   // Günlük sağlık verisinden konular (not ve gözlemler ortak kullanır). Yalnız anlamlı sonuçlar konuşulur.
   function wTopics(A) {
-    const R = A.rec, out = [], T = (k, s, tone, conf, obs, why, act) => out.push({ k, s, tone, conf, obs, why, act });
+    const R = A.rec, out = [], T = (k, s, tone, conf, obs, why, act, y) => out.push(y && yeni(A) ? { k, s, tone, conf, ...y() } : { k, s, tone, conf, obs, why, act }); // y: ekip açıkken aynı durumun sözü
+    const Y = (kim, k, d, i) => () => ({ kim, obs: N(A, kim, k, d, i), why: '', act: null });
     if (!R) return out;
-    const h = R.rhr, sl = R.sleep, RP = R.resp, PF = R.perf, N = R.night;
-    if (h && h.trend === 1) T('Dinlenik nabız', 0.72, 'warn', 0.8, 'Dinlenik nabzın bir haftadır normalinin ' + num1(h.d7) + ' atım üstünde (bu hafta ' + r0(h.r7) + ', normalde ' + r0(h.base) + ').', 'Tek gecelik yükselme önemsiz; birkaç gün sürünce genelde biriken yorgunluk, az uyku, sıcak ya da başlayan bir hastalık vardır (Buchheit 2014).', 'Bu hafta sert antrenmanı bir iki gün ertele, uykuya öncelik ver.');
-    else if (h && h.trend === -1 && !h.up) T('Dinlenik nabız', 0.4, 'good', 0.75, 'Dinlenik nabzın bu hafta normalinin ' + num1(-h.d7) + ' atım altında.', 'İyi toparlanıyorsun; aerobik gelişim de dinlenik nabzı zamanla düşürür.', null);
-    if (sl && sl.avg7 != null && sl.avg7 < SLEEP_LOW) T('Uyku', 0.5 + Math.min(0.3, (SLEEP_LOW - sl.avg7) * 0.3), 'warn', 0.7, 'Son ' + sl.n7 + ' gecede ortalama ' + hm(sl.avg7) + ' uyumuşsun.', 'Uyku eksiği fark edilmeden birikir: bir deneyde iki hafta boyunca gecede 6 saat uyuyanların dikkati, iki gece hiç uyumayanlar kadar bozuldu; üstelik kendileri yorgun hissetmiyordu (Van Dongen 2003).', 'Bu hafta yatışı yarım saat öne çek; sert antrenmanı iyi uyuduğun gecenin ertesine koy.');
-    else if (sl && sl.avg7 >= 7.5) T('Uyku', 0.3, 'good', 0.7, 'Bu hafta uykun iyi: gecede ortalama ' + hm(sl.avg7) + '.', 'Toparlanmanın en ucuz yolu bu.', null);
+    const h = R.rhr, sl = R.sleep, RP = R.resp, PF = R.perf, N_ = R.night;
+    if (h && h.trend === 1) T('Dinlenik nabız', 0.72, 'warn', 0.8, 'Dinlenik nabzın bir haftadır normalinin ' + num1(h.d7) + ' atım üstünde (bu hafta ' + r0(h.r7) + ', normalde ' + r0(h.base) + ').', 'Tek gecelik yükselme önemsiz; birkaç gün sürünce genelde biriken yorgunluk, az uyku, sıcak ya da başlayan bir hastalık vardır (Buchheit 2014).', 'Bu hafta sert antrenmanı bir iki gün ertele, uykuya öncelik ver.', Y('gece', 'nabiz.hafta', { d: SY(h.d7), r: r0(h.r7), b: r0(h.base) }));
+    else if (h && h.trend === -1 && !h.up) T('Dinlenik nabız', 0.4, 'good', 0.75, 'Dinlenik nabzın bu hafta normalinin ' + num1(-h.d7) + ' atım altında.', 'İyi toparlanıyorsun; aerobik gelişim de dinlenik nabzı zamanla düşürür.', null, Y('gece', 'nabiz.dusuk7', { d: SY(-h.d7) }));
+    if (sl && sl.avg7 != null && sl.avg7 < SLEEP_LOW) T('Uyku', 0.5 + Math.min(0.3, (SLEEP_LOW - sl.avg7) * 0.3), 'warn', 0.7, 'Son ' + sl.n7 + ' gecede ortalama ' + hm(sl.avg7) + ' uyumuşsun.', 'Uyku eksiği fark edilmeden birikir: bir deneyde iki hafta boyunca gecede 6 saat uyuyanların dikkati, iki gece hiç uyumayanlar kadar bozuldu; üstelik kendileri yorgun hissetmiyordu (Van Dongen 2003).', 'Bu hafta yatışı yarım saat öne çek; sert antrenmanı iyi uyuduğun gecenin ertesine koy.', Y('uyku', 'not.uyku.az', { n: sl.n7, a: SA(sl.avg7) }, istedi(A, 'uyku') ? 1 : 0));
+    else if (sl && sl.avg7 >= 7.5) T('Uyku', 0.3, 'good', 0.7, 'Bu hafta uykun iyi: gecede ortalama ' + hm(sl.avg7) + '.', 'Toparlanmanın en ucuz yolu bu.', null, Y('uyku', 'not.uyku.iyi', { a: SA(sl.avg7) }));
     if (RP && !RP.missing && RP.hard.n >= 5 && RP.hard.j[1].n >= 5) {
       const m1 = RP.hard.j[1], up = m1.m - m1.ci > 0, days = RP.rt - 1;
       T('Toparlanma süresi', 0.36, 'info', 0.75, up ? 'Senin verinde sert koşulardan sonra dinlenik nabzın ' + (RP.rt > 3 ? 'üç sabahtan uzun' : days === 1 ? 'yalnız ertesi sabah' : days + ' sabah') + ' yüksek kalıyor (ertesi sabah +' + num1(m1.m) + ' atım, ' + RP.hard.n + ' koşu).' : 'Sert koşulardan sonraki sabah bile nabzın normal çıkıyor (' + RP.hard.n + ' koşu).',
         up ? (days <= 2 ? 'Sert antrenmandan sonra kalbi yavaşlatan sinir sisteminin toparlanması 24–48 saat sürer (Stanley 2013); seninki bu aralıkta.' : 'Araştırmalarda bu süre 24–48 saat (Stanley 2013); seninki daha uzun, sert günleri seyrek tutman doğru.') : 'Toparlanman hızlı; koşuların seni tek gecede toparlanamayacak kadar yormuyor.',
-        up ? 'Kalite günlerini en az ' + Math.max(3, RP.rt) + ' gün arayla koy.' : null);
+        up ? 'Kalite günlerini en az ' + Math.max(3, RP.rt) + ' gün arayla koy.' : null,
+        Y('gece', !up ? m1.m + m1.ci <= 2 ? 'sert.nabiz.kesin' : 'sert.nabiz.yok' : RP.rt > 3 ? 'sert.nabiz.uzun' : 'sert.nabiz.kisa', { n: m1.n, d: SY(m1.m), a: Math.max(3, RP.rt), g: days === 1 ? 'bir gün' : 'iki gün' }));
     }
-    if (PF && PF.sleep && PF.sleep.sig && PF.sleep.b < 0) T('Uyku etkisi', 0.5, 'info', 0.75, 'Bir saat az uyuduğun gecenin ertesinde aynı tempoda nabzın ortalama ' + num1(-PF.sleep.b) + ' atım yüksek çıkıyor (' + PF.sleep.n + ' koşu).', 'Uykusuzluktan sonra aynı tempo daha ağır gelir (Fullagar 2015); bunu artık kendi verinde de görüyoruz.', 'Kısa uykudan sonra tempo hedefi yerine nabız hedefiyle koş.');
-    if (PF && PF.rhr && PF.rhr.sig && PF.rhr.b > 0) T('Dinlenik nabız etkisi', 0.45, 'info', 0.75, 'Dinlenik nabzın normalinden yüksek olduğu günlerde koşu nabzın da yüksek çıkıyor: sabahki her 1 atım, koşuya ortalama ' + num1(PF.rhr.b) + ' atım olarak yansıyor (' + PF.rhr.n + ' koşu).', 'Yani dinlenik nabzın o günün formunu önceden haber veriyor.', null);
+    if (PF && PF.sleep && PF.sleep.sig && PF.sleep.b < 0) T('Uyku etkisi', 0.5, 'info', 0.75, 'Bir saat az uyuduğun gecenin ertesinde aynı tempoda nabzın ortalama ' + num1(-PF.sleep.b) + ' atım yüksek çıkıyor (' + PF.sleep.n + ' koşu).', 'Uykusuzluktan sonra aynı tempo daha ağır gelir (Fullagar 2015); bunu artık kendi verinde de görüyoruz.', 'Kısa uykudan sonra tempo hedefi yerine nabız hedefiyle koş.', Y('uyku', 'not.etki', { n: PF.sleep.n, b: SY(-PF.sleep.b) }));
+    if (PF && PF.rhr && PF.rhr.sig && PF.rhr.b > 0) T('Dinlenik nabız etkisi', 0.45, 'info', 0.75, 'Dinlenik nabzın normalinden yüksek olduğu günlerde koşu nabzın da yüksek çıkıyor: sabahki her 1 atım, koşuya ortalama ' + num1(PF.rhr.b) + ' atım olarak yansıyor (' + PF.rhr.n + ' koşu).', 'Yani dinlenik nabzın o günün formunu önceden haber veriyor.', null, Y('gece', 'etki.nabiz', { n: PF.rhr.n, e: SY(PF.rhr.b) }));
     // HRV konuları (gece ortalaması, elle girilen). Yöntem hrvState'te.
     const Hv = R.hrv, HQ = R.hrvResp, HS = R.hrvSleep;
     if (Hv && Hv.base != null && Hv.r7 != null) {
+      const HV = { v: r0(Hv.now), b: r0(Hv.base), r: r0(Hv.r7), lo: r0(Hv.lo), hi: r0(Hv.hi), p: Math.abs(r0(Hv.pct7)) };
       if (Hv.drop) T('HRV düşüşü', Hv.both ? 0.9 : 0.8, 'warn', 0.8, (Hv.drop === 'two' ? 'HRV\'n son iki gecedir normalinin belirgin altında' : 'Bu sabah HRV\'n normalinin çok altında') + ' (' + r0(Hv.now) + ' ms, normalde ' + r0(Hv.base) + ' ms).' + (Hv.both ? ' Dinlenik nabzın da yükselmiş.' : ''),
         'Böyle ani düşüş genelde vücudun toparlanamadığını gösterir: ağır yük, kısa ya da bölünmüş uyku, stres. ' + (Hv.both ? 'HRV düşerken dinlenik nabzın da yükselmesi başlayan bir hastalığın erken işareti olabilir; saat verisinde bu ikili belirtilerden birkaç gün önce görülebiliyor (Mishra 2020; Hirten 2021).' : 'Birkaç gün sürer ve dinlenik nabız da yükselirse başlayan bir hastalık olabilir (Hirten 2021).'),
-        Hv.both ? 'Bugün koşma ya da çok hafif yürü; halsizlik, ateş, boğaz ağrısı varsa tamamen dinlen.' : 'Bugün kolay koş ya da dinlen, bu gece erken yat.');
-      else if (Hv.st7 === -1) T('HRV', Hv.both ? 0.86 : 0.78, 'warn', 0.8, 'Son ' + Hv.n7 + ' gecenin HRV ortalaması ' + r0(Hv.r7) + ' ms; normal aralığın ' + r0(Hv.lo) + '–' + r0(Hv.hi) + ' ms.' + (Hv.both ? ' Dinlenik nabzın da yüksek, iki gösterge aynı şeyi söylüyor.' : ''), 'Tek gecenin HRV\'si çok oynar, haftalık ortalaması ise güvenilirdir. Ortalama normal aralığın altına inince vücudun yükü henüz karşılayamıyor demektir; böyle haftalarda kolay koşanlar plana bağlı kalanlardan daha çok gelişti (Javaloyes 2019).' + (Hv.both ? ' HRV düşerken dinlenik nabzın yükselmesi yorgunluğun en net işaretidir (Buchheit 2014).' : ''), 'HRV normal aralığına dönene kadar yalnız kolay koş, uykuya öncelik ver.');
-      else if (Hv.both && h.up) T('Nabız ve HRV', 0.84, 'warn', 0.8, 'Bugün dinlenik nabzın yüksek (' + r0(h.now) + ', normalde ' + r0(h.base) + '), HRV\'n de düşük (' + r0(Hv.now) + ' ms, normalde ' + r0(Hv.base) + ' ms).', 'İkisi de tek başına günden güne oynar; aynı gün birlikte bozulmaları vücudunun bir şeyle uğraştığını gösterir (Buchheit 2014).', 'Bugün kendini zorlama, bu gece erken yat. Halsizlik ya da boğaz ağrısı başlarsa koşma.');
-      else if (Hv.cvUp && Hv.d14 != null && Hv.d14 <= -3) T('HRV dalgalanması', 0.56, 'warn', 0.7, 'HRV\'n son bir haftada her zamankinden çok oynuyor, ortalaması da iki hafta öncesine göre %' + r0(-Hv.d14) + ' düşük.', 'Ortalama düşerken geceden geceye oynamanın artması, yorgunluğun birikmeye başladığının erken işaretidir (Plews 2012).', 'Bu hafta yükü artırma; birkaç gün kolay koş ve HRV\'nin oturmasını bekle.');
-      else if (Hv.rise && Hv.st7 !== 1) T('HRV', 0.34, 'good', 0.7, 'HRV\'n son gecelerde yükselişte (' + Hv.rise.map(r0).join(', ') + ' ms; normal aralığın ' + r0(Hv.lo) + '–' + r0(Hv.hi) + ' ms).', 'İyi uyku ve dinlenme HRV\'yi yükseltir; geceden geceye oynamanın artması bu yükselişten, kötü bir işaret değil (Flatt ve Esco 2016).', null);
-      else if (Hv.st7 === 1) T('HRV', 0.34, 'good', 0.7, 'HRV\'n bu hafta normalinin üstünde: son ' + Hv.n7 + ' gecenin ortalaması ' + r0(Hv.r7) + ' ms, normalde ' + r0(Hv.base) + ' ms.', 'Vücudun yükü rahat karşılıyor; sert antrenman için iyi bir hafta.', null);
-      else if (Hv.cvUp) T('HRV dalgalanması', 0.36, 'info', 0.65, 'HRV ortalaman normal ama geceden geceye her zamankinden çok oynuyor.', 'Kısa ya da geç uyku ve stres o gecenin HRV\'sini düşürür; ortalama yerinde kaldıkça sorun değil (Plews 2012).', null);
+        Hv.both ? 'Bugün koşma ya da çok hafif yürü; halsizlik, ateş, boğaz ağrısı varsa tamamen dinlen.' : 'Bugün kolay koş ya da dinlen, bu gece erken yat.', Hv.both ? Y('gece', 'hrv.dusus.ikili', HV) : Y('gece', 'hrv.dusus', HV, Hv.drop === 'two' ? 0 : 1));
+      else if (Hv.st7 === -1) T('HRV', Hv.both ? 0.86 : 0.78, 'warn', 0.8, 'Son ' + Hv.n7 + ' gecenin HRV ortalaması ' + r0(Hv.r7) + ' ms; normal aralığın ' + r0(Hv.lo) + '–' + r0(Hv.hi) + ' ms.' + (Hv.both ? ' Dinlenik nabzın da yüksek, iki gösterge aynı şeyi söylüyor.' : ''), 'Tek gecenin HRV\'si çok oynar, haftalık ortalaması ise güvenilirdir. Ortalama normal aralığın altına inince vücudun yükü henüz karşılayamıyor demektir; böyle haftalarda kolay koşanlar plana bağlı kalanlardan daha çok gelişti (Javaloyes 2019).' + (Hv.both ? ' HRV düşerken dinlenik nabzın yükselmesi yorgunluğun en net işaretidir (Buchheit 2014).' : ''), 'HRV normal aralığına dönene kadar yalnız kolay koş, uykuya öncelik ver.', Y('gece', 'hrv.hafta', HV, Hv.both ? 2 : gunde(A, 2)));
+      else if (Hv.both && h.up) T('Nabız ve HRV', 0.84, 'warn', 0.8, 'Bugün dinlenik nabzın yüksek (' + r0(h.now) + ', normalde ' + r0(h.base) + '), HRV\'n de düşük (' + r0(Hv.now) + ' ms, normalde ' + r0(Hv.base) + ' ms).', 'İkisi de tek başına günden güne oynar; aynı gün birlikte bozulmaları vücudunun bir şeyle uğraştığını gösterir (Buchheit 2014).', 'Bugün kendini zorlama, bu gece erken yat. Halsizlik ya da boğaz ağrısı başlarsa koşma.', Y('gece', 'not.ikisi', { h: r0(h.now), hb: r0(h.base), ...HV }, istedi(A, 'gece') ? 0 : 1));
+      else if (Hv.cvUp && Hv.d14 != null && Hv.d14 <= -3) T('HRV dalgalanması', 0.56, 'warn', 0.7, 'HRV\'n son bir haftada her zamankinden çok oynuyor, ortalaması da iki hafta öncesine göre %' + r0(-Hv.d14) + ' düşük.', 'Ortalama düşerken geceden geceye oynamanın artması, yorgunluğun birikmeye başladığının erken işaretidir (Plews 2012).', 'Bu hafta yükü artırma; birkaç gün kolay koş ve HRV\'nin oturmasını bekle.', Y('gece', 'hrv.oynama.dusus', { p: r0(-Hv.d14) }));
+      else if (Hv.rise && Hv.st7 !== 1) T('HRV', 0.34, 'good', 0.7, 'HRV\'n son gecelerde yükselişte (' + Hv.rise.map(r0).join(', ') + ' ms; normal aralığın ' + r0(Hv.lo) + '–' + r0(Hv.hi) + ' ms).', 'İyi uyku ve dinlenme HRV\'yi yükseltir; geceden geceye oynamanın artması bu yükselişten, kötü bir işaret değil (Flatt ve Esco 2016).', null, Y('gece', 'hrv.yukselis', { u: Hv.rise.map(r0).join(', ').replace(/, (\d+)$/, ' ve $1') }));
+      else if (Hv.st7 === 1) T('HRV', 0.34, 'good', 0.7, 'HRV\'n bu hafta normalinin üstünde: son ' + Hv.n7 + ' gecenin ortalaması ' + r0(Hv.r7) + ' ms, normalde ' + r0(Hv.base) + ' ms.', 'Vücudun yükü rahat karşılıyor; sert antrenman için iyi bir hafta.', null, Y('gece', 'hrv.yuksek7', HV));
+      else if (Hv.cvUp) T('HRV dalgalanması', 0.36, 'info', 0.65, 'HRV ortalaman normal ama geceden geceye her zamankinden çok oynuyor.', 'Kısa ya da geç uyku ve stres o gecenin HRV\'sini düşürür; ortalama yerinde kaldıkça sorun değil (Plews 2012).', null, Y('gece', 'hrv.oynama'));
     }
     if (HQ && !HQ.missing && HQ.hard.n >= 5 && HQ.hard.j[1].n >= 5) {
       const m1 = HQ.hard.j[1], dn = m1.m + m1.ci < 0, on = ['', 'ertesi sabah', 'ikinci sabah', 'üçüncü sabah'][HQ.rt];
       T('HRV ve sert koşu', 0.34, 'info', 0.7, dn ? 'Senin verinde sert koşudan sonraki sabah HRV normalinin ortalama %' + r0(-m1.m) + ' altında ve ' + (HQ.rt > 3 ? 'üç sabah sonra bile normale dönmemiş' : on + ' normale dönüyor') + ' (' + HQ.hard.n + ' koşu).' : 'Sert koşulardan sonraki sabah bile HRV\'n normal düzeyde (' + HQ.hard.n + ' koşu).',
-        dn ? (HQ.rt <= 3 ? 'Sert antrenmandan sonra kalbi yavaşlatan sinir sisteminin toparlanması 24–48 saat sürer (Stanley 2013); seninki bu aralıkta.' : 'Araştırmalarda bu süre 24–48 saat (Stanley 2013); seninki daha uzun.') : 'Koşuların seni bir gecede toparlanamayacak kadar yormuyor.', dn && HQ.rt >= 3 ? 'Kalite günlerini en az ' + HQ.rt + ' gün arayla koy.' : null);
+        dn ? (HQ.rt <= 3 ? 'Sert antrenmandan sonra kalbi yavaşlatan sinir sisteminin toparlanması 24–48 saat sürer (Stanley 2013); seninki bu aralıkta.' : 'Araştırmalarda bu süre 24–48 saat (Stanley 2013); seninki daha uzun.') : 'Koşuların seni bir gecede toparlanamayacak kadar yormuyor.', dn && HQ.rt >= 3 ? 'Kalite günlerini en az ' + HQ.rt + ' gün arayla koy.' : null,
+        Y('gece', !dn ? 'sert.hrv.yok' : HQ.rt > 3 ? 'sert.hrv.uzun' : 'sert.hrv.kisa', { p: r0(Math.abs(m1.m)), n: m1.n, a: Math.max(3, HQ.rt), g: HQ.rt === 2 ? 'bir günde' : 'iki günde' }));
     }
-    if (PF && PF.hrv && PF.hrv.sig && PF.hrv.stable !== false && PF.hrv.b < 0) T('HRV etkisi', 0.48, 'info', 0.75, 'HRV\'nin normalinden %10 düşük olduğu sabahlardan sonra aynı tempoda koşu nabzın ortalama ' + num1(-PF.hrv.b * 10) + ' atım yüksek çıkıyor (' + PF.hrv.n + ' koşu).', 'Yani sabahki HRV o günün formunu önceden haber veriyor.', 'HRV\'n düşük olduğu günlerde tempo hedefi yerine nabız hedefiyle koş.');
-    if (HS && HS.sig && HS.b > 0) T('Uyku ve HRV', 0.3, 'info', 0.65, 'Bir saat fazla uyuduğun gecelerde HRV\'n ortalama %' + num1(HS.b) + ' yüksek çıkıyor (' + HS.n + ' gece).', 'Uyku süresi gece HRV\'sini etkileyen başlıca şeylerden.', null);
+    if (PF && PF.hrv && PF.hrv.sig && PF.hrv.stable !== false && PF.hrv.b < 0) T('HRV etkisi', 0.48, 'info', 0.75, 'HRV\'nin normalinden %10 düşük olduğu sabahlardan sonra aynı tempoda koşu nabzın ortalama ' + num1(-PF.hrv.b * 10) + ' atım yüksek çıkıyor (' + PF.hrv.n + ' koşu).', 'Yani sabahki HRV o günün formunu önceden haber veriyor.', 'HRV\'n düşük olduğu günlerde tempo hedefi yerine nabız hedefiyle koş.', Y('gece', 'etki.hrv', { n: PF.hrv.n, e: SY(-PF.hrv.b * 10) }));
+    if (HS && HS.sig && HS.b > 0) T('Uyku ve HRV', 0.3, 'info', 0.65, 'Bir saat fazla uyuduğun gecelerde HRV\'n ortalama %' + num1(HS.b) + ' yüksek çıkıyor (' + HS.n + ' gece).', 'Uyku süresi gece HRV\'sini etkileyen başlıca şeylerden.', null, Y('uyku', 'not.hrv', { b: SY(HS.b), n: HS.n }));
     const E = R.late, Q = R.dose, G = sl && sl.reg;
-    if (E && E.sig && E.b <= -5) T('Geç koşu', 0.46, 'warn', 0.75, 'Akşam koşuların bir saat geç bittikçe o gece ortalama ' + r0(-E.b) + ' dakika daha az uyuyorsun (' + E.nE + ' koşu).', 'Dört milyon geceyi izleyen bir çalışmada da geç ve sert koşular uykuyu kısalttı; yatmaya dört saatten fazla kala bitenlerin etkisi yoktu (Leota 2025).', 'Sert koşuları günün erken saatine al; geç kaldığın akşam kolay koş.');
-    if (Q && Q.sig && Q.b < 0) T('Uyku ve nabız', 0.38, 'info', 0.7, 'Bir saat az uyuduğun gecenin ertesinde dinlenik nabzın ortalama ' + num1(-Q.b) + ' atım yüksek çıkıyor (' + Q.n + ' gün).', 'Uykusuz geçen gecelerin yükünü kalp ertesi gün taşıyor; birkaç kısa gece üst üste gelince iki uzun gece bile yetmeyebiliyor (Reichenberger 2023).', null);
-    if (G && G.c >= 2) T('Uyku düzeni', 0.4, 'warn', 0.7, 'Uyku süren geceden geceye ortalama ' + r0(G.sd) + ' dakika oynuyor.', 'Yaşlı yetişkinlerde, uykusu en çok oynayanların kalp hastalığı riski en düzenli uyuyanların iki katından fazla bulundu; toplam süre aynı olsa bile (Huang 2020).', 'Yatış ve kalkış saatini her gün birbirine yaklaştır; hafta sonu en çok bir iki saat fazla uyu.');
-    if (N && Math.abs(N.d) > N.ci && N.d < -0.25 && !(E && E.sig && E.b <= -5)) T('Koşu gecesi', 0.42, 'warn', 0.7, 'Koştuğun gecelerde ortalama ' + r0(-N.d * 60) + ' dakika daha az uyuyorsun (' + N.nRun + ' koşu gecesi, ' + N.nRest + ' koşusuz gece).', 'Kolay akşam koşusu uykuyu genelde bozmaz (Stutz 2019); sert koşu yatmaya dört saatten az kala biterse uykuyu geciktirip kısaltabiliyor (Leota 2025).', 'Sert koşuları günün erken saatine al.');
+    if (E && E.sig && E.b <= -5) T('Geç koşu', 0.46, 'warn', 0.75, 'Akşam koşuların bir saat geç bittikçe o gece ortalama ' + r0(-E.b) + ' dakika daha az uyuyorsun (' + E.nE + ' koşu).', 'Dört milyon geceyi izleyen bir çalışmada da geç ve sert koşular uykuyu kısalttı; yatmaya dört saatten fazla kala bitenlerin etkisi yoktu (Leota 2025).', 'Sert koşuları günün erken saatine al; geç kaldığın akşam kolay koş.', Y('uyku', 'not.gec', { n: E.nE, m: r0(-E.b) }));
+    if (Q && Q.sig && Q.b < 0) T('Uyku ve nabız', 0.38, 'info', 0.7, 'Bir saat az uyuduğun gecenin ertesinde dinlenik nabzın ortalama ' + num1(-Q.b) + ' atım yüksek çıkıyor (' + Q.n + ' gün).', 'Uykusuz geçen gecelerin yükünü kalp ertesi gün taşıyor; birkaç kısa gece üst üste gelince iki uzun gece bile yetmeyebiliyor (Reichenberger 2023).', null, Y('uyku', 'not.nabiz', { n: Q.n, b: SY(-Q.b) }));
+    if (G && G.c >= 2) T('Uyku düzeni', 0.4, 'warn', 0.7, 'Uyku süren geceden geceye ortalama ' + r0(G.sd) + ' dakika oynuyor.', 'Yaşlı yetişkinlerde, uykusu en çok oynayanların kalp hastalığı riski en düzenli uyuyanların iki katından fazla bulundu; toplam süre aynı olsa bile (Huang 2020).', 'Yatış ve kalkış saatini her gün birbirine yaklaştır; hafta sonu en çok bir iki saat fazla uyu.', Y('uyku', 'not.duzen', { m: r0(G.sd) }));
+    if (N_ && Math.abs(N_.d) > N_.ci && N_.d < -0.25 && !(E && E.sig && E.b <= -5)) T('Koşu gecesi', 0.42, 'warn', 0.7, 'Koştuğun gecelerde ortalama ' + r0(-N_.d * 60) + ' dakika daha az uyuyorsun (' + N_.nRun + ' koşu gecesi, ' + N_.nRest + ' koşusuz gece).', 'Kolay akşam koşusu uykuyu genelde bozmaz (Stutz 2019); sert koşu yatmaya dört saatten az kala biterse uykuyu geciktirip kısaltabiliyor (Leota 2025).', 'Sert koşuları günün erken saatine al.', Y('uyku', 'not.kosugecesi', { m: r0(-N_.d * 60), n: N_.nRun, n0: N_.nRest }));
     return out;
   }
   // Öğüt boşta kalmasın: takvimdeki sıradaki uygun koşunun adıyla söylenir ("cuma günkü kolay koşuda")
@@ -1492,7 +1823,8 @@
   }
   function topics(A, A30, P, ctx) {
     // v: konunun sayısı, again(v0): aynı konu günler sonra yeniden açılınca ne değiştiğini söyleyen cümle (not bunu hafızadaki v ile çağırır)
-    const now = A.now, out = [], T = (k, s, tone, conf, obs, why, act, id) => { const t = { k, s, tone, conf, obs, why, act, id }; out.push(t); return t; };
+    const now = A.now, out = [], T = (k, s, tone, conf, obs, why, act, id, y) => { const t = y && yeni(A) ? { k, s, tone, conf, why: '', act: null, id, ...y() } : { k, s, tone, conf, obs, why, act, id }; out.push(t); return t; }; // y: ekip açıkken aynı durumun sözü
+    const Y = (kim, k, d, i) => () => ({ kim, obs: N(A, kim, k, d, i) }), H = (k, d, i) => N(A, 'hoca', 'uyum.' + k, d, i);
     let nxE, nxL; const NE = () => cap1(nxE ||= nextIn(A, ['easy', 'rec'])), NL = () => cap1(nxL ||= nextIn(A, ['long']));
     // 5.3 aynı konu için birden çok kalıp: gün sırasına göre döner, art arda iki günde aynı kalıp çıkmaz
     const dI = Math.round(dayStart(now) / DAY), V = (k, arr) => arr[(dI + hash(k) % 7) % arr.length];
@@ -1501,16 +1833,16 @@
     const sinceD = (t, d) => Math.round((dayStart(t) - d) / DAY); // a.d zaten gün başı: calDays'e verilirse dayStart iki kez uygulanıp bir gün kayıyordu
     const madv = ctx.mem && ctx.mem.adv || [], adv = last && (advOn(madv, last.t) || advOn(madv, dayStart(last.t) - 1)); // koşudan önceki son öneri; o gün uygulama açılmadıysa bir gün öncesininki
     const told = last && (ctx.mem && ctx.mem.judged || []).some(j => j.id === last.id && j.d < dayStart(now)), dv = last && cd <= 2 && !told ? offPlan(A, last, madv, ['Bugün', 'Dün'][cd] || 'Geçen sefer') : null;
-    if (dv) { const EP = dv.what === 'hard' && easyPattern(A, madv); Object.assign(T('Uyum', 0.9, EP ? 'warn' : dv.tone, 0.9, dv.obs + (EP ? EP.obs : ''), EP && dv.tone !== 'warn' ? 'Arada bir olsa sorun etmezdim; üst üste gelince kolay günlerin faydası kayboluyor, sert günlere de yorgun giriyorsun.' : dv.why, EP ? EP.act : dv.act, last.id), { dv }); }
+    if (dv) { const EP = dv.what === 'hard' && easyPattern(A, madv); Object.assign(T('Uyum', 0.9, EP ? 'warn' : dv.tone, 0.9, dv.obs + (EP ? EP.obs : ''), EP && dv.tone !== 'warn' ? 'Arada bir olsa sorun etmezdim; üst üste gelince kolay günlerin faydası kayboluyor, sert günlere de yorgun giriyorsun.' : dv.why, EP ? EP.act : dv.act, last.id, () => ({ kim: 'hoca', obs: dv.obs + (EP ? EP.obs : ''), why: EP && dv.tone !== 'warn' ? '' : dv.why, act: EP ? EP.act : dv.act })), { dv }); }
     else if (adv && last && cd <= 2 && !told) {
       const c = classify(last, A), easyK = ['easy', 'rec'].includes(adv.kind), ok = easyK ? (c.measured ? !easyOver(A, adv, c.hr) : null) : adv.kind === 'long' ? isL(c) : ['thr', 'int', 'spd'].includes(adv.kind) ? isQ(c) : null;
       const ref = ['Bugün', 'Dün'][sinceD(now, adv.d)] || 'Geçen sefer', typ = CAL_SES_NAME[adv.kind] || lc1(adv.type);
       const S0 = session(A, last), EP = easyPattern(A, ctx.mem.adv);
       // kısa kalite seansı yerine baştan sona yarış eforu: yapılmış sayılır ama yük planlanandan ağır
-      if (ok === true && ['thr', 'int', 'spd'].includes(adv.kind) && c.k === 'race') T('Uyum', 0.66, 'info', 0.9, ref + ' ' + typ + ' demiştim; sen ' + num1(S0.dist / 1000) + ' km\'yi baştan sona yarış gibi koştun.', 'Sert gün yapılmış sayılır, ama planladığım kısa tekrarlardan epey ağır oldu; sonraki günlerin kolay geçmesi bu yüzden daha önemli.', null, last.id);
-      else if (ok === true && adv.kind === 'long' && c.measured && easyOver(A, adv, c.hr)) T('Uyum', 0.62, 'warn', 0.85, ref + ' uzun koşuyu tamamladın, mesafe yerinde. Yalnız nabız ortalaman ' + r0(c.hr) + ' çıktı; ben ' + easyCap(A, adv) + ' altını istemiştim.' + (EP ? EP.obs : ''), 'Uzun koşuyu hızlı koşunca yorgunluğu artar, faydası artmaz.', EP ? EP.act : NL() + ' bilerek yavaş başla; nabız ' + acc(e2) + ' geçince yavaşla.', last.id);
-      else if (ok === true && !c.brk) T('Uyum', 0.7, 'good', 0.9, easyK ? ref + ' kolay koş demiştim, nabzı ' + r0(c.hr) + ' civarında tutmuşsun.' : ref + ' ' + typ + ' demiştim, yapmışsın.', easyK ? (c.hr <= easyCap(A, adv) ? V('Uyum.k', ['Tam istediğim buydu.', 'Kolay gün böyle geçince sert günlere taze girersin.', 'Yormadan süre biriktirmek tam olarak bu.']) : 'Sınırın ' + r0(c.hr - easyCap(A, adv)) + ' atım üstünde ama yeterince kolay geçmiş.') : V('Uyum.q', ['Eline sağlık. Haftanın en değerli koşularından biriydi.', 'Güzel. Planı tutturmak gelişimin yarısı.']), null, last.id);
-      else if (ok === false) T('Uyum', 0.62, 'warn', 0.85, easyK ? ref + ' kolay koş demiştim ama nabız ' + dat(r0(c.hr)) + ' çıkmış; ben ' + easyCap(A, adv) + ' altını istemiştim.' + (EP ? EP.obs : '') : ref + ' ' + typ + ' demiştim, sen ' + lc1(krun(c)) + ' yaptın.', easyK ? 'Kolay gün kolay geçmeyince sert güne yorgun giriyorsun, ikisi de yarım kalıyor.' : 'Sorun değil; haftanın dengesi bozulmasın yeter.', easyK ? EP ? EP.act : NE() + ' saate değil nabza bak; ' + acc(e2) + ' geçince yavaşla, gerekirse yürü.' : null, last.id);
+      if (ok === true && ['thr', 'int', 'spd'].includes(adv.kind) && c.k === 'race') T('Uyum', 0.66, 'info', 0.9, ref + ' ' + typ + ' demiştim; sen ' + num1(S0.dist / 1000) + ' km\'yi baştan sona yarış gibi koştun.', 'Sert gün yapılmış sayılır, ama planladığım kısa tekrarlardan epey ağır oldu; sonraki günlerin kolay geçmesi bu yüzden daha önemli.', null, last.id, () => ({ kim: 'hoca', obs: H('yaris', { ref, tur: typ, km: num1(S0.dist / 1000) }) }));
+      else if (ok === true && adv.kind === 'long' && c.measured && easyOver(A, adv, c.hr)) T('Uyum', 0.62, 'warn', 0.85, ref + ' uzun koşuyu tamamladın, mesafe yerinde. Yalnız nabız ortalaman ' + r0(c.hr) + ' çıktı; ben ' + easyCap(A, adv) + ' altını istemiştim.' + (EP ? EP.obs : ''), 'Uzun koşuyu hızlı koşunca yorgunluğu artar, faydası artmaz.', EP ? EP.act : NL() + ' bilerek yavaş başla; nabız ' + acc(e2) + ' geçince yavaşla.', last.id, () => ({ kim: 'hoca', obs: H('uzun.hizli', { ref, n: r0(c.hr), cap: easyCap(A, adv) }, 0) + (EP ? EP.obs : ''), act: EP ? EP.act : H('uzun.hizli', { sonra: NL(), hiyi: acc(e2) }, 1) }));
+      else if (ok === true && !c.brk) T('Uyum', 0.7, 'good', 0.9, easyK ? ref + ' kolay koş demiştim, nabzı ' + r0(c.hr) + ' civarında tutmuşsun.' : ref + ' ' + typ + ' demiştim, yapmışsın.', easyK ? (c.hr <= easyCap(A, adv) ? V('Uyum.k', ['Tam istediğim buydu.', 'Kolay gün böyle geçince sert günlere taze girersin.', 'Yormadan süre biriktirmek tam olarak bu.']) : 'Sınırın ' + r0(c.hr - easyCap(A, adv)) + ' atım üstünde ama yeterince kolay geçmiş.') : V('Uyum.q', ['Eline sağlık. Haftanın en değerli koşularından biriydi.', 'Güzel. Planı tutturmak gelişimin yarısı.']), null, last.id, () => ({ kim: 'hoca', obs: easyK ? H('kolay.iyi', { ref, n: r0(c.hr), m: r0(c.hr - easyCap(A, adv)) }, r0(c.hr - easyCap(A, adv)) > 0 ? 3 : gunde(A, 3)) : H('sert.iyi', { ref, tur: typ }) }));
+      else if (ok === false) T('Uyum', 0.62, 'warn', 0.85, easyK ? ref + ' kolay koş demiştim ama nabız ' + dat(r0(c.hr)) + ' çıkmış; ben ' + easyCap(A, adv) + ' altını istemiştim.' + (EP ? EP.obs : '') : ref + ' ' + typ + ' demiştim, sen ' + lc1(krun(c)) + ' yaptın.', easyK ? 'Kolay gün kolay geçmeyince sert güne yorgun giriyorsun, ikisi de yarım kalıyor.' : 'Sorun değil; haftanın dengesi bozulmasın yeter.', easyK ? EP ? EP.act : NE() + ' saate değil nabza bak; ' + acc(e2) + ' geçince yavaşla, gerekirse yürü.' : null, last.id, () => easyK ? { kim: 'hoca', obs: H('kolay.hizli', { ref, n: r0(c.hr), cap: easyCap(A, adv) }, 0) + (EP ? EP.obs : ''), act: EP ? EP.act : H('kolay.hizli', { sonra: NE(), hiyi: acc(e2) }, 1) } : { kim: 'hoca', obs: H('baska', { ref, tur: typ, tur2: lc1(krun(c)) }) });
     }
     // son koşu: kişisel nabız modeline göre
     if (last && cd <= 4) {
@@ -1519,25 +1851,26 @@
       if (e0 != null) {
         const d = c.hr - e0 - gapEff(A, last.t).off, conf = A.regMAE ? Math.min(0.95, Math.abs(d) / A.regMAE / 2.5) : 0.6;
         const PR = peers(A, last), same = sg => PR && PR.n >= 3 && Math.sign(PR.d) === sg && Math.abs(PR.d) >= 3 ? W + ' nabzın ' + r0(c.hr) + ' çıktı; bu tempoda ve mesafede genelde ' + r0(PR.mid) + ' civarında koşuyordun.' : null;
-        if (d <= -MODEL_D) T('Son koşu', 0.62, 'good', conf, same(-1) || W + ' nabzın, o tempo için beklediğimden ' + r0(-d) + ' atım düşüktü.', pick(['Ya iyi dinlenmiştin ya da form yükseliyor; ikisi de iyi haber.', 'Aynı hızı daha az atımla taşımak, aerobik motorun büyüdüğünü gösterir.'], last.id), null, last.id);
-        else if (d >= MODEL_D) T('Son koşu', 0.7, 'warn', conf, same(1) || W + ' nabzın beklediğimden ' + r0(d) + ' atım yüksekti.', 'Tek seferse genelde uyku, sıvı ya da sıcaklıktandır; birkaç gün sürerse yorgunluk birikiyor demektir.', 'Bir dahakinde de böyle çıkarsa araya fazladan bir dinlenme günü koyarız.', last.id);
-        else T('Son koşu', 0.3, 'info', 0.8, W + V('Son.o', [' nabzın tam beklediğim yerdeydi.', ' nabzın temponla uyumluydu.']), V('Son.w', ['Sürpriz yok, form yerinde.', 'Yorgunluk izi yok.']), null, last.id);
+        const sameY = sg => same(sg) && N(A, 'gelisim', 'son.benzer', { w: W, n: r0(c.hr), o: r0(PR.mid) });
+        if (d <= -MODEL_D) T('Son koşu', 0.62, 'good', conf, same(-1) || W + ' nabzın, o tempo için beklediğimden ' + r0(-d) + ' atım düşüktü.', pick(['Ya iyi dinlenmiştin ya da form yükseliyor; ikisi de iyi haber.', 'Aynı hızı daha az atımla taşımak, aerobik motorun büyüdüğünü gösterir.'], last.id), null, last.id, () => ({ kim: 'gelisim', obs: sameY(-1) ? BIR(sameY(-1), N(A, 'gelisim', 'son.iyi', {}, 1)) : N(A, 'gelisim', 'son.iyi', { w: W, m: r0(-d) }, 0) }));
+        else if (d >= MODEL_D) T('Son koşu', 0.7, 'warn', conf, same(1) || W + ' nabzın beklediğimden ' + r0(d) + ' atım yüksekti.', 'Tek seferse genelde uyku, sıvı ya da sıcaklıktandır; birkaç gün sürerse yorgunluk birikiyor demektir.', 'Bir dahakinde de böyle çıkarsa araya fazladan bir dinlenme günü koyarız.', last.id, () => { const t = N(A, 'gelisim', 'son.kotu', { w: W, m: r0(d) }), b = sameY(1); return { kim: 'gelisim', obs: b ? b + ' ' + t.replace(/^.+?\. /, '') : t }; });
+        else T('Son koşu', 0.3, 'info', 0.8, W + V('Son.o', [' nabzın tam beklediğim yerdeydi.', ' nabzın temponla uyumluydu.']), V('Son.w', ['Sürpriz yok, form yerinde.', 'Yorgunluk izi yok.']), null, last.id, Y('gelisim', 'son.normal', { w: W }));
       }
     }
-    if (last && cd <= 2 && A.dec[last.id]?.brk) { const B = brkSay(A, last, A.dec[last.id].brk, whenTxt(last.t, now) + ' koşunda'); T('Son koşu', 0.95, 'warn', 0.9, B.obs, B.why, B.act, last.id); }
+    if (last && cd <= 2 && A.dec[last.id]?.brk) { const B = brkSay(A, last, A.dec[last.id].brk, whenTxt(last.t, now) + ' koşunda'); T('Son koşu', 0.95, 'warn', 0.9, B.obs, B.why, B.act, last.id, () => ({ kim: 'gelisim', obs: B.obs, why: B.why, act: cd && !B.cok ? null : B.act })); }
     const IV = last && cd <= 2 && A.dec[last.id]?.iv;
-    if (IV && !(dv && dv.what === 'reps')) { const q = ivSay(A, IV).note; T('Son koşu', q.tired ? 0.66 : 0.6, q.tone, 0.9, whenTxt(last.t, now) + ' koşunda ' + IV.n + ' tekrarlık bir interval çıkardın.', q.why, q.act, last.id); }
+    if (IV && !(dv && dv.what === 'reps')) { const q = ivSay(A, IV).note; T('Son koşu', q.tired ? 0.66 : 0.6, q.tone, 0.9, whenTxt(last.t, now) + ' koşunda ' + IV.n + ' tekrarlık bir interval çıkardın.', q.why, q.act, last.id, () => ({ kim: 'gelisim', obs: N(A, 'gelisim', 'son.interval', { w: whenTxt(last.t, now) + ' koşunda', n: IV.n }), why: q.why, act: q.act })); }
     // hafta: pazartesi–çarşamba, geçen haftanın planı (hedef km ve koşu sayısı, aynı weekKm kuralı) ile yapılan
-    const WR = weekReview(A); if (WR) T('Hafta', WR.s, WR.tone, 0.9, WR.obs, WR.why, WR.act);
-    const SW = statWhy(A, A30); if (SW) T(SW.k, SW.s, SW.tone, SW.conf, SW.obs, SW.why, SW.act);
+    const WR = weekReview(A); if (WR) T('Hafta', WR.s, WR.tone, 0.9, WR.obs, WR.why, WR.act, undefined, () => ({ kim: 'hoca', obs: WR.obs, why: WR.why, act: WR.act }));
+    const SW = statWhy(A, A30); if (SW) T(SW.k, SW.s, SW.tone, SW.conf, SW.obs, SW.why, SW.act, undefined, () => ({ kim: 'gelisim', obs: SW.obs }));
     // his: son koşuya verdiğin efor puanı (1–10, Borg CR-10) nabızla birlikte okunur (Foster 2001 seans eforu)
     const J = A.prefs && A.prefs.journal || {}, jn = last && session(A, last).runs.map(r => J['run' + r.id]).filter(x => x && +x.effort).at(-1), ef = jn && +jn.effort; // efor antrenmanın herhangi bir parçasına girilmiş olabilir
     if (ef && !jn.chat && cd <= 3) {
       const c = classify(last, A), W = whenTxt(last.t, now) + ' koşuna', hard = c.f >= 0.95 || isQ(c) || c.k === 'int', why = WHY[jn.reason];
-      if (ef >= 7 && c.measured && !hard) T('His', 0.72, 'warn', 0.8, W + ' ' + ef + ' puan verdin; nabız ortalaman ise ' + r0(c.hr) + ', yani kolay bölgedeydi' + (why ? '. Sebep olarak ' + why[0] + ' yazdın.' : '.'), why ? why[1] : 'Nabız düşükken koşunun zor gelmesi genelde birikmiş yorgunluk, az uyku ya da sıcaktandır. His çoğu zaman nabızdan önce haber verir.', 'Bir dahaki koşuda saate değil hisse göre koş; yine zor gelirse kısa tut.', last.id);
-      else if (ef >= 8 && hard) T('His', why ? 0.62 : 0.4, 'info', 0.8, W + ' ' + ef + ' puan verdin; nabız da sert bir koşu olduğunu söylüyor' + (why ? '. Sebep olarak ' + why[0] + ' yazdın.' : '.'), 'Sert günü sert hissetmen normal. Önemli olan ertesindeki kolay günün gerçekten kolay geçmesi.', why ? why[1] : null, last.id);
-      else if (ef <= 4 && c.measured && hard) T('His', 0.55, 'good', 0.7, W + ' yalnız ' + ef + ' puan verdin ama nabız ortalaman ' + r0(c.hr) + ', eşiğe yakın.', 'Sert bir tempoyu rahat hissetmek formun yükseldiğini gösterebilir. Bu sık tekrarlanırsa eşik nabzını yeniden ölçmek gerekir.', null, last.id);
-      else if (ef <= 4 && c.measured && !hard) T('His', 0.38, 'good', 0.8, W + ' ' + ef + ' puan verdin, nabız da kolay bölgedeydi. His ve nabız aynı şeyi söylüyor.', 'Kolay gün tam olması gerektiği gibi geçmiş.', null, last.id);
+      if (ef >= 7 && c.measured && !hard) T('His', 0.72, 'warn', 0.8, W + ' ' + ef + ' puan verdin; nabız ortalaman ise ' + r0(c.hr) + ', yani kolay bölgedeydi' + (why ? '. Sebep olarak ' + why[0] + ' yazdın.' : '.'), why ? why[1] : 'Nabız düşükken koşunun zor gelmesi genelde birikmiş yorgunluk, az uyku ya da sıcaktandır. His çoğu zaman nabızdan önce haber verir.', 'Bir dahaki koşuda saate değil hisse göre koş; yine zor gelirse kısa tut.', last.id, Y('beden', 'his.not.zor', { w: W, e: ef, n: r0(c.hr), s: why && why[0] }, why ? 0 : 1));
+      else if (ef >= 8 && hard) T('His', why ? 0.62 : 0.4, 'info', 0.8, W + ' ' + ef + ' puan verdin; nabız da sert bir koşu olduğunu söylüyor' + (why ? '. Sebep olarak ' + why[0] + ' yazdın.' : '.'), 'Sert günü sert hissetmen normal. Önemli olan ertesindeki kolay günün gerçekten kolay geçmesi.', why ? why[1] : null, last.id, () => ({ kim: 'beden', obs: N(A, 'beden', 'his.not.sert', { w: W, e: ef }), act: why && !cd ? nedenSoz(A, why) : null })); // sebebin öğüdü koşunun gününde kalır (Kerem, 30 Ara)
+      else if (ef <= 4 && c.measured && hard) T('His', 0.55, 'good', 0.7, W + ' yalnız ' + ef + ' puan verdin ama nabız ortalaman ' + r0(c.hr) + ', eşiğe yakın.', 'Sert bir tempoyu rahat hissetmek formun yükseldiğini gösterebilir. Bu sık tekrarlanırsa eşik nabzını yeniden ölçmek gerekir.', null, last.id, Y('beden', 'his.not.rahat', { w: W, e: ef, n: r0(c.hr) }));
+      else if (ef <= 4 && c.measured && !hard) T('His', 0.38, 'good', 0.8, W + ' ' + ef + ' puan verdin, nabız da kolay bölgedeydi. His ve nabız aynı şeyi söylüyor.', 'Kolay gün tam olması gerektiği gibi geçmiş.', null, last.id, Y('beden', 'his.not.uyum', { e: ef }));
     }
     // ara (olağan arası 3–4 gün olan için 4. gün haber değil)
     if (cd >= gapAlert(A) && cd < 99) {
@@ -1545,32 +1878,32 @@
       const G = gapEff(A, now), me = G.k>0 && G.DT && cd <= G.DT.maxGap ? G.off : null, small = me != null && me < 1, lit = LIT.hr(cd) * 0.875 * A.lthr;
       const why = (me == null ? 'Bu kadar arada kan hacmi biraz azalır; ilk koşuda nabzın aynı tempoda ' + r0(lit) + ' atım kadar yüksek çıkabilir.' : small ? 'Şimdiye kadar böyle aralar nabzını pek etkilemedi, telaşlanacak bir şey yok.' : 'Önceki aralarına bakınca ilk koşuda nabzın ' + r0(me) + ' atım kadar yüksek çıkabilir; bu geçici.') + (cd >= 14 ? ' İki haftayı geçince VO2max da düşmeye başlıyor.' : '');
       T('Ara', (0.6 + Math.min(0.35, cd / 40)) * (small && cd < 14 ? 0.8 : 1), 'warn', 0.8, cd + ' gündür koşmadın.', why,
-        cd >= 14 ? 'Bu hafta sadece kolay koş; ilk koşu 30 dakika yeter, tempoyu gelecek haftaya bırak.' : 'Dönüşü kolay bir koşuyla yap; birkaç günde yerine oturur.');
+        cd >= 14 ? 'Bu hafta sadece kolay koş; ilk koşu 30 dakika yeter, tempoyu gelecek haftaya bırak.' : 'Dönüşü kolay bir koşuyla yap; birkaç günde yerine oturur.', undefined, () => ({ kim: 'yuk', obs: istedi(A, 'yuk') ? N(A, 'yuk', cd >= 14 ? 'ara.not.uzun' : 'ara.not.kisa', { d: cd }, 0) : cd + ' gündür koşmadın.', why: BIR(N(A, 'yuk', 'ara.nabiz', { m: r0(me == null ? lit : me) }, me == null ? 0 : small ? 1 : 2), cd >= 14 && N(A, 'yuk', 'ara.nabiz', {}, 3)) }));
     }
     const es = A.easyShare;
-    if (es != null && es < 0.6) T('Yoğunluk', 0.55 + (0.6 - es) * 0.5, 'warn', 0.85, (es < 0.03 ? 'Son iki ayda kolay sayılacak koşun yok denecek kadar az; hemen hepsi orta ya da sert geçmiş.' : (es < 0.5 ? 'Koşularının çoğu fazla hızlı geçiyor.' : 'Kolay koşuların payı hâlâ düşük.') + ' Son iki ayda sürenin ancak ' + frac(es) + ' kolay koşularda geçti.'), V('Yoğunluk.w', ['İyi koşucular sürenin beşte dördünü kolay koşar. Kolay koşu boşa geçen zaman değil; kalp ve kılcal damarlar en çok orada gelişir.', 'Sert günlerin işe yaraması için aradaki günlerin gerçekten kolay olması gerekiyor; hedefimiz sürenin beşte dördü.']), V('Yoğunluk.a', [NE() + ' saate değil nabza bak; ' + acc(e2) + ' geçince yavaşla.', NE() + ' nabız ' + acc(e2) + ' geçerse yavaşla, gerekirse yürü. İlk haftalarda bu sana fazla yavaş gelecek, normal.'])), out.at(-1).v = es, out.at(-1).again = v0 => es - v0 >= 0.03 ? 'Kolay koşuların payı toparlanıyor: geçen konuştuğumuzda %' + r0(v0 * 100) + ' idi, şimdi %' + r0(es * 100) + '. Böyle devam.' : v0 - es >= 0.03 ? 'Kolay koşuların payı yine düştü: geçen konuştuğumuzda %' + r0(v0 * 100) + ' idi, şimdi %' + r0(es * 100) + '.' : { same: 'Kolay günler konusunda henüz yol alamadık; sürenin hâlâ ancak ' + frac(es) + ' kolay geçiyor.' };
-    else if (es != null && es >= 0.75) T('Yoğunluk', 0.3, 'good', 0.85, 'Kolay ve sert koşu dengen yerinde; koşu sürenin ' + frac(es) + ' kolay koşulardan.', V('Yoğunluk.g', ['Sert antrenmanlar bu tabanın üstüne oturuyor.', 'Bu denge, sert günlerden toparlanmanı kolaylaştırıyor.']), null);
-    if (A.perWeek < goal8(A) - 0.5) T('Sıklık', 0.5 + (goal8(A) - A.perWeek) * 0.1, 'warn', 0.9, 'Son sekiz haftada ortalama ' + num1(A.perWeek) + ' koşu yaptın; hedefin haftada ' + num1(goal8(A)) + ' idi.', V('Sıklık.w', ['Vücut iki üç gün içinde yeniden uyarılmazsa kazandığını bırakmaya başlıyor; seyrek ama uzun koşmak bu yüzden daha az işe yarıyor.', 'Aynı mesafeyi daha çok güne yayınca her koşu daha az yorar, gelişim de daha düzenli birikir.']), V('Sıklık.a', ['Bu hafta plandaki ' + A.wkN + ' koşunun hepsini yapmaya çalış; biri yarım saatlik kısa bir kolay koşu olsa da sayılır.', 'Koşuları uzatmak yerine plandaki ' + A.wkN + ' güne yay; kısa bir koşu da sayılır, tempo önemli değil.'])), out.at(-1).v = A.perWeek, out.at(-1).again = v0 => A.perWeek - v0 >= 0.2 ? 'Daha sık koşmaya başladın: haftalık ortalaman ' + num1(v0) + ' koşudan ' + num1(A.perWeek) + ' koşuya çıktı.' : v0 - A.perWeek >= 0.2 ? 'Koşuların yine seyrekleşti; haftalık ortalaman ' + num1(v0) + ' koşudan ' + num1(A.perWeek) + ' koşuya indi.' : { same: 'Sıklıkta henüz değişen bir şey yok; haftada ortalama ' + num1(A.perWeek) + ' koşudasın.' };
-{ const L14 = load14(A); if (L14.spike && !(dv && dv.load)) T('Yük', 0.8, 'warn', 0.85, 'Son 14 günde ' + r0(L14.kNow) + ' km koştun; ondan önceki altı haftada iki haftalık en yüksek toplamın ' + r0(L14.kBase) + ' km idi.', 'Kaslar buna çabuk uyar ama tendon ve bağlar daha yavaş; ani artışlar sakatlıkların en sık sebebi.', 'Bu yüzden birkaç gün kalite ve uzun koşu koymuyorum.'); } // limits ile aynı kural (akut/kronik oran sakatlığı öngörmedi, Impellizzeri 2020)
+    if (es != null && es < 0.6) T('Yoğunluk', 0.55 + (0.6 - es) * 0.5, 'warn', 0.85, (es < 0.03 ? 'Son iki ayda kolay sayılacak koşun yok denecek kadar az; hemen hepsi orta ya da sert geçmiş.' : (es < 0.5 ? 'Koşularının çoğu fazla hızlı geçiyor.' : 'Kolay koşuların payı hâlâ düşük.') + ' Son iki ayda sürenin ancak ' + frac(es) + ' kolay koşularda geçti.'), V('Yoğunluk.w', ['İyi koşucular sürenin beşte dördünü kolay koşar. Kolay koşu boşa geçen zaman değil; kalp ve kılcal damarlar en çok orada gelişir.', 'Sert günlerin işe yaraması için aradaki günlerin gerçekten kolay olması gerekiyor; hedefimiz sürenin beşte dördü.']), V('Yoğunluk.a', [NE() + ' saate değil nabza bak; ' + acc(e2) + ' geçince yavaşla.', NE() + ' nabız ' + acc(e2) + ' geçerse yavaşla, gerekirse yürü. İlk haftalarda bu sana fazla yavaş gelecek, normal.']), undefined, () => ({ kim: 'yuk', obs: N(A, 'yuk', es < 0.03 ? 'denge.yok' : 'denge.dusuk', { p: yz(es), pi: yzi(es) }), why: N(A, 'yuk', 'denge.neden'), act: N(A, 'yuk', 'denge.nasil', { e: acc(e2) }) })), out.at(-1).v = es, out.at(-1).again = yeni(A) ? v0 => { const q = es - v0, t = N(A, 'yuk', 'denge.yeniden', { x: r0(v0 * 100), y: r0(es * 100), pi: yzi(es) }, q >= 0.03 ? 0 : q <= -0.03 ? 1 : 2); return Math.abs(q) >= 0.03 ? t : { same: t }; } : v0 => es - v0 >= 0.03 ? 'Kolay koşuların payı toparlanıyor: geçen konuştuğumuzda %' + r0(v0 * 100) + ' idi, şimdi %' + r0(es * 100) + '. Böyle devam.' : v0 - es >= 0.03 ? 'Kolay koşuların payı yine düştü: geçen konuştuğumuzda %' + r0(v0 * 100) + ' idi, şimdi %' + r0(es * 100) + '.' : { same: 'Kolay günler konusunda henüz yol alamadık; sürenin hâlâ ancak ' + frac(es) + ' kolay geçiyor.' };
+    else if (es != null && es >= 0.75) T('Yoğunluk', 0.3, 'good', 0.85, 'Kolay ve sert koşu dengen yerinde; koşu sürenin ' + frac(es) + ' kolay koşulardan.', V('Yoğunluk.g', ['Sert antrenmanlar bu tabanın üstüne oturuyor.', 'Bu denge, sert günlerden toparlanmanı kolaylaştırıyor.']), null, undefined, Y('yuk', es >= 0.795 ? 'denge.iyi' : 'denge.yakin', { pi: yzi(es) }));
+    if (A.perWeek < goal8(A) - 0.5) T('Sıklık', 0.5 + (goal8(A) - A.perWeek) * 0.1, 'warn', 0.9, 'Son sekiz haftada ortalama ' + num1(A.perWeek) + ' koşu yaptın; hedefin haftada ' + num1(goal8(A)) + ' idi.', V('Sıklık.w', ['Vücut iki üç gün içinde yeniden uyarılmazsa kazandığını bırakmaya başlıyor; seyrek ama uzun koşmak bu yüzden daha az işe yarıyor.', 'Aynı mesafeyi daha çok güne yayınca her koşu daha az yorar, gelişim de daha düzenli birikir.']), V('Sıklık.a', ['Bu hafta plandaki ' + A.wkN + ' koşunun hepsini yapmaya çalış; biri yarım saatlik kısa bir kolay koşu olsa da sayılır.', 'Koşuları uzatmak yerine plandaki ' + A.wkN + ' güne yay; kısa bir koşu da sayılır, tempo önemli değil.']), undefined, Y('yuk', 'sik.az', { n: num1(A.perWeek), h: num1(goal8(A)), w: A.wkN })), out.at(-1).v = A.perWeek, out.at(-1).again = yeni(A) ? v0 => { const q = A.perWeek - v0, t = N(A, 'yuk', 'sik.yeniden', { x: num1(v0), y: num1(A.perWeek) }, q >= 0.2 ? 0 : q <= -0.2 ? 1 : 2); return Math.abs(q) >= 0.2 ? t : { same: t }; } : v0 => A.perWeek - v0 >= 0.2 ? 'Daha sık koşmaya başladın: haftalık ortalaman ' + num1(v0) + ' koşudan ' + num1(A.perWeek) + ' koşuya çıktı.' : v0 - A.perWeek >= 0.2 ? 'Koşuların yine seyrekleşti; haftalık ortalaman ' + num1(v0) + ' koşudan ' + num1(A.perWeek) + ' koşuya indi.' : { same: 'Sıklıkta henüz değişen bir şey yok; haftada ortalama ' + num1(A.perWeek) + ' koşudasın.' };
+{ const L14 = load14(A); if (L14.spike && !(dv && dv.load)) T('Yük', 0.8, 'warn', 0.85, 'Son 14 günde ' + r0(L14.kNow) + ' km koştun; ondan önceki altı haftada iki haftalık en yüksek toplamın ' + r0(L14.kBase) + ' km idi.', yeni(A) ? 'Toplamın artması tek başına sakatlık habercisi çıkmadı (Frandsen 2025), ama yorgunluk biriktirir.' : 'Kaslar buna çabuk uyar ama tendon ve bağlar daha yavaş; ani artışlar sakatlıkların en sık sebebi.', yeni(A) ? 'Birkaç gün tempoya değil nabza bak.' : 'Bu yüzden birkaç gün kalite ve uzun koşu koymuyorum.', undefined, Y('yuk', 'km.sicrama', { k: r0(L14.kNow), t: r0(L14.kBase) }, istedi(A, 'yuk') ? 2 : gunde(A, 2))); } // limits ile aynı kural (akut/kronik oran sakatlığı öngörmedi, Impellizzeri 2020)
     const km = (a, b2) => A.runs.filter(r => r.t > now - a * DAY && r.t <= now - b2 * DAY).reduce((x, r) => x + r.dist, 0) / 1000, k1 = km(28, 0), k0 = km(56, 28);
-    if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (c >= 0.3) T('Hacim', 0.55, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinden ' + pctS(c) + ' fazla.', 'Kalp ve kaslar bu artışa hızlı uyar, tendon ve kemik daha yavaş.', 'Haftalık planı bu artışı taşıyacak kadar kurdum; üstüne fazladan koşu ekleme.'); else if (c >= 0.12) T('Hacim', 0.35, 'good', 0.9, 'Kilometren acele etmeden artıyor: önceki dört haftada ' + r0(k0) + ' km, son dört haftada ' + r0(k1) + ' km.', 'Vücudun bu artışa rahatça ayak uydurur.', null); else if (c <= -0.3) T('Hacim', 0.5, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinin ' + pctS(c) + ' altında.', 'Kondisyon bir haftada kaybolmaz ama böyle sürerse yavaş yavaş geriler.', 'Plandaki ' + A.wkN + ' koşuyu aksatmamak düşüşü durdurmaya yeter.'); }
+    if (k0 > 5 && k1 > 0) { const c = k1 / k0 - 1; if (c >= 0.3) T('Hacim', 0.55, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinden ' + pctS(c) + ' fazla.', 'Kalp ve kaslar bu artışa hızlı uyar, tendon ve kemik daha yavaş.', 'Haftalık planı bu artışı taşıyacak kadar kurdum; üstüne fazladan koşu ekleme.', undefined, Y('yuk', 'km.cok', { k0: r0(k0), k1: r0(k1), p: yz(c), n: A.wkN })); else if (c >= 0.12) T('Hacim', 0.35, 'good', 0.9, 'Kilometren acele etmeden artıyor: önceki dört haftada ' + r0(k0) + ' km, son dört haftada ' + r0(k1) + ' km.', 'Vücudun bu artışa rahatça ayak uydurur.', null, undefined, Y('yuk', 'km.artis', { k0: r0(k0), k1: r0(k1), p: yz(c), n: A.wkN })); else if (c <= -0.3) T('Hacim', 0.5, 'warn', 0.9, 'Son dört haftada ' + r0(k1) + ' km koştun; öncekinin ' + pctS(c) + ' altında.', 'Kondisyon bir haftada kaybolmaz ama böyle sürerse yavaş yavaş geriler.', 'Plandaki ' + A.wkN + ' koşuyu aksatmamak düşüşü durdurmaya yeter.', undefined, Y('yuk', 'km.azalma', { k0: r0(k0), k1: r0(k1), p: yz(c), n: A.wkN })); }
     // model beklentisi eğilimi (Analiz kartıyla aynı sayılar); varsa 30 günlük kolay tempo konusu aynı şeyi söyleyeceği için atlanır
-    const TT = trendTopic(A); if (TT) Object.assign(T(TT.k, TT.s, TT.tone, TT.conf, TT.obs, TT.why, TT.act), { v: TT.v, again: TT.again });
-    if (!TT && A30 && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) T('Gelişim', 0.6, c > 0 ? 'good' : 'warn', 0.7, c > 0 ? 'Aynı kolay nabızda artık ' + fmtPace(1000 / A.vEasy) + '/km koşuyorsun; bir ay önce ' + fmtPace(1000 / A30.vEasy) + '/km idi.' : 'Aynı kolay nabızdaki tempon bir ayda ' + fmtPace(1000 / A30.vEasy) + '/km\'den ' + fmtPace(1000 / A.vEasy) + '/km\'ye yavaşladı.', c > 0 ? 'Aerobik motorun büyüyor: kalp aynı işi daha az atımla yapıyor.' : 'Yorgunluk, sıcaklık ya da ara etkisi olabilir; tek başına alarm değil.', null); }
-    if (A30 && A30.V.v && A.V.v && Math.abs(A.V.v - A30.V.v) >= 0.8) { const up = A.V.v > A30.V.v; T('VDOT', 0.55, up ? 'good' : 'info', 0.8, 'VDOT değerin bir ay önce ' + num1(A30.V.v) + ' iken şimdi ' + num1(A.V.v) + '.', up ? 'Tempo bölgelerini buna göre hızlandırdım.' : 'Son dönemde az sert koştun; değer biraz da bu yüzden düşük görünüyor.', up ? null : 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.'); }
+    const TT = trendTopic(A); if (TT) Object.assign(T(TT.k, TT.s, TT.tone, TT.conf, TT.obs, TT.why, TT.act, undefined, () => ({ kim: 'gelisim', obs: TT.obs })), { v: TT.v, again: TT.again });
+    if (!TT && A30 && A.vEasy && A30.vEasy) { const c = A.vEasy / A30.vEasy - 1; if (Math.abs(c) >= 0.02) T('Gelişim', 0.6, c > 0 ? 'good' : 'warn', 0.7, c > 0 ? 'Aynı kolay nabızda artık ' + fmtPace(1000 / A.vEasy) + '/km koşuyorsun; bir ay önce ' + fmtPace(1000 / A30.vEasy) + '/km idi.' : 'Aynı kolay nabızdaki tempon bir ayda ' + fmtPace(1000 / A30.vEasy) + '/km\'den ' + fmtPace(1000 / A.vEasy) + '/km\'ye yavaşladı.', c > 0 ? 'Aerobik motorun büyüyor: kalp aynı işi daha az atımla yapıyor.' : 'Yorgunluk, sıcaklık ya da ara etkisi olabilir; tek başına alarm değil.', null, undefined, Y('gelisim', c > 0 ? 'ay.hiz.iyi' : 'ay.hiz.kotu', { t0: fmtPace(1000 / A30.vEasy), t1: fmtPace(1000 / A.vEasy) })); }
+    if (A30 && A30.V.v && A.V.v && Math.abs(A.V.v - A30.V.v) >= 0.8) { const up = A.V.v > A30.V.v; T('VDOT', 0.55, up ? 'good' : 'info', 0.8, 'VDOT değerin bir ay önce ' + num1(A30.V.v) + ' iken şimdi ' + num1(A.V.v) + '.', up ? 'Tempo bölgelerini buna göre hızlandırdım.' : 'Son dönemde az sert koştun; değer biraz da bu yüzden düşük görünüyor.', up ? null : 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.', undefined, Y('gelisim', up ? 'hiz.vdot.iyi' : 'hiz.vdot.kotu', { v0: num1(A30.V.v), v1: num1(A.V.v) })); }
     const Pf = ctx.prof, Pp = ctx.prev;
-    if (Pf && Pf.drift && Pf.drift.n >= 2) { const m = Pf.drift.med, cf = Math.min(0.9, 0.4 + Pf.drift.n * 0.1); if (m < 0.05) T('Kayma', 0.42, 'good', cf, 'Uzun koşularında nabzın sona kadar sabit kalıyor (son ' + Pf.drift.n + ' koşuda kayma ' + driftTxt(m) + ').', 'Yani bu uzunluk seni zorlamıyor.', null); else T('Kayma', 0.55, 'warn', cf, 'Uzun koşuların ikinci yarısında nabzın aynı tempoda ' + driftTxt(m) + ' yukarı kayıyor.', 'Yani bu uzunluk seni şu an biraz zorluyor.', 'Uzun koşuları biraz daha yavaş koş; kayma %5\'in altına inince süreyi uzat.'); }
-    if (Pf && Pp && Pp.cls && Pf.cls.k !== Pp.cls.k) T('Karakter', 0.5, 'info', 0.7, 'Karakterin bu ay "' + Pp.cls.name + '" iken "' + Pf.cls.name + '" oldu.', Pf.cls.why, null);
-    else if (Pf && Pp && Pf.ft != null && Pp.ft != null && Math.abs(Pf.ft - Pp.ft) >= 0.1) T('Karakter', 0.4, 'info', 0.7, 'Antrenmanın son ay ' + (Pf.ft > Pp.ft ? 'güç' : 'dayanıklılık') + ' yönüne kaydı; karakterinin bacakları da buna göre değişti.', Pf.ft > Pp.ft ? 'Sert koşuların payı arttıkça kaslar güce ve hıza uyum sağlar.' : 'Kolay koşular arttıkça kaslar uzun süre yorulmadan çalışmaya uyum sağlar.', null);
-    if (Pf && Pf.cad && Pf.cad < 160) T('Adım', 0.38, 'info', 0.8, 'Adım frekansın dakikada ' + r0(Pf.cad) + '.', 'Biraz daha kısa ve sık adım, her adımda dize binen yükü azaltır (Heiderscheit 2011).', 'Kolay koşularda adımını %5 kadar sıklaştırmayı dene; hız aynı kalsın.');
-    for (const [k, n] of [['Fastest5k', '5K'], ['Fastest10k', '10K']]) { const all = bestEfforts(A.runs, A.perf, 0, now).find(e => e.k === k), rec = bestEfforts(A.runs, A.perf, now - 21 * DAY, now).find(e => e.k === k); if (all && rec && rec.s === all.s) { const dR = calDays(now, rec.t); T('Rekor', dR <= 3 ? 0.9 : Math.max(0.3, 0.9 - 0.035 * (dR - 3)), 'good', 1, 'Yeni ' + n + ' rekorun var: ' + fmtT(rec.s) + (dR >= 2 ? ' (' + dR + ' gün önce)' : '') + '.', V('Rekor', ['Antrenmanın işe yaradığının en net kanıtı.', 'Bu, kalan antrenmanlar için de sağlam bir başlangıç noktası.']), null); break; } }
-    for (const t of wTopics(A)) T(t.k, t.s, t.tone, t.conf, t.obs, t.why, t.act);
+    if (Pf && Pf.drift && Pf.drift.n >= 2) { const m = Pf.drift.med, cf = Math.min(0.9, 0.4 + Pf.drift.n * 0.1); if (m < 0.05) T('Kayma', 0.42, 'good', cf, 'Uzun koşularında nabzın sona kadar sabit kalıyor (son ' + Pf.drift.n + ' koşuda kayma ' + driftTxt(m) + ').', 'Yani bu uzunluk seni zorlamıyor.', null, undefined, Y('gelisim', 'uzun.iyi', { n: Pf.drift.n, p: m < 0.005 ? 'neredeyse sıfır' : 'yüzde ' + num1(m * 100) })); else T('Kayma', 0.55, 'warn', cf, 'Uzun koşuların ikinci yarısında nabzın aynı tempoda ' + driftTxt(m) + ' yukarı kayıyor.', 'Yani bu uzunluk seni şu an biraz zorluyor.', 'Uzun koşuları biraz daha yavaş koş; kayma %5\'in altına inince süreyi uzat.', undefined, Y('gelisim', 'uzun.kotu', { p: 'yüzde ' + num1(m * 100) })); }
+    if (Pf && Pp && Pp.cls && Pf.cls.k !== Pp.cls.k) T('Karakter', 0.5, 'info', 0.7, 'Karakterin bu ay "' + Pp.cls.name + '" iken "' + Pf.cls.name + '" oldu.', Pf.cls.why, null, undefined, () => ({ kim: 'gelisim', obs: N(A, 'gelisim', 'karakter.degisti', { a: Pp.cls.name, b: Pf.cls.name }), why: Pf.cls.why }));
+    else if (Pf && Pp && Pf.ft != null && Pp.ft != null && Math.abs(Pf.ft - Pp.ft) >= 0.1) T('Karakter', 0.4, 'info', 0.7, 'Antrenmanın son ay ' + (Pf.ft > Pp.ft ? 'güç' : 'dayanıklılık') + ' yönüne kaydı; karakterinin bacakları da buna göre değişti.', Pf.ft > Pp.ft ? 'Sert koşuların payı arttıkça kaslar güce ve hıza uyum sağlar.' : 'Kolay koşular arttıkça kaslar uzun süre yorulmadan çalışmaya uyum sağlar.', null, undefined, Y('gelisim', 'karakter.kaydi', {}, Pf.ft > Pp.ft ? 0 : 1));
+    if (Pf && Pf.cad && Pf.cad < 160) T('Adım', 0.38, 'info', 0.8, 'Adım frekansın dakikada ' + r0(Pf.cad) + '.', 'Biraz daha kısa ve sık adım, her adımda dize binen yükü azaltır (Heiderscheit 2011).', 'Kolay koşularda adımını %5 kadar sıklaştırmayı dene; hız aynı kalsın.', undefined, Y('gelisim', 'adim.az', { c: r0(Pf.cad) }));
+    for (const [k, n] of [['Fastest5k', '5K'], ['Fastest10k', '10K']]) { const all = bestEfforts(A.runs, A.perf, 0, now).find(e => e.k === k), rec = bestEfforts(A.runs, A.perf, now - 21 * DAY, now).find(e => e.k === k); if (all && rec && rec.s === all.s) { const dR = calDays(now, rec.t); T('Rekor', dR <= 3 ? 0.9 : Math.max(0.3, 0.9 - 0.035 * (dR - 3)), 'good', 1, 'Yeni ' + n + ' rekorun var: ' + fmtT(rec.s) + (dR >= 2 ? ' (' + dR + ' gün önce)' : '') + '.', V('Rekor', ['Antrenmanın işe yaradığının en net kanıtı.', 'Bu, kalan antrenmanlar için de sağlam bir başlangıç noktası.']), null, undefined, () => rekorSay(A, k, n, rec)); break; } }
+    for (const t of wTopics(A)) T(t.k, t.s, t.tone, t.conf, t.obs, t.why, t.act, undefined, () => t);
     // Takip: son koşu bir önerinin sonucunu gösteriyorsa ya da yeni bir öneri doğurduysa; aynı koşunun Uyum ve kayma konuları onunla söylenir
     const FT = last && cd <= 3 && ctx.mem && ctx.mem.fu ? fuSay(A, ctx.mem.fu, last) : null;
     // öneri dışı koşu (dv) kalır; sınır aşımını o söylüyorsa yeni açılan 'hot' maddesi yinelenmez
     if (FT && !(dv && FT.fk === 'hot' && FT.made)) { for (let i = out.length - 1; i >= 0; i--) if (out[i].k === 'Uyum' && out[i].id === last.id && !dv || FT.fk === 'drift' && out[i].k === 'Kayma' || FT.fk === 'hot' && FT.tone === 'warn' && out[i].k === 'Yoğunluk' && out[i].tone === 'good') out.splice(i, 1); out.push(FT); }
     if (out.some(t => t.tone === 'warn' && t.id && t.id === (last || {}).id)) { const i = out.findIndex(t => t.k === 'Son koşu' && t.tone === 'info'); if (i >= 0) out.splice(i, 1); }
-    if (ctx.goal && ctx.goal.d && ctx.goal.t) { const W = Math.ceil((ctx.goal.t - now) / (7 * DAY)), R = readiness(A).rows.find(x => x.d === ctx.goal.d); if (W >= 1 && W <= 30 && R) T('Hedef', 0.45, R.p >= 0.7 ? 'good' : 'info', 0.6, R.n + ' yarışına ' + W + ' hafta kaldı; hazırlığın %' + r0(R.p * 100) + '.', R.p >= 0.7 ? 'Haftalık kilometren ve uzun koşun yarış için yeterliye yakın.' : 'Haftalık kilometren ya da uzun koşun yarış için henüz az; ikisi de birkaç haftada artar.', null); }
+    if (ctx.goal && ctx.goal.d && ctx.goal.t) { const W = Math.ceil((ctx.goal.t - now) / (7 * DAY)), R = readiness(A).rows.find(x => x.d === ctx.goal.d); if (W >= 1 && W <= 30 && R) T('Hedef', 0.45, R.p >= 0.7 ? 'good' : 'info', 0.6, R.n + ' yarışına ' + W + ' hafta kaldı; hazırlığın %' + r0(R.p * 100) + '.', R.p >= 0.7 ? 'Haftalık kilometren ve uzun koşun yarış için yeterliye yakın.' : 'Haftalık kilometren ya da uzun koşun yarış için henüz az; ikisi de birkaç haftada artar.', null, undefined, () => ({ kim: 'hoca', obs: N(A, 'hoca', 'yaris.hazirlik', { mesafe: R.n, w: W, p: r0(R.p * 100) }, R.p >= 0.7 ? 0 : 1) })); }
     return out;
   }
   // ---- Takip: koşudan sonra ölçülebilir tek öneri, sonraki uygun koşuda sonucuna bakılır (ChatGPT incelemesi, 19 Ara) ----
@@ -1600,39 +1933,52 @@
     const what = rest ? 'rest' : !Q && (c.k === 'int' || hot && ['thr', 'race', 'prog', long ? '' : 'ltempo'].includes(c.k)) ? 'hard' : q ? (q >= 1.35 || q <= 0.7) && 'reps' : Q && (c.k === 'race' || !isQ(c)) ? null : d > 0 ? 'more' : d < 0 && !Q && 'less';
     if (!what) return null;
     const typ = CAL_SES_NAME[a.kind] || lc1(a.type), plan = a.km ? num1(a.km) + ' km ' + typ : M ? 'en fazla ' + M + ' dakika' : typ, hi = easyCap(A, a), ef = Math.max(0, ...S0.runs.map(x => +(J['run' + x.id] || {}).effort || 0)), jd = J['day' + k] || {};
+    const y1 = yeni(A), H = (k, d, i) => N(A, 'hoca', 'uyum.' + k, d, i); // ekip açıkken Kheiron'un sözleri
+    const sayY = () => { const d = { ref, km: (two || '') + num1(rest || a.km ? km : own), n: hr, tur: plan, tur2: lc1(krun(c)), cap: hi, t: D && D.say, k: iv && iv.n, sure: iv && durS(iv.dur), d: M, d2: r0(min) }, i = rest ? 0 : what === 'hard' ? 1 : what === 'reps' ? 2 : a.km ? 3 : 4, t = H('fark', { ...d, km: what === 'hard' ? num1(own) : d.km, n: hr || 0 }, i);
+      return i === 1 && !(hr && S0.runs.length < 2) ? t.replace(/, nabzın ortalama \d+/, '') : i === 0 && !hr || i === 3 && !hot ? t.replace(/ Nabzın ortalama .*$/, '') : i === 4 && hot ? t + ' Nabzın ortalama ' + hr + ', sınırım ' + hi + ' atımdı.' : t; };
     const say = { rest: ' dinlenme günüydü; sen ' + two + num1(km) + ' km koştun.' + (hot ? ' Nabız ortalaman da ' + hr + ' oldu.' : ''), hard: ' ' + plan + ' demiştim; sen ' + num1(own) + ' km ' + lc1(krun(c)) + ' yaptın' + (hr && S0.runs.length < 2 ? ', nabız ortalaman ' + hr + ' oldu.' : '.'), reps: D && ' ' + D.say + ' sert koş demiştim; sen ' + iv.n + ' kez ' + durS(iv.dur) + ' koştun.' }[what] ||
       ' ' + plan + ' demiştim; sen ' + two + (a.km ? num1(km) + ' km' : r0(min) + ' dakika') + ' koştun.' + (hot ? ' Nabız ortalaman da ' + hr + ' oldu, sınır ' + hi + ' atımdı.' : '');
     // fact: koşu sayfasının ölçü cümlesi; değerlendirme (obs, why, act) yalnız antrenörün notunda
     const fact = (rest ? 'o gün için dinlenme planlanmıştı' : 'planda ' + (what === 'reps' ? D.say + ' sert bölüm' : plan) + ' vardı') + '; ' + (what === 'reps' ? iv.n + ' kez ' + durS(iv.dur) + ' koştun.' : two + (what === 'hard' ? num1(own) + ' km ' + lc1(krun(c)) + ' yaptın' : (a.km || rest ? num1(km) + ' km' : r0(min) + ' dakika') + ' koştun') + (hr ? ', nabız ortalaması ' + hr + '.' : '.'));
-    const out = (tone, why, act = null, load = false) => ({ fact, what, tone, load, obs: ref + say, why, act, short: rest ? 'planda dinlenme vardı' : 'planda ' + (what === 'reps' ? D.say : what === 'hard' ? typ : a.km ? num1(a.km) + ' km' : 'en fazla ' + M + ' dakika') + ' vardı' });
+    const out = (tone, why, act = null, load = false) => ({ fact, what, tone, load, kim: 'hoca', obs: y1 ? sayY() : ref + say, why, act, short: rest ? 'planda dinlenme vardı' : 'planda ' + (what === 'reps' ? D.say : what === 'hard' ? typ : a.km ? num1(a.km) + ' km' : 'en fazla ' + M + ' dakika') + ' vardı' });
     if (what === 'less' || what === 'reps' && q <= 0.7) {
       const unwell = a.body || jd.state === 'tired' || jd.state === 'stop' || +jd.pain >= 2 || ['up', 'down'].includes(jd.ill);
-      if (unwell || ef >= 7) return out('good', unwell ? 'İyi hissetmediğin bir günde kısa kesmek doğru karar.' : 'Zor gelen bir günde kısa kesmek doğru karar; bir koşu eksik kaldı diye form gerilemez.');
+      if (unwell || ef >= 7) return out('good', y1 ? H('az', {}, unwell ? 0 : 1) : unwell ? 'İyi hissetmediğin bir günde kısa kesmek doğru karar.' : 'Zor gelen bir günde kısa kesmek doğru karar; bir koşu eksik kaldı diye form gerilemez.');
+      if (y1) return out('info', H('az', {}, what === 'reps' ? 2 : long ? 3 : 4));
       return what === 'reps' ? out('info', 'Tam tempoda az tekrar, yavaşlayarak yapılan çok tekrardan iyidir; eksik kalanları başka güne ekleme.') :
         long ? out('info', 'Uzun koşunun kazancı süreyle birikir, bu kez biraz eksik kaldı. Tek sefer için önemi yok; eksik kilometreyi başka bir koşuya ekleme.') : out('info', 'Kolay günde kısa kesmek bir şey kaybettirmez; koşuya çıkmış olman yeter.');
     }
     // fazlasının o gün neden sorun olduğu, önem sırasıyla (en çok ikisi söylenir)
     const past = A.runs.filter(x => x.t < S0.runs[0].t && x.t > r.t - 42 * DAY && !isPart(A, x)).map(x => ({ r: x, ...classify(x, A) })), y = past.filter(x => lday(x.r.t) === k - 1), yq = y.some(x => isDoneQ(x, A)), hd = past.filter(x => isDoneQ(x, A)).at(-1), gap = hd ? k - lday(hd.r.t) : null;
     const L30 = past.reduce((m, x) => x.r.t >= r.t - 30 * DAY ? Math.max(m, session(A, x.r).dist / 1000) : m, 0), L14 = load14(A, t1), spike = L14.spike && (A.now - t1 > 3 * DAY || load14(A).spike), G = goalContext(A), left = G ? calDays(G.t, r.t) : 0, bad = [];
-    if (a.body) bad.push(rest ? 'Dinlenmeyi toparlanman için koymuştum; araya giren koşu toparlanmayı geciktirir.' : 'Koşuyu toparlanman için kısa tutmuştum; fazlası toparlanmayı geciktirir.');
-    if (yq || y.some(isL)) bad.push('Bir gün önce ' + (yq ? 'sert' : 'uzun') + ' koşmuştun; bacaklar toparlanmadan eklenen yük sonraki sert koşunun verimini düşürür.');
-    else if (what === 'hard' && gap <= 2 && gap != null) bad.push('Son sert koşunun üstünden yalnız ' + gap + ' gün geçmişti; iki sert koşunun arasında en az üç gün olsun istiyorum.');
-    if (L30 >= 3 && own > L30 * 1.1) bad.push('Bu koşu son 30 günün en uzunundan (' + num1(L30) + ' km) %' + r0((own / L30 - 1) * 100) + ' uzundu; tek koşuda %10\'u aşan sıçramalar sakatlık riskini artırıyor (Frandsen 2025).');
-    if (spike) bad.push('Son 14 günün toplamı bununla ' + r0(L14.kNow) + ' km oldu; ondan önceki altı haftada iki haftalık en yüksek toplamın ' + r0(L14.kBase) + ' km idi. Tendon ve bağlar böyle bir artışa kaslardan yavaş uyar' + (A.now - t1 > 3 * DAY ? '.' : '; bu yüzden birkaç gün kalite ve uzun koşu koymuyorum.'));
-    if (left > 0 && left <= 7) bad.push('Yarışa ' + left + ' gün kala eklenen kilometre form kazandırmaz, yalnız yorar.');
-    if (what === 'more' && ef >= 7) bad.push('Koşuya 10 üzerinden ' + ef + ' zorluk vermişsin; fazlası seni yormuş.');
-    if (!bad.length && hot && what !== 'hard') bad.push(rest ? 'Dinlenme gününde koşacaksan nabzın ' + hi + ' altında kalmalı; yoksa haftaya bir sert gün daha eklenmiş olur.' : 'Hem uzayıp hem hızlanan ' + typ + ' sert bir güne döner; sonraki sert koşuya yorgun girersin.');
-    const load = spike && bad.slice(0, 2).some(x => /^Son 14/.test(x)), slow = what === 'reps' ? r0(iv.p2) - r0(iv.p1) : 0;
+    if (a.body) bad.push(y1 ? H('dinlenme.kosu', {}, rest ? 0 : 1) : rest ? 'Dinlenmeyi toparlanman için koymuştum; araya giren koşu toparlanmayı geciktirir.' : 'Koşuyu toparlanman için kısa tutmuştum; fazlası toparlanmayı geciktirir.');
+    if (yq || y.some(isL)) bad.push(y1 ? H('arka', {}, yq ? 0 : 1) : 'Bir gün önce ' + (yq ? 'sert' : 'uzun') + ' koşmuştun; bacaklar toparlanmadan eklenen yük sonraki sert koşunun verimini düşürür.');
+    else if (what === 'hard' && gap <= 2 && gap != null) bad.push(y1 ? H('arka', { g: gap }, 2) : 'Son sert koşunun üstünden yalnız ' + gap + ' gün geçmişti; iki sert koşunun arasında en az üç gün olsun istiyorum.');
+    if (L30 >= 3 && own > L30 * 1.1) bad.push(y1 ? H('tekuzun', { km0: num1(L30), p: r0((own / L30 - 1) * 100) }) : 'Bu koşu son 30 günün en uzunundan (' + num1(L30) + ' km) %' + r0((own / L30 - 1) * 100) + ' uzundu; tek koşuda %10\'u aşan sıçramalar sakatlık riskini artırıyor (Frandsen 2025).');
+    if (spike) bad.push(y1 ? H('yuk', { k1: r0(L14.kNow), k0: r0(L14.kBase) }) : 'Son 14 günün toplamı bununla ' + r0(L14.kNow) + ' km oldu; ondan önceki altı haftada iki haftalık en yüksek toplamın ' + r0(L14.kBase) + ' km idi. Tendon ve bağlar böyle bir artışa kaslardan yavaş uyar' + (A.now - t1 > 3 * DAY ? '.' : yeni(A) ? '; birkaç gün tempoya değil nabza bak.' : '; bu yüzden birkaç gün kalite ve uzun koşu koymuyorum.'));
+    if (left > 0 && left <= 7) bad.push(y1 ? H('yarisyakin', { g: left }) : 'Yarışa ' + left + ' gün kala eklenen kilometre form kazandırmaz, yalnız yorar.');
+    if (what === 'more' && ef >= 7) bad.push(y1 ? H('zor', { e: ef }) : 'Koşuya 10 üzerinden ' + ef + ' zorluk vermişsin; fazlası seni yormuş.');
+    if (!bad.length && hot && what !== 'hard') bad.push(y1 ? H('sicak', { cap: hi, tur: typ }, rest ? 0 : 1) : rest ? 'Dinlenme gününde koşacaksan nabzın ' + hi + ' altında kalmalı; yoksa haftaya bir sert gün daha eklenmiş olur.' : 'Hem uzayıp hem hızlanan ' + typ + ' sert bir güne döner; sonraki sert koşuya yorgun girersin.');
+    const load = spike && bad.slice(0, 2).some(x => /^(Son 14|Bununla son on dört)/.test(x)), slow = what === 'reps' ? r0(iv.p2) - r0(iv.p1) : 0;
     // hot: sonraki kolay koşuda ne istediğim söylenir (COACH.follow aynı sözü takip eder)
-    const slowDown = what === 'hard' || hot ? 'Bir dahaki ' + (long ? 'uzun' : 'kolay') + ' koşuda nabız ' + acc(easyHi(A)) + ' geçince yavaşla, gerekirse yürü.' : null;
+    const slowDown = what === 'hard' || hot ? y1 ? H('bidahaki', { hiyi: acc(easyHi(A)) }, long ? 0 : 1) : 'Bir dahaki ' + (long ? 'uzun' : 'kolay') + ' koşuda nabız ' + acc(easyHi(A)) + ' geçince yavaşla, gerekirse yürü.' : null;
+    if (y1 && bad.length) return out('warn', BIR(what === 'more' && hr && !hot && !Q && c.hr <= hi ? H('nabziyi', { n: hr, yalniz: 'yalnız ' + lc1(bad[0]) }) : bad[0], bad[1]), slowDown || (load ? null : what === 'rest' ? H('yenidendizdim') : H('bidahaki', {}, what === 'reps' ? 2 : long ? 3 : 4)), load);
     if (bad.length) return out('warn', (what === 'more' && hr && !hot && !Q && c.hr <= hi ? 'Nabzını ' + hr + ' ortalamayla kolay bölgede tutmuşsun, orası iyi. Yalnız ' + lc1(bad[0]) : bad[0]) + (bad[1] ? ' ' + bad[1] : ''),
       slowDown || (load ? null : what === 'rest' ? 'Planı buna göre yeniden kurdum.' : what === 'reps' ? 'Bir dahakine önerdiğim tekrar sayısında bırak.' : long ? 'Uzun koşuyu her seferinde en çok %10 uzat.' : 'Canın daha fazla koşmak isterse fazlasını uzun koşu gününe sakla.'), load);
+    if (y1 && what === 'rest') return out('info', H('zararsiz', {}, hr ? 0 : 1), H('yenidendizdim'));
     if (what === 'rest') return out('info', hr ? 'Kolay tempoda kalmışsın, bir gün önce de sert ya da uzun koşmamıştın; bunun bir zararı yok.' : 'Bir gün önce sert ya da uzun koşmadığın için bunun bir zararı yok.', 'Planı buna göre yeniden kurdum.');
+    if (y1 && what === 'hard') { const t = H('surpriz.sert', { g: gap }, gap ? 0 : 1); return out('info', gap || long ? t : t.replace(/ Yalnız bu, .*$/, ''), slowDown); }
     if (what === 'hard') return out('info', (gap ? 'Son sert koşunun üstünden ' + gap + ' gün geçmişti' : 'Bir aydan uzun süredir sert koşmamıştın') + '; ' + pick(['dinlenmiş bacakla sert koşmak sorun değil', 'bacakların bunu taşıyacak kadar dinlenmişti'], r.id) + (long ? ', yalnız uzun koşunun yerini tutmaz.' : '.') + ' Önemli olan önümüzdeki iki günün gerçekten kolay geçmesi.', slowDown);
+    if (y1 && (what === 'reps' || Q)) return what === 'reps' && slow >= 8 ? out('warn', H('tekrar.cok', { s: slow }, 0)) : out('info', H('tekrar.cok', { k: num1(q || 1) }, what === 'reps' ? 1 : 2));
     if (what === 'reps') return slow >= 8 ? out('warn', 'Son tekrarların kilometrede ' + slow + ' saniye yavaşlamış; tempo düştükten sonra eklenen tekrar yalnız yorar.', 'Bir dahakine tempon düştüğü an bırak.') :
       out('info', 'Temponu sonuna kadar korumuşsun, demek ki taşıyabiliyorsun. Yine de hızlı koştuğun toplam süre planın ' + num1(q) + ' katı; önümüzdeki iki günü gerçekten kolay geçir.');
     if (Q) return out('info', 'Sert günün kazancı hızlı bölümlerden gelir; fazladan kilometre onu artırmaz, yalnız toparlanmayı uzatır.');
     const z = A.dec?.[r.id], tired = z && (z.s === 1 && z.p >= 0.05 && r.time >= 2400 || z.h >= 0.04 && r.dist >= 4000);
+    if (y1) {
+      if (!hr) return out('info', H('nabizyok'));
+      const sinirda = t => c.hr <= hi ? t : t.replace('kolay bölgede kalmış', 'kolay sınırına çok yakın kalmış'), u0 = sinirda(H('uzamis', { n: hr }, 0));
+      return tired ? out('info', long ? u0.replace(/ Bu kadar uzunu .*$/, '') : u0) : out('good', own <= L30 ? sinirda(H('uzamis', { n: hr }, 1)) : sinirda('Nabzın ortalama ' + hr + ', kolay bölgede kalmış. ') + H('uzamis', {}, 2));
+    }
     if (!hr) return out('info', 'Nabız kaydı olmadığı için seni ne kadar yorduğunu göremiyorum.');
     const in2 = 'Nabzın ' + hr + (c.hr <= hi ? ' ortalamayla kolay bölgede kalmış' : ' ortalamayla kolay sınırına çok yakın kalmış');
     return tired ? out('info', in2 + ' ama ikinci yarı seni zorlamaya başlamış.', long ? null : 'Bu kadar uzun koşmayı şimdilik uzun koşu gününe saklayalım.') :
@@ -1667,7 +2013,7 @@
       parts.push({ easier: climb < 0, text: 'toplam tırmanış ' + num1(Math.abs(climb)) + ' metre ' + (climb < 0 ? 'azaldı' : 'arttı') });
     if (!parts.length) return null;
     const words = parts.map(p => p.text), last = words.pop();
-    return { easier: parts.some(p => p.easier), harder: parts.some(p => !p.easier),
+    return { kosul: (words.length ? words.join(', ') + ' ve ' : '') + last, easier: parts.some(p => p.easier), harder: parts.some(p => !p.easier),
       text: 'Bu kez ' + (words.length ? words.join(', ') + ' ve ' : '') + last + '.' };
   }
   function fuMake(A, r, adv, kinds) {
@@ -1709,6 +2055,7 @@
       drift: x => ({ obs: W + ' nabzın ikinci yarıda aynı tempoda ' + pc(x.b) + ' yukarı kaydı.', why: 'Uzun koşuda kaymanın %5\'i geçmesi, bu sürenin seni şimdilik zorladığını gösterir (Friel).', act: 'Bir sonraki uzun koşuyu kilometrede 10–15 saniye daha yavaş koş. Kayma %5\'in altına inerse süreyi birlikte uzatırız.' }),
       hot: x => ({ obs: dRef(x.t) + ' ' + (x.type === 'long' ? 'uzun koşu' : 'kolay koşu') + ' demiştim; ' + (x.b != null && x.b <= -0.08 ? 'son kilometrede hızlanmışsın, ' : '') + 'nabız ortalaman ' + r0(x.hr) + ' oldu, sınır ' + x.cap + ' atımdı.', why: 'Kolay ve uzun koşunun kazancı (kılcal damar, atım hacmi, yağ kullanımı) sınırın altında kalınca gelir. Sondaki sert bölüm koşuyu orta zorlukta bir güne çevirir ve toparlanmayı uzatır (Seiler 2010).', act: 'Bir sonraki ' + (x.type === 'long' ? 'uzun' : 'kolay') + ' koşuda sona kadar nabız ' + x.cap + ' altında kal; hızlanma isteğini kalite gününe sakla. Sonra nasıl geçtiğine birlikte bakacağız.' })
     };
+    if (yeni(A)) return fuEkip(A, r, res, made, W, dRef);
     if (res) {
       const x = res, v = x.res, ok = v.ok, T0 = { fade: 'ilk yarıyı sakin başla', drift: 'uzun koşuyu biraz yavaş koş', hot: (x.type === 'long' ? 'uzun' : 'kolay') + ' koşuyu sona kadar sınırın altında tut' }[x.k];
       const now = x.k === 'fade' ? (v.v <= 0 ? 'ikinci yarın ilk yarıdan ' + pc(v.v) + ' hızlıydı' : 'ikinci yarı ' + pc(v.v) + ' yavaştı') + ' (geçen sefer ' + pc(x.b) + ' yavaş)' :
@@ -1730,6 +2077,28 @@
     if (made) { const t = MK[made.k](made), EP = made.k === 'hot' ? easyPattern(A, A.adv) : null; if (EP) { t.obs += EP.obs; t.act = EP.act; } return { k: 'Takip', fk: made.k, made: true, s: calDays(A.now, r.t) <= 1 ? 0.74 : 0.62, tone: 'warn', conf: 0.85, ...t, page: { fade: 'ikinci yarı ' + pc(made.b) + ' yavaştı', drift: 'nabız kayması ' + pc(made.b), hot: 'ortalama nabız ' + r0(made.hr) + ', kolay koşu sınırın ' + made.cap }[made.k] + '; bir sonraki benzer koşuda buna yeniden bakacağım.', id: r.id }; }
     return null;
   }
+  // aynı takip, Kheiron'un dilinde (koşullar ve puanlar fuSay ile aynı)
+  function fuEkip(A, r, res, made, W, dRef) {
+    const H = (k, d, i) => N(A, 'hoca', 'takip.' + k, d, i), pc = x => num1(Math.abs(Math.round(x * 1000) / 10)), hizli = x => x.b != null && x.b <= -0.08;
+    const MK = {
+      fade: x => ({ obs: H('fade', { w: W, p: pc(x.b) }, 0), act: H('fade', {}, 1) }), drift: x => ({ obs: H('drift', { w: W, p: pc(x.b) }, 0), act: H('drift', {}, 1) }),
+      hot: x => { const L = x.type === 'long', a = H('hot', { ref: dRef(x.t), n: r0(x.hr), cap: x.cap }, hizli(x) ? 1 : 0); return { obs: L ? a.replace('kolay koşu', 'uzun koşu') : a.replace('uzun koşu', 'kolay koşu'), why: H('hot', {}, 2), act: H('hot', { cap: x.cap }, L ? 4 : 3) }; } };
+    if (res) {
+      const x = res, v = x.res, ok = v.ok, L = x.type === 'long', oneri = { fade: 'ilk iki kilometreyi yavaş aç', drift: 'uzun koşuyu biraz yavaş koş', hot: (L ? 'uzun' : 'kolay') + ' koşuyu sonuna kadar sınırın altında tut' }[x.k];
+      const sonuc = x.k === 'fade' ? (v.v <= 0 ? 'ikinci yarı ilkinden yüzde ' + pc(v.v) + ' hızlıydı' : 'ikinci yarı yüzde ' + pc(v.v) + ' yavaştı') + ', geçen sefer yüzde ' + pc(x.b) + ' yavaştı'
+        : x.k === 'drift' ? 'nabzın yüzde ' + pc(v.v) + ' kaydı, geçen sefer yüzde ' + pc(x.b) + ' kaymıştı' : 'nabzın ortalama ' + r0(v.hr) + ' oldu, geçen sefer ' + r0(x.hr) + ' idi, sınırım ' + v.cap + (v.v != null && v.v <= -0.08 ? ', son kilometren yine hızlı' : '');
+      const change = fuConditions(x.cx, v.cx), o = { k: 'Takip', fk: x.k, kim: 'hoca', id: r.id, act: null, page: H('sayfa', { olcu: sonuc }, { yes: 0, better: 1, no: 2 }[ok]), obs: BIR(H('sonuc', { oneri, sonuc }), change && H('kosullar', { kosul: change.kosul }, 0)) };
+      if (change && (ok === 'no' ? change.harder : change.easier)) return { ...o, s: ok === 'yes' ? 0.88 : ok === 'better' ? 0.85 : 0.86, tone: 'info', conf: 0.8, why: H('kosullar', {}, change.harder && change.easier ? 1 : ok === 'no' ? 2 : 3) };
+      const i = ['fade', 'drift', 'hot'].indexOf(x.k);
+      if (ok === 'yes') return { ...o, s: 0.88, tone: 'good', conf: 0.9, why: H('oldu', {}, i) };
+      if (ok === 'better') return { ...o, s: 0.85, tone: 'good', conf: 0.8, why: H('yolda', {}, 0), act: H('yolda', { cap: v.cap }, x.k === 'hot' ? L ? 4 : 3 : i + 1) };
+      return { ...o, s: 0.86, tone: 'warn', conf: 0.85, why: H('olmadi', { hi: easyHi(A) }, i), act: made && made.k === x.k ? MK[x.k](made).act : null };
+    }
+    if (!made) return null;
+    const t = MK[made.k](made), EP = made.k === 'hot' ? easyPattern(A, A.adv) : null; if (EP) { t.obs += EP.obs; t.act = EP.act; }
+    const olcu = { fade: 'ikinci yarı yüzde ' + pc(made.b) + ' yavaştı', drift: 'nabzın ikinci yarıda yüzde ' + pc(made.b) + ' kaydı', hot: 'nabzın ortalama ' + r0(made.hr) + ', kolay koşu sınırın ' + made.cap }[made.k];
+    return { k: 'Takip', fk: made.k, kim: 'hoca', made: true, s: calDays(A.now, r.t) <= 1 ? 0.74 : 0.62, tone: 'warn', conf: 0.85, why: '', ...t, page: H('sayfa', { olcu }, 3), id: r.id };
+  }
   // Stat değişiminin sebebi (Karakter'deki 30 günlük oklarla aynı karşılaştırma: A ↔ A30). Puanın dayandığı koşu pencereden çıktıysa
   // bu takvim etkisidir, form kaybı değil; yeni bir koşu yükselttiyse gerçek gelişme. Yalnız en büyük (≥ 3 puan) değişim konuşulur;
   // ölçüm eksikse (puan yok) konuşulmaz.
@@ -1739,24 +2108,25 @@
     const ch = A.stats.map((s, i) => ({ s, p: A30.stats[i], d: s.score != null && A30.stats[i].score != null ? s.score - A30.stats[i].score : null })).filter(x => x.d != null && Math.abs(x.d) >= 3 && ['aero', 'end', 'spd', 'fit'].includes(x.s.key)).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
     if (!ch) return null;
     const { s, p, d } = ch, up = d > 0, H = s.name + ' puanın bir ay önce ' + p.score + ' iken şimdi ' + s.score + '. ';
+    const Y = (o, k, d, i) => yeni(A) ? { ...o, kim: 'gelisim', obs: BIR(N(A, 'gelisim', 'hiz.stat', { ad: s.name, a: p.score, b: s.score }), N(A, 'gelisim', 'hiz.stat.' + k, d, i)), why: '', act: null } : o, MES = e => KNAME[e.k] || km(e.d) + ' km';
     if (s.key === 'aero' || s.key === 'spd') {
       const e0 = s.key === 'aero' ? A30.V.e : null, e1 = s.key === 'aero' ? A.V.e : null;
       if (s.key === 'aero' && e0 && e1 && e0.id !== e1.id) {
-        if (!up && e0.t < A.now - A.effWin * DAY && e0.t > A.now - (A.effWin + 10) * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(e0.t) + ' tarihli en iyi eforun (' + (KNAME[e0.k] || km(e0.d) + ' km') + ') artık hesaba girmiyor, çünkü yalnız son ' + A.effWin + ' günün koşuları sayılıyor.', why: 'Yani formun düşmedi; eski bir efor hesaptan çıktı.', act: 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.' };
-        if (up && e1.t > A30.now && e1.t > A.now - 10 * DAY) return { k: 'Stat', s: 0.62, tone: 'good', conf: 0.9, obs: H + dd(e1.t) + ' koşun yeni en iyi eforun oldu (' + (KNAME[e1.k] || km(e1.d) + ' km') + ').', why: (Math.abs(e0.d - e1.d) <= e0.d * 0.02 ? 'Bu gerçek bir gelişme: aynı mesafede önceki en iyin ' + fmtT(e0.s) + ', bu koşu ' + fmtT(e1.s) + '.' : 'Bu gerçek bir gelişme: yeni eforun (' + (KNAME[e1.k] || km(e1.d) + ' km') + ', ' + fmtT(e1.s) + '), önceki en iyi eforundan (' + (KNAME[e0.k] || km(e0.d) + ' km') + ', ' + fmtT(e0.s) + ') daha yüksek bir VDOT veriyor.') + ' Tempo bölgelerini buna göre hızlandırdım.', act: null };
+        if (!up && e0.t < A.now - A.effWin * DAY && e0.t > A.now - (A.effWin + 10) * DAY) return Y({ k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(e0.t) + ' tarihli en iyi eforun (' + (KNAME[e0.k] || km(e0.d) + ' km') + ') artık hesaba girmiyor, çünkü yalnız son ' + A.effWin + ' günün koşuları sayılıyor.', why: 'Yani formun düşmedi; eski bir efor hesaptan çıktı.', act: 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.' }, 'eski', { tarih: dd(e0.t), g: A.effWin });
+        if (up && e1.t > A30.now && e1.t > A.now - 10 * DAY) return Y({ k: 'Stat', s: 0.62, tone: 'good', conf: 0.9, obs: H + dd(e1.t) + ' koşun yeni en iyi eforun oldu (' + (KNAME[e1.k] || km(e1.d) + ' km') + ').', why: (Math.abs(e0.d - e1.d) <= e0.d * 0.02 ? 'Bu gerçek bir gelişme: aynı mesafede önceki en iyin ' + fmtT(e0.s) + ', bu koşu ' + fmtT(e1.s) + '.' : 'Bu gerçek bir gelişme: yeni eforun (' + (KNAME[e1.k] || km(e1.d) + ' km') + ', ' + fmtT(e1.s) + '), önceki en iyi eforundan (' + (KNAME[e0.k] || km(e0.d) + ' km') + ', ' + fmtT(e0.s) + ') daha yüksek bir VDOT veriyor.') + ' Tempo bölgelerini buna göre hızlandırdım.', act: null }, 'yeni', { tarih: dd(e1.t), mesafe: MES(e1), mesafe0: MES(e0), t0: fmtT(e0.s), t1: fmtT(e1.s) }, Math.abs(e0.d - e1.d) <= e0.d * 0.02 ? 0 : 1);
       }
       return null;
     }
     if (s.key === 'end') {
       const lg = X => X.runs.filter(r => r.t > X.now - WIN.recent * DAY && r.t <= X.now).sort((a, b) => b.dist - a.dist)[0], l0 = lg(A30), l1 = lg(A);
-      if (!up && l0 && (!l1 || l1.dist < l0.dist * 0.95) && l0.t < A.now - WIN.recent * DAY && l0.t > A.now - (WIN.recent + 10) * DAY) return { k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(l0.t) + ' tarihli ' + km(l0.dist) + ' km\'lik koşun artık hesaba girmiyor, çünkü yalnız son ' + WIN.recent / 7 + ' haftanın en uzun koşusu sayılıyor' + (l1 ? '; şimdi en uzunu ' + km(l1.dist) + ' km.' : '.'), why: 'Yani dayanıklılığın bir günde azalmadı; eski bir koşu hesaptan çıktı.', act: 'Puan, uzun koşuların yeniden uzadıkça geri gelir; acele etme, plan uzun koşuyu adım adım uzatıyor.' };
-      if (up && l1 && l1.t > A30.now && l1.t > A.now - 10 * DAY && (!l0 || l1.dist > l0.dist)) return { k: 'Stat', s: 0.55, tone: 'good', conf: 0.9, obs: H + dd(l1.t) + ' günü ' + km(l1.dist) + ' km koştun; son ' + WIN.recent / 7 + ' haftanın en uzunu bu.', why: 'Uzun koşu dayanıklılığın temeli: kas lifleri ve enerji depoları uzun sürede uyum yapar.', act: null };
+      if (!up && l0 && (!l1 || l1.dist < l0.dist * 0.95) && l0.t < A.now - WIN.recent * DAY && l0.t > A.now - (WIN.recent + 10) * DAY) { const o = Y({ k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(l0.t) + ' tarihli ' + km(l0.dist) + ' km\'lik koşun artık hesaba girmiyor, çünkü yalnız son ' + WIN.recent / 7 + ' haftanın en uzun koşusu sayılıyor' + (l1 ? '; şimdi en uzunu ' + km(l1.dist) + ' km.' : '.'), why: 'Yani dayanıklılığın bir günde azalmadı; eski bir koşu hesaptan çıktı.', act: 'Puan, uzun koşuların yeniden uzadıkça geri gelir; acele etme, plan uzun koşuyu adım adım uzatıyor.' }, 'uzun.eski', { tarih: dd(l0.t), km: km(l0.dist), w: WIN.recent / 7, km1: l1 ? km(l1.dist) : '' }); return l1 ? o : { ...o, obs: o.obs.replace(/ Şimdi en uzunun .*? km\./, '') }; }
+      if (up && l1 && l1.t > A30.now && l1.t > A.now - 10 * DAY && (!l0 || l1.dist > l0.dist)) return Y({ k: 'Stat', s: 0.55, tone: 'good', conf: 0.9, obs: H + dd(l1.t) + ' günü ' + km(l1.dist) + ' km koştun; son ' + WIN.recent / 7 + ' haftanın en uzunu bu.', why: 'Uzun koşu dayanıklılığın temeli: kas lifleri ve enerji depoları uzun sürede uyum yapar.', act: null }, 'uzun.yeni', { tarih: dd(l1.t), km: km(l1.dist), w: WIN.recent / 7 });
       return null;
     }
     if (s.key === 'fit') {
       const w6 = X => X.runs.filter(r => r.t > X.now - 42 * DAY && r.t <= X.now).reduce((a, r) => a + r.dist, 0) / 6000, k0 = w6(A30), k1 = w6(A);
       if (!(k0 > 0) || Math.abs(k1 / k0 - 1) < 0.15 || (k1 > k0) !== up) return null; // km farkı puanı açıklamıyorsa (yük yoğunluktan değişti) konuşma
-      return { k: 'Stat', s: 0.45, tone: up ? 'good' : 'info', conf: 0.85, obs: H + 'Son altı haftanın ortalaması haftada ' + num1(Math.round(k1 * 10) / 10) + ' km; bir ay önce ' + num1(Math.round(k0 * 10) / 10) + ' km idi.', why: up ? 'Kondisyon son altı haftanın yükünden geliyor; düzenli koşu onu yavaş ama sağlam büyütür.' : 'Kondisyon son altı haftanın yükünden geliyor; koşu azalınca yavaş yavaş geriler.', act: up ? null : 'Plandaki ' + A.wkN + ' koşuyu aksatmamak düşüşü durdurmaya yeter.' };
+      return Y({ k: 'Stat', s: 0.45, tone: up ? 'good' : 'info', conf: 0.85, obs: H + 'Son altı haftanın ortalaması haftada ' + num1(Math.round(k1 * 10) / 10) + ' km; bir ay önce ' + num1(Math.round(k0 * 10) / 10) + ' km idi.', why: up ? 'Kondisyon son altı haftanın yükünden geliyor; düzenli koşu onu yavaş ama sağlam büyütür.' : 'Kondisyon son altı haftanın yükünden geliyor; koşu azalınca yavaş yavaş geriler.', act: up ? null : 'Plandaki ' + A.wkN + ' koşuyu aksatmamak düşüşü durdurmaya yeter.' }, 'kondisyon', { k1: num1(k1), k0: num1(k0), n: A.wkN }, up ? 0 : 1);
     }
     return null;
   }
@@ -1772,6 +2142,13 @@
     // koşu sayısı tutan art arda hafta (geçen hafta dahil, en çok 6)
     let streak = 0; while (streak < 6) { const t0 = pw - streak * 7 * DAY; if (A.runs.filter(r => dayStart(r.t) >= t0 && dayStart(r.t) < t0 + 7 * DAY && !isPart(A, r)).length < Math.max(2, weekN(A, t0 + 12 * 36e5))) break; streak++; }
     const s = 0.7 - dIn * 0.1; // pazartesi önde: haftalık değerlendirme antrenörün hafta başı konuşması
+    if (yeni(A)) {
+      const H = (k, d, i) => N(A, 'hoca', 'ozet.' + k, d, i), SAY = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı'], o = BIR(H('sayi', { k: n, km: num1(P.km), k2: ss.length, km2: num1(Math.round(km * 10) / 10) }, rs.length ? 0 : 1), det && H('sertuzun', {}, q && l ? 0 : q ? 1 : 2));
+      if (!rs.length) return { s, tone: 'warn', obs: o, why: '', act: H('hic') };
+      if (f > 1.15) return { s, tone: 'info', obs: o, why: H('cok', { p: r0((f - 1) * 100) }, 0), act: H('cok', {}, 1) };
+      if (f >= 0.9) return { s, tone: 'good', obs: o, why: ss.length < n ? H('azgun', { k: SAY[n - ss.length] || n - ss.length }) : streak >= 2 ? H('tam', { k: SAY[streak] }, 1) : H('tam', {}, 0), act: null };
+      return { s, tone: 'info', obs: o, why: H('az', {}, f < 0.4 ? 0 : f < 0.6 ? 1 : f < 0.8 ? 2 : 3), act: H('az', {}, 4) };
+    }
     if (!rs.length) return { s, tone: 'warn', obs, why: 'Bir hafta arada kondisyon pek değişmez, ama ikinci hafta kayıp başlar.', act: 'Bu hafta ilk koşuyu kolay tut; geçen haftayı telafi etmeye çalışma.' };
     if (f > 1.15) return { s, tone: 'info', obs: obs + det, why: 'Hedefi %' + r0((f - 1) * 100) + ' aştın. Fazlası iyi niyetli ama tendon ve kemik yükü kaslardan yavaş kaldırır.', act: 'Bu haftanın planında da hiçbir koşu son 30 günün en uzununu %10\'dan fazla aşmıyor; fazladan yapılan km hedefi bir anda büyütmesin.' };
     if (f >= 0.9) return { s, tone: 'good', obs: obs + det, why: ss.length < n ? 'Mesafe tamam ama ' + (n - ss.length === 1 ? 'bir' : n - ss.length) + ' koşu eksik; aynı mesafeyi daha çok güne yaymak bacakları daha az yorar.' : streak >= 2 ? 'Üst üste ' + ['iki', 'üç', 'dört', 'beş', 'altı'][streak - 2] + ' haftadır koşu sayını tutturuyorsun. Gelişim tam da bu düzenden gelir.' : 'Eline sağlık, planı tutturdun.', act: null };
@@ -1791,8 +2168,13 @@
     // haftalar içinde değişen konular (eğilim, kolay payı, sıklık, hacim) haftada bir konuşulur: her gün aynı cümle robot gibi okunuyordu
     const SLOW = ['Model beklentisi', 'Yoğunluk', 'Sıklık', 'Hacim', 'Kayma', 'Gelişim'];
     const { t: lastT = 0, id: lastId } = lastRun(A) || {}, dI = Math.round(dayStart(now) / DAY);
-    const fresh = t => +(!!t.id && t.id === lastId && calDays(now, lastT) <= 1);
-    const cand = topics(A, A30, null, ctx).map(t => ({ ...t, s: t.s * (t.dv || t.s >= 0.85 && t.tone === 'warn' ? 1 : 0.5 ** Math.min(3, said.filter(k => k === t.k).length) * (said2.includes(t.k) ? 0.6 : 1) * (SLOW.includes(t.k) && said5.includes(t.k) ? 0.2 : 1) * (['Son koşu', 'His', 'Takip'].includes(t.k) && saidX.some(x => x.k === t.k && x.t > lastT) ? 0.1 : 1)) })) /* 5.3 son 4 günde kaç kez konuşulduysa o kadar geri; yüksek puanlı iyi haber (Rekor) de muaf değil. Öneri dışı koşu (dv) her koşuda yeni haberdir */.filter(t => t.s >= 0.28)
+    // Yeni düzende koşunun yorumu o günde kalır: önceki bir günde okunan konu ertesi gün söylenmez, okunmadıysa bir kez söylenir; koşu konuşulduysa ertesi güne yalnız söylenmemiş uyarı geçer (Kerem, 30 Ara). gor: {id, k: {konu: ilk okunduğu günün başı}}
+    const gor = yeni(A) && ctx.mem && ctx.mem.gor && ctx.mem.gor.id === lastId ? ctx.mem.gor.k : {}, bayat = t => yeni(A) && t.id && t.id === lastId && calDays(now, lastT) >= 1 && ([t.k, { Takip: 'Uyum', Uyum: 'Takip' }[t.k]].some(k => gor[k] < seed) || saidX.some(x => x.k === t.k && x.t > lastT) || t.tone !== 'warn' && Object.values(gor).some(d => d < seed));
+    const gorKap = L => ({ gor: { id: lastId, k: { ...Object.fromEntries(L.filter(t => t && t.id && t.id === lastId).map(t => [t.k, seed])), ...gor } } });
+    const fresh = t => +(!!t.id && t.id === lastId && calDays(now, lastT) <= 1 && !Object.values(gor).some(d => d < seed));
+    // ekip açıkken: Bugün kartında açık duran uyarının sahibi aynı gün aynı konuyu notta bir daha anlatmaz
+    const ekA = yeni(A) ? ekipSoz(weekPlan(A)).satir.filter(r => r.acik).map(r => r.kim) : [], GUNLUK = ['Dinlenik nabız', 'Uyku', 'HRV', 'HRV düşüşü', 'Nabız ve HRV', 'HRV dalgalanması', 'Yük', 'Ara'];
+    const cand = topics(A, A30, null, ctx).filter(t => !bayat(t) && !(ekA.includes(t.kim) && GUNLUK.includes(t.k))).map(t => ({ ...t, s: t.s * (t.dv || t.s >= 0.85 && t.tone === 'warn' ? 1 : 0.5 ** Math.min(3, said.filter(k => k === t.k).length) * (said2.includes(t.k) ? 0.6 : 1) * (SLOW.includes(t.k) && said5.includes(t.k) ? 0.2 : 1) * (['Son koşu', 'His', 'Takip'].includes(t.k) && saidX.some(x => x.k === t.k && x.t > lastT) ? 0.1 : 1)) })) /* 5.3 son 4 günde kaç kez konuşulduysa o kadar geri; yüksek puanlı iyi haber (Rekor) de muaf değil. Öneri dışı koşu (dv) her koşuda yeni haberdir */.filter(t => t.s >= 0.28)
       // koştuğun günün ve ertesinin notu önce o koşuyu konuşur
       .sort((a, b) => fresh(b) - fresh(a) || b.s - a.s)
       // aynı konu yeniden açılınca baştan anlatılmaz: son konuşmadan (3–35 gün önce) bu yana ne değişti
@@ -1802,7 +2184,14 @@
     // Bugünkü planı değiştiren etken (his, efor, ayırılan süre, toparlanma) notun başında: sporcu planın neden değiştiğini önce okur (ChatGPT incelemesi 2)
     const o = w.cut && w.why ? weekPlan(A).ses[w.ses] : null, oph = o && { thr: 'eşik antrenmanını', int: 'interval antrenmanını', spd: '5K temposu antrenmanını', long: 'uzun koşuyu' }[o.k];
     const wy = w.cut && w.why ? w.why.split(/(?<=\.) /) : [], lead = wy.length ? wy[0] + ' ' + (oph ? 'Bu yüzden planındaki ' + oph + ' bugün kaldırdım; yerine en fazla ' + w.cap + ' dakikalık rahat bir koşu koydum.' : 'Bu yüzden bugünkü koşuyu en fazla ' + w.cap + ' dakikalık rahat bir koşuya indirdim.') + (wy.length > 1 ? ' ' + wy.slice(1).join(' ') : '') + (/yorgun|zorlukta|zor buldun|efor puanı/.test(w.why) && !/bitir/.test(w.why) ? ' İlk birkaç dakika nasıl hissettiğine bak; ağır gelirse erken bitirmek de olur.' : '') : null;
-    if (lead) return { lead, paras: [lead, m && [m.obs, hedge(m, m.why), m.act].filter(Boolean).join(' ')].filter(Boolean), said: m ? [m.k] : [], vals: m && m.v != null ? { [m.k]: m.v } : {}, judged: m && m.k === 'Uyum' ? m.id || null : null, topics: cand, main: m || null, cut: true };
+    if (lead && !yeni(A)) return { lead, paras: [lead, m && [m.obs, hedge(m, m.why), m.act].filter(Boolean).join(' ')].filter(Boolean), said: m ? [m.k] : [], vals: m && m.v != null ? { [m.k]: m.v } : {}, judged: m && m.k === 'Uyum' ? m.id || null : null, topics: cand, main: m || null, cut: true };
+    if (yeni(A)) { // her söz sahibinin adıyla: asıl konu açık, ötekiler kapalı (önemli uyarı açık); aynı kişinin ikinci sözü ayrı kutu açmaz
+      if (!m) { const nx = gunde(A, 5) < 2 && !(goalContext(A)?.left <= 2) && calendar(A, weekPlan(A)).days.slice(1).find(d => d.si != null), sira = nx ? 'sira.' + (CAL_Q.includes(nx.k) ? 'sert' : nx.k === 'long' ? 'uzun' : 'kolay') : 'dinlenme'; // dinlenme gününün öğüdü beş günde iki kez sıradaki koşuya göre
+        const t = w.health || w.rec ? N(A, 'hoca', 'ogut.iyiles', {}, w.health ? 0 : 1) : N(A, 'hoca', 'ogut.' + (gecBitti(A) ? 'gece' : { done: 'bitti', rest: sira, long: 'uzun', thr: 'sert', int: 'sert', spd: 'sert' }[w.kind] || 'kolay'));
+        return { lead: t, paras: [t], kutu: [{ kim: 'hoca', t: [t], ac: true }], said: [], judged: null, topics: [], main: null }; }
+      const temkin = t => t.conf < 0.55 && t.k !== 'Son koşu' ? N(A, 'hoca', 'ogut.temkin') : null, say = t => [BIR(t.obs, t.why, temkin(t)), t.act].filter(Boolean), kutu = [{ kim: m.kim, t: say(m), ac: true }];
+      for (const t of [sec, good]) if (t) { const e = kutu.find(b => b.kim === t.kim); if (e) e.t.push(t === good ? N(A, 'hoca', 'ogut.ornek', { metin: lc1(t.obs) }, 1 + gunde(A, 2)) : BIR(t.obs, t.s >= 0.55 && t.why)); else kutu.push({ kim: t.kim, t: say(t), ac: t.tone === 'warn' && t.s >= 0.6 }); }
+      return { lead: m.obs, paras: kutu.map(b => b.t.join(' ')), kutu, said: [m.k, m.dv && m.dv.load && 'Yük', sec && sec.k, good && good.k].filter(Boolean), vals: Object.fromEntries([m, sec, good].filter(t => t && t.v != null).map(t => [t.k, t.v])), judged: [m, sec].find(t => t && t.k === 'Uyum')?.id || null, topics: cand, main: m, ...gorKap([m, sec, good]) }; }
     if (!m) { const k = w.kind === 'done' ? 'rest' : ['thr', 'int', 'spd'].includes(w.kind) ? 'q' : TIPS[w.kind] ? w.kind : 'easy', o = w.health ? 'Bugün tek işin iyileşmek; plan seni bekler.' : w.rec ? 'Bugün vücudunu dinle, acelemiz yok.' : TIPS[k][dI % 6];
       return { lead: o, paras: [o], said: [], judged: null, topics: [], main: null }; }
     const p1 = [m.obs, hedge(m, m.why)].filter(Boolean).join(' ');
@@ -1844,10 +2233,11 @@
       // uzun koşu önerisinin nabız sınırı da var: mesafe tuttu ama ortalama sınırı 3+ atım geçtiyse uyum tam değil
       const hh = A.perf[r.id] && A.perf[r.id].hr, cap = easyCap(A, adv);
       if (adv.kind === 'long' && ok && easyOver(A, adv, hh) && !/maraton temposunda/.test(adv.text || '')) out.plan = { ...out.plan, ok: false, did: 'uzun koşuyu sınırın (' + cap + ') üstünde bir nabızla (' + r0(hh) + ')' };
-      const dv = offPlan(A, r, ctx.adv, 'o gün', iv && iv.sum); if (dv) Object.assign(out.plan, { ok: false, say: dv.fact }); }
+      const dv = offPlan(A, r, ctx.adv, 'o gün', iv && iv.sum); if (dv) Object.assign(out.plan, { ok: false, say: yeni(A) ? dv.obs : dv.fact }); }
     // plandaki tekrarlar tutuyorsa sayıları yan yana (belirgin fark offPlan'dan söylendi)
     const D = iv && out.plan && !out.plan.say && CAL_Q.includes(adv.kind) && doseOf(adv.text);
-    if (D) out.plan.more = 'Planda ' + (D.pace ? fmtPace(D.pace) + '/km ile ' : '') + D.say + ' vardı; sen ' + iv.sum.n + ' kez ' + durS(iv.sum.dur) + ' koştun.' + (D.sec ? ' Hızlı koştuğun toplam süre plana yakın.' : '');
+    if (D && yeni(A)) out.plan.more = N(A, 'hoca', 'uyum.rapor.tekrar', { t: D.say, tempo: D.pace && fmtPace(D.pace), k: iv.sum.n, sure: durS(iv.sum.dur) }, D.pace ? 1 : 0).replace(D.sec ? '' : / Hızlı koştuğun toplam süre .*$/, '') + (D.pace && D.sec ? ' Hızlı koştuğun toplam süre istediğime yakın.' : '');
+    else if (D) out.plan.more = 'Planda ' + (D.pace ? fmtPace(D.pace) + '/km ile ' : '') + D.say + ' vardı; sen ' + iv.sum.n + ' kez ' + durS(iv.sum.dur) + ' koştun.' + (D.sec ? ' Hızlı koştuğun toplam süre plana yakın.' : '');
     // (c) nabız kayması: yarılar arası hız ÷ nabız farkı (Friel Pa:HR) ve km bazında verim (m/atım)
     // km verimi (grafik) kaymadan bağımsız: kısa ya da değişken tempolu koşuda da çizilir
     out.km = iv || rep.brk ? [] : (rep.splits || []).filter(x => x.len >= 500 && x.hr).map(x => ({ km: x.km, ef: 1000 / x.pace * 60 / x.hr }));
@@ -2017,7 +2407,13 @@
     race:['yarış','Yarış eforundan sonra birkaç gün kolay koşmak normaldir.'],
     food:['az yemek','Sert koşacağın gün koşudan iki üç saat önce makarna, pilav ya da ekmek gibi karbonhidratlı bir şey ye; yiyemediysen o gün kolay koş, tempoyu başka güne bırak.'],
     tired:['yorgunluk','Yorgun geçen günün akşamında tempoyu bir iki gün ertele; aynı koşu dinlenmişken hem daha iyi gider hem daha çok kazandırır.'],
+    full:['tok karnına koşmak','Bir dahakine öğünle koşunun arasını en az iki saat aç.'],
+    stitch:['yan sancısı','Yan tarafına sancı girince yavaşla ya da dur; durunca geçmezse bir doktora görün. Ağrı göğsüne yayılır ya da nefes darlığıyla gelirse hemen acile git.'],
     pace:['hızlı başlamak','Bir dahaki tempoda ilk iki kilometreyi kilometrede 5–10 saniye yavaş aç; gücün kalırsa sonra hızlan.']};
+  // yazılan sebebin Eir'deki sözü (WHY'ın aynısı)
+  const NEDEN = { hill: 'yokus', wind: 'ruzgar', heat: 'sicak', sleep: 'uyku', stop: 'mola', race: 'yaris', food: 'yemek', tired: 'yorgun', pace: 'hizli', full: 'tok', stitch: 'sanci' }, nedenK = w => 'neden.' + NEDEN[Object.keys(WHY).find(k => WHY[k] === w)];
+  // Eir'in öğüdü: yemek ve yan sancısı son iki ayda üçüncü kez yazılıyorsa bunu fark ettiğini söyler. Yan sancısı ağrı girişi sayılmaz, planı değiştirmez.
+  const nedenSoz = (A, w) => { const k = nedenK(w), J = A.prefs?.journal || {}, n = ['yemek', 'tok', 'sanci'].includes(k.slice(6)) ? A.runs.filter(r => r.t <= A.now && A.now - r.t < 60 * DAY && WHY[J['run' + r.id]?.reason] === w).length : 0; return N(A, 'beden', n >= 3 ? k + '.sik' : k === 'neden.yemek' && gecBitti(A) ? k + '.gece' : k, { n }); };
   const hardWhy = (r, e, why, today) => { const d = today - lday(r.t), w = WHY[why];
     return ['Bugünkü', 'Dünkü', 'İki gün önceki'][d] + ' koşunu 10 üzerinden ' + e + ' zorlukta buldun' + (w ? ', sebep olarak ' + w[0] + ' yazdın. ' + w[1] : '.'); };
   // Ağrı ve hastalık (günlük girişten). Ağrı: 1 koşarken geçen sızı, 2 koşuda artan ya da ertesi sabaha kalan, 3 topallatan.
@@ -2036,7 +2432,9 @@
       ill === 'up' ? 'Burun akıntısı ya da hafif boğaz gibi boyun üstü belirtiler yazdın. Bu durumda kısa ve kolay bir koşu genelde sorun olmaz; ilk 10 dakikada kendini kötü hissedersen bırak.' :
       postIll ? 'Hastalıktan sonraki ' + postIll.day + '. gün. Ateşli bir hastalıktan sonra hasta geçen gün sayısı kadar kolay koşmak, yeniden hastalanmayı ve aşırı yorulmayı önler; ' + (postIll.need - postIll.day + 1 > 1 ? 'bugünle birlikte ' + (postIll.need - postIll.day + 1) + ' gün kolay gidiyoruz.' : 'bugün son kolay gün.') :
       carry ? 'Dün ağrı yazmıştın, bugün nasıl olduğunu girmedin; temkinli gidiyorum. Ağrı geçtiyse aşağıdaki “Bugünkü planı hâline göre ayarla” kısmında “Yok” seçip kaydet, plana dönerim.' : '';
-    return { pain, ill, painDays, carry, postIll, doc, soft: !!reason, cap: pain === 2 || carry ? 20 : 30, reason };
+    let illDays = 0; if (ill === 'down') { illDays = 1; while (day(today - illDays).ill === 'down') illDays++; }
+    const illCarry = !('ill' in c) && day(today - 1).ill === 'down';
+    return { pain, ill, painDays, illDays, illCarry, carry, postIll, doc, soft: !!reason, cap: pain === 2 || carry ? 20 : 30, reason };
   }
   function contextOf(A) {
     const last=lastRun(A), today=lday(A.now), notes=A.prefs?.journal||{};
@@ -2083,25 +2481,26 @@
   function missedTxt(A, s) {
     const a = missed(A); if (!a) return '';
     const nm = CAL_SES_NAME[a.kind] || lc1(a.type);
-    return dayStart(A.now) === weekStart(A.now) ? 'Dünkü ' + nm + ' olmadı; yeni haftaya eklemiyorum. ' : s && s.k === a.kind ? 'Dünkü ' + nm + ' olmadı, bugüne aldım. ' : 'Dünkü ' + nm + ' olmadı. Telafi etmene gerek yok; kalan günleri yeniden dizdim. ';
+    return dayStart(A.now) === weekStart(A.now) ? (yeni(A) ? 'Dünkü ' + nm + ' olmadı, yeni haftaya taşımıyorum. ' : 'Dünkü ' + nm + ' olmadı; yeni haftaya eklemiyorum. ') : s && s.k === a.kind ? 'Dünkü ' + nm + ' olmadı, bugüne aldım. ' : 'Dünkü ' + nm + (yeni(A) ? ' olmadı. Telafi istemiyorum, kalan günleri yeniden dizdim. ' : ' olmadı. Telafi etmene gerek yok; kalan günleri yeniden dizdim. ');
   }
   // Kuvvet antrenmanı: haftada 2 kısa seans aşırı kullanım sakatlıklarını azaltır (Lauersen ve ark. 2014) ve koşu ekonomisini iyileştirir
   // (Blagrove ve ark. 2018). Yalnız sağlıklı dinlenme gününde, sert ya da uzun koşunun ertesinde ve öncesinde değil, haftada en çok 2 kez, art arda değil.
   const STR_TXT = ' İstersen 20 dk kuvvet çalış: 3 tur 10 çömelme, her bacağa 8 geri adım hamle, 15 parmak ucunda yükselme ve 30 sn plank.';
   function strengthOk(A, out, x) {
-    if (out.kind !== 'rest' || out.health || out.type === 'Yarış günü' || (x.goal && x.goal.left <= 2) || out.rec || x.ill || x.postIll || x.pain >= 2 || x.carry || (A.rec && A.rec.level >= 2) || A.L.tsb < -25) return false;
+    if (out.kind !== 'rest' || out.health || out.type === 'Yarış günü' || (x.goal && x.goal.left <= 2) || out.rec || x.ill || x.postIll || x.pain >= 2 || x.carry || (A.rec && A.rec.level >= 2) || out.ekip || A.L.tsb < -25) return false;
     const k = lday(A.now), ws = weekStart(A.now), adv = A.adv || [];
     if (adv.some(a => lday(a.d + 12 * 36e5) === k - 1 && /kuvvet çalış/.test(a.text || '')) || adv.filter(a => a.d >= ws && lday(a.d + 12 * 36e5) < k && /kuvvet çalış/.test(a.text || '')).length >= 2) return false;
     const y = A.runs.find(r => lday(r.t) === k - 1 && !isPart(A, r)); if (y) { const c = classify(y, A); if (isQ(c) || isL(c)) return false; }
     const cal = calendar(A, weekPlan(A)), t1 = cal.days.find(d => d.d === k + 1); return !(t1 && t1.k && HARD.includes(t1.k));
   }
   function decision(A, preview=false) {
-    const out = decisionCore(A, preview); if (out.kind === 'done') return out;
-    const x = contextOf(A), R = A.rec; let w = out;
-    if (x.pain === 1) w = { ...w, why: w.why + ' Hafif bir sızı yazdın; koşarken artarsa ya da adımını bozarsa dur.' };
+    const out = decisionCore(A, preview); if (yeni(A) && !preview) { const K = ekipSoz(weekPlan(A)); out.hoca = K.metin; out.sebep = K.adim ? K.sebep.map(r => cap1(r.kisa) + '.').join(' ') : ''; } // Kheiron'un sözü; sebep: rapor dosyası için ölçülen neden (kartta alt antrenör söyler)
+    const x = contextOf(A), R = A.rec; if (yeni(A) && !preview) { if (out.health) out.text = 'Bugün koşu yok.'; if (out.health) out.why = ''; else if (x.reason) out.why = (out.why || '').replace(x.reason, '').trim(); }
+    if (out.kind === 'done') return out; let w = out;
+    if (x.pain === 1 && !yeni(A)) w = { ...w, why: w.why + ' Hafif bir sızı yazdın; koşarken artarsa ya da adımını bozarsa dur.' };
     // Dinlenik nabız sıçraması ya da HRV düşüşü: hastalık başlangıcı olabilir, sporcuya sorulur (bugün hastalık girişi yoksa; yükselmeyi yeni sert koşu açıklıyorsa sorulmaz)
-    if (!('ill' in (x.check || {})) && R && (R.hrv && (R.hrv.drop || R.hrv.both) || R.rhr && R.rhr.up && !(R.cause && R.cause.k === 'run'))) w = { ...w, why: w.why + ' Halsizlik, boğaz ağrısı ya da ateş var mı? Varsa aşağıdaki “Bugünkü planı hâline göre ayarla” kısmından yaz; planı ona göre değiştiririm.', ask: 'ill' };
-    if (!preview && strengthOk(A, w, x)) w = { ...w, text: w.text + STR_TXT, why: w.why + ' Koşusuz günlerde haftada iki kısa kuvvet seansı aşırı kullanım sakatlıklarını azaltır ve koşu ekonomisini iyileştirir.', str: true };
+    if (!('ill' in (x.check || {})) && R && (R.hrv && (R.hrv.drop || R.hrv.both) || R.rhr && R.rhr.up && !(R.cause && R.cause.k === 'run'))) w = { ...w, why: w.why + (yeni(A) ? ' ' + N(A, 'hoca', 'gun.belirti').replace('Bugünkü planı hâline göre ayarla', ekipSoz(weekPlan(A)).satir.find(r => r.kim === 'beden').acik ? '$&' : 'Bugün nasıl hissediyorsun?') : ' Halsizlik, boğaz ağrısı ya da ateş var mı? Varsa aşağıdaki “Bugünkü planı hâline göre ayarla” kısmından yaz; planı ona göre değiştiririm.'), ask: 'ill' };
+    if (!preview && strengthOk(A, w, x)) w = { ...w, text: w.text + STR_TXT, why: w.why + (yeni(A) ? ' ' + N(A, 'hoca', 'gun.kuvvet') : ' Koşusuz günlerde haftada iki kısa kuvvet seansı aşırı kullanım sakatlıklarını azaltır ve koşu ekonomisini iyileştirir.'), str: true };
     return w;
   }
   // Bugün kartı haftalık takvimin bugüne koyduğu oturumu söyler; oturum yoksa dinlenme ve sıradaki koşu. Plan kartı, not ve akşam bildirimi aynı
@@ -2110,49 +2509,54 @@
     const x=contextOf(A), plan=weekPlan(A), cal=calendar(A,plan), st=lastState(A), seed=dayStart(A.now), R=A.rec;
     if(st.cd===0){
       const S0=session(A,st.last.r), dv=offPlan(A,st.last.r,A.adv,''), nS=S0.runs.length, hS=S0.hr||st.last.hr, tomorrow=forecast(A,dayStart(A.now)+DAY+12*36e5);
-      return {type:'Koşu tamam',kind:'done',text:num1(S0.dist/1000)+' km '+krun(st.last).toLocaleLowerCase('tr')+' tamam'+(dv?' ('+dv.short+')':'')+(hS?', ortalama nabız '+r0(hS):'')+'. '+(nS>1?(['','','İki','Üç'][nS]||nS)+' kaydı tek antrenman saydım. ':'')+(A.now-dayStart(A.now)>=20*36e5?'Bu gece':'Bugünün geri kalanında')+' bol su ve uyku.',tomorrow,
+      return {type:'Koşu tamam',kind:'done',text:num1(S0.dist/1000)+' km '+krun(st.last).toLocaleLowerCase('tr')+' tamam'+(dv?' ('+dv.short+')':'')+(hS?(yeni(A)?', ortalama nabzın ':', ortalama nabız ')+r0(hS):'')+'.'+(yeni(A)&&nS<2?'':' ')+(nS>1?(['','','İki','Üç'][nS]||nS)+(yeni(A) ? ' kaydı tek koşu saydım.' : ' kaydı tek antrenman saydım. '):'')+(yeni(A) ? '' : (A.now-dayStart(A.now)>=20*36e5?'Bu gece':'Bugünün geri kalanında')+' bol su ve uyku.'),tomorrow,
         // yarının "Bugün dinlen" metni bugünün kartında "bugün dinlen" gibi okunuyordu (Gemini günlük okuması, 20 Ara)
-        why:tomorrow.kind==='rest'?'Yarın dinlenme günü; bacaklar toparlansın.':'Yarın için planım '+lc1(tomorrow.type)+': '+lc1(tomorrow.text)};
+        why:tomorrow.kind==='rest'?(yeni(A) ? N(A,'hoca','gun.yarin',{},0) : 'Yarın dinlenme günü; bacaklar toparlansın.'):(yeni(A) ? 'Yarın '+(CAL_Q.includes(tomorrow.kind)?lc1(tomorrow.type)+': ':'') : 'Yarın için planım '+lc1(tomorrow.type)+': ')+lc1(tomorrow.text)};
     }
+    const K=plan.ekip;
     const day=cal.days[0], nx=cal.days.slice(1).find(d=>d.si!=null), nxt=nx?' '+calSay(cal,nx.d):'';
-    const rest=(why,text)=>({kind:'rest',type:'Dinlenme günü',text:text||pick(['Bugün koşu yok.','Bugün dinlen.','Bugün bacakların dinlensin.'],seed+'r')+nxt,why});
+    const rest=(why,text)=>({kind:'rest',type:'Dinlenme günü',text:(yeni(A) ? text||nxt.trim()||'Bugün koşu yok.' : text||pick(['Bugün koşu yok.','Bugün dinlen.','Bugün bacakların dinlensin.'],seed+'r')+nxt),why});
     if(x.check.state==='stop')return rest(x.reason);
     if(x.ill==='down')return {...rest('Ateş, öksürük ya da kas ağrısı gibi boyun altı belirtilerle koşmak iyileşmeyi uzatır ve nadir de olsa kalp kası iltihabı riskini artırır. Spor hekimlerinin “boyun kontrolü” kuralı: belirti boyun altındaysa antrenman yok.','Bugün koşu yok, tam dinlen. Ateş düşüp belirtiler geçince kısa ve kolay koşularla döneriz.'),health:true};
     if(x.pain>=3)return {...rest('Topallatan ya da yük vermeyi zorlaştıran ağrıyla koşmak küçük bir zorlanmayı sakatlığa çevirebilir.'+(x.doc||' İki üç günde geçmezse bir hekime ya da fizyoterapiste görün.'),'Bugün koşu yok. Ağrıyan yere yük bindirmeyen bir hareket (yüzme, bisiklet) ağrı yapmıyorsa olur.'),health:true};
-    if(A.L.tsb < -25)return {...rest('Son haftaların yükü alışık olduğunun çok üstünde (form '+sg0(A.L.tsb)+'); böyle günlerde koşmak sakatlık riskini artırır.','Bugün tam dinlen. İstersen 20–30 dk yürüyüş ya da hafif esneme.'),type:'Dinlen'};
+    if(A.L.tsb < -25)return {...rest((yeni(A) ? N(A,'hoca','gun.asiri',{},0) : 'Son haftaların yükü alışık olduğunun çok üstünde (form '+sg0(A.L.tsb)+'); böyle günlerde koşmak sakatlık riskini artırır.'),(yeni(A) ? N(A,'hoca','gun.asiri',{},1) : 'Bugün tam dinlen. İstersen 20–30 dk yürüyüş ya da hafif esneme.')),type:'Dinlen'};
+    if(yeni(A)&&x.goal?.left===0)return {...rest(N(A,'hoca','yaris.gun',{},1),N(A,'hoca','yaris.gun',{},0).replace(/^Bugün yarış günün\. /,'')),type:'Yarış günü'};
+    if(yeni(A)&&R&&R.hrv&&R.hrv.drop&&R.hrv.both)return {...rest(N(A,'hoca','gun.ikili',{},0),N(A,'hoca','gun.ikili',{},1)),type:'Dinlen',rec:true};
     if(x.goal?.left===0)return {...rest('Yarışa ek bir antrenman koymadım. Yeni ayakkabı, yeni yiyecek ya da yeni tempo denemenin günü değil; alıştığın gibi yap.','Bugün yarış günü. 10–15 dk çok yavaş koşuyla ısın, sonunda 3–4 kez 20 saniyelik hızlanma yap. İlk kilometreyi hedef temponun birkaç saniye yavaşında aç, son üçte birde hızlan.'),type:'Yarış günü'};
     // HRV ani düşüşü + dinlenik nabız yükselmesi: toparlanamama ya da başlayan hastalık (Hirten 2021; Mishra 2020)
     if(R&&R.hrv&&R.hrv.drop&&R.hrv.both)return {...rest((R.hrv.drop==='two'?'HRV\'n son iki gecedir normalinin belirgin altında':'HRV\'n bu sabah normalinin çok altında')+' ('+r0(R.hrv.now)+' ms, normalde '+r0(R.hrv.base)+') ve dinlenik nabzın yükseldi. Bu ikili toparlanamadığını, bazen de başlayan bir hastalığı gösterir (Hirten 2021; Mishra 2020). Bir gün dinlenmek bir şey kaybettirmez; hastayken antrenman iyileşmeyi uzatır.','Bugün koşu yok. Hafif yürüyüş olur; halsizlik, ateş ya da boğaz ağrısı varsa tamamen dinlen.'),type:'Dinlen',rec:true};
-    if(x.limit && x.limit<10)return rest('Ayırabildiğin süre '+x.limit+' dakika. Plandaki seansı sıkıştırmayalım.');
+    if(x.limit && x.limit<10)return rest((yeni(A) ? 'Bugün yalnız '+x.limit+' dakikan var. Koşuyu buna sıkıştırmayalım, bir gün dinlen.' : 'Ayırabildiğin süre '+x.limit+' dakika. Plandaki seansı sıkıştırmayalım.'));
     const open=cal.days.filter(d=>d.si!=null), hardY=st.cd===1&&st.hard;
     // takvimin boş gününde süre yazan sporcu koşmak istiyor demektir: sıradaki kolay oturum (yoksa ilk oturum) kısa ve rahat bugüne gelir
     const extra=day.si==null&&x.limit&&!(hardY&&A.wkN<=4)&&open.length?open.find(d=>['easy','rec'].includes(d.k))||open[0]:null, s=plan.ses[(extra||day).si];
     // kolay ya da uzun önerdiğim günde sert koştuysan o koşu haftanın sert seansı sayılır (weekPlan); ertesi gün bir kez söylenir
-    const a1=st.cd===1&&advOn(A.adv,st.last.r.t), swap=a1&&['easy','rec','long'].includes(a1.kind)&&st.last.measured&&isDoneQ(st.last,A)?' Dün '+(CAL_SES_NAME[a1.kind]||lc1(a1.type))+' demiştim; sert geçtiği için o koşuyu bu haftanın sert koşusu saydım.':'';
+    const a1=st.cd===1&&advOn(A.adv,st.last.r.t), swap=a1&&['easy','rec','long'].includes(a1.kind)&&st.last.measured&&isDoneQ(st.last,A)?' Dün '+(CAL_SES_NAME[a1.kind]||lc1(a1.type))+(yeni(A) ? ' vermiştim, sert koştun. O koşuyu bu haftanın sert koşusu saydım, ikincisini koymuyorum.' : ' demiştim; sert geçtiği için o koşuyu bu haftanın sert koşusu saydım.'):'';
     if(!s){
       const left=plan.ses.filter(q=>!q.done&&!q.opt).length, done=plan.ses.filter(q=>q.done).length;
-      const why=hardY?'Dün '+num1(session(A,st.last.r).dist/1000)+' km '+krun(st.last).toLocaleLowerCase('tr')+' yaptın'+(st.last.hr?' (nabız '+r0(st.last.hr)+', eşiğin '+pcP(st.last.f)+')':'')+'. '+pick(isDoneQ(st.last,A)?['Sert koşunun ertesi dinlenme günü; vücut asıl gelişimi dinlenirken yapar.','Yüksek efordan sonra bir gün koşusuz geçsin; kazanım dinlenirken gelir.']:['Uzun koşunun ertesi bacakları dinlendir; tendonlar uzun yükü 36–72 saatte toparlar.','Uzun koşudan sonra bir gün ara veriyoruz; kaslar depolarını doldursun.'],seed+'rw')+swap:
-        x.soft?x.reason+' Bugün zaten koşu yoktu, dinlenmeye bak.':
-        nx?(!/^(Dinlenme günü|Bu haftanın)/.test(day.why)?day.why+' ':A.wkN<=4?'Haftadaki '+plan.n+' koşuyu, aralarında boş gün kalacak şekilde dağıtıyorum. ':'')+'Koşuyu '+(nx.d-day.d===1?'yarına':CAL_DAT[nx.dow])+' koydum: '+lc1(nx.why):
-        left?'Kalan koşu bu haftaya sığmıyor; yeni haftaya da eklemiyorum.':
-        plan.doneKm>=plan.targetKm&&done<plan.n?'Haftanın mesafe hedefine ulaştın; kalan günler dinlenme.':'Bu haftanın koşularını tamamladın.';
-      return {...rest((preview?'':missedTxt(A))+why+(plan.lim.ret&&!nx&&!left?' Aradan sonraki '+(plan.lim.ret.n+1)+'. koşun da kolay olsun.':'')),cal:!!nx};
+      if(K&&(K.kay||plan.lim.bos===day.d))return {...rest(K.kay?'Haftanın planı duruyor, yalnız '+K.d.ad+' gün değiştirdi.':'',K.kay?'Koşmak istersen en fazla '+EKA.kisaDk.alt+' dakika, çok hafif.'+nxt:undefined),ekip:true,cal:!!nx};
+      const GK=yeni(A)&&hardY?gunKos(A,lday(st.last.r.t)):{n:1}, why=hardY?(GK.n>1?'Dün '+ciftSay(GK.n)+' koşuda toplam '+num1(GK.km)+' km koştun. ':'Dün '+num1(session(A,st.last.r).dist/1000)+' km '+kosAd(A,st.last))+(GK.n>1?'':yeni(A) ? ' yaptın'+(st.last.hr?', nabzın '+r0(st.last.hr)+' civarındaydı':'')+'. ' : ' yaptın'+(st.last.hr?' (nabız '+r0(st.last.hr)+', eşiğin '+pcP(st.last.f)+')':'')+'. ')+pick(isDoneQ(st.last,A)?(yeni(A) ? [N(A,'hoca','gun.ertesi.sert')] : ['Sert koşunun ertesi dinlenme günü; vücut asıl gelişimi dinlenirken yapar.','Yüksek efordan sonra bir gün koşusuz geçsin; kazanım dinlenirken gelir.']):(yeni(A) ? [N(A,'hoca','gun.ertesi.uzun')] : ['Uzun koşunun ertesi bacakları dinlendir; tendonlar uzun yükü 36–72 saatte toparlar.','Uzun koşudan sonra bir gün ara veriyoruz; kaslar depolarını doldursun.']),seed+'rw')+swap:
+        x.soft?(yeni(A) ? x.reason+' Bugün zaten koşu koymamıştım, iyi denk geldi. Günü sakin geçir.' : x.reason+' Bugün zaten koşu yoktu, dinlenmeye bak.'):
+        nx?((yeni(A) ? !day.bos : !/^(Dinlenme günü|Bu haftanın)/.test(day.why))?day.why+' ':A.wkN<=4?(yeni(A) ? (plan.n>1?N(A,'hoca','gun.arabos',{n:plan.n}):N(A,'hoca','gun.tek'))+' ' : 'Haftadaki '+plan.n+' koşuyu, aralarında boş gün kalacak şekilde dağıtıyorum. '):'')+(yeni(A) ? nx.uzak||nx.why : 'Koşuyu '+(nx.d-day.d===1?'yarına':CAL_DAT[nx.dow])+' koydum: '+lc1(nx.why)):
+        left?(yeni(A) ? 'Kalan koşu bu haftaya sığmıyor. Zorla sığdırmıyorum, yeni haftaya da eklemiyorum.' : 'Kalan koşu bu haftaya sığmıyor; yeni haftaya da eklemiyorum.'):
+        plan.doneKm>=plan.targetKm&&done<plan.n?(yeni(A) ? N(A,'hoca','gun.haftatamam',{},0) : 'Haftanın mesafe hedefine ulaştın; kalan günler dinlenme.'):(yeni(A) ? N(A,'hoca','gun.haftatamam',{},1) : 'Bu haftanın koşularını tamamladın.');
+      return {...rest((preview?'':missedTxt(A))+why+(plan.lim.ret&&!nx&&!left?(plan.lim.ret.sik?' Sıradaki koşun da kolay':' Aradan sonraki '+(plan.lim.ret.n+1)+'. koşun da kolay')+(yeni(A) ? ' olacak.' : ' olsun.'):'')),cal:!!nx};
     }
-    const ses=plan.ses.indexOf(s), maxTime=plan.minutes?Math.floor(plan.minutes*s.km):null, near=x.goal?.left<=2, low=R?.level>=2;
+    const ses=plan.ses.indexOf(s), maxTime=plan.minutes?Math.floor(plan.minutes*s.km):null, near=x.goal?.left<=2, low=K?K.kes:R?.level>=2;
     if(extra||x.soft||near||low||x.limit&&(!maxTime||x.limit<maxTime||s.dose?.minutes>x.limit)){
-      const cap=Math.min(x.limit||35,x.pattern.active?x.pattern.cap:35,maxTime??30,near?20:30,x.reason&&x.soft&&x.cap||30);
-      if(cap<10)return rest((x.reason?x.reason+' ':'')+'Plandaki koşu zaten çok kısaydı; bugün onu da bırakıp dinlenmek daha iyi.');
+      const cap=Math.min(x.limit||35,x.pattern.active?x.pattern.cap:35,maxTime??30,near?20:30,K&&K.kes?K.cap:30,x.reason&&x.soft&&x.cap||30);
+      if(cap<10)return rest((x.reason?x.reason+' ':'')+(yeni(A) ? 'Bugünkü koşu zaten çok kısaydı, onu da kaldırdım. Dinlenmek sana daha çok yarar.' : 'Plandaki koşu zaten çok kısaydı; bugün onu da bırakıp dinlenmek daha iyi.'));
       // ses: haftalık planda bugünün yerine geçtiği seans; cut: o seans bugün kısaltıldı (plan kartı aynı kararı gösterir)
-      return {kind:'easy',type:'Kolay koşu',text:'En fazla '+cap+' dk rahat koş, nabız '+easyHi(A)+' altında. Süreyi doldurmak zorunda değilsin.',ses,cut:true,cap,min:cap,body:!!(x.reason||near||low),
-        why:x.reason||(near?'Yarışa '+x.goal.left+' gün kaldı; bacaklar taze kalsın.':
+      return {kind:'easy',type:'Kolay koşu',text:'En fazla '+cap+(yeni(A)?' dakika rahat koş, nabzın '+easyHi(A)+' altında kalsın':' dk rahat koş, nabız '+easyHi(A)+' altında')+'. Süreyi doldurmak zorunda değilsin.',ses,cut:true,cap,min:cap,body:!!(x.reason||near||low),
+        why:x.reason||(near?'Yarışa '+x.goal.left+(yeni(A) ? ' gün kaldı. Bugün yalnız bacaklarını açık tutuyoruz.' : ' gün kaldı; bacaklar taze kalsın.'):
+          K&&K.kes?K.karar==='kisa'?'':N(A,'hoca','gun.kisalt.toparlanma'):
           low?'Toparlanma göstergelerin düşük: '+R.flags.slice(0,-1).join(', ')+(R.flags.length>1?' ve ':'')+R.flags.at(-1)+'. '+(R.hrv&&(R.hrv.low7||R.hrv.both||R.hrv.z<=-1)?'HRV düşükken kolay, normalken planlı antrenman yapan koşucular aynı sürede daha çok gelişti (Kiviniemi ve ark. 2007).':'Vücut toparlanmamışken sert antrenman hem daha ağır gelir hem de karşılığını tam vermez; bugün kolay koşmak bir şey kaybettirmez.'):
-          extra?'Takvimde bugün koşu yoktu; vakit ayırdığın için kısa ve rahat bir koşu koydum.':'Bugün '+x.limit+' dakika ayırdın. Tam seansı bu süreye sıkıştırmıyorum.')};
+          extra?(yeni(A) ? 'Bugün boş gündü, vakit ayırdığın için kısa ve rahat bir koşu koydum.' : 'Takvimde bugün koşu yoktu; vakit ayırdığın için kısa ve rahat bir koşu koydum.'):(yeni(A) ? 'Bugün '+x.limit+' dakikan var. Asıl koşuyu buna sıkıştırmıyorum, rahat bir koşu yeter.' : 'Bugün '+x.limit+' dakika ayırdın. Tam seansı bu süreye sıkıştırmıyorum.'))};
     }
     const out=sessionCard(A,plan,s,st), dow=dowOf(lday(A.now));
     out.why=(preview?'':missedTxt(A,s))+out.why.trim()+swap;
-    if(R&&R.level===1)out.why+=' Yalnız '+R.flags[0]+'; ısınmada kendini dinle, ağır gelirse kolaya çevir.';
+    if(!K&&R&&R.level===1)out.why+=' Yalnız '+R.flags[0]+'; ısınmada kendini dinle, ağır gelirse kolaya çevir.';
     // hedef yarış: temel dönemde yalnız pazartesi, sonra her koşu günü bir cümle (azaltmadaki kalite gerekçesi bunu zaten söylüyor)
-    if(x.goal&&(x.goal.phase!=='Temel dönem'||!dow)&&!(x.goal.phase==='Azaltma'&&CAL_Q.includes(s.k)))out.why='Yarışına '+x.goal.left+' gün var; '+({'Azaltma':'mesafeyi azaltıyoruz','Yarışa hazırlık':'artık yarış temposuna yakın çalışıyoruz'}[x.goal.phase]||'önce düzen ve mesafe')+'. '+out.why;
+    if(x.goal&&(x.goal.phase!=='Temel dönem'||!dow)&&!(x.goal.phase==='Azaltma'&&CAL_Q.includes(s.k)))out.why='Yarışına '+x.goal.left+(yeni(A) ? ' gün var'+({'Azaltma':', mesafeyi azaltıyorum. ','Yarışa hazırlık':', artık yarış temposuna yakın çalışıyoruz. '}[x.goal.phase]||'. Önce düzeni ve mesafeyi kuruyoruz, hız sonra. ') : ' gün var; '+({'Azaltma':'mesafeyi azaltıyoruz','Yarışa hazırlık':'artık yarış temposuna yakın çalışıyoruz'}[x.goal.phase]||'önce düzen ve mesafe')+'. ')+out.why;
     const rm=fuToday(A,out.kind); if(rm)out.text+=' '+rm;
     return {...out,ses:out.kind===s.k?ses:-1};
   }
@@ -2161,6 +2565,7 @@
     const pc = x => '%' + num1(Math.abs(Math.round(x * 1000) / 10));
     const it = (A.fu || []).filter(x => !x.res && A.now - x.t < FU_DAYS * DAY && A.now > x.t).find(x => x.k === 'hot' ? (x.type === 'long' ? kind === 'long' : ['easy', 'rec'].includes(kind)) : x.k === 'drift' ? kind === 'long' : ['easy', 'long', 'rec'].includes(kind));
     if (!it) return null;
+    if (yeni(A)) return N(A, 'hoca', 'kosu.hatirla', { n0: it.hr && r0(it.hr), cap: it.cap, p: num1(Math.abs(Math.round((it.b || 0) * 1000) / 10)) }, it.k === 'hot' ? it.type === 'long' ? 0 : 1 : it.k === 'drift' ? 2 : 3);
     return it.k === 'hot' ? 'Geçen ' + (it.type === 'long' ? 'uzun' : 'kolay') + ' koşunda nabız ortalaman ' + r0(it.hr) + ' olmuştu; bugün sona kadar ' + it.cap + ' altında kal.' :
       it.k === 'drift' ? 'Geçen uzun koşuda nabzın ikinci yarıda ' + pc(it.b) + ' kaymıştı; bugün kilometrede 10–15 saniye daha yavaş başla.' :
       'Geçen benzer koşuda ikinci yarı ' + pc(it.b) + ' yavaştı; bugün ilk iki kilometreyi bilerek sakin geç.';
@@ -2174,7 +2579,7 @@
   function snapAt(A,t) {
     const addDays=lday(t)-lday(A.now),L={...A.L};
     for(let i=0;i<addDays;i++){L.tsb=L.ctl-L.atl;L.ctl*=Math.exp(-1/42);L.atl*=Math.exp(-1/7)}
-    return {...A,now:t,L,rec:null,kg:null,nextWk:addDays>1&&weekStart(t)!==weekStart(A.now),recent:A.runs.filter(r=>r.t>dayStart(t)+DAY-1-WIN.recent*DAY)};
+    return {...A,now:t,L,rec:null,kg:null,ekH:yeni(A)&&weekStart(t)===weekStart(A.now)?ekipHafta(A):null,nextWk:addDays>1&&weekStart(t)!==weekStart(A.now),recent:A.runs.filter(r=>r.t>dayStart(t)+DAY-1-WIN.recent*DAY)};
   }
 
   // ---- Sohbet: antrenörün günde tek sorusu, tek dokunuşluk cevaplar ve cevaba göre sözü (22 Ara) ----
@@ -2182,19 +2587,22 @@
   // chat: 1 cevabın sohbetten verildiğini gösterir; o zaman not aynı şeyi "His" konusuyla yeniden söylemez.
   const ASK_RUN = [[3, 'Rahattı'], [5, 'Normal'], [7, 'Zordu'], [9, 'Çok zordu']], ASK_MISS = [['time', 'Vakit olmadı'], ['tired', 'Yorgundum'], ['mood', 'Canım istemedi'], ['ill', 'Ağrım vardı ya da hastaydım']];
   const ASK_BRK = [['food', 'Az yemiştim'], ['tired', 'Yorgundum'], ['sleep', 'Uykusuzdum'], ['pace', 'Hızlı başladım'], ['heat', 'Sıcaktı'], ['unk', 'Bilmiyorum']]; // yarım kalan tempodan sonra efor yerine sebep sorulur
+  const askBrk = A => yeni(A) ? [ASK_BRK[0], ['full', 'Tok karnına koştum'], ...ASK_BRK.slice(1, -1), ['stitch', 'Yan tarafıma sancı girdi'], ASK_BRK.at(-1)] : ASK_BRK;
   function ask(A) {
-    const J = A.prefs && A.prefs.journal || {}, last = lastRun(A), cd = last ? calDays(A.now, last.t) : 99;
+    const J = A.prefs && A.prefs.journal || {}, last = lastRun(A), cd = last ? calDays(A.now, last.t) : 99, E = (k, d, i) => N(A, 'beden', k, d, i);
+    // yeni düzende cevabın karşılığı verildiği günde görünür, gün değişince soru kapanır (gun: cevabın günü; yoksa koşu sayfasından ya da eski düzende yazılmıştır, koşunun günü sayılır)
+    const eski = j => yeni(A) && j && (j.gun ? j.gun !== lday(A.now) : cd > 0);
     if (last && cd <= 1) {
       const why = A.dec[last.id]?.brk && (J['run' + last.id]?.reason || '');
-      if (why != null && (!why || ASK_BRK.some(o => o[0] === why))) { const q = { key: 'run' + last.id, f: 'reason', q: (cd ? 'Dünkü' : 'Bugünkü') + ' tempo neden yarım kaldı?', opts: ASK_BRK };
-        return why ? { ...q, a: why, say: why === 'unk' ? 'Olur öyle. Bir sonrakinde de tekrarlanırsa tempoyu birlikte gözden geçiririz.' : 'Anladım. Yukarıdaki notumu buna göre değiştirdim.' } : q; }
+      if (why != null && (!why || askBrk(A).some(o => o[0] === why))) { const q = { key: 'run' + last.id, f: 'reason', q: (cd ? 'Dünkü' : 'Bugünkü') + ' tempo neden yarım kaldı?', opts: askBrk(A) }; if (why && eski(J['run' + last.id])) return null; if (yeni(A)) q.q = E('soru.yarim', { gun: cd ? 'dünkü' : 'bugünkü' });
+        return why ? { ...q, a: why, say: yeni(A) ? E('cevap.yarim', { ogut: why !== 'unk' && nedenSoz(A, WHY[why]) }, why === 'unk' ? 1 : 0) : why === 'unk' ? 'Olur öyle. Bir sonrakinde de tekrarlanırsa tempoyu birlikte gözden geçiririz.' : 'Anladım. Yukarıdaki notumu buna göre değiştirdim.' } : q; }
       const S0 = session(A, last), j = S0.runs.map(r => ({ key: 'run' + r.id, ...J['run' + r.id] })).filter(x => +x.effort).at(-1);
-      if (j && !j.chat) return null; // efor koşu sayfasından yazılmış: sormaya gerek yok, not onu "His" konusunda okur
-      const out = { key: j ? j.key : 'run' + last.id, f: 'effort', q: (cd ? 'Dünkü ' : 'Bugünkü ') + num1(S0.dist / 1000) + ' km sana nasıl geldi?', opts: ASK_RUN };
+      if (j && (!j.chat || eski(j))) return null; // efor koşu sayfasından yazılmış: sormaya gerek yok, not onu "His" konusunda okur
+      const out = { key: j ? j.key : 'run' + last.id, f: 'effort', q: (cd ? 'Dünkü ' : 'Bugünkü ') + num1(S0.dist / 1000) + ' km sana nasıl geldi?', opts: ASK_RUN }; if (yeni(A)) out.q = E('soru.kosu', { gun: cd ? 'dünkü' : 'bugünkü', km: num1(S0.dist / 1000) });
       return j ? { ...out, a: +j.effort, say: runSay(A, last, +j.effort) } : out;
     }
     const a = missed(A); if (!a) return null;
-    const key = 'day' + lday(A.now), v = (J[key] || {}).miss, out = { key, f: 'miss', q: 'Dün ' + (CAL_SES_NAME[a.kind] || 'koşu') + ' olmadı. Ne oldu?', opts: ASK_MISS };
+    const key = 'day' + lday(A.now), v = (J[key] || {}).miss, out = { key, f: 'miss', q: 'Dün ' + (CAL_SES_NAME[a.kind] || 'koşu') + ' olmadı. Ne oldu?', opts: ASK_MISS }; if (yeni(A)) out.q = E('soru.kacan', { a: CAL_SES_NAME[a.kind] || 'koşu' });
     return v ? { ...out, a: v, say: missSay(A, v) } : out;
   }
   // ---- Kilo sorusu (Kerem, 29 Ara): belirgin değişimde sebep sorulur, cevap analizi ve gerekirse haftayı değiştirir ----
@@ -2215,6 +2623,7 @@
   function kgAsk(A) {
     const e = kgEvent(A); if (!e) return null; const a = kgAns(A, e.f), opts = KG_ASK[(e.jump ? 'j' : '') + e.f];
     const out = { key: a ? a.key : 'kilo' + lday(A.now), f: e.f, q: 'Kilon ' + e.days + ' gün içinde ' + num1(e.kg) + ' kg ' + (e.f === 'dn' ? 'düştü' : 'arttı') + '. Sence sebebi ne?', opts: (a && !opts.includes(a.v) ? [...opts, a.v] : opts).map(k => [k, KG_OPT[k]]) };
+    if (yeni(A)) out.q = N(A, 'beden', 'soru.kilo', { d: e.days, kg: num1(e.kg) });
     if (!a) return out; const S = kgSay(A, e, a);
     return { ...out, a: a.v, age: a.age, say: S.filter(Boolean).join(' '), an: S };
   }
@@ -2232,6 +2641,13 @@
     const hizli = 'Haftada yaklaşık ' + num1(-W.rate) + ' kg gidiyor. Bu hızda yağla birlikte kas da kaybedilebilir. ', plan = v === 'ill' && age < 7 ? 'Bir hafta boyunca yalnız kolay koşu veriyorum. Hâlâ hastaysan Antrenör\'deki “Bugünkü planı hâline göre ayarla” kısmında belirtini seç.' :
       fast && !kgWant(v) ? 'Kilon bu hızla düşerken yalnız kolay koşu veriyorum. Düşüş haftada ' + sinir + ' kg altına inince sert ve uzun koşular geri gelir.' : '';
     const doc = W.p6 <= -5 ? ' Son altı ayda vücut ağırlığının %' + r0(-W.p6) + ' kadarı gitti; isteyerek vermediysen bir doktora görün.' : ' Düşüş iki hafta daha sürerse bir doktora görün.';
+    if (yeni(A)) { // aynı cevaplar, Eir'in dilinde: [analiz, plana etkisi]
+      const K = (k, d, i) => N(A, 'beden', 'kilo.' + k, d, i), hz = fast && K('hizli', { r: num1(-W.rate) }), dr = K('doktor', { p: r0(-(W.p6 || 0)) }, W.p6 <= -5 ? 0 : 1), pl = v === 'ill' && age < 7 ? K('hasta.plan', {}, 0) : fast && !kgWant(v) ? K('hizli.plan', { s: sinir }, 0) : null, ayni = K('plan.ayni');
+      const kmli = t => km ? t.replace('. ', '. Haftada ' + r0(W.km0) + ' km yerine ' + r0(W.km) + ' km koşmuşsun. ') : t;
+      return v === 'scale' ? [K('tarti'), ayni] : dn ? (v === 'dry' ? [K('susuz'), ayni] : v === 'diet' ? [e.jump ? K('bilerek.sicrama') : fast ? BIR(hz, K('bilerek.hizli')) : K('bilerek.yavas'), K('bilerek.plan')] : v === 'move' ? [BIR(hz, kmli(K('hareket'))), K('hareket.plan')] :
+        v === 'app' ? [BIR(hz, K('istah'), dr), pl || K('istah.plan')] : v === 'ill' ? [K('hasta'), pl || K('hasta.plan', {}, 1)] : [BIR(hz, K('bilinmiyor'), dr), pl || ayni]) :
+        v === 'salt' ? [K('tuz'), ayni] : v === 'less' ? [kmli(K('azhareket')), null] : v === 'gym' ? [K('agirlik'), ayni] : v === 'eat' ? [K('cokyemek'), ayni] : [K('artis', {}, e.jump ? 0 : 1), ayni];
+    }
     if (v === 'scale') return ['O zaman bu farkı gerçek kilo değişimi saymıyorum. Hep aynı tartıda, sabah aç karnına tartılırsan gidişi doğru görürüz.', 'Planın aynı kalıyor.'];
     if (dn) return v === 'dry' ? ['Öyleyse giden yağ değil, su. Birkaç ölçüm içinde geri gelmesini beklerim. Susuz koşmak aynı tempoyu ağırlaştırır; koşudan önce suyunu iç.', 'Planın aynı kalıyor.'] :
       v === 'diet' ? [e.jump ? 'Birkaç günde giden kilonun çoğu su ve kaslarındaki karbonhidrattır; yağ daha yavaş gider. Asıl gidişi sonraki ölçümler gösterir.' : fast ? hizli + 'Kasını korumak için her öğünde protein ye.' : 'Hızın yerinde; bu tempoda kasını koruyarak kilo verebilirsin.', 'Kilo verdiğin için planını kolaylaştırmıyorum. Az yemeyi kolay günlere bırak, sert koşudan önce ve sonra öğün atlama.'] :
@@ -2253,6 +2669,8 @@
   function runSay(A, last, e) {
     // kolay önerilen günde ortalaması tempoya kaçan koşu sert gün değil, hızlı kaçmış kolay gündür
     const c = classify(last, A), av = advOn(A.adv, last.t), slip = c.k === 'tempo' && av && ['easy', 'rec'].includes(av.kind), hard = !slip && (c.f >= 0.95 || isQ(c) || c.k === 'int'), hi = easyHi(A), over = c.measured && c.hr > hi + 3, uz = offPlan(A, last, A.adv, '')?.what === 'more', nx = nextSay(A), end = x => x + (nx ? ' ' + nx : '');
+    if (yeni(A)) { const K = (k, d, i) => N(A, 'beden', 'cevap.' + k, d, i), d = { n: c.hr && r0(c.hr), h: hi };
+      return e >= 9 ? K('cokzor', {}, hard ? 0 : uz ? 1 : 2) : end(hard ? K('sert.' + (e >= 7 ? 'zor' : e >= 5 ? 'orta' : 'rahat')) : e >= 7 ? K(uz ? 'zor.uzun' : c.measured && !over ? 'zor.sakin' : 'zor') : e >= 5 ? K('orta', d, over ? 0 : 1) : K('rahat', d, over ? 0 : c.measured ? 1 : 2)); }
     if (e >= 9) return (hard ? 'Sonuna kadar gitmişsin, eline sağlık.' : uz ? 'Önerdiğimden uzun koşunca böyle gelmesi normal.' : 'Bu kadar zorlanmanı beklemiyordum; genelde uykusuzluktan ya da birikmiş yorgunluktan olur.') + ' İki gün boyunca yalnız kısa ve rahat koşu veririm. Bu gece uykuna özen göster.';
     if (hard) return e >= 7 ? end('Sert gün zor gelir, doğrusu bu. Şimdi iş toparlanmada.') : e >= 5 ? end('Tam ayarında: sert günde kontrolü bırakmamışsın.') : end('Sert bir koşuyu rahat bulmak güzel işaret. Birkaç kez üst üste böyle gelirse formun yükseliyor demektir.');
     if (e >= 7) return end(uz ? 'Önerdiğimden uzun koştun, zor gelmesi büyük ölçüde bundan. Bir dahakine önerdiğim yerde bırak.' : c.measured && !over ? 'Nabzın sakinmiş ama bacakların öyle dememiş. His çoğu zaman nabızdan önce haber verir; bu gece iyi uyu, bir dahakine daha yavaş başla.' : 'Kolay günün zor gelmesini istemeyiz. Bir dahakine ilk iki kilometreyi bilerek ağır al.');
@@ -2261,6 +2679,7 @@
   }
   function missSay(A, v) {
     const J = A.prefs && A.prefs.journal || {}, d = lday(A.now), n = [...Array(28).keys()].filter(i => (J['day' + (d - i)] || {}).miss === v).length, w = coach(A), run = !['rest', 'done'].includes(w.kind), nx = run ? 'Bugün ' + (w.cut ? 'kısa bir koşu' : CAL_SES_NAME[w.kind]) + ' var.' : nextSay(A), end = x => x + (nx ? ' ' + nx : '');
+    if (yeni(A)) { const K = (k, d, i) => N(A, 'beden', 'kacan.' + k, d, i); return v === 'time' ? end(K(n >= 3 ? 'vakit.cok' : 'vakit', { n })) : v === 'tired' ? run ? K('yorgun', {}, 1) : end(K('yorgun', {}, 0)) : v === 'mood' ? end(K('canim')) : K('hasta'); }
     if (v === 'time') return end(n >= 3 ? 'Bu ay ' + ['üçüncü', 'dördüncü', 'beşinci'][Math.min(n, 5) - 3] + ' kez vakit bulamadın. Böyle günlerde 20 dakika da sayılır: aşağıya ayırabildiğin süreyi yaz, koşuyu ona göre kısaltayım.' : 'Olur öyle, canını sıkma.');
     if (v === 'tired') return run ? 'Dinlenmen doğru karar. Bugün hâlâ yorgunsan aşağıya yaz, koşuyu hafifleteyim.' : end('Dinlenmen doğru karar. Bugün de koşu yok, iyice toparlan.');
     if (v === 'mood') return end('Herkesin öyle günü olur. Bir dahakine kendine yalnız on dakika sözü ver; çoğu zaman gerisi kendiliğinden gelir.');
@@ -2278,25 +2697,29 @@
     const W1 = rowsOf(nx, P1), rows = [...rowsOf(A, P0), ...W1].slice(0, 7);
     if (['rest', 'done'].includes(w0.kind)) rows[0].s = null;
     const SH = { easy: 'kolay koşu', rec: 'toparlanma koşusu', long: 'uzun koşu', thr: 'eşik antrenmanı', int: 'interval', spd: '5K temposu' }, seed = i => dayStart(A.now) + i;
+    // ekip açıkken metinler Kheiron'un: ilk cümle başlık olur
+    const HB = yeni(A) && ((g, k, d, i) => NOT.soyle(d0 + g, 'hoca', 'bildirim.' + k, d, i)), iki = (t, ad) => { const m = /^(.+?[.?!]) (.+)$/s.exec(t); return [m[1].replace(/\.$/, ''), ad && nm ? nm + lc1(m[2]) : m[2]]; };
     let seen = !!o.stale; // eşitleme eskiyse yapılmış koşu görünmüyor olabilir
     rows.forEach((x, i) => {
-      if (G && G.left === i) { add(i, 8, 'msg', 'Bugün yarış günün', nm + 'yeni bir şey deneme, alıştığın gibi yap. İlk kilometreyi hedefinden biraz yavaş aç, son üçte birde hızlan. Kolay gelsin!'); seen = true; return; }
-      if (G && G.left === i + 1) { if (i) add(i, 20, 'msg', 'Yarın yarış var', 'Eşyalarını bu akşamdan hazırla, erken yat. Bugün yapılacak başka bir şey kalmadı.'); return; }
-      if (w0.health && i < 3) { if (i === 1) add(i, 11, 'msg', 'Bugün nasılsın?', 'Dün iyi değildin. Uygulamaya bugünkü durumunu yaz; geçtiyse koşulara yavaş yavaş döneriz.'); return; }
+      if (G && G.left === i) { if (HB) add(i, 8, 'msg', ...iki(HB(i, 'yaris', {}, 0), 1)); else add(i, 8, 'msg', 'Bugün yarış günün', nm + 'yeni bir şey deneme, alıştığın gibi yap. İlk kilometreyi hedefinden biraz yavaş aç, son üçte birde hızlan. Kolay gelsin!'); seen = true; return; }
+      if (G && G.left === i + 1) { if (i && HB) add(i, 20, 'msg', ...iki(HB(i, 'yaris', {}, 1))); else if (i) add(i, 20, 'msg', 'Yarın yarış var', 'Eşyalarını bu akşamdan hazırla, erken yat. Bugün yapılacak başka bir şey kalmadı.'); return; }
+      if (w0.health && i < 3) { if (i === 1 && HB) add(i, 11, 'msg', ...iki(HB(i, 'iyimisin'))); else if (i === 1) add(i, 11, 'msg', 'Bugün nasılsın?', 'Dün iyi değildin. Uygulamaya bugünkü durumunu yaz; geçtiyse koşulara yavaş yavaş döneriz.'); return; }
       if (x.s) {
         const cut = i === 0 && w0.cut, k = cut ? 'easy' : x.s.k, h = x.at < 4 ? x.at + 24 : x.at, dawn = hm == null && h - 2 < 8;
         const when = dawn ? 'Yarın sabah' : hm > h ? 'Bugün' : h >= 21 ? 'Bu gece' : h >= 17 ? 'Bu akşam' : h < 11 ? 'Bu sabah' : 'Bugün', km = num1(x.s.km);
-        const body = cut ? w0.text : CAL_Q.includes(k) ? x.s.say || x.s.text : k === 'long' ? pick(['Başta kendini tut, nabız ' + hi + ' altında kalsın. Yanına su al.', 'Baştan sona aynı rahatlıkta; nabız ' + acc(hi) + ' geçerse yavaşla. Çıkmadan iki üç saat önce hafif bir şey ye.'], seed(i)) :
+        const body = cut ? w0.text : CAL_Q.includes(k) ? x.s.say || x.s.text : HB ? HB(i, 'kosu', { hi, hiyi: acc(hi) }, k === 'long' ? (d0 + i) % 2 : 2 + (d0 + i) % 3) : k === 'long' ? pick(['Başta kendini tut, nabız ' + hi + ' altında kalsın. Yanına su al.', 'Baştan sona aynı rahatlıkta; nabız ' + acc(hi) + ' geçerse yavaşla. Çıkmadan iki üç saat önce hafif bir şey ye.'], seed(i)) :
           pick(['Acelemiz yok, nabız ' + hi + ' altında kalsın.', 'Konuşabiliyorsan tempo doğru. Nabız ' + acc(hi) + ' geçerse yavaşla.', 'Bugün hız aramıyoruz; nabız ' + hi + ' altında, rahat rahat.'], seed(i));
-        add(dawn ? i - 1 : i, dawn ? 20 : h - 2, dawn ? 'msg' : 'run', when + ' ' + (CAL_Q.includes(k) || cut ? '' : km + ' km ') + SH[k] + ' var', body + (seen ? ' Son koşunu plana daha işlemedim; koştuysan uygulamayı aç, güncelleyeyim.' : ''));
+        add(dawn ? i - 1 : i, dawn ? 20 : h - 2, dawn ? 'msg' : 'run', when + ' ' + (CAL_Q.includes(k) || cut ? '' : km + ' km ') + SH[k] + ' var', body + (seen && HB ? ' ' + HB(i, 'islenmedi') : seen ? ' Son koşunu plana daha işlemedim; koştuysan uygulamayı aç, güncelleyeyim.' : ''));
         seen = true; return;
       }
       const prev = i && rows[i - 1].s, mon = i && x.dow === 0;
-      if (mon) { const L = W1.filter(y => y.s); add(i, 11, 'msg', 'Yeni hafta başladı', (L.length ? 'Bu hafta ' + L.map(y => CAL_DOW[y.dow] + ' ' + SH[y.s.k]).join(', ') + ' var; toplam ' + num1(L.reduce((a, y) => a + y.s.km, 0)) + ' km.' : 'Bu haftanın planını birlikte kuralım.') + (seen ? ' Uygulamayı aç, önce geçen haftaya bir bakayım.' : '')); }
+      if (mon) { const L = W1.filter(y => y.s); if (HB) add(i, 11, 'msg', ...iki(HB(i, 'hafta', { k: L.length, km: num1(L.reduce((a, y) => a + y.s.km, 0)) }, L.length ? 0 : 1))); else add(i, 11, 'msg', 'Yeni hafta başladı', (L.length ? 'Bu hafta ' + L.map(y => CAL_DOW[y.dow] + ' ' + SH[y.s.k]).join(', ') + ' var; toplam ' + num1(L.reduce((a, y) => a + y.s.km, 0)) + ' km.' : 'Bu haftanın planını birlikte kuralım.') + (seen ? ' Uygulamayı aç, önce geçen haftaya bir bakayım.' : '')); }
+      else if (prev && HB) add(i, 12, 'ask', ...iki(HB(i, 'dun', { tur: SH[prev.k] }), 1));
       else if (prev) add(i, 12, 'ask', 'Dünkü ' + SH[prev.k] + ' nasıl geçti?', nm + 'uygulamayı aç, koşuna bakayım. Olmadıysa dert değil, haftayı yeniden dizerim.');
     });
-    add(9, 19, 'msg', 'Bir haftadan fazladır haberleşmedik', nm + 'nasılsın? Dönüş için 20–25 dakikalık rahat bir koşu yeter. Uygulamayı aç, planı bugüne göre kurayım.');
-    add(16, 19, 'msg', 'İki haftayı geçti', 'Geçen zamanı telafi etmeye çalışma. İlk koşu kısa ve kolay olsun, gerisini birlikte kurarız.');
+    if (HB) { add(9, 19, 'msg', ...iki(HB(9, 'sessiz', {}, 0))); add(16, 19, 'msg', ...iki(HB(16, 'sessiz', {}, 1))); }
+    if (!HB) add(9, 19, 'msg', 'Bir haftadan fazladır haberleşmedik', nm + 'nasılsın? Dönüş için 20–25 dakikalık rahat bir koşu yeter. Uygulamayı aç, planı bugüne göre kurayım.');
+    if (!HB) add(16, 19, 'msg', 'İki haftayı geçti', 'Geçen zamanı telafi etmeye çalışma. İlk koşu kısa ve kolay olsun, gerisini birlikte kurarız.');
     return out.map(x => ({ ...x, body: x.body[0].toLocaleUpperCase('tr') + x.body.slice(1) })).sort((a, b) => a.at - b.at);
   }
   // Önümüzdeki 7 günün önerileri, öneri kaydı (kl.cm.adv) biçiminde: uygulama o gün hiç açılmadıysa sporcunun bildirimde ve planda gördüğü budur
@@ -2311,6 +2734,9 @@
     for (const x of [...calendar(A, P).days, ...calendar(nx, weekPlan(nx)).days]) days[new Date(dayStart(ldayT(x.d)) + 12 * 36e5).toLocaleDateString('sv-SE')] = G(x.k);
     const today = new Date(dayStart(A.now) + 12 * 36e5).toLocaleDateString('sv-SE'), w = coach(A); if (days[today]) days[today] = w.kind === 'done' ? 'rest' : G(w.kind === 'rest' ? null : w.kind);
     const hi = easyHi(A), aç = ' Uygulamayı aç, nasıl geldiğini söyle.';
+    if (yeni(A)) { const B = (k, i) => N(A, 'hoca', 'bildirim.' + k, { n: '{hr}', cap: hi }, i); // {n} yerine Java'nın dolduracağı {hr} yazılır
+      return { days, cap: hi, t: { easy: ['{km} km tamam, nabzın yerinde', B('kosudan', 0)], easyHot: ['{km} km tamam, biraz hızlı kaçmış', B('sonra', 1)], long: ['{km} km uzun koşu tamam', B('kosudan', 1)], longHot: ['{km} km uzun koşu tamam', 'Ayağına sağlık. ' + B('sonra', 2)],
+        hard: ['Sert gün tamam: {km} km', B('kosudan', 2)], rest: ['Koşunu gördüm: {km} km', B('sonra', 3)], other: ['{km} km tamam', B('sonra', 4)] } }; }
     return { days, cap: hi, t: {
       easy: ['{km} km tamam, nabzın yerinde', 'Nabız ortalaman {hr}; kolay gün böyle olmalı.' + aç], // mesafeyi Java karşılaştıramaz: yalnız nabız övülür
       easyHot: ['{km} km tamam, biraz hızlı kaçmış', 'Nabız ortalaman {hr} olmuş, ben ' + hi + ' altını istemiştim. Uygulamayı aç, nerede hızlandığına bakalım.'],
@@ -2381,6 +2807,7 @@
     const now = A.now, todayD = lday(now), todayDow = dowOf(todayD), monD = todayD - todayDow;
     const runs = A.runs || [];
 
+    const HF = yeni(A) && ((k, d, i) => N(A, 'hoca', 'hafta.' + k, d, i)); // ekip açıkken gerekçeler Kheiron'un dilinde
     // 1. Alışkanlık (son 84 gün, parça olmayan koşular)
     const hRuns = runs.filter(r => r.t <= now && r.t > dayStart(now) + DAY - 1 - 84 * DAY && !isPart(A, r));
     const dows = [0, 0, 0, 0, 0, 0, 0], hrsByDow = Array.from({ length: 7 }, () => []), allHrs = [];
@@ -2468,6 +2895,8 @@
       const d = monD + w;
       // yarış günü koşu yok, son 2 gün ve yarıştan sonra (o hafta) sert seans yok, yarıştan sonraki 2 gün koşu yok
       if (raceD != null && (d === raceD || d > raceD && d - raceD <= 2 || HARD.includes(k) && (d > raceD || raceD - d <= 2))) return false;
+      if (wp.lim?.bekle?.yaris?.hedef && d - wp.lim.bekle.yaris.gun <= 2) return false; // yarıştan önce söylenen 'iki gün koşu yok' yarıştan sonra da sürer
+      if (wp.lim && wp.lim.bos === d) return false; // ekip bugün dinlen dedi
       const q = CAL_Q.includes(k), l = k === 'long';
       if ((q || l) && wp.lim && wp.lim.from != null && d < wp.lim.from) return false; // yük normale dönene kadar bekler (limits)
       // haftada 4 ve altı koşanda sert ya da uzun koşunun ertesi koşu yok (Bugün kartı da o gün dinlenme der)
@@ -2545,7 +2974,7 @@
       if (w >= 0) byDow.set(w, todo[i]);
       else {
         const { si, k } = todo[i];
-        const why = !avail.length
+        const why = HF ? HF('sigmaz', {}, !avail.length ? 0 : HARD.includes(k) ? 1 : 2) : !avail.length
           ? 'Bu hafta uygun gün kalmadı; sonraki haftaya aktarılmaz.'
           : HARD.includes(k)
             ? 'Kalan günlerde sert oturumlar arası dinlenme kuralına uyan yer kalmadı; sonraki haftaya aktarılmaz.'
@@ -2558,7 +2987,8 @@
     const days = [];
     for (let w = todayDow; w < 7; w++) {
       const d = monD + w, at = hour[w], wx = wxByDow[w], item = byDow.get(w) || null;
-      let why;
+      let why, uzak = null, bos = false; // uzak: aynı gerekçenin, o gün gelmeden Bugün kartında söylenen hâli.
+      // bos: sebebi başka bir koşu olmayan boş gün (ekip)
       if (item) {
         const k = item.k, q = CAL_Q.includes(k), l = k === 'long', hard = q || l;
         const pref = l ? longDow : q ? hardDow : null;
@@ -2572,11 +3002,15 @@
               : null;
           if (checkW != null && calWxCost(wxByDow[checkW]) > calWxCost(wx)) wxShift = calWxWhy(wxByDow[checkW], checkW);
         }
-        const wait = d - (lastD ?? d), first = !days.some(x => x.si != null);
-        if (back && w === todayDow) why = 'Uzun bir ara oldu; ilk fırsatta kısa ve kolay bir koşu.';
+        const wait = d - (lastD ?? d), first = !days.some(x => x.si != null), sikGun = dows[w] >= 2 && dows[w] >= maxDow / 2;
+        if (HF && w > todayDow) { const G1 = { gun: d === todayD + 1 ? 'yarın' : CAL_DOW[w] + ' günü', g: wait }, say = i => N(A, 'hoca', 'gun.sirada', G1, i); uzak = (hard ? pref == null || pref !== w : true) && first && !A.nextWk && wait >= gapMax && (hard ? pref != null && pref > w : hasHabit && !dows[w]) ? say(2) : !hasHabit && !(l && w === 6) && !(q && w === 2) ? say(3) : hasHabit && !(hard && pref != null) ? say(sikGun ? 0 : 1) : null; }
+        if (back && w === todayDow) why = HF ? wp.lim.ret.sik ? HF('gun', {}, 1) : HF('ilkfirsat') : 'Uzun bir ara oldu; ilk fırsatta kısa ve kolay bir koşu.';
         else if (wxShift) why = wxShift + '.';
-        else if (first && !A.nextWk && wait >= gapMax && (hard ? pref != null && pref > w : hasHabit && !dows[w])) why = 'Son koşunun üzerinden ' + wait + ' gün geçti; alıştığın günü beklemeyelim.';
-        else if (hard && wp.lim && wp.lim.from === d) why = 'Son 14 günün kilometresi yüksekti; yük o gün normale dönüyor.';
+        else if (first && !A.nextWk && wait >= gapMax && (hard ? pref != null && pref > w : hasHabit && !dows[w])) why = HF ? HF('bekleme', { g: wait }) : 'Son koşunun üzerinden ' + wait + ' gün geçti; alıştığın günü beklemeyelim.';
+        else if (hard && wp.lim && wp.lim.bk != null && wp.lim.bk === d) why = HF('bekle.' + wp.lim.bkAd);
+        else if (hard && wp.lim && wp.lim.from === d) why = yeni(A) ? 'Bugünden buraya aldım, çünkü ' + lc1(wp.lim.wait).replace(/; /g, ' ve ') + '.' : 'Son 14 günün kilometresi yüksekti; yük o gün normale dönüyor.';
+        else if (HF && !hasHabit) why = HF('taninmadi', {}, l && w === 6 ? 0 : q && w === 2 ? 1 : 2);
+        else if (HF && hard && pref === w) why = HF('alisik', { gun: CAL_DOW[w] }, l ? 0 : 1);
         else if (!hasHabit) {
           if (l && w === 6) why = 'Alışkanlığını öğrenecek kadar koşu yok henüz; uzun koşu için pazarı seçtim.';
           else if (q && w === 2) why = 'Alışkanlığını öğrenecek kadar koşu yok henüz; kalite için çarşambayı seçtim.';
@@ -2587,11 +3021,14 @@
           const habitTxt = (l ? 'Uzun koşunu' : 'Sert koşularını') + ' çoğunlukla ' + CAL_DOW[pref] + ' yapıyorsun';
           // alışık gün neden olmadı: yanındaki sert/uzun oturum ya da son sert koşu
           const clash = [...byDow].find(([ww, it]) => it !== item && HARD.includes(it.k) && Math.abs(ww - pref) < (q && CAL_Q.includes(it.k) ? 3 : 2));
-          if (pref < todayDow) why = habitTxt + '; bu hafta o gün geçti.';
+          const HK = i => HF('kaydi', { gun: CAL_DOW[pref], gun2: clash && CAL_DOW[clash[0]], tur: clash && (CAL_SES_NAME[clash[1].k] || lc1(clash[1].s.name)) }, i);
+          if (HF) why = pref < todayDow ? HK(l ? 0 : 5) : pref === todayDow && ranToday ? HK(l ? 6 : 1) : clash ? HK(l ? 2 : CAL_Q.includes(clash[1].k) ? 3 : 7) : HK(l ? 4 : 8);
+          else if (pref < todayDow) why = habitTxt + '; bu hafta o gün geçti.';
           else if (pref === todayDow && ranToday) why = habitTxt + ', ama bugün zaten koştun.';
           else if (clash) why = habitTxt + ', ama ' + CAL_DOW[clash[0]] + ' ' + (CAL_SES_NAME[clash[1].k] || lc1(clash[1].s.name)) + ' var; ikisinin arasında ' + (q && CAL_Q.includes(clash[1].k) ? 'iki' : 'bir') + ' gün olsun.';
           else why = habitTxt + ', ama o gün son sert ya da uzun koşuna çok yakın; arada dinlenme kalsın.';
-        } else if (dows[w] > 0) why = 'Çoğunlukla koştuğun günlerden biri.';
+        } else if (HF) why = HF('gun', {}, sikGun ? 0 : 1);
+        else if (dows[w] > 0) why = 'Çoğunlukla koştuğun günlerden biri.';
         else why = 'Haftanın programına en uygun boş gün.';
       } else {
         const prevD = d - 1, prevW = w - 1;
@@ -2599,16 +3036,18 @@
         const prevWasQ = pastQSet.has(prevD) || (prevPlanned && CAL_Q.includes(prevPlanned.k));
         const prevWasL = pastLSet.has(prevD) || (prevPlanned && prevPlanned.k === 'long');
         const prev2WasQ = pastQSet.has(d - 2) || (w - 2 >= todayDow && byDow.get(w - 2) && CAL_Q.includes(byDow.get(w - 2).k));
-        if (w === todayDow && ranToday) why = 'Bugün koşunu tamamladın.';
+        bos = HF && !(w === todayDow && ranToday || prevWasQ || prevWasL || prev2WasQ && byDow.get(w + 1) && CAL_Q.includes(byDow.get(w + 1).k));
+        if (HF) why = HF('bosgun', { gun: CAL_DOW[dowOf(prevD)] }, w === todayDow && ranToday ? 0 : prevWasQ ? 1 : prevWasL ? 2 : prev2WasQ && byDow.get(w + 1) && CAL_Q.includes(byDow.get(w + 1).k) ? 3 : !todo.length ? 4 : 5);
+        else if (w === todayDow && ranToday) why = 'Bugün koşunu tamamladın.';
         else if (prevWasQ) why = cap1(CAL_DOW[dowOf(prevD)]) + ' günkü sert koşudan sonra en az bir gün dinlenme.';
         else if (prevWasL) why = cap1(CAL_DOW[dowOf(prevD)]) + ' günkü uzun koşudan sonra en az bir gün dinlenme.';
         else if (prev2WasQ && byDow.get(w + 1) && CAL_Q.includes(byDow.get(w + 1).k)) why = 'İki sert seansın arasına en az 72 saat koyuyorum.';
         else if (!todo.length) why = 'Bu haftanın planlı koşuları tamam; dinlenme günü.';
         else why = 'Dinlenme günü.';
       }
-      days.push({ d, dow: w, at, si: item ? item.si : null, k: item ? item.k : null, name: item ? item.s.name : null, km: item ? item.s.km : null, why, wx });
+      days.push({ d, dow: w, ...(HF && bos && { bos }), ...(uzak && { uzak }), at, si: item ? item.si : null, k: item ? item.k : null, name: item ? item.s.name : null, km: item ? item.s.km : null, why, wx });
     }
-    return { habit, days, skip };
+    return { habit, days, skip, ...(HF && { yeni: true }) };
   }
 
   function calSay(cal, d) {
@@ -2618,7 +3057,7 @@
     const diff = key - d0;
     const row = cal.days.find(x => x.d === key);
     const when = diff === 0 ? 'Bugün' : diff === 1 ? 'Yarın' : cap1(CAL_DOW[row ? row.dow : dowOf(key)]);
-    if (!row) return when + ' için yeni hafta planı hazırlanacak.';
+    if (!row) return when + (cal.yeni ? ' için yeni haftayı pazar akşamı kurarım.' : ' için yeni hafta planı hazırlanacak.');
     if (row.si == null) return when + ' dinlenme günü.';
     const hh = String(row.at).padStart(2, '0') + ':00';
     const label = CAL_SES_NAME[row.k] || lc1(String(row.name || 'koşu').replace(/\//g, ' '));
@@ -2660,6 +3099,6 @@
     return o;
   }
 
-  const api = { krun, brkSay, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { N, gunde, istedi, suredeDe, krun, brkSay, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
