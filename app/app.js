@@ -10,7 +10,7 @@ const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.is
 const fmtT = s => { if (s == null || !isFinite(s)) return '–'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }; // isFinite(null) doğru döner: tahmin yokken "0:00" yazıyordu
 const dshort = t => new Date(t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'short'});
 const dyear = t => dshort(t) + (new Date(t).getFullYear() !== new Date().getFullYear() ? ' ' + new Date(t).getFullYear() : ''); // geçmiş yıllarda yıl da yazılır
-const num = (x, d = 0) => x == null || !isFinite(x) ? '–' : (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toLocaleString('tr-TR', {minimumFractionDigits: d, maximumFractionDigits: d}).replace('-', '−'); // "-0,0" yazmasın; eksi işareti tipografik
+const NF = [], num = (x, d = 0) => x == null || !isFinite(x) ? '–' : (NF[d] ||= new Intl.NumberFormat('tr-TR', {minimumFractionDigits: d, maximumFractionDigits: d})).format(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).replace('-', '−'); // "-0,0" yazmasın; eksi işareti tipografik
 function advCheckP({ n, inHr, above, paceErr }) {
   if (n < 3) return '<p><b>Önerilen kolay aralık:</b> Sınamak için, kolay koşu önerilen günlerde yapılmış en az 3 koşu gerekiyor.</p>';
   const parts = [], below = n - inHr - above, q = c => c === n ? 'hepsinde' : c + ' koşuda';
@@ -2640,7 +2640,7 @@ function render() {
   const id = [...TABS, 'ayarlar', 'defter'].find(t => !$(t).hidden) || 'karakter';
   if (shown[id]) return;
   if (id === 'defter') return DFO.ilk || !DEFTER.suruyor() ? renderDefter() : undefined; // arkada süren eşitleme açılışı yarıda kesmesin
-  if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute();
+  COACH.toplu(() => { if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute(); });
   shown[id] = true;
 }
 

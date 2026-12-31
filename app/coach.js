@@ -609,7 +609,15 @@
   const isDoneQ = (c, A) => isQ(c) || (A.dec && A.dec[c.r.id] && A.dec[c.r.id].k === 'int');
   // Haftanın planı: iskelet (weekSkel) ve ekibin bugünkü kararı. Kart, plan satırları, not, bildirim ve rapor aynı sonucu okur.
   // Karar hesabı hata verirse uygulama yine açılır: haftanın iskeleti ve güvenli söz. Ağrı, hastalık ve 'dinleneceğim' için duruş decisionCore'da ayrıca durur
+  // Ekran tek seferde çizilirken aynı plan onlarca kez sorulur: toplu(f) içinde bir kez hesaplanır. Tercihler (defter, saat, seçimler) arada değişirse yeniden hesaplanır.
+  let TOPLU = null;
+  function toplu(f) { if (TOPLU) return f(); TOPLU = new Map(); try { return f(); } finally { TOPLU = null; } }
   function weekPlan(A) {
+    if (!TOPLU) return planKur(A);
+    let m = TOPLU.get(A); if (!m) TOPLU.set(A, m = new Map());
+    const k = JSON.stringify(A.prefs) || ''; if (!m.has(k)) m.set(k, planKur(A)); return m.get(k);
+  }
+  function planKur(A) {
     A = sozlu(A);
     if (!yeni(A)) return weekSkel(A);
     try { return ekipPlan(A); } catch (e) { ORTAK.hata('karar', e); }
@@ -1274,7 +1282,7 @@
   }
   // "49 dakika 12 saniyede", "49 dakikada": bulunma ekiyle konuşma dilinde süre
   const suredeDe = t => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sn = t % 60; if (h && sn >= 30) return suredeDe(t + 60 - sn); return h ? h + ' saat' + (m ? ' ' + m + ' dakikada' : 'te') : sn ? m + ' dakika ' + sn + ' saniyede' : m + ' dakikada'; };
-  const num1 = x => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 }).replace('-', '−');
+  const NF1 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }), num1 = x => NF1.format(x).replace('-', '−');
   // Son koşular ve üzerinden geçen gün sayıları (Bugün kartı)
   function lastState(A) {
     const cls = A.runs.filter(r => !isPart(A, r)).slice(-15).map(r => ({ r, ...classify(r, A) })), last = cls.at(-1), find = f => cls.slice().reverse().find(f), ago = c => c ? calDays(A.now, c.r.t) : 99;
@@ -3208,7 +3216,7 @@
     return o;
   }
 
-  const api = { eir: EIR, N, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { eir: EIR, N, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, toplu, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   // from ve sonrasında planın ilk koşusu: {yeni: haftanın günü, yarin}
   const ilkGun = (A, from) => { if (serbest(A)) return {}; const t = lday(A.now), S1 = snapAt(A, ldayT(t + 7 - dowOf(t)) + 8 * 36e5), x = [A, S1].flatMap(X => calendar(X, weekPlan(X)).days).find(x => x.si != null && x.d >= from); return x ? { yeni: x.dow, yarin: x.d === t + 1 } : {}; };
   EIR.kur({ ...api, isPart, dowOf, gecBitti, snapAt, ilkGun, serbest, isDoneQ, isL, goalContext, hourOf, etkenOf, aralik, advOn, missed, isQ, sozlu, ekli, HARD, CAL_Q, BEKLE: EKA.bekle });
