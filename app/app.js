@@ -313,17 +313,67 @@ function gradeSec(k) {
 function sheet(k) { if (k.startsWith('ek-')) return ekSheet(k.slice(3)); if (k === 'renk') return renkSheet(); if (k === 'lvl') return lvlSheet(); const g = k === 'split' && S.ekip ? [GLOSS.split[0], GLOSS.split[1].replace(/Dayanıklılık sporcuları [^.]*\(Seiler\)\./, 'Üst düzey dayanıklılık sporcuları antrenmanlarının yaklaşık beşte dördünü kolay yapar (Seiler 2010). Onlar haftada 10 ile 13 kez çalışıyor, haftada üç dört koşan biri için bu oran kesin bir hedef değildir.'), ...GLOSS.split.slice(2)] : GLOSS[k]; if (!g) return; const v = glVal(k), hs = A && A.stats.some(s => s.key === k) ? statHist()(k) : [], src = glSrc(g[1] + ' ' + (g[2] || ''));
   openSheet(g[0], '<h4 class="glh">Ne ölçer</h4><p>' + esc(g[1]) + '</p>' + (v ? '<h4 class="glh">Sende şu an</h4><p class="glv">' + esc(v) + '</p>' : '') + gradeSec(k) + (hs.length > 2 ? '<h4 class="glh">Son 12 ay</h4><svg class="ch" id="chStat"></svg>' : '') + (g[2] ? '<h4 class="glh">Hesap</h4><div class="f">' + esc(g[2]) + '</div>' : '') + (src.length ? '<h4 class="glh">Kaynak</h4><p class="sub">' + esc(src.join(' · ')) + '</p>' : ''));
   if (hs.length > 2) chart('chStat', hs, {span: 20, vf: v => num(v) + ' puan'}); }
-function openSheet(title, html, onClose) {
+function openSheet(title, html, onClose, kapat = 'Tamam') {
   const el = document.createElement('div'); el.className = 'sheet';
-  el.innerHTML = '<div role="dialog" aria-modal="true" tabindex="-1" aria-label="' + esc(title) + '"><h3>' + LAT(esc(title)) + '</h3>' + html + '<button type="button" class="x">Tamam</button></div>';
+  el.innerHTML = '<div role="dialog" aria-modal="true" tabindex="-1" aria-label="' + esc(title) + '"><h3>' + LAT(esc(title)) + '</h3>' + html + '<button type="button" class="x">' + kapat + '</button></div>';
   const from = document.activeElement;
   const close = () => { if (el.classList.contains('out')) return; removeEventListener('popstate', close); if (history.state && history.state.sheet) history.back(); el.classList.add('out'); kilit(); setTimeout(() => el.remove(), reduce ? 0 : 230); if (from && from.isConnected) from.focus({preventScroll: true}); if (onClose) onClose(); }; el.addEventListener('click', e => { if (e.target === el || e.target.closest('.x')) close(); });
   el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   history.pushState({sheet: 1}, ''); addEventListener('popstate', close); // telefonun geri tuşu sayfayı değil pencereyi kapatır
-  document.body.appendChild(el); kilit(); el.firstChild.focus({preventScroll: true});
+  document.body.appendChild(el); kilit(); el.firstChild.focus({preventScroll: true}); return {el, close};
 }
 // pencere açıkken alttaki sayfa kaymaz
 const kilit = () => document.documentElement.classList.toggle('kilit', !!document.querySelector('.sheet:not(.out)'));
+
+/* ---------- seçiciler: telefonun kendi pencereleri yerine bizimkiler ----------
+   Alanlar yerinde durur, dokununca bizim penceremiz açılır. Seçim yazılınca alanın 'change' olayı eskisi gibi çalışır. */
+const iki = n => String(n).padStart(2, '0');
+// hesap pencerenin kapanışını takıltmasın diye haber, pencere indikten sonra verilir
+function secYaz(el, v) {
+  if (el.value === v) return; el.value = v;
+  setTimeout(() => { const y = el.isConnected ? el : el.matches('[data-eirsaat]') && document.querySelector('[data-eirsaat]'); if (y) { y.value = v; y.dispatchEvent(new Event('change', {bubbles: true})); } }, reduce ? 0 : 240);
+}
+function listeSec(el) {
+  const ad = [...(el.closest('label')?.childNodes || [])].find(n => n.nodeType === 3 && n.data.trim()), P = openSheet(ad ? ad.data.trim() : 'Seç', '<div class="sliste" role="listbox">' + [...el.options].map((o, i) => '<button type="button" role="option" data-i="' + i + '" aria-selected="' + (i === el.selectedIndex) + '">' + esc(o.text) + '</button>').join('') + '</div>', null, 'Vazgeç');
+  const L = P.el.querySelector('.sliste'); L.querySelector('[aria-selected=true]')?.scrollIntoView({block: 'nearest'});
+  L.onclick = e => { const b = e.target.closest('button'); if (!b) return; for (const x of L.children) x.setAttribute('aria-selected', x === b); P.close(); secYaz(el, el.options[+b.dataset.i].value); };
+}
+const TKR = 48; // tekerlekte bir satırın boyu
+function saatSec(el) {
+  const [s0, d0] = (/^\d\d:\d\d$/.test(el.value) ? el.value : '19:00').split(':').map(Number), dk = [...new Set([...Array.from({length: 12}, (_, i) => i * 5), d0])].sort((a, b) => a - b), kol = (ad, D) => '<div class="tkr" tabindex="0" role="spinbutton" aria-label="' + ad + '">' + D.map(x => '<span>' + iki(x) + '</span>').join('') + '</div>';
+  const P = openSheet('Koşu saati', '<div class="saat">' + kol('Saat', Array.from({length: 24}, (_, i) => i)) + '<b aria-hidden="true">:</b>' + kol('Dakika', dk) + '</div><button type="button" class="go tam">Kaydet</button>', null, 'Vazgeç');
+  const K = [...P.el.querySelectorAll('.tkr')], kur = (k, i) => { i = Math.max(0, Math.min(k.children.length - 1, i)); if (k._i === i) return; if (k._i != null) k.children[k._i].classList.remove('on'); k._i = i; k.children[i].classList.add('on'); k.setAttribute('aria-valuenow', +k.children[i].textContent); k.setAttribute('aria-valuetext', k.children[i].textContent); };
+  const git = (k, i) => k.scrollTo({top: i * TKR, behavior: reduce ? 'auto' : 'smooth'});
+  K.forEach((k, j) => {
+    const i = j ? dk.indexOf(d0) : s0; kur(k, i); k.scrollTop = i * TKR;
+    k.addEventListener('scroll', () => kur(k, Math.round(k.scrollTop / TKR)), {passive: true});
+    k.onclick = e => { const n = [...k.children].indexOf(e.target); if (n >= 0) { kur(k, n); git(k, n); } };
+    k.onkeydown = e => { const y = {ArrowUp: -1, ArrowDown: 1}[e.key]; if (!y) return; e.preventDefault(); kur(k, k._i + y); git(k, k._i); };
+  });
+  P.el.querySelector('.go').onclick = () => { P.close(); secYaz(el, K.map(k => k.children[k._i].textContent).join(':')); };
+}
+// yarış günü: geçmiş günler seçilemez
+function tarihSec(el) {
+  const bugun = new Date().toLocaleDateString('sv-SE'), P = openSheet('Yarış tarihi', '<div class="tkv"></div>' + (el.value ? '<button type="button" class="ghost sil tam">Tarihi kaldır</button>' : ''), null, 'Vazgeç'), K = P.el.querySelector('.tkv');
+  let ay = (el.value > bugun ? el.value : bugun).slice(0, 7);
+  const yaz = yon => {
+    const [y, m] = ay.split('-').map(Number), n = new Date(y, m, 0).getDate(), bos = (new Date(y, m - 1, 1).getDay() + 6) % 7, ok = (d, ad) => '<button type="button" data-ay="' + d + '" aria-label="' + ad + '"' + (d < 0 && ay <= bugun.slice(0, 7) ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (d < 0 ? 'm14.5 6-6 6 6 6' : 'm9.5 6 6 6-6 6') + '"/></svg></button>';
+    K.innerHTML = '<div class="ayb">' + ok(-1, 'Önceki ay') + '<b aria-live="polite">' + new Date(y, m - 1, 1).toLocaleDateString('tr-TR', {month: 'long', year: 'numeric'}) + '</b>' + ok(1, 'Sonraki ay') + '</div><div class="gnl">' + ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].map(x => '<i aria-hidden="true">' + x + '</i>').join('') +
+      Array.from({length: n}, (_, i) => { const g = ay + '-' + iki(i + 1); return '<button type="button" data-g="' + g + '"' + (i ? '' : ' style="grid-column-start:' + (bos + 1) + '"') + (g < bugun ? ' disabled' : '') + (g === bugun ? ' class="bgn"' : '') + ' aria-pressed="' + (g === el.value) + '" aria-label="' + new Date(g + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', weekday: 'long'}) + '">' + (i + 1) + '</button>'; }).join('') + '</div>';
+    if (yon && !reduce) K.lastChild.animate([{transform: 'translateX(' + 24 * yon + 'px)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)'});
+  };
+  K.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ay) { const [y, m] = ay.split('-').map(Number), t = new Date(y, m - 1 + +b.dataset.ay, 1); ay = t.getFullYear() + '-' + iki(t.getMonth() + 1); yaz(+b.dataset.ay); K.querySelector('[data-ay="' + b.dataset.ay + '"]:not(:disabled)')?.focus({preventScroll: true}); } else { P.close(); secYaz(el, b.dataset.g); } };
+  const sil = P.el.querySelector('.sil'); if (sil) sil.onclick = () => { P.close(); secYaz(el, ''); };
+  yaz();
+}
+// evet / vazgeç sorusu: await sor(...) seçilene kadar bekler, geri tuşu "vazgeç" sayılır
+const sor = (baslik, soru, evet) => new Promise(ok => { let c = false; const P = openSheet(baslik, '<p>' + esc(soru) + '</p><button type="button" class="go tam">' + evet + '</button>', () => ok(c), 'Vazgeç'); P.el.querySelector('.go').onclick = () => { c = true; P.close(); }; });
+const secilen = e => { const s = e.target.closest('select,[data-eirsaat],#gTb'), l = !s && !e.target.closest('button') && e.target.closest('label'); return s || l && l.querySelector('select,[data-eirsaat],#gTb'); };
+const secAc = el => el.tagName === 'SELECT' ? listeSec(el) : el.id === 'gTb' ? tarihSec($('gT')) : saatSec(el);
+document.addEventListener('mousedown', e => { if (e.target.closest('select')) e.preventDefault(); }); // telefonun listesi basışta açılır
+document.addEventListener('click', e => { const el = secilen(e); if (el) { e.preventDefault(); secAc(el); } });
+document.addEventListener('keydown', e => { if (e.target.matches?.('select,[data-eirsaat]') && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); secAc(e.target); } });
+
 document.addEventListener('click', e => { const b = e.target.closest('.info, .ekt, .ekx [data-info]'); if (b) { e.preventDefault(); e.stopPropagation(); if (b.dataset.info === 'ek-beden') location.hash = 'defter'; else sheet(b.dataset.info); } }, true);
 for (const h of document.querySelectorAll('[data-k-info]')) h.insertAdjacentHTML('beforeend', ' ' + inf(h.dataset.kInfo));
 
@@ -813,7 +863,7 @@ $('bkFile').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const b=JSON.parse(await f.text()), preview=DATA.restore(st,PS,HC.d,b,true);
-    if((st.runs.length||HC.d?.days?.length||preview.unknown)&&!confirm('Yedekte '+preview.runs+' koşu ve '+preview.days+' günün sağlık kaydı var. '+(preview.unknown?'Bu yedeğin senin Strava hesabına ait olup olmadığı anlaşılamadı. ':'')+'Telefondaki kayıtlar silinmeden bunlar da eklensin mi?'))return;
+    if((st.runs.length||HC.d?.days?.length||preview.unknown)&&!await sor('Yedeği ekle','Yedekte '+preview.runs+' koşu ve '+preview.days+' günün sağlık kaydı var. '+(preview.unknown?'Bu yedeğin senin Strava hesabına ait olup olmadığı anlaşılamadı. ':'')+'Telefondaki kayıtlar silinmeden bunlar da eklensin mi?','Ekle'))return;
     if(!DATA.DB.ok)throw Error('Telefonun kayıt alanı açılamadı, bu yüzden hiçbir şey değiştirilmedi.');
     await DATA.put('beforeImport',DATA.backup(st,PS,HC.d));if(DATA.DB.err)throw Error('Telefondaki kayıtların önce kopyası alınamadı, bu yüzden hiçbir şey değiştirilmedi.');
     const R=DATA.restore(st,PS,HC.d,b);HC.d=R.well;Object.assign(S,LS.get('kl.set',{}));kSeparateSources();medalSync.sent=false;
@@ -1220,7 +1270,7 @@ document.addEventListener('click', e => {
   recompute(); scrollTo(0, y);
 });
 // Bugünkü koşunun saati: dokununca saat seçilir, o gün için söz budur (hatırlatma ve Eir'in sorusu ona göre gelir)
-const eirSaat = () => { const b = S.ekip && !S.dur && !S.ara && COACH.eir.havaBugun(COACH.eir.ctx(A)); return b ? '<label class="eirt">Koşu saati<input type="time" data-eirsaat value="' + COACH.eir.saatYazi(b.at) + '"></label>' : ''; };
+const eirSaat = () => { const b = S.ekip && !S.dur && !S.ara && COACH.eir.havaBugun(COACH.eir.ctx(A)); return b ? '<label class="eirt">Koşu saati<input type="text" size="5" readonly role="button" aria-haspopup="dialog" data-eirsaat value="' + COACH.eir.saatYazi(b.at) + '"></label>' : ''; };
 document.addEventListener('change', e => { const b = e.target.closest('[data-eirsaat]'), m = b && /^(\d\d):(\d\d)$/.exec(b.value); if (!m || !A) return; const X = COACH.eir.ctx(A); COACH.eir.saatYaz(X, +m[1] + m[2] / 60); X.E.olay.at(-1).secili = 1; eirYaz(); recompute(); });
 // Tanışma penceresi bir kez kendiliğinden açılır: Antrenör sayfası görünürken, eşitleme bitince ve başka pencere yokken
 function eirTanis() { if (!A || !S.ekip || busy || !A.runs.length || document.visibilityState !== 'visible' || $('antrenor').hidden || document.querySelector('.sheet')) return; const q = COACH.eir.tanisAc(A); if (q) eirAc(q); }
@@ -1354,8 +1404,9 @@ function gauge(tsb) {
 }
 
 /* ---------- hedef yarış ---------- */
-$('gD').value = S.goalD || ''; $('gT').value = S.goalT || '';
-for (const id of ['gD', 'gT']) $(id).addEventListener('change', () => { S.goalD = $('gD').value; S.goalT = $('gT').value; LS.set('kl.set', S); recompute(); });
+const gTyaz = () => { $('gTb').textContent = $('gT').value ? new Date($('gT').value + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}) : 'Seçilmedi'; };
+$('gD').value = S.goalD || ''; $('gT').value = S.goalT || ''; gTyaz();
+for (const id of ['gD', 'gT']) $(id).addEventListener('change', () => { S.goalD = $('gD').value; S.goalT = $('gT').value; gTyaz(); LS.set('kl.set', S); recompute(); });
 function renderGoal() {
   const box = $('goal'); if (!A) return;
   const d = +S.goalD, t = S.goalT ? new Date(S.goalT + 'T09:00:00+03:00').getTime() : null;
@@ -2539,7 +2590,7 @@ const cins = () => { for (const b of $('sSex').children) b.setAttribute('aria-pr
 $('sSex').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === (S.female || '')) return; S.female = b.dataset.k; LS.set('kl.set', S); cins(); recompute(); });
 for(const name of ['modelSport','shoeReminder']){
   const el=$(name);el.value=S[name]||(name==='shoeReminder'?600:'');
-  el.onchange=()=>{if(!el.checkValidity())return el.reportValidity();S[name]=el.value;LS.set('kl.set',S);recompute()};
+  el.onchange=()=>{const ok=el.checkValidity();if(name==='shoeReminder'){el.classList.toggle('bad',!ok);el.nextElementSibling.textContent=ok?'Ayakkabın bu mesafeye gelince uyarı çıkar':'100 ile 3000 arasında, 50\'nin katı olan bir sayı yaz';}if(!ok)return;S[name]=el.value;LS.set('kl.set',S);recompute()};
 }
 $('forgetBase').onclick=async()=>{if(BASE.busy)return banner('Harita yenileniyor. Tamamlandığında tekrar dene.');
   await idb('readwrite',s=>s.delete('yalova2'));BASE.d=null;banner('Harita altlığı temizlendi. Koşuların korundu.');};
