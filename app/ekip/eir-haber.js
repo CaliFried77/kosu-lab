@@ -68,10 +68,23 @@
   });
   // coach.js pings: i gün sonraki koşunun hava bildirimi; hatırlatmanın yerine, koşudan üç saat önce. Ekranda zaten görüldüyse yok
   function havaBildirim(X, i, x, s, say) {
-    const d = X.d + i; if (kapali(X) || say.hava && i || !i && sorular(X, /^hava\./, 1).length) return null; const w = E.havaBak(X, d, x.at, s.km); if (!w || !w.k || w.k < 3 && !izin(X, w, d)) return null;
+    const d = X.d + i; if (say.havasiz || kapali(X) || say.hava && i || !i && sorular(X, /^hava\./, 1).length) return null; const w = E.havaBak(X, d, x.at, s.km); if (!w || !w.k || w.k < 3 && !izin(X, w, d)) return null;
     const h = x.at < 4 ? x.at + 24 : x.at, an = Math.max(h - HB.once, i ? 7 : X.h + 0.25); if (an > h - 0.5) return null; const b = sozu(X, { at: x.at, km: s.km, w }, d); say.hava = 1; return { an, q: b.q, ...E.onSoz(X, b.q, b.v, i), yerine: 1 };
   }
+  // KosuJob.java'ya: önümüzdeki koşular ve söylenebilecek her kademenin hazır cümlesi. Telefon yalnız seçer; {derece} ve {hamle} yerine yeni tahminin sayısını koyar.
+  // L: kurulan bildirimler {id, at, k, hava}; olagan(): hava olmasaydı kurulacak liste (düzelirse yerine gelecek hatırlatma)
+  function havaHazir(A, L, olagan) {
+    const X = E.ctx(A); if (kapali(X) || !A.wxYer || !A.wxYakin) return []; const P = C.weekPlan(A), dk = P.minutes || 6.5, ad = root.EKIP ? root.EKIP.ayar.ad.beden : require('./ayar.js').ad.beden, O = [];
+    for (const y of C.calendar(A, P).days.slice(0, 3)) {
+      if (y.si == null || y.d === X.d && kosular(A).some(r => C.lday(r.t) === y.d)) continue; const km = P.ses[y.si].km, at = C.dayStart(C.ldayT(y.d)) + (y.at < 4 ? y.at + 24 : y.at) * 36e5; if (at < A.now) continue;
+      const w = E.havaBak(X, y.d, y.at, km), t = {}, koy = (tur, k, q) => { if (!q || k < 3 && !izin(X, { tur, k, enSicak: 28 }, y.d)) return; t[tur + k] = [ad, E.onSoz(X, q, { saat: E.saatYazi(y.at), derece: '{derece}', hamle: '{hamle}' }, y.d - X.d).metin]; };
+      for (const tur in Q) if (tur !== 'kirli') Q[tur].forEach((q, i) => koy(tur, i + 1, q)); for (const tur in E.TEHLIKE) if (tur !== 'kirli') koy(tur, 3, E.TEHLIKE[tur]);
+      const G = L.filter(p => p.k === 'run' && C.lday(p.at) === y.d), hv = G.some(p => p.hava), eski = hv && olagan().find(p => p.k === 'run' && C.lday(p.at) === y.d && p.at < at);
+      O.push({ at, bit: at + dk * km * 6e4, gun: C.dayStart(C.ldayT(y.d)), yer: A.wxYer, k: w && w.k ? w.tur + w.k : '', t, once: G.filter(p => p.at < at).map(p => p.id), hep: G.map(p => p.id), iyi: eski ? [eski.title, eski.body] : null });
+    }
+    return O;
+  }
   const havaV = X => { const b = E.havaBugun(X); return b && b.w && b.w.k ? { ...sozu(X, b).v, tur: b.w.tur, k: b.w.k } : {}; };
-  Object.assign(E, { havaBildirim, havaV, havaSozu: sozu, havaIzin: izin, gunduz });
+  Object.assign(E, { havaBildirim, havaHazir, havaV, havaSozu: sozu, havaIzin: izin, gunduz });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

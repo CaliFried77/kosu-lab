@@ -2571,19 +2571,19 @@ async function notify() {
     await LN.cancel({notifications: NOTIF_IDS.map(id => ({id}))});
     if (!notifAt()) return kosuWatch();
     if (S.ekip) await LN.registerActionTypes({types: ['gun.once.kolay', 'gun.gecti', 'gun.hatirlat'].map((q, i) => ({id: EIR_TIP[i], actions: COACH.eir.EYLEM(q)}))}).catch(() => {});
-    const ch = await reminderChannel(LN), L = COACH.pings(A, {hm: notifAt(), name: st.profile?.first_name, stale: Date.now() - st.lastSync > 6 * 36e5 || st.perfLeft > 0, eir: !!AUTH.c.refresh}).slice(0, NOTIF_IDS.length), out = L.map((x, i) => ({...pingOf(x, NOTIF_IDS[i], ch), schedule: {at: new Date(x.at), allowWhileIdle: true}}));
+    const ch = await reminderChannel(LN), o = {hm: notifAt(), name: st.profile?.first_name, stale: Date.now() - st.lastSync > 6 * 36e5 || st.perfLeft > 0, eir: !!AUTH.c.refresh}, L = COACH.pings(A, o).slice(0, NOTIF_IDS.length), out = L.map((x, i) => ({...pingOf(x, NOTIF_IDS[i], ch), schedule: {at: new Date(x.at), allowWhileIdle: true}}));
     if (S.ekip) { COACH.eir.bilYaz(A, L.filter(x => x.eir && x.eir.sor).map(x => ({at: x.at, q: x.eir.q, d: x.eir.d}))); eirYaz(); }
     if (out.length) await LN.schedule({notifications: out});
-    kosuWatch(out);
+    kosuWatch(out, S.ekip ? COACH.eir.havaHazir(A, L.map((x, i) => ({id: NOTIF_IDS[i], at: x.at, k: x.k, hava: x.eir && /^hava\./.test(x.eir.q)})), () => COACH.pings(A, {...o, havasiz: true})) : []);
   } catch (e) { console.warn('bildirim', e); }
 }
 // Koşu Strava'ya düşünce uygulama kapalıyken haber (APK 1.12, KosuJob.java): anahtarlar, son koşunun zamanı ve antrenörün hazır cümleleri telefona yazılır.
 // Eski APK'da eklenti yoktur, sessizce atlanır.
 const kosuP = () => NATIVE && Capacitor.isPluginAvailable?.('Kosu') && Capacitor.Plugins.Kosu || null;
-function kosuWatch(sent = []) {
+function kosuWatch(sent = [], hava = []) {
   const K = kosuP(); if (!K) return;
   const c = AUTH.c, on = !!(notifAt() && c.refresh && st.runs[0]);
-  K.set({on, id: c.id || '', secret: c.secret || '', access: c.access || '', refresh: c.refresh || '', exp: c.exp || 0, after: st.runs[0] ? Math.floor(st.runs[0].t / 1000) : 0, say: on ? JSON.stringify({...COACH.runPings(A), pings: sent.map(x => ({id: x.id, at: +x.schedule.at, k: x.extra.k}))}) : ''}).catch(() => {});
+  K.set({on, id: c.id || '', secret: c.secret || '', access: c.access || '', refresh: c.refresh || '', exp: c.exp || 0, after: st.runs[0] ? Math.floor(st.runs[0].t / 1000) : 0, say: on ? JSON.stringify({...COACH.runPings(A), pings: sent.map(x => ({id: x.id, at: +x.schedule.at, k: x.extra.k})), hava}) : ''}).catch(() => {});
 }
 // Sabah HRV bildirimi: seçilen saatte, önümüzdeki 7 gün; o sabahın değeri girildiyse o gün sorulmaz. Bildirime yazılan değer (Android yanıt kutusu)
 // uygulamayı açar ve localNotificationActionPerformed ile gelir (uygulama kapalıyken de: Capacitor açılış niyetini saklar).

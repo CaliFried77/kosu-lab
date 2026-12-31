@@ -29,11 +29,11 @@ import java.time.ZoneId;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Uygulama kapalıyken Strava'da yeni koşu var mı diye bakar; varsa antrenörün mesajını bildirim olarak gösterir. */
+/** Uygulama kapalıyken Strava'da yeni koşu var mı diye bakar; varsa antrenörün mesajını bildirim olarak gösterir. Koşu gününde havaya da bakar. */
 public class KosuJob extends JobService {
     static final String PREFS = "kl_kosu", CHANNEL = "kau_antrenor_v1";
-    static final int JOB = 4100, NOTE = 4101;
-    static String api = "https://www.strava.com"; // testte yerel sunucu
+    static final int JOB = 4100, NOTE = 4101, HAVA = 4102;
+    static String api = "https://www.strava.com", meteo = "https://api.open-meteo.com"; // testte yerel sunucu
     static final long EVERY = 20 * 60 * 1000L;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }
@@ -48,6 +48,7 @@ public class KosuJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters p) {
         new Thread(() -> {
+            try { hava(this, System.currentTimeMillis()); } catch (Exception e) { Log.w("KosuJob", "hava: " + e.getMessage()); } // internet yoksa eski bildirim kalır
             try { check(this); } catch (Exception e) { Log.w("KosuJob", String.valueOf(e.getMessage())); } // sonraki turda yeniden dener
             jobFinished(p, false);
         }).start();
@@ -70,10 +71,49 @@ public class KosuJob extends JobService {
         if (k.title != null) {
             // bu arada uygulama açılıp koşuyu almış olabilir: o zaman mesaja gerek yok
             if (s.getLong("after", 0) >= k.seen) return;
-            show(c, nm, k);
+            show(c, nm, NOTE, k.title, k.body);
             cancelStale(c, sj.optJSONArray("pings"), k.day, now);
         }
         if (k.seen > seen) s.edit().putLong("seen", k.seen).apply();
+    }
+
+    /**
+     * Koşu gününde, koşudan üç ve bir saat önce havaya yeniden bakar (günde en çok iki istek). Tahmin yeni bir kademeye geçtiyse uygulamanın
+     * hazırladığı cümleyi gösterir, düzeldiyse hava bildirimini siler ve olağan hatırlatmayı yerine koyar. say.hava: COACH.eir.havaHazir.
+     */
+    static void hava(Context c, long now) throws Exception {
+        SharedPreferences s = prefs(c);
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        String say = s.getString("say", "");
+        if (!s.getBoolean("on", false) || say.isEmpty() || !nm.areNotificationsEnabled()) return;
+        JSONObject sj = new JSONObject(say);
+        JSONArray L = sj.optJSONArray("hava");
+        for (int i = 0; L != null && i < L.length(); i++) {
+            JSONObject h = L.getJSONObject(i);
+            long at = h.getLong("at");
+            int sira = HavaPing.sira(now, at, LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()).getHour());
+            if (sira == 0 || Math.max(s.getLong("after", 0), s.getLong("seen", 0)) * 1000 >= h.getLong("gun")) continue; // koştuysa bakmaz
+            String key = at + ":", bakti = s.getString("havaBak", "");
+            if (bakti.startsWith(key) && (bakti.endsWith("1") || sira == 3)) continue;
+            s.edit().putString("havaBak", key + sira).commit(); // istek başarısız olsa da sayılır
+            String[] yer = h.getString("yer").split(",");
+            JSONObject j = new JSONObject(http(meteo + "/v1/forecast?latitude=" + yer[0] + "&longitude=" + yer[1]
+                + "&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day&wind_speed_unit=kmh&timeformat=unixtime&timezone=UTC&forecast_days=2&past_days=1", null, null));
+            HavaPing.Hava v = HavaPing.kademe(j.getJSONObject("hourly"), at, h.getLong("bit"));
+            if (v == null) return;
+            String eski = s.getString("havaK", "").startsWith(key) ? s.getString("havaK", "").substring(key.length()) : h.optString("k", "");
+            JSONObject t = h.getJSONObject("t");
+            String ne = HavaPing.ne(eski, v, t);
+            if (ne.isEmpty()) return;
+            s.edit().putString("havaK", key + (ne.equals("yeni") ? v.ad() : "")).commit();
+            JSONArray ids = h.getJSONArray(v.k == 3 && ne.equals("yeni") ? "hep" : "once"); // tehlikede o günün akşam sorusu da gelmez
+            JSONArray iyi = h.optJSONArray("iyi");
+            if (ne.equals("iyi")) nm.cancel(HAVA);
+            if (ne.equals("yeni") || iyi != null) for (int q = 0; q < ids.length(); q++) { cancelAlarm(c, ids.getInt(q)); nm.cancel(ids.getInt(q)); }
+            JSONArray m = ne.equals("yeni") ? t.getJSONArray(v.ad()) : iyi;
+            if (m != null) show(c, nm, HAVA, m.getString(0), HavaPing.doldur(m.getString(1), v));
+            return;
+        }
     }
 
     static String token(SharedPreferences s, long now) throws Exception {
@@ -97,7 +137,7 @@ public class KosuJob extends JobService {
                 h.setRequestProperty("Content-Type", "application/json");
                 try (OutputStream o = h.getOutputStream()) { o.write(post.getBytes(StandardCharsets.UTF_8)); }
             }
-            if (h.getResponseCode() != 200) throw new IOException("Strava " + h.getResponseCode());
+            if (h.getResponseCode() != 200) throw new IOException((url.contains("/v1/forecast") ? "Hava " : "Strava ") + h.getResponseCode());
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             try (InputStream in = h.getInputStream()) { for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); }
@@ -105,26 +145,29 @@ public class KosuJob extends JobService {
         } finally { h.disconnect(); }
     }
 
-    static void show(Context c, NotificationManager nm, KosuPing k) {
+    static void show(Context c, NotificationManager nm, int id, String title, String body) {
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Antrenör", NotificationManager.IMPORTANCE_HIGH); // uygulama kurduysa olduğu gibi kalır
         nm.createNotificationChannel(ch);
         Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("kosulab://antrenor"), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        nm.notify(NOTE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_kosu).setColor(0xFFF2B056).setContentTitle(k.title).setContentText(k.body)
-            .setStyle(new Notification.BigTextStyle().bigText(k.body)).setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(c, NOTE, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+        nm.notify(id, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_kosu).setColor(0xFFF2B056).setContentTitle(title).setContentText(body)
+            .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
     }
 
     /** Koşu geldi: o günün "koşu var" hatırlatması ve ertesi günün "nasıl geçti" sorusu artık gereksiz (LocalNotifications eklentisinin alarmları). */
     static void cancelStale(Context c, JSONArray pings, LocalDate day, long now) throws Exception {
-        AlarmManager am = c.getSystemService(AlarmManager.class);
         for (int i = 0; pings != null && i < pings.length(); i++) {
             JSONObject p = pings.getJSONObject(i);
             long at = p.getLong("at") / 1000;
             LocalDate d = LocalDateTime.ofInstant(Instant.ofEpochSecond(at), ZoneId.systemDefault()).minusHours(4).toLocalDate();
             if (at < now || !(p.getString("k").equals("run") ? d.equals(day) : p.getString("k").equals("ask") && d.equals(day.plusDays(1)))) continue;
-            Intent it = new Intent(c, com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher.class);
-            PendingIntent pi = PendingIntent.getBroadcast(c, p.getInt("id"), it, PendingIntent.FLAG_NO_CREATE | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)); // eklentinin kendi iptaliyle aynı eşleşme
-            if (pi != null) am.cancel(pi);
+            cancelAlarm(c, p.getInt("id"));
         }
+    }
+
+    static void cancelAlarm(Context c, int id) {
+        Intent it = new Intent(c, com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher.class);
+        PendingIntent pi = PendingIntent.getBroadcast(c, id, it, PendingIntent.FLAG_NO_CREATE | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)); // eklentinin kendi iptaliyle aynı eşleşme
+        if (pi != null) c.getSystemService(AlarmManager.class).cancel(pi);
     }
 }
