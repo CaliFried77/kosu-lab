@@ -1047,7 +1047,7 @@ const S = {
       "Ağrın hâlâ sürüyor. Bir uzmana göstermediysen bu hafta göstermeni öneririm."] },
   "agri.donen": { g: "Sabah ve koşu sonrası", b: "Dönüp gelen ağrı", k: "E", yer: "Eir'in satırı, sabah", z: "28 günde üç kez",
     s: [
-      "Ağrın bu ay üçüncü kez geri geldi. Her seferinde geçse de sebebini bir hekime ya da fizyoterapiste sormanı öneririm."] },
+      "Ağrın bir ay içinde üçüncü kez geri geldi. Her seferinde geçse de sebebini bir hekime ya da fizyoterapiste sormanı öneririm."] },
   "bugun.nasil": { g: "Sabah ve koşu sonrası", b: "Sert ya da uzun koşu sabahı", k: "E", yer: "Eir'in satırı, sabah", z: "7 günde bir",
     s: [
       "Bugün önünde {adin} var. Kendini nasıl hissediyorsun?",
@@ -1903,18 +1903,18 @@ const S = {
       "Koşuyu pek ertelemediğini söyledin. Koşu olmadığı gün bu yüzden seni merak ediyorum."] },
   "def.sakat": { g: "Eir'in defteri", b: "Geçmiş sakatlık", k: "E", yer: "Eir'in defteri", z: "",
     s: [
-      "Geçen yıl sakatlanıp haftalarca koşamamışsın. Aynısı olmasın diye ağrını arada soracağım.",
+      "Sakatlanıp haftalarca koşamadığın bir dönem olduğunu söyledin. Aynısı olmasın diye ağrını arada soracağım.",
       "Eski sakatlığın hâlâ ara sıra kendini hatırlatıyormuş. Ağrını bu yüzden daha sık soruyorum."] },
   "def.agri.tarih": { g: "Eir'in defteri", b: "Geçen ağrı", k: "E", yer: "Eir'in defteri", z: "Ağrı bittikten sonra",
     s: [
-      "{Ay} ayında {n} gün ağrın oldu, sonra geçti. Geri gelirse beklemeden söyle."] },
+      "{Ay} {n} gün ağrın oldu, sonra geçti. Geri gelirse beklemeden söyle."] },
   "def.tur.zor": { g: "Eir'in defteri", b: "Zor gelen tür", k: "E", yer: "Eir'in defteri", z: "",
     s: [
       "Sert koşularda tempoyu tutturmak seni yoruyor. Kheiron şimdilik süre ve zorlukla yazıyor.",
       "Tekrarlar başlamadan gözünde büyüyor. Bu yüzden tek tekrarla başlıyoruz."] },
   "def.egilim": { g: "Eir'in defteri", b: "Eğilim", k: "E", yer: "Eir'in defteri", z: "Son 5'in 4'ünde",
     s: [
-      "Kolay günlerde yazılandan hızlı gidiyorsun, son beşinde dört kez oldu. Kheiron o koşuları artık nabızla yazıyor.",
+      "Kolay günlerde yazılandan hızlı gidiyorsun, bunu beş koşunun dördünde görmüştüm. Kheiron o koşuları artık nabızla yazıyor.",
       "Uzun koşuların yazılandan biraz uzun bitiyor. Ertesi gün bacaklarını bu yüzden soruyorum."] },
   "def.kaydir": { g: "Eir'in defteri", b: "Bir gün sonra koşuyor", k: "E", yer: "Eir'in defteri", z: "",
     s: [
@@ -1954,7 +1954,7 @@ const S = {
   "def.g.topar": { g: "Eir'in defteri", b: "Uzun ya da sert koşudan sonra", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, ilki planı değiştirir",
     s: [
       "Uzun ya da sert koşudan iki gün sonra nabzın aynı tempoda hâlâ {n} atım yüksek. Kheiron bu yüzden araya bir gün daha koymaya çalışıyor.",
-      "Uzun ya da sert koşudan iki gün sonra nabzın yerine dönmüş oluyor, {n} koşuna baktım. İki gün sana yetiyor."] },
+      "Uzun ya da sert koşudan sonra bir gün dinlenince nabzın yerine dönmüş oluyor, {n} koşuna baktım. Araya bir boş gün koymak sana yetiyor."] },
   "def.g.sicak": { g: "Eir'in defteri", b: "Sıcağın nabza etkisi", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, ilki planı değiştirir",
     s: [
       "Hava 10 derece ısınınca aynı tempoda nabzın {n} atım yükseliyor. Kheiron sert ve uzun koşularını sıcak günlerden uzak tutuyor.",
@@ -1962,7 +1962,7 @@ const S = {
   "def.g.kayma": { g: "Eir'in defteri", b: "Uzun koşunun sonu", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, ilki planı değiştirir",
     s: [
       "Son üç uzun koşunun ikinci yarısında nabzın belirgin yükselmiş. Kheiron uzun koşunu bir süre daha uzatmıyor.",
-      "Uzun koşularında nabzın sonuna kadar yerinde kalıyor, {n} koşuna baktım. Dayanıklılığın iyi."] },
+      "Uzun koşularında nabzın sonuna kadar yerinde kalıyor, {n} koşuna baktım. Koştuğun mesafeyi rahat taşıyorsun."] },
   "def.g.tur": { g: "Eir'in defteri", b: "Alıştığı yol", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, planı değiştirir",
     s: [
       "{n} koşun {uzunluk} km civarında bitmiş, belli ki alıştığın bir yol var. Buna yakın kolay koşularını Kheiron tam {uzunluk} km yazıyor."] },
