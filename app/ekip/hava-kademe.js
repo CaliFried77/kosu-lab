@@ -21,7 +21,7 @@
     const o = {}, kat = (s, f = () => true) => { const x = tur(s); for (const t in x) if (f(t)) o[t] = Math.max(o[t] || 0, x[t]); }; for (const s of L) kat(s);
     for (const s of slots) if (s.t >= t0 - HR - 6e4 && s.t <= t1 + HR + 6e4) kat(s, t => t === 'firtina'); // gök gürültüsünde bir saat önce ve sonra da
     const T = SIRA.filter(t => o[t]).sort((a, b) => o[b] - o[a] || SIRA.indexOf(a) - SIRA.indexOf(b)), F = L.map(s => Number.isFinite(s.feel) ? s.feel : s.temp);
-    return { k: T.length ? o[T[0]] : 0, tur: T[0] || null, hepsi: o, enSicak: Math.max(...F), enSoguk: Math.min(...F), karanlik: L.some(s => s.gunduz === 0) };
+    return { k: T.length ? o[T[0]] : 0, tur: T[0] || null, hepsi: o, enSicak: Math.max(...F), enSoguk: Math.min(...F), hamle: Math.max(0, ...L.map(s => s.gust || 0)), karanlik: L.some(s => s.gunduz === 0) };
   }
   const api = { kademe, tur };
   if (typeof module !== 'undefined') module.exports = api; else root.EKIP.havaKademe = api;

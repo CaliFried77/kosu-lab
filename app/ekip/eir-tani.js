@@ -27,7 +27,7 @@
     soru: [[30, iyiSoru], [31, taniSoru]],
     sec: { ...Object.fromEntries(Object.keys(DEGER).map(k => ['tani.' + k, yaz(k)])), 'tani.biri': (X, o) => { if (o.n === 2) X.E.not = X.E.not.filter(n => n.konu !== 'biri'); }, 'tani.biri.gun': (X, o) => bir(X, o.n) },
     dugme: { 'tani.biri.gun': X => gunler(X).map(w => ({ y: buyuk(GUN[w]), n: w, h: 'tesekkur' })) },
-    soz: { 'tesekkur': X => { const y = X.E.k && X.E.k.yol.at(-1); return y && /^(Hayır|Böyle iyi|Fark etmez|Bilmiyorum|Sen seç|Hatırlatma istemiyorum|Bana önerme)/.test(y[2]) ? [2] : null; } },
+    soz: { 'tesekkur': X => { const y = X.E.k && X.E.k.yol.at(-1); return y && (y[0].startsWith('hava.') || /^(Hayır|Böyle iyi|Fark etmez|Bilmiyorum|Sen seç|Hatırlatma istemiyorum|Bana önerme)/.test(y[2])) ? [2] : null; } },
     etki: [(x, A, d) => {
       const N = (A.prefs.eir && A.prefs.eir.not) || [], b = k => (N.find(n => n.konu === k) || {}).deger, s = b('sertolcu'), z = b('zemin'); x.gunsec = b('gunsec'); x.hava = b('hava'); x.sure = b('olcu') === 'sure'; x.hatirlat = b('hatirlat'); x.kuvvetYok = ['duzenli', 'onerme'].includes(b('kuvvet')); x.bant = z === 'bant';
       if (s === 'his') x.zorlukla = 1; if (s === 'nabiz' || z === 'patika') x.temposuz = 1; if (b('yeni') === 'severim') x.cesit = 1; const g = N.find(n => n.konu === 'biri'); if (g) x.biri = g.w; if (b('kotuhafta') === 'hafif' && kotuHafta(A, d)) x.sertten = Math.max(x.sertten, ilkGun(A, d) + 1);

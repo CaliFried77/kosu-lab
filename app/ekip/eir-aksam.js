@@ -99,7 +99,7 @@
   const onSoz = (X, q, v, kay = 0) => { const n = X.E.soz[q]; X.E.soz[q] = (n || 0) + kay; const K = { q, si: E.sozSec(X, q, v), v }; const m = E.metin(K); if (n == null) delete X.E.soz[q]; else X.E.soz[q] = n; return { si: K.si, metin: m }; };
   // coach.js pings: i gün sonraki planlı koşu (x takvim günü, s oturum). Dönen {an, q, si, metin, sor} ya da null (var olan hatırlatma kalır). say: bu listede kurulan soru sayısı
   function gunBildirim(A, i, x, s, say) {
-    const X = E.ctx(A); if (X.S.eirBil === 0 || kesik(X) || s.ek) return null; if (!i && (engel(X) || A.now >= basHr(X) + 22 * HR)) return sonra(X) ? { an: sonra(X).sa, sonra: 1 } : olaylar(X, 'cikacak', 1).length || sorular(X, SOHBET, 1).some(q => q.a != null) ? { sus: 1 } : null;
+    const X = E.ctx(A), hv = E.havaBildirim(X, i, x, s, say); if (hv) return hv; if (X.S.eirBil === 0 || kesik(X) || s.ek) return null; if (!i && (engel(X) || A.now >= basHr(X) + 22 * HR)) return sonra(X) ? { an: sonra(X).sa, sonra: 1 } : olaylar(X, 'cikacak', 1).length || sorular(X, SOHBET, 1).some(q => q.a != null) ? { sus: 1 } : null;
     const h = geceye(x.at), z = zaman(h), v = sozV({ at: x.at, km: s.km, k: s.k }), gececi = z.mod === 'once', dolu = say.n + sayHafta(X, i) >= AY.sohbet || gececi && hepCikar(X);
     if (dolu) { const q = gececi ? 'gun.hatirlat' : 'gun.hatirlat.gunduz'; const HT = (X.S.notif ?? 'auto') === 'auto' ? E.etki(A).hatirlat : null; return HT === 'yok' ? { sus: 1 } : { an: HT === 1 ? h - 1 : HT === 'sabah' ? h - 9 : h - 2, q, ...onSoz(X, q, v, i), yerine: 1 }; } if (!gececi && gecKayit(X)) return null;
     const q = gececi ? onceQ(s.k) : 'gun.gecti'; say.n++; return { an: z.an, q, ...onSoz(X, q, v, i), yerine: gececi ? 1 : 0, sor: 1 };
@@ -113,6 +113,6 @@
   }
   const bilYaz = (A, L) => { E.ctx(A).E.bil = L; };
   const gunV = X => { const b = E.havaBugun(X); return b ? sozV(b) : {}; };
-  Object.assign(E, { gunV, aksamSoru, gunBildirim, kartBildirim, bilYaz, EYLEM, kesik, hepCikar, bugunBirak, birakQ, zaman, geceye });
+  Object.assign(E, { onSoz, gunV, aksamSoru, gunBildirim, kartBildirim, bilYaz, EYLEM, kesik, hepCikar, bugunBirak, birakQ, zaman, geceye });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

@@ -1,7 +1,7 @@
 // Hava: tehlikede haberi Eir verir, koşuyu Kheiron güvenli saate ya da güne alır. Hava yüzünden çıkmak istemeyene Eir hak verir;
 // kaydırmak haftayı bozuyorsa Kheiron o havaya uygun bir yol önerir, bir kez. Tahmin eskiyse, eksikse ya da şehir uymuyorsa söz yoktur.
 (function (root) {
-  const E = root.EKIP ? root.EKIP.eir : require('./eir.js'), { kademe } = root.EKIP ? root.EKIP.havaKademe : require('./hava-kademe.js'), { AY, olay, olaylar, sorular, kosular } = E, HR = 36e5; let C = null;
+  const E = root.EKIP ? root.EKIP.eir : require('./eir.js'), { kademe } = root.EKIP ? root.EKIP.havaKademe : require('./hava-kademe.js'), { AY, olay, olaylar, kosular } = E, HR = 36e5; let C = null;
   E.kurunca(c => { C = c; });
   const var_ = A => !!(A.wxFc && A.wxFc.length && A.wxYakin && A.now - A.wxAt < AY.tahminSa * HR);
   const an = (d, h) => C.dayStart(C.ldayT(d)) + (h < 4 ? h + 24 : h) * HR, iki = h => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.round(h % 1 * 60)).padStart(2, '0');
@@ -15,9 +15,9 @@
   // Tahmini kötü olan gün (o günün olağan saatinde)
   const kotu = (X, km) => { const H = C.calendar(X.A, C.weekPlan(X.A)).habit.hour; return d => (bak(X, d, H[C.dowOf(d)], km)?.k || 0) >= 1; };
   // Aynı gün güvenli saat: 07:00 ile 21:30 arası, aynı gün türünde koştuğu saatlerden en çok 1 saat uzakta, hiçbir kademeye girmeyen
-  function iyiSaat(X, km, at) {
-    const is = C.dowOf(X.d) < 5, S = kosular(X.A).filter(r => r.t > X.A.now - 84 * 864e5 && (C.dowOf(C.lday(r.t)) < 5) === is).map(r => C.hourOf(r)), L = [];
-    for (let h = 7; h <= 21; h++) if (h >= X.h + 0.5 && Math.abs(h - at) >= 1 && S.some(s => Math.abs(s - h) <= 1) && bak(X, X.d, h, km)?.k === 0) L.push(h);
+  function iyiSaat(X, km, at, d = X.d) {
+    const is = C.dowOf(d) < 5, S = kosular(X.A).filter(r => r.t > X.A.now - 84 * 864e5 && (C.dowOf(C.lday(r.t)) < 5) === is).map(r => C.hourOf(r)), L = [];
+    for (let h = 7; h <= 21; h++) if ((d > X.d || h >= X.h + 0.5) && Math.abs(h - at) >= 1 && S.some(s => Math.abs(s - h) <= 1) && bak(X, d, h, km)?.k === 0) L.push(h);
     return L.sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0] ?? null;
   }
   const saatYaz = (X, sa, d = X.d) => { X.E.olay = X.E.olay.filter(o => !(o.ne === 'saat' && o.d === d)); olay(X, 'saat', { d, sa }); };
@@ -46,7 +46,7 @@
   const bant = (X, K) => { E.uygula(X, K.v.hs, null); olay(X, 'bant'); };
   const onerSec = (X, o, K) => { if (o.n === 0) cik(X, K); else if (o.n === 1) bant(X, K); else E.uygula(X, K.v.hs, { dus: 1 }); };
   E.ekle({
-    soru: [[4.5, X => { const o = olaylar(X, 'tehlike', 1)[0]; return o && !X.S.dur && !X.S.ara && !sorular(X, SOZ[o.tur], 1).some(s => s.a != null) ? { q: SOZ[o.tur], tur: 'hava', gece: 1, kal: 1, v: { saat: iki(o.at), derece: derece(o.c) } } : null; }]],
+    soru: [[4.5, X => { const o = olaylar(X, 'tehlike', 1)[0]; const w = o && bak(X, X.d, o.at, 6); return o && !o.tamam && !X.S.dur && !X.S.ara && !(w && w.k < 3) ? { q: SOZ[o.tur], tur: 'hava', gece: 1, kal: 1, hep: 1, v: { saat: iki(o.at), derece: derece(o.c) } } : null; }]],
     bak: [tehlike],
     etki: [(x, A, d) => { x.saat = Object.fromEntries((A.prefs.eir && A.prefs.eir.olay || []).filter(o => o.ne === 'saat').map(o => [o.d, o.sa])); }],
     yon: {
@@ -61,6 +61,7 @@
     sec: {
       'k.hava': (X, o, K) => { if (o.n === 1) bant(X, K); else { const d = K.v[['', '', 'dA', 'dB'][o.n]]; if (d != null) { E.uygula(X, K.v.hs, { yeni: d }); Object.assign(K.v, E.yerV(X, d)); } } },
       ...Object.fromEntries(['yagmur', 'kar', 'sicak', 'soguk', 'ruzgar'].map(t => ['k.hava.oner.' + t, onerSec])),
+      ...Object.fromEntries(Object.values(SOZ).map(q => [q, X => { const o = olaylar(X, 'tehlike', 1)[0]; if (o) o.tamam = 1; }])), // görüldü: gün içinde yinelenmez
       'k.hava.yok': (X, o, K) => { if (o.n) bant(X, K); }, 'k.hava.tehlike.yok': (X, o, K) => { if (o.n) bant(X, K); }, 'k.hava.tehlike.gun': (X, o, K) => { if (o.n) bant(X, K); },
       'k.hava.tehlike.saat': (X, o, K) => { if (!o.n) return; X.E.olay = X.E.olay.filter(y => !(y.ne === 'saat' && y.d === X.d)); const b = bugun(X), r = E.kaydirQ(X, { kotu: kotu(X, b && b.km), q: 'k.hava', bosQ: 'k.hava.tehlike.yok' }); if (!r) return; Object.assign(K.v, r.v); return r.q; },
     },
@@ -68,6 +69,6 @@
   E.NIYET.hava = havaKart;
   // Koşucunun sevmediğini söylediği hava; w takvimin hava dilimi
   const sevmez = (ne, w) => { if (!ne || !w) return false; const f = Number.isFinite(w.feel) ? w.feel : w.temp; return ne === 'yagmur' ? w.rain >= 40 : ne === 'ruzgar' ? w.kmh >= 20 : ne === 'soguk' ? f <= 3 : ne === 'sicak' ? f >= 24 : false; };
-  Object.assign(E, { sevmez, havaVar: var_, havaBak: bak, havaBugun: bugun, havaKotu: kotu, iyiSaat, saatYaz, kisaSay, derece, saatYazi: iki });
+  Object.assign(E, { TEHLIKE: SOZ, sevmez, havaVar: var_, havaBak: bak, havaBugun: bugun, havaKotu: kotu, iyiSaat, saatYaz, kisaSay, derece, saatYazi: iki });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

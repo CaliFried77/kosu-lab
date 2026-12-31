@@ -1223,6 +1223,7 @@ function eirTanis() { if (!A || !S.ekip || busy || !A.runs.length || document.vi
 let EIRB = null;
 function eirBekleyen() {
   if (!EIRB || !A || busy || !S.ekip) return eirTanis(); const {q, si, d, n} = EIRB; EIRB = null; const X = COACH.eir.ctx(A); if (q === 'pazar' && d === X.d) return eirAc(q, {tur: 'pazar', si}); if (d !== X.d || S.dur || S.ara || !COACH.eir.havaBugun(X)) return renderAntrenor();
+  if (/^hava\./.test(q)) { if (!X.E.k || !/^hava\./.test(X.E.k.ilk)) eirAc(q, {tur: 'hava', si, v: COACH.eir.havaV(X)}); return renderAntrenor(); }
   eirAc(q, {tur: 'gun', si, v: COACH.eir.gunV(X)}); if (n != null) { COACH.eir.cevapla(A, COACH.eir.simdi(A).q, n); eirYaz(); kartKur(); eirCiz(); }
 }
 // Kheiron'un sözü (Bugün kartında) ve alt antrenörler ("Neden bu antrenman?" açılınca)
@@ -2112,7 +2113,8 @@ $('wDir').addEventListener('click', e => { const b = e.target.closest('button');
 
 // AccuWeather
 // Takvim (Bugün kartı ve plan) ve Eir tahmini buradan okur. wxYakin: son koşular seçili şehirde mi; değilse hava sözü söylenmez
-const havaKoy = () => { A.wxFc = WX.slots; A.wxAt = WX.at || 0; A.wxYakin = st.runs.slice(-5).some(r => kNearWeather(r, WX.key)); };
+const havaKoy = () => { A.wxFc = WX.slots; A.wxAt = WX.at || 0; const L = st.runs.slice(-5); A.wxYakin = L.some(r => kNearWeather(r, WX.key)); A.wxYer = WX.key; // wxUzak: yeri bilinen son koşuların hepsi seçili şehrin dışındaysa şehrin adı
+  const Y = L.filter(r => r.sport !== 'VirtualRun' && !r.timeUncertain && decoded(r.id)?.[0]); A.wxUzak = WX.key && WX.place && Y.length >= 3 && !Y.some(r => kNearWeather(r, WX.key)) ? WX.place : null; };
 async function loadWx(query) {
   if (!src) return; const msg = $('fMsg');
   try {
@@ -2547,7 +2549,7 @@ async function reminderChannel(plugin){
     await plugin.createChannel({id,name:'Antrenör',description:'Koşudan önce, koşudan sonra ve hafta başında antrenörün mesajları',importance:4,vibration:true});
     return {channelId:id};
  }
-const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', ...(x.eir && x.eir.q !== 'pazar' && {actionTypeId: EIR_TIP[/hatirlat/.test(x.eir.q) ? 2 : /gecti/.test(x.eir.q) ? 1 : 0]}), extra: {tab: 'antrenor', k: x.k, ...(x.eir && {eir: x.eir})}});
+const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', ...(x.eir && !/^(pazar|hava\.)/.test(x.eir.q) && {actionTypeId: EIR_TIP[/hatirlat/.test(x.eir.q) ? 2 : /gecti/.test(x.eir.q) ? 1 : 0]}), extra: {tab: 'antrenor', k: x.k, ...(x.eir && {eir: x.eir})}});
 if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value; if (S.eir && S.eir.not) S.eir.not = S.eir.not.filter(n => n.konu !== 'hatirlat'); // buradaki seçim Eir'e söylenenin yerine geçer
   const plugin=NATIVE&&Capacitor.Plugins.LocalNotifications;
   if(S.notif&&plugin?.requestPermissions)try{
