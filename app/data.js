@@ -250,7 +250,12 @@
       return en; };
     return Object.assign({}, temel, {
       name: [V.icu && 'Intervals.icu', V.strava && 'Strava'].filter(Boolean).join(' ve '), budget: V.strava ? temel.budget : undefined, var: r => yol(r.id).length > 0,
-      perf: id => oku(id, 'perf', p => p.hr).then(p => ({ ...p, v: temel.perfV })), streams: id => oku(id, 'streams', s => s.velocity_smooth && s.velocity_smooth.length), hrStream: id => oku(id, 'hrStream', s => s.hr),
+      // Rekor ve nabız koşunun kendi kaynağından: iki kayıt mesafeyi ayrı ölçer (aynı koşunun 5K'sı 23:22 ile 22:29 çıktı). Strava sınırı dolunca ya da bağlantı kopunca
+      // ötekine geçilmez, beklenir. k: 's' Strava'ya soruldu, 'i' yalnız Intervals. asil: koşunun kendi kaynağı şu an bağlı mı
+      asil: r => r.src === 'icu' ? V.icu : V.strava && !icuMu(r.id),
+      perf: async id => { const r = bul(id) || { id }; let p = null, k = 'i';
+        if (r.src !== 'icu' && !icuMu(r.id) && V.strava) { k = 's'; try { p = await temel.perf(String(r.id)); } catch (e) { if (!r.alt || !V.icu || (e.code ? errCode(e) : 'offline') !== 'tool_error') throw e; } }
+        return { ...(p && p.hr ? p : await oku(id, 'perf', q => q.hr).catch(e => { if (p) return p; throw e; })), v: temel.perfV, k }; }, streams: id => oku(id, 'streams', s => s.velocity_smooth && s.velocity_smooth.length), hrStream: id => oku(id, 'hrStream', s => s.hr),
       polys: V.strava ? temel.polys : async () => ({ items: [], next: null }), poly: V.icu ? id => { const r = bul(id), i = r && [r.id, r.alt].find(x => x && icuMu(x)); return i ? icu.poly(i) : ''; } : null,
       profile: V.strava ? temel.profile : icu.profile, allBest: V.strava ? temel.allBest : async () => [], ayak: V.strava ? temel.ayak : null
     });
@@ -323,8 +328,10 @@
   // Nabız/en iyi efor verisi eksik koşuları sırayla tamamlar (Strava istek sınırına saygılı: tur başına ≤ max)
   async function syncPerf(src, st, onProg, max = 40) {
     // err: başarısız indirmenin zamanı; 3 gün sonra yeniden denenir (eski kayıtlardaki err: 1 hemen denenir)
-    const need = r => { const p = st.perf[r.id]; return r.time > 0 && (!src.var || src.var(r)) && (!p || (p.err ? Date.now() - p.err > 3 * DAY : src.perfV && p.v !== src.perfV && !(p.v === 2 && p.be?.Fastest400))); }; // 2: yalnız İngilizce adları tanıyan sürüm. 400 m'si olan kaydın adları zaten eşlenmiş
-    const yeni = r => !st.perf[r.id], todo = st.runs.filter(need).sort((a, b) => yeni(b) - yeni(a) || (yeni(a) ? 0 : b.dist - a.dist)).slice(0, max); // önce hiç okunmamış koşular, sonra uzundan kısaya: eksik rekor en çok uzun koşularda
+    // karisik: Strava koşusunun kaydı bir ara Intervals'tan okunmuş olabilir (k yoksa bilinmiyor); Strava bağlıyken bir kez oradan okunur
+    const karisik = r => !!src.asil && r.src !== 'icu' && !!r.alt && !icuMu(r.id) && src.asil(r) && !!st.perf[r.id] && !st.perf[r.id].err && st.perf[r.id].k !== 's';
+    const need = r => { const p = st.perf[r.id]; if (karisik(r)) return r.time > 0; if (p && !p.err && src.asil && !src.asil(r)) return false; return r.time > 0 && (!src.var || src.var(r)) && (!p || (p.err ? Date.now() - p.err > 3 * DAY : src.perfV && p.v !== src.perfV && !(p.v === 2 && p.be?.Fastest400))); }; // 2: yalnız İngilizce adları tanıyan sürüm. 400 m'si olan kaydın adları zaten eşlenmiş
+    const yeni = r => !st.perf[r.id], todo = st.runs.filter(need).sort((a, b) => yeni(b) - yeni(a) || karisik(b) - karisik(a) || (yeni(a) ? 0 : karisik(a) ? b.t - a.t : b.dist - a.dist)).slice(0, max); // önce hiç okunmamış koşular, sonra kaynağı karışmış olanlar (puanlar son koşulardan, yeniden eskiye), sonra uzundan kısaya: eksik rekor en çok uzun koşularda
     let done = 0, stop = null;
     const worker = async () => {
       while (todo.length && !stop) {
