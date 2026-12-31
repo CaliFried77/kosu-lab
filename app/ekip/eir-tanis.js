@@ -49,6 +49,7 @@
   E.NIYET.pazar = X => {
     const hf = hedef(X), A0 = C.sozlu(X.A), A = hf > X.d ? C.snapAt(A0, C.ldayT(hf) + 8 * 36e5) : A0, P = C.weekPlan(A), D = C.calendar(A, P).days.filter(y => y.si != null && y.d >= hf && y.d < hf + 7 && !P.ses[y.si].opt), n = P.ses.filter(s => !s.opt && !s.done).length, g = haftaNot(X, hf).gunler.length; if (!D.length) return null;
     const uz = D.find(y => y.k === 'long'); if (D.length < n && uz) return E.kartKoy(X, 'k.pazar.az', { n: SAY(g), az: SAY(D.length) }); const en = uz || D.reduce((a, y) => P.ses[y.si].km > P.ses[a.si].km ? y : a);
+    if (D.length === 1 && !uz) return null; // tek koşuda "en uzunu" denmez, plan zaten görünür
     return E.kartKoy(X, 'k.pazar', { gunListe: liste(D.map(y => GUN[y.dow])), uzunGun: GUN[en.dow], uz: uz ? 1 : 0 });
   };
   const gunDug = (X, L, ek, K) => [...GUN.map((g, w) => ({ y: buyuk(g), n: 10 + w, on: (K.v.gs || []).includes(w) ? 1 : 0, w, ad: 'gs' })).filter(o => C.dowOf(X.d) === 6 || o.w >= C.dowOf(X.d)), ...((K.v.gs || []).length ? [{ y: 'Tamam', n: 0, h: 'pazar.tamam' }] : []), ...L.filter(o => o.n === 2 || o.n === 1 && haftaNot(X, hedef(X) - 7))];
@@ -59,7 +60,7 @@
       [9.7, pazarSoru], [14, yavasSoru],
       [14.1, X => { const t = X.S.eirTan; return t && t.yol === 'hizli' && X.d > t.d && !sorular(X, 'tanis.siklik').length && X.d - t.d <= 7 ? { q: 'tanis.siklik', tur: 'olagan', grup: 'tanis' } : null; }],
     ],
-    sus: [X => X.S.eirTan && X.S.eirTan.d === X.d ? /^(hasta|agri|dur|hava)\./ : null], // tanışma günü başka soru yok
+    sus: [X => !X.S.eirTan || X.S.eirTan.d === X.d ? /^(hasta|agri|dur|hava)\./ : null], // tanışma günü ve pencere açılana kadar başka soru yok
     etki: [(x, A, d) => {
       const S = A.prefs, t = S.eirTan, N = S.eir && S.eir.not || [], s = N.find(n => n.konu === 'sakat'); if (s && s.deger === 'suruyor' && !(S.eir.soru || []).some(q => q.q === 'agri.eski' && q.a != null) && d < s.d + 7) x.sertten = Math.max(x.sertten, s.d + 7);
       if (t && t.dk && t.dk < 30 && A.runs.filter(r => r.t <= A.now).length < 4) x.tavan = Math.min(x.tavan || 1e9, t.dk);

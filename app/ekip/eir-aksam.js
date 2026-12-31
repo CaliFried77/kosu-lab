@@ -83,7 +83,7 @@
       'gun.gecti': X => secili(X) ? [1, 2, 3, 4, 5, 6] : [0, 3, 4, 5, 6], 'gun.sabah.cikabildin': (X, v) => v.sonra ? null : [0], 'k.birak': (X, v) => v.yd != null ? [1] : [0, 2, 3],
       'neden.sorulmadan': X => E.havaBugun(X) ? null : [1],
     },
-    dugme: Object.fromEntries(['gun.neden', 'gun.emin'].map(q => [q, (X, L, ek) => { const b = E.havaBugun(X); L = L.filter(o => o.h !== 'neden.agir' || b && SERT.includes(b.k)); return ek && ek.length && b && b.w && b.w.k >= 2 ? [...L.slice(0, -1), ek[0], L.at(-1)] : L; }])),
+    dugme: Object.fromEntries(['gun.neden', 'gun.emin', 'sor.istemiyorum'].map(q => [q, (X, L, ek) => { const b = E.havaBugun(X); L = L.filter(o => o.h !== 'neden.agir' || b && SERT.includes(b.k)); return ek && ek.length && b && b.w && b.w.k >= 2 ? [...L.slice(0, -1), ek[0], L.at(-1)] : L; }])),
     bak: [
       // aynı koşu haftada en çok iki kez kayar; üçüncü akşam sorulmaz, Kheiron bırakır
       X => { const b = E.havaBugun(X); if (!b || X.S.dur || X.S.ara) return; const H = X.h >= zaman(geceye(b.at)).an && E.hesap(X); if (!H || X.E.olay.filter(o => o.ne === 'kez' && o.hf === H.mon && o.i0 === H.i0).length < 2 || olaylar(X, 'uckez', 1).length) return; olay(X, 'uckez'); const r = E.birak(X, H); E.kartKoy(X, H.oteki ? 'k.uc.kez' : 'k.haftaya', { ...E.bilgiV(X, H), ...r.v }); },

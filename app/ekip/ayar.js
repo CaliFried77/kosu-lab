@@ -41,6 +41,7 @@
     // Eir'in soruları (eir*.js). Karar yazanlar Kerem'in sözü, ötekiler bizim seçimimiz: arkalarında tek bir ölçülmüş değer yok
     eir: {
       gece: [22, 4], // bu saatler arasında soru yok
+      kapali: [], // sorun çıkaran soru buraya adının başıyla yazılır (['tani.', 'uyku']) ve hiç sorulmaz; sağlık soruları kapanmaz
       kapanDk: 10, // yarıda bırakılan konuşma bu kadar dakika sonra kapanır
       sessiz: 14, // hastalıkta ve topallatan ağrıda bu kadar gün ses yoksa ara hâli
       hastaSabah: 2, burunGun: 7, // hastalık iki sabah sorulur; burun ve boğazda cevap yoksa bir hafta kısa ve kolay

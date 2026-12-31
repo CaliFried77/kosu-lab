@@ -75,7 +75,7 @@
   // L: kurulan bildirimler {id, at, k, hava}; olagan(): hava olmasaydı kurulacak liste (düzelirse yerine gelecek hatırlatma)
   function havaHazir(A, L, olagan) {
     const X = E.ctx(A); if (kapali(X) || !A.wxYer || !A.wxYakin) return []; const P = C.weekPlan(A), dk = P.minutes || 6.5, ad = root.EKIP ? root.EKIP.ayar.ad.beden : require('./ayar.js').ad.beden, O = [];
-    for (const y of C.calendar(A, P).days.slice(0, 3)) {
+    for (const y of C.calendar(A, P).days) {
       if (y.si == null || y.d === X.d && kosular(A).some(r => C.lday(r.t) === y.d)) continue; const km = P.ses[y.si].km, at = C.dayStart(C.ldayT(y.d)) + (y.at < 4 ? y.at + 24 : y.at) * 36e5; if (at < A.now) continue;
       const w = E.havaBak(X, y.d, y.at, km), t = {}, koy = (tur, k, q) => { if (!q || k < 3 && !izin(X, { tur, k, enSicak: 28 }, y.d)) return; t[tur + k] = [ad, E.onSoz(X, q, { saat: E.saatYazi(y.at), derece: '{derece}', hamle: '{hamle}' }, y.d - X.d).metin]; };
       for (const tur in Q) if (tur !== 'kirli') Q[tur].forEach((q, i) => koy(tur, i + 1, q)); for (const tur in E.TEHLIKE) if (tur !== 'kirli') koy(tur, 3, E.TEHLIKE[tur]);

@@ -36,7 +36,7 @@
   function kosuldu(X) { const s = X.S.ara; if (!s) return; const r = kosular(X.A).at(-1); if (!r || r.t + r.time * 1e3 <= s.at) return; if (s.neden !== 'mola') { if (r.t > (s.sonKos || 0)) { s.kos = 1; s.sonKos = r.t; } return; } bitir(X); olay(X, 'donus'); }
 
   const araV = X => { const k = sonK(X), g = k == null ? 0 : X.d - k; return { g, ara: g < 14 ? (g === 7 ? 'bir hafta' : SAY(g).replace(/^\d+$/, x => x) + ' gün') : g < 56 ? SAY(Math.round(g / 7)) + ' hafta' : SAY(Math.round(g / 30)) + ' ay' }; };
-  E.NIYET.donus = X => { const v = araV(X); if (v.g < 10) return null; const P = C.weekPlan(X.A), s = P.ses.find(s => !s.done); return E.kartKoy(X, 'k.donus', { ...v, dk: s ? Math.round(s.km * (P.minutes || 6.5) / 5) * 5 : null }); };
+  E.NIYET.donus = X => { const v = araV(X); if (v.g < 10) return null; const P = C.weekPlan(X.A), s = P.ses.find(s => !s.done && s.km > 0); if (!s && v.g < 15) return null; return E.kartKoy(X, 'k.donus', { ...v, dk: s ? Math.round(s.km * (P.minutes || 6.5) / 5) * 5 : null }); };
   function don(X, K) { const v = acikHal(X); if (v) { if (gun(X).ill == null) yaz(X, { ill: 'no' }); if (gun(X).pain == null) yaz(X, { pain: '0' }); } bitir(X); olay(X, 'donus'); K.niyet = { ne: 'donus' }; }
   E.ekle({
     soru: [
