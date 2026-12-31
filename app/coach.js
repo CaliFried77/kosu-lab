@@ -53,6 +53,16 @@
   }
   const vdotOf = e => RM.vdot(e.d, e.s);
   const maxVdot = eff => eff.filter(e => e.d >= 1609 && e.s >= 210).reduce((m, e) => { const v = vdotOf(e); return v > m.v ? { v, e } : m; }, { v: 0, e: null });
+  // Koşu gücü (VDOT): efor ilk 120 gün tam sayılır, sonra payı haftada 0,15 VDOT azalır, bir yıldan eskisi sayılmaz. Önce 120. günde birden düşüyordu: formu değişmeyen
+  // koşucunun VDOT'u, eşik temposu ve ona bağlı antrenman tempoları tek günde yavaşlıyor, yeni eforlar da yavaş tempolardan geldiği için geri gelmiyordu.
+  // eff: her mesafenin bu payla en iyi eforu (s ve t gerçek değerler, g payı düşülmüş VDOT)
+  const EFOR_GUN = 120, ESKI = 0.15, guncelV = (e, at, gun = EFOR_GUN) => vdotOf(e) - ESKI * Math.max(0, (at - e.t) / DAY - gun) / 7;
+  const eforTum = (runs, perf, at) => runs.filter(r => r.t >= at - 365 * DAY && r.t <= at && perf[r.id]).flatMap(r => Object.entries(perf[r.id].be || {}).filter(([k, s]) => RM.DIST[k] && s > 0).map(([k, s]) => ({ k, d: RM.DIST[k], s, t: r.t, id: r.id })));
+  function guc(runs, perf, at) {
+    const tum = eforTum(runs, perf, at), en = {}; for (const x of tum) { const e = { ...x, g: guncelV(x, at) }; if (!en[e.k] || e.g > en[e.k].g) en[e.k] = e; }
+    const eff = Object.values(en).sort((a, b) => a.d - b.d), V = eff.filter(e => e.d >= 1609 && e.s >= 210).reduce((m, e) => e.g > m.v ? { v: e.g, e } : m, { v: 0, e: null });
+    return { eff, V, tum };
+  }
 
   // 7.2–7.4 Koşu sınıfı: WMA yaş derecesi (Alan Jones 2025 yol tabloları) son 12 ayın en iyi eforlarından. Yaş = efor yılı − doğum yılı (yalnız yıl bilindiği için ±1).
   // Genel = 5K/10K/YM yaş derecelerinin en yüksek ikisinin ortalaması (tek mesafe varsa o). Sürat = 1 mil/5K, Dayanıklılık = YM ve üstü, yoksa 15K–20K, yoksa 10K (en yüksek).
@@ -65,8 +75,7 @@
     const top = (ks, n) => ks.map(k => ag[k]).filter(Boolean).sort((a, b) => b.p - a.p).slice(0, n);
     const all = top(CLS.all, 2), p = all.length ? mean(all.map(x => x.p)) : null;
     const spd = top(CLS.spd[0], 1)[0] || null, end = CLS.end.map(g => top(g, 1)[0]).find(Boolean) || null;
-    let ve = bestEfforts(runs, perf, at - 120 * DAY, at); if (maxVdot(ve).v === 0 || ve.length < 3) ve = eff;
-    const v = maxVdot(ve).v || null, q = v ? RM.friendPct(v, new Date(at).getFullYear() - by, female) : null;
+    const v = guc(runs, perf, at).V.v || null, q = v ? RM.friendPct(v, new Date(at).getFullYear() - by, female) : null;
     return { p, g: RM.gradeOf(p), used: all, spd: spd && { ...spd, g: RM.gradeOf(spd.p) }, end: end && { ...end, g: RM.gradeOf(end.p) }, aero: v ? { v, q, g: RM.friendGrade(q) } : null, ag };
   }
   function classes(A, S) {
@@ -198,9 +207,9 @@
     // Maks. nabız: son 365 günde kaydedilen en yüksek değer (göğüs bandı verisi; filtre yok). Ayarlar'dan elle girilebilir.
     const hrmaxRun = runs.reduce((m, r) => r.t > g1 - 365 * DAY && perf[r.id] && perf[r.id].mx > (m ? perf[m.id].mx : 0) ? r : m, null), hrmaxAuto = hrmaxRun ? perf[hrmaxRun.id].mx : null;
     const validHR = x => Number.isFinite(+x) && +x > 0 && +x <= 260;
-    // Hiç tam güç koşmamış kişide kayıttaki en yüksek nabız maksimum değildir. Yaşa göre beklenenin (208 − 0,7 × yaş, Tanaka 2001; SD ~7–10) 20 atım altındaysa beklenen kullanılır.
-    const yas = +S.by > 1900 ? new Date(now).getFullYear() - +S.by : null, hrBek = yas >= 10 && yas <= 95 ? Math.round(208 - 0.7 * yas) : null, zorsuz = hrBek != null && !(validHR(S.max) && +S.max > 70) && hrmaxAuto > 70 && hrmaxAuto < hrBek - 20;
-    const hrmax = validHR(S.max) && +S.max > 70 ? +S.max : zorsuz ? hrBek : hrmaxAuto > 70 && hrmaxAuto <= 260 ? hrmaxAuto : 190;
+    // Hiç tam güç koşmamış kişide kayıttaki en yüksek nabız maksimum değildir. Yaşa göre beklenenin (208 − 0,7 × yaş, Tanaka 2001; SD ~7–10) 20 atım altındaysa beklenen kullanılır; 10–20 atım arasında ikisinin arası, yoksa tek koşu maksimumu 20 atım birden değiştiriyordu.
+    const yas = +S.by > 1900 ? new Date(now).getFullYear() - +S.by : null, hrBek = yas >= 10 && yas <= 95 ? Math.round(208 - 0.7 * yas) : null, yasPay = hrBek != null && !(validHR(S.max) && +S.max > 70) && hrmaxAuto > 70 ? RM.clamp((hrBek - hrmaxAuto - 10) / 10, 0, 1) : 0;
+    const hrmax = validHR(S.max) && +S.max > 70 ? +S.max : hrmaxAuto > 70 && hrmaxAuto <= 260 ? Math.round(hrmaxAuto + yasPay * (hrBek - hrmaxAuto)) : 190;
     const rest = [+S.rest, +S.restAuto, 60].find(x => validHR(x) && x < hrmax - 4);
     const warnings = [];
     if (S.max && +S.max !== hrmax) warnings.push('Maksimum nabız değeri kullanılmadı.');
@@ -217,15 +226,13 @@
     const temps = withHr.filter(r=>S.modelSport?r.sport===S.modelSport:!['TrailRun','VirtualRun'].includes(r.sport)).map(r => r.wx && r.wx.temperature).filter(Number.isFinite).sort((a, b) => a - b), Tref = temps.length >= 8 ? Math.round(temps[temps.length >> 1]) : null;
 
     // En iyi eforlar, VDOT, kritik hız
-    let eff = bestEfforts(runs, perf, g1 - 120 * DAY, now), effWin = 120;
-    if (maxVdot(eff).v === 0 || eff.length < 3) { eff = bestEfforts(runs, perf, g1 - 365 * DAY, now); effWin = 365; }
-    const V = maxVdot(eff), cs = RM.criticalSpeed(eff);
+    const { eff, V, tum } = guc(runs, perf, g1), effWin = EFOR_GUN, cs = RM.criticalSpeed(eff);
     // Eşik temposu VDOT'un %88'i. Kritik hız kullanılmaz: noktaları ayrı ayrı tam güç denemeler değil, çoğu aynı koşunun bölümleri. Bilinen fizyolojiyle üretilen
     // koşucularda kritik hız −17…+3, bu oran −5…+2 (yüzde) yanıldı; interval yapıp yarış koşmayanda eşik %14 yavaş çıkıyordu (test/esik.js)
     let mlss = V.v ? RM.vAtVO2(V.v * 0.88) : null;
 
     // LTHR: (A) model nabzı @ MLSS hızı, (B) Friel penceresi (akış verisi), (C) en sert 25–70 dk koşunun ortalaması
-    const lA = !zorsuz && reg && inBand(mlss,validation.v) && reg.b > 0 && reg.r2 > 0.3 ? reg.a + reg.b * mlss : null;
+    const lA = reg && inBand(mlss,validation.v) && reg.b > 0 && reg.r2 > 0.3 ? reg.a + reg.b * mlss : null;
     const field=r=>S.journal?.['run'+r.id]?.field;
     const candidates=runs.filter(r=>r.t>g1 - 365 * DAY&&r.time>=1800&&noIv(r)&&Number.isFinite(D.lt?.[r.id])&&D.lt[r.id]>rest&&D.lt[r.id]<=hrmax&&field(r)!=='no');
     const confirmed=candidates.filter(r=>field(r)==='yes');
@@ -238,11 +245,13 @@
     const manual = validHR(S.lthr) && +S.lthr > rest;
     if (manual && +S.lthr > hrmax - 3) warnings.push('Eşik, maksimum nabzın 3 atım altıyla sınırlandı.');
     if (S.lthr && !manual) warnings.push('Eşik nabzı dinlenik nabzın üstünde ve maksimumdan en az 3 atım düşük olmalı. Otomatik değer kullanıldı.');
-    let lthrAuto = zorsuz && !confirmed.length ? Math.max(0.9 * hrmax, lF || 0) : parts.length && mean(parts) > rest ? mean(parts) : Math.max(rest + 1, hrmax * 0.92);
+    let lthrAuto = parts.length && mean(parts) > rest ? mean(parts) : Math.max(rest + 1, hrmax * 0.92);
+    // Yaşın payı (yasPay) azaldıkça alt sınır da yumuşak kalkar: maksimumun bir atım değişmesi eşiği sıçratmaz
+    const yasli = yasPay > 0 && !confirmed.length && !(parts.length && lthrAuto >= 0.9 * hrmax), zorsuz = yasli && yasPay >= 0.5; if (yasli) lthrAuto += yasPay * (0.9 * hrmax - lthrAuto);
     lthrAuto = Math.min(lthrAuto, hrmax - 3); const lthr = manual ? Math.min(+S.lthr, hrmax - 3) : lthrAuto;
-    if (zorsuz) { // eşik nabzı beklenen maksimumdan, eşik temposu kişisel modelde o nabza denk gelen hızdan: kolay koşuların rekoru gücünü göstermez
+    if (yasli) { // eşik nabzı beklenen maksimumdan, eşik temposu kişisel modelde o nabza denk gelen hızdan: kolay koşuların rekoru gücünü göstermez
       const mh = pool.length ? mean(pool.map(r => perf[r.id].hr)) : 0, v = reg && reg.b > 5 && reg.r2 > 0.3 ? (lthr - reg.a) / reg.b : mh > rest ? mean(pool.map(r => r.v)) * (lthr - rest) / (mh - rest) : null; // model kurulamıyorsa hız nabız payıyla orantılı
-      if (v > (mlss || 0)) mlss = v;
+      if (v > (mlss || 0)) mlss = mlss ? mlss + yasPay * (v - mlss) : v;
     }
 
     // Yarış benzeri eforlar: mesafe ≥ 3 km, koşunun ≥ %75'i, ortalama nabız ≥ %93 LTHR
@@ -253,7 +262,7 @@
     const slope = RM.enduranceSlope(yakin.length > 1 && Math.max(...yd) >= 1.8 * Math.min(...yd) ? yakin : race);
     // Yarış tahmini yakın tarihli eforlara daha çok dayanır (Gemini denetimi, 20 Ara: en iyi günün tek eforu tahmini %3–4 hızlı tutuyordu):
     // 2 haftadan eski eforun VDOT'u haftada 0,15 (≈ %0,4 hız) düşülerek seçilir. Statlar ve tempo bölgeleri yetenek olarak en yüksek VDOT'u (V) kullanmaya devam eder.
-    const Vp = eff.filter(e => e.d >= 1609 && e.s >= 210).map(e => ({ v: vdotOf(e) - 0.15 * Math.max(0, (g1 - e.t) / (7 * DAY) - 2), e })).reduce((m, x) => x.v > m.v ? x : m, { v: 0, e: null });
+    const Vp = tum.filter(e => e.d >= 1609 && e.s >= 210).map(e => ({ v: guncelV(e, g1, 14), e })).reduce((m, x) => x.v > m.v ? x : m, { v: 0, e: null });
     const anchorD = Vp.e ? Vp.e.d : V.e ? V.e.d : 5000;
     const pred = d => Vp.v ? RM.predictTime(Vp.v, anchorD, slope, d) : V.v ? RM.predictTime(V.v, anchorD, slope, d) : null;
 
@@ -284,7 +293,7 @@
     // Stats
     const vV = V.v ? RM.vAtVO2(V.v) : null;
     // Sürat: dayanıklılık koşucusu için 5K hızı. Son 120 günün en iyi 5K'sı; 3K / 2 mil eforu daha iyi bir 5K eşdeğeri veriyorsa o (Daniels eşdeğeri)
-    const s5 = eff.filter(e => ['Fastest5k', 'Fastest3k', 'Fastest2Mile'].includes(e.k)).map(e => ({ ...e, t5: e.k === 'Fastest5k' ? e.s : RM.danielsTime(vdotOf(e), 5000) })).sort((a, b) => a.t5 - b.t5)[0];
+    const s5 = eff.filter(e => ['Fastest5k', 'Fastest3k', 'Fastest2Mile'].includes(e.k)).map(e => ({ ...e, t5: e.k === 'Fastest5k' && e.g === vdotOf(e) ? e.s : RM.danielsTime(e.g, 5000) })).sort((a, b) => a.t5 - b.t5)[0];
     const z2 = RM.hrZones(lthr)[1], vEasy = vAtHr({ reg, regT, Tref, validation }, z2.lo), // kolay aralığın yavaş ucu (easyZone.vLo ile aynı sayı)
       hrFair = rest + RM.FAIR_X * (hrmax - rest), vFair = vAtHr({ reg, regT, Tref, validation }, hrFair); // Verimlilik statının puanı da harfi de bu hızdan (fairEf)
     const endParts = [RM.lin(longest, ...RM.SCALE.endLong), slope != null ? RM.lin(slope, ...RM.SCALE.endSlope) : null].filter(x => x != null);
@@ -292,7 +301,7 @@
       { key: 'aero', name: 'Aerobik motor', score: V.v ? RM.lin(V.v, ...RM.SCALE.aero) : null, raw: V.v ? 'VDOT ' + num1(V.v) : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
       { key: 'thr', name: 'Eşik', score: mlss && vV && !zorsuz ? RM.lin(mlss / vV, ...RM.SCALE.thr) : null, raw: mlss && vV && !zorsuz ? 'eşik hızın, VO2max hızının ' + pcP(mlss / vV) : '–', how: 'Laktat eşiği hızının VO2max hızına oranı' },
       { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: 'son ' + WIN.recent / 7 + ' haftada en uzun koşun ' + num1(longest) + ' km' + (slope == null ? '' : -slope * Math.LN2 < 0.05 ? '; mesafe uzayınca VDOT\'un düşmüyor' : '; mesafe iki katına çıkınca VDOT\'un ' + num1(-slope * Math.LN2) + ' düşüyor'), how: 'Son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT kaybın' },
-      { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? 'en iyi 5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? '' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'Son ' + effWin + ' günün en hızlı 5K\'sı (ya da 3K eforundan eşdeğeri)' },
+      { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? 'en iyi 5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? s5.t5 === s5.s ? '' : ' (4 aydan eski ' + fmtT(s5.s) + ' eforundan)' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'En hızlı 5K\'n (ya da 3K eforundan eşdeğeri); ' + effWin + ' günden eski eforun payı her hafta azalır' },
       { key: 'eco', name: 'Verimlilik', score: vFair ? RM.lin(vFair, ...RM.SCALE.econ) : null, raw: vFair ? Math.round(hrFair) + ' nabızda ' + fmtPace(1000 / vFair) + '/km' : '–', how: 'Nabız aralığının %75\'inde (Karvonen) koşabildiğin hız, kişisel modelden' },
       { key: 'fit', name: 'Kondisyon', score: RM.lin(L.ctl, ...RM.SCALE.fit), raw: 'son 6 haftanın günlük ortalama yükü ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (TRIMP, eşikte 1 saat = 100)' }
     ];
@@ -300,7 +309,7 @@
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
     if (S.ekip) NOT.gec(lday(now), gecBitti({ now, prefs: S, runs }));
-    return { now, zorsuz, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
+    return { now, zorsuz, yasPay, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -853,7 +862,9 @@
       for (let g = 0; g < 999 && sum() < top - 0.05; g++) { let m = -1; kms.forEach((v, i) => { if (i !== li && v < capOf(i) - 0.05 && (m < 0 || v < kms[m])) m = i; }); if (m < 0) break; kms[m] = r1(kms[m] + Math.min(0.1, top - sum())); }
     }
     // Uzun koşu süreyle de sınırlı (Kerem, 30 Ara): en çok 3 saat; hedef yarışı maraton olana sınır yok. Kısalan km başka koşuya eklenmez.
-    const uzunKm = yeni(A) && minutes && !(+A.prefs.goalD >= 42000 && Date.parse(A.prefs.goalT + 'T09:00:00+03:00') > A.now - DAY) ? Math.floor(EKA.uzunDk / minutes * 10) / 10 : Infinity, uzunSinir = kms.some(v => v > uzunKm); if (uzunSinir) kms = kms.map(v => Math.min(v, uzunKm));
+    // Yarı maraton ya da daha uzun hedefi olmayanda uzatma 2 saatte durur (zaten daha uzun koşan kendi uzunluğunda kalır): haftada 2 koşan 30 haftada 10,5 km'den 29 km'ye çıkıyordu
+    const hedefKm = Date.parse(A.prefs.goalT + 'T09:00:00+03:00') > A.now - DAY ? +A.prefs.goalD / 1000 : 0, uzunDk = hedefKm >= 21 ? EKA.uzunDk : RM.clamp(L30 * minutes, EKA.uzunHedefsizDk, EKA.uzunDk);
+    const uzunKm = yeni(A) && minutes && !(hedefKm >= 42) ? Math.floor(uzunDk / minutes * 10) / 10 : Infinity, uzunSinir = kms.some(v => v > uzunKm) && (uzunDk < EKA.uzunDk ? 'hedefsiz' : 'uzunsinir'); if (uzunSinir) kms = kms.map(v => Math.min(v, uzunKm));
     // Hafifletme haftası, kendiliğinden (Aşama 5; sabit 3 + 1 takviminin deneysel dayanağı zayıf, Kiely 2012): son 4 haftanın hepsinde planın koşu
     // sayısını tamamladıysan ve hiçbiri doğal hafif hafta değilse (km'si 4 haftanın ortancasının %85'inden az) bu hafta koşu sayısı aynı, her oturum
     // %25 kısa. Hafifletilen hafta kendisi hafif sayıldığından sonraki dört hafta yeniden birikir. Atlanan ya da kısa geçen hafta zaten dinlenme yerine geçer.
@@ -926,7 +937,7 @@
     if (yeni(A)) EIR.ekKosu(A, ses, k => k === 'long' || k === 'easy' || k === 'rec' ? { name: NM[k], text: T[k] } : { name: NM[k], text: T[k], sonra: s => fitSession(A, s, minutes) }); // geçen haftadan pazartesi ya da salıya alınan koşu: haftanın sayısına ve km'sine girmez
     if (yeni(A)) EIR.yolaYaz(A, ses, T.easy);
     if (taper) for (const s of R) if (s.dose && s.dose.count > 3) fitSession(A, s, minutes, 3); // yarış öncesi en çok 3 tekrar
-    return { ...(cik && { cik }), targetKm: kmT, usual: A.recent.length ? median(A.recent.map(r => session(A, r).time / 60)) : null, minutes:minutes, n: n - cik, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30, deload, taper, ...(uzunKm < Infinity && { uzunKm, uzunSinir: uzunSinir && ses.some(s => s.k === 'long' && !s.done) }) };
+    return { ...(cik && { cik }), targetKm: kmT, usual: A.recent.length ? median(A.recent.map(r => session(A, r).time / 60)) : null, minutes:minutes, n: n - cik, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30, deload, taper, ...(uzunKm < Infinity && { uzunKm, uzunSinir: !deload && ses.some(s => s.k === 'long' && !s.done) && uzunSinir }) };
   }
   // Planın gösterilen hâli: bugün kısaltıldıysa (decision cut) bugünkü satırın türü, adı ve metni günlük karardan gelir.
   // Plan kartı ve PDF raporu aynı satırı gösterir; haftalık taslak (WP.ses) değişmez.
@@ -2210,7 +2221,7 @@
     if (s.key === 'aero' || s.key === 'spd') {
       const e0 = s.key === 'aero' ? A30.V.e : null, e1 = s.key === 'aero' ? A.V.e : null;
       if (s.key === 'aero' && e0 && e1 && e0.id !== e1.id) {
-        if (!up && e0.t < A.now - A.effWin * DAY && e0.t > A.now - (A.effWin + 10) * DAY) return Y({ k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(e0.t) + ' tarihli en iyi eforun (' + (KNAME[e0.k] || km(e0.d) + ' km') + ') artık hesaba girmiyor, çünkü yalnız son ' + A.effWin + ' günün koşuları sayılıyor.', why: 'Yani formun düşmedi; eski bir efor hesaptan çıktı.', act: 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.' }, 'eski', { tarih: dd(e0.t), g: A.effWin });
+        if (!up && e0.t < A.now - A.effWin * DAY) return Y({ k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(e0.t) + ' tarihli en iyi eforun (' + (KNAME[e0.k] || km(e0.d) + ' km') + ') eskidi; ' + A.effWin + ' günü geçen eforun payı her hafta biraz azalıyor.', why: 'Yani formunun düştüğünü gösteren bir ölçüm yok; yalnız son en iyi eforun eskiyor.', act: 'Fırsat bulunca bir 5K test koşusu yap, değeri tazeleyelim.' }, 'eski', { tarih: dd(e0.t), g: A.effWin });
         if (up && e1.t > A30.now && e1.t > A.now - 10 * DAY) return Y({ k: 'Stat', s: 0.62, tone: 'good', conf: 0.9, obs: H + dd(e1.t) + ' koşun yeni en iyi eforun oldu (' + (KNAME[e1.k] || km(e1.d) + ' km') + ').', why: (Math.abs(e0.d - e1.d) <= e0.d * 0.02 ? 'Bu gerçek bir gelişme: aynı mesafede önceki en iyin ' + fmtT(e0.s) + ', bu koşu ' + fmtT(e1.s) + '.' : 'Bu gerçek bir gelişme: yeni eforun (' + (KNAME[e1.k] || km(e1.d) + ' km') + ', ' + fmtT(e1.s) + '), önceki en iyi eforundan (' + (KNAME[e0.k] || km(e0.d) + ' km') + ', ' + fmtT(e0.s) + ') daha yüksek bir VDOT veriyor.') + ' Tempo bölgelerini buna göre hızlandırdım.', act: null }, 'yeni', { tarih: dd(e1.t), mesafe: MES(e1), mesafe0: MES(e0), t0: fmtT(e0.s), t1: fmtT(e1.s) }, Math.abs(e0.d - e1.d) <= e0.d * 0.02 ? 0 : 1);
       }
       return null;
@@ -3231,7 +3242,7 @@
     return o;
   }
 
-  const api = { eir: EIR, N, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, toplu, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { eir: EIR, N, guc, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, toplu, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   // from ve sonrasında planın ilk koşusu: {yeni: haftanın günü, yarin}
   const ilkGun = (A, from) => { if (serbest(A)) return {}; const t = lday(A.now), S1 = snapAt(A, ldayT(t + 7 - dowOf(t)) + 8 * 36e5), x = [A, S1].flatMap(X => calendar(X, weekPlan(X)).days).find(x => x.si != null && x.d >= from); return x ? { yeni: x.dow, yarin: x.d === t + 1 } : {}; };
   EIR.kur({ ...api, isPart, dowOf, gecBitti, snapAt, ilkGun, serbest, isDoneQ, isL, goalContext, hourOf, etkenOf, aralik, advOn, missed, isQ, sozlu, ekli, HARD, CAL_Q, BEKLE: EKA.bekle });

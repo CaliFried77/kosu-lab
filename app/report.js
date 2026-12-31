@@ -156,13 +156,12 @@
     if (keys.length) tbl(['Mesafe', 'En iyi', 'Tarih', 'Son 1 yıl', 'Son 120 gün', 'VDOT', 'Yaş derecesi'], keys.map(k => [KN[k], cell(bAll[k]), dt(bAll[k].t, { day: 'numeric', month: 'short', year: 'numeric' }), cell(b365[k]), cell(b120[k]), bAll[k].d >= 1609 ? num(RM.vdot(bAll[k].d, bAll[k].s), 1) : '–', agS[KN[k]] ? '%' + num(agS[KN[k]], 1) : '–']), { w: [2.2, 1.6, 2.2, 1.7, 1.8, 1.3, 1.9], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r'], kalin: 1 });
     else p('Henüz en iyi süre kaydı yok.', 'mute');
     if (Object.keys(agS).length) p('Yaş derecesi, süresinin aynı yaş ve cinsiyetteki dünya rekoruna oranıdır (WMA 2025).', 'mute');
-    // aylık VDOT (ekrandaki grafikle aynı: ay sonunda son 120 gün, üç efor yoksa 365)
+    // aylık VDOT (ekrandaki grafikle aynı)
     const vt = []; for (let i = 11; i >= 0; i--) {
       const m0 = new Date(now - 36e5), end = Math.min(now, Date.UTC(m0.getUTCFullYear(), m0.getUTCMonth() - i + 1, 1, 1) - 1);
-      let es = C.bestEfforts(runs, P, end - 120 * DAY, end); if (!C.maxVdot(es).v || es.length < 3) es = C.bestEfforts(runs, P, end - 365 * DAY, end);
-      const m = C.maxVdot(es); if (m.v) vt.push({ x: end, y: m.v });
+      const m = C.guc(runs, P, end).V; if (m.v) vt.push({ x: end, y: m.v });
     }
-    if (vt.length >= 2) { h2('Yarış gücü (VDOT)', 'Her ay sonunda, son 120 günün en iyi süresinden. Uzun süre sert koşu yapılmazsa düşük görünür.'); chart({ kind: 'line', H: 34, series: [{ pts: vt, col: 'brand', dots: true }], yf: v => num(v, 1), xf: t => ayS(t - DAY / 2) }); }
+    if (vt.length >= 2) { h2('Yarış gücü (VDOT)', 'Her ay sonunda, en iyi süresinden. Dört aydan eski sürenin payı her hafta azalır, bu yüzden uzun süre sert koşu yapılmazsa düşük görünür.'); chart({ kind: 'line', H: 34, series: [{ pts: vt, col: 'brand', dots: true }], yf: v => num(v, 1), xf: t => ayS(t - DAY / 2) }); }
     const E = ctx.eff, eS = E ? E.series.filter(x => x.t > now - 365 * DAY) : [];
     if (eS.length > 5) { h2('Koşu başına performans', 'Her nokta bir koşu: hızına ve nabzına göre VO2max tahmini. Son 30 günün ortalaması ' + num(E.now, 1) + (E.prev ? ', önceki 30 gün ' + num(E.prev, 1) : '') + '.'); chart({ kind: 'line', H: 34, series: [{ pts: eS.map(x => ({ x: x.t, y: x.v })), col: 'data', dots: true, only: true }], yf: v => num(v), xf: ayS }); }
     if (bt.length) { h2('Tahminler tuttu mu?', 'Her koşu, yalnız o günden önceki verilerle tahmin edildi.'); tbl(['Tarih', 'Mesafe', 'Tahmin', 'Gerçek', 'Fark'], bt.slice(-8).reverse().map(b => [dt(b.t), KN[b.k] || b.k, dur(b.pred), dur(b.actual), yuz(b.err)]), { w: [3, 2, 2, 2, 1.5], al: ['l', 'l', 'r', 'r', 'r'], kalin: 3 }); }
@@ -244,7 +243,7 @@
     out.push({ dl: [
       ['Veri', 'Koşular ve koşu nabzı saatin kaydıdır; ' + ([runs.some(r => r.src !== 'icu') && 'Strava', runs.some(r => r.src === 'icu') && 'Intervals.icu'].filter(Boolean).join(' ve ') || 'Intervals.icu ya da Strava') + ' üzerinden gelir. Hava kaydı Open-Meteo arşivinden, koşunun saatine göre. Uyku, dinlenik nabız ve HRV saatten Intervals.icu üzerinden. Koşu içi kısa hızlanma, duraklama ve nabız paraziti akış verisinden ayıklanıp modele ve bölge hesabına öyle girer; yük (TRIMP) ham nabızla hesaplanır.'],
       ['Antrenman günü', 'Gün gece yarısı değil, 04:00\'te değişir; o saatte uygulama hâlâ kullanılıyorsa uyku başlayana kadar, en geç 12:00\'ye kadar sürer. Uyumadan yapılan koşu önceki güne sayılır. Hafta pazartesi başlar.'],
-      ['VDOT', 'Daniels & Gilbert (1979) oksijen maliyeti ve sürdürülebilir %VO2max denklemleri; son 120 günün 1 mil ve üzeri en iyi eforlarının en yükseği (üç efordan azsa 365 gün). Laboratuvar VO2max\'ı değil, koşudaki karşılığı.'],
+      ['VDOT', 'Daniels & Gilbert (1979) oksijen maliyeti ve sürdürülebilir %VO2max denklemleri; 1 mil ve üzeri en iyi eforların en yükseği (120 günden eski eforda haftada 0,15 düşülür, 365 günden eskisi sayılmaz). Laboratuvar VO2max\'ı değil, koşudaki karşılığı.'],
       ['Eşik temposu', 'En iyi eforlardan bulunan VDOT\'un %88\'ine denk gelen hız (Daniels); yaklaşık bir saat sürdürülebilir.'],
       ['Eşik nabzı (LTHR)', 'Kişisel nabız–hız regresyonunda MLSS hızına karşılık gelen nabız ile Friel saha penceresinin (30 dk+ sert koşunun 10.–30. dakikası, akış verisinden; yoksa en sert 25–70 dk koşunun ortalaması) ortalaması. Maksimum nabzın 3 atım altıyla sınırlı.'],
       ['Nabız bölgeleri', 'Friel %LTHR: Z1 < %85, Z2 %85–89, Z3 %90–94, Z4 %95–99, Z5a %100–102, Z5b %103–106, Z5c > %106. Kolay koşu sınırı Z2 üstü.'],

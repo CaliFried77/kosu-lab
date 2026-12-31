@@ -24,6 +24,7 @@
     inat: { gun: 45, kez: 4 }, // kolay nabız öğüdü bu kadar günde bu kadar kez söylendiyse artık başka yoldan anlatılır
     // Sert ve uzun koşunun beklediği günler (coach.js bekle; dayanakları plan.md'de). agri: arka arkaya ağrısız gün. yaris: [en az km, gün]. nabiz: Atalanta'nın 'agir'i bu kadar gün sürerse sert koşu durur
     uzunDk: 180, // bir koşunun en uzun süresi (dk); hedef yarışı maraton olana uygulanmaz
+    uzunHedefsizDk: 120, // yarı maraton ya da daha uzun hedefi olmayanda planın uzun koşuyu uzattığı yer
     bekle: { agri: 2, yaris: [[40, 14], [20, 7], [4.8, 3]], nabiz: 10, kolayDk: 60 /* yarı maraton ve maratondan sonra kolay koşunun üst sınırı */ },
     fazlaGun: 6, // boş günde koşana bunu en çok bu kadar günde bir söyler
     arti: { antrenor: 2, guclu: 4 }, // iyi günde bir tekrar fazlası: en az iki iyi haber, biri en az bu puanda
