@@ -48,6 +48,7 @@
       agriAra: [3, 7], // ağrı sorusu: ilk üç gün her sabah, sonra 3 günde bir, 14. günden sonra haftada bir
       durSor: 7, izinSor: 14, durDk: 20, // durdurmada 7 günde bir, doktor ara verdiyse 14 günde bir; dönüşte 20 dakika
       gunKapat: 7, enAzGun: 2, ikiHafta: 14, sayiSor: 28, ustUste: [2, 4, 5], // gün kapatma: 7 günde bir, en az iki gün açık; "bu aralar" iki hafta; koşu sayısı sorusu 28 günde bir; "Bugün koşabilirim"de üst üste gün sınırı (haftada 4'e kadar, 5 ve üstü, en uzun dizi)
+      tahminSa: 12, asi: 3, kan: 14, // hava tahmini bu kadar saat geçerli; aşı günü ve iki gün kolay; kandan sonra tempo istenmeyen gün
       tavan: 4, // haftada koşu ve sağlık dışında en çok bu kadar soru
       kayitSa: 36, seyrek: [5, 3], fazla: [0.4, 2], uydum: 0.08, ucuncu: [28, 3], // koşudan sonra: kayıt kaç saat beklenir; beş rahat koşudan sonra iki kerede bir, üç cevapsızdan sonra yalnız uzun ve sert; yazılandan fazla (pay ve km); başkasına uyunca hız farkı; aynı sebep kaç günde kaç kez
       tarama: [14, 7], // ağrı taraması; geçmiş sakatlığı olana 7 günde bir

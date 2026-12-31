@@ -13,7 +13,7 @@
   const kayitli = (A, d) => A.runs.some(r => r.t <= A.now && C.lday(r.t) === d);
   const sozlu = A => (A.prefs.eir && A.prefs.eir.olay || []).filter(o => o.ne === 'kostum' && !kayitli(A, o.d));
   // Kaydı yarıda kesilen ama sonuna kadar koşulan koşu: haftada yazıldığı kadar sayılır
-  const tam = (A, r) => { const o = (A.prefs.eir && A.prefs.eir.olay || []).find(o => o.ne === 'tam' && o.r === r.id); return o ? o.km : 0; };
+  const tam = (A, r) => { const o = (A.prefs.eir && A.prefs.eir.olay || []).find(o => o.ne === 'tam' && o.r === r.id || o.ne === 'kisasay' && o.d === C.lday(r.t) && r.dist / 1000 < o.km); return o ? o.km : 0; };
   const hedefGun = K => K.v.hg; // sorunun sorduğu gün
   function kostum(X, K) {
     const d = hedefGun(K) ?? X.d; let o = X.E.olay.find(o => o.ne === 'kostum' && o.d === d); if (o) return o; const p = planGun(X, d) || { k: 'easy', km: 5, sa: 18 };

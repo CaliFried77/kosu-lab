@@ -413,7 +413,7 @@ function recompute() {
   if (st.wxh) for (const r of st.runs) if ((!r.wx || r.wx.src) && st.wxh[r.id] && kNearWeather(r,st.wxh[r.id][5])) { const [ws, wd, T, pr, p12] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, precip: pr, rain12: p12, src: 'Open-Meteo'}; } // pr: koşu saatlerinde yağış, p12: önceki 12 saat (mm)
   const D = dataD();
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
-  A = COACH.analyze(D, S); if (S.ekip && COACH.eir.bakim(A)) LS.set('kl.set', S); A.fu = LS.get('kl.cm', {}).fu || []; A.adv = LS.get('kl.cm', {}).adv || []; A.ekg = LS.get('kl.cm', {}).ekg || []; A.bes = LS.get('kl.cm', {}).bes || []; REC = A.rec = COACH.wellness(HC.d, A); A.kg = kgTrend(HC.d && HC.d.days)?.W; /* limits ve kilo sorusu okur */ A.wxFc = WX.slots; kRecord(); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); FE = COACH.fairEf(A); BT = null; // A.fu: açık takip maddeleri, bugünkü öneri hatırlatır
+  A = COACH.analyze(D, S); if (S.ekip && COACH.eir.bakim(A)) LS.set('kl.set', S); A.fu = LS.get('kl.cm', {}).fu || []; A.adv = LS.get('kl.cm', {}).adv || []; A.ekg = LS.get('kl.cm', {}).ekg || []; A.bes = LS.get('kl.cm', {}).bes || []; REC = A.rec = COACH.wellness(HC.d, A); A.kg = kgTrend(HC.d && HC.d.days)?.W; /* limits ve kilo sorusu okur */ havaKoy(); kRecord(); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); FE = COACH.fairEf(A); BT = null; // A.fu: açık takip maddeleri, bugünkü öneri hatırlatır
   const X = LS.get('kl.xp', {}); LV = COACH.levels(A, X.led); LS.set('kl.xp', {...X, led: Object.fromEntries(LV.rows.filter(x => A.perf[x.r.id]).map(x => [x.r.id, x.b]))});
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
   autoFields();
@@ -627,7 +627,7 @@ function kJournal(r) {
   const pick=(label,name,opts)=>'<label>'+label+'<select data-j="'+name+'">'+opts.map(([value,text])=>'<option value="'+value+'"'+(String(o[name]||'')===String(value)?' selected':'')+'>'+text+'</option>').join('')+'</select></label>';
   const html=r?pick('Ne kadar zorlandın?', 'effort',[['','Seçmedim'],...Array.from({length:10},(_,i)=>[i+1,(i+1)+({1:' (çok kolay)',5:' (orta)',10:' (en zor)'}[i+1]||'')])])+pick('Koşuda ne dikkatini çekti?','reason',[['','Seçmedim'],['hill','Yokuş'],['wind','Rüzgâr'],['heat','Sıcak'],['sleep','Uykusuzluk'],['stop','Mola'],['race','Yarış'],['food','Az yemek'],...(S.ekip?[['full','Tok karnına koşmak'],['stitch','Yan tarafta sancı'],['uydum','Yanımdakine uydum']]:[]),['tired','Yorgunluk'],['pace','Hızlı başlangıç']]):
     pick('Bugün nasıl hissediyorsun?','state',[['','Seçmedim'],['normal','Her zamanki gibi'],['tired','Yorgun hissediyorum'],['stop','Dinlenmek istiyorum']])+pick('Ağrı ya da sızı var mı?','pain',[['','Seçmedim'],['0','Yok'],['1','Hafif, koşarken geçiyor'],['2','Koşuda artıyor ya da ertesi sabah sürüyor'],['3','Topallatıyor, yük vermek zor']])+pick('Hastalık belirtisi var mı?','ill',[['','Seçmedim'],['no','Yok'],['up','Boyun üstü: burun akıntısı, hafif boğaz'],['down','Boyun altı: ateş, öksürük, kas ağrısı'],...(S.ekip?[['acil','Göğüs ağrısı, çarpıntı, bayılma']]:[])])+pick('Bugün ayırabileceğin süre','minutes',[['','Fark etmez'],...[10,15,20,25,30,40,45,60,75,90].map(v=>[v,v+' dakika'])]);
-  return '<div data-journal="'+esc(k)+'">'+more(r?'Bu koşu nasıl geçti?':(S.ekip&&A&&!COACH.ekip(A).satir.find(x=>x.kim==='beden').acik?'<span class="ekr">'+ekImg('beden',44,ekDurum().beden)+'</span><span class="eka"><b>Eir\'e söyle</b></span>':S.ekip?'Eir\'e söyle':'Bugünkü planı hâline göre ayarla'),html+(r&&st.lt?.[r.id]>0?pick('Bu koşu planlı bir eşik testi miydi?','field',[['','Seçmedim'],['yes','Evet'],['no','Hayır, eşik hesabına katma']]):'')+'<button type="button" data-save-j>Kaydet</button>')+'</div>';
+  return '<div data-journal="'+esc(k)+'">'+more(r?'Bu koşu nasıl geçti?':(S.ekip&&A&&!COACH.ekip(A).satir.find(x=>x.kim==='beden').acik?'<span class="ekr">'+ekImg('beden',44,ekDurum().beden)+'</span><span class="eka"><b>Eir\'e söyle</b></span>':S.ekip?'Eir\'e söyle':'Bugünkü planı hâline göre ayarla'),html+(r&&st.lt?.[r.id]>0?pick('Bu koşu planlı bir eşik testi miydi?','field',[['','Seçmedim'],['yes','Evet'],['no','Hayır, eşik hesabına katma']]):'')+'<button type="button" data-save-j>Kaydet</button>')+(!r&&S.ekip&&A&&!S.dur&&!S.ara?'<div class="eira"><button type="button" data-eirac="durum.liste">'+eirBaska()+'</button></div>':'')+'</div>';
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#figSeg button');if(b){LS.set('kl.fig',b.dataset.k);renderChar();}});
 document.addEventListener('click', e => { // sohbet: tek dokunuşluk cevap günlüğe yazılır, "Değiştir" soruyu geri getirir
@@ -1182,8 +1182,9 @@ async function ekKiyas() {
 }
 // Eir'in sorusu: kendi satırında ya da penceresinde. Kararları ekip/eir*.js verir, burası çizer ve düğmeyi iletir
 const eirYaz = () => LS.set('kl.set', S);
-const eirDugme = (v, ad) => (v.ben ? '<p class="me">' + esc(v.ben) + (v.degistir && ad === 'data-eir' ? '<button type="button" data-eir="degistir">' + eirSoz('ay.degistir') + '</button>' : '') + '</p>' : '') + (v.sec.length ? '<div class="opts" role="group">' + v.sec.map(o => '<button type="button" ' + ad + '="' + o.n + '" data-q="' + esc(v.q) + '">' + esc(o.y) + '</button>').join('') + '</div>' : '') +
-  (ad === 'data-eir' && v.atla ? '<div class="eira"><button type="button" data-eir="atla">' + eirSoz('ay.atla') + '</button></div>' : '');
+const eirDugme = (v, ad) => (v.ben ? '<p class="me">' + esc(v.ben) + (v.degistir && ad === 'data-eir' ? '<button type="button" data-eir="degistir">' + eirSoz('ay.degistir') + '</button>' : '') + '</p>' : '') + (v.sec.length ? '<div class="opts" role="group">' + v.sec.map(o => '<button type="button" ' + ad + '="' + o.n + '" data-q="' + esc(v.q) + '"' + (o.on != null ? ' aria-pressed="' + !!o.on + '"' : '') + '>' + esc(o.y) + '</button>').join('') + '</div>' : '') +
+  (ad === 'data-eir' && v.atla ? '<div class="eira">' + (v.baska ? '<button type="button" data-eir="baska">' + eirBaska() + '</button>' : '') + '<button type="button" data-eir="atla">' + eirSoz('ay.atla') + '</button></div>' : '');
+const eirBaska = () => esc(COACH.eir.SOZ['gun.neden'].c.at(-1)[0]); // "Başka bir şey var"
 const eirSoz = k => esc(COACH.eir.SOZ[k].s[0]);
 let EIRV = null; // bu çizimde Eir'in satırında görünen
 function eirSatir() {
@@ -1203,7 +1204,7 @@ document.addEventListener('click', e => {
   if (b.dataset.eirac) return eirAc(b.dataset.eirac, b.dataset.gun ? {v: {hg: +b.dataset.gun}} : {});
   // Kheiron'a doğrudan söylenenler: "Bugün koşabilirim", kapalı günü yeniden açmak
   if (b.dataset.eiris) { if (b.dataset.eiris === 'bugun') COACH.eir.bugunKos(A); else COACH.eir.gunAc(COACH.eir.ctx(A), +b.dataset.gun); eirYaz(); recompute(); return scrollTo(0, b.dataset.eiris === 'bugun' ? 0 : y); }
-  if (b.dataset.kart != null) COACH.eir.kartSec(A, b.dataset.q, +b.dataset.kart); else if (n === 'atla') COACH.eir.atla(A); else if (n === 'degistir') COACH.eir.degistir(A); else COACH.eir.cevapla(A, b.dataset.q, +n);
+  if (b.dataset.kart != null) COACH.eir.kartSec(A, b.dataset.q, +b.dataset.kart); else if (n === 'atla') COACH.eir.atla(A); else if (n === 'degistir') COACH.eir.degistir(A); else if (n === 'baska') return eirAc('durum.liste'); else COACH.eir.cevapla(A, b.dataset.q, +n);
   eirYaz(); if (b.closest('#eirP')) return n === 'atla' ? b.closest('.sheet').querySelector('.x').click() : eirCiz();
   recompute(); scrollTo(0, y);
 });
@@ -1229,7 +1230,7 @@ function renderBesin() {
 }
 function renderAntrenor() {
   if (!A) return;
-  A.wxFc = WX.slots; // takvim (Bugün kartı ve plan) hava tahminini buradan okur
+  havaKoy();
   const w = COACH.coach(A), z = RM.hrZones(A.lthr);
   const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), S0 = st.runs[0] ? COACH.session(A, st.runs[0]) : null, last = S0 && S0.main; // bölünmüş koşu: ana kayıt ve toplam
   kRecord();
@@ -2067,6 +2068,8 @@ $('wType').addEventListener('click', e => { const b = e.target.closest('button')
 $('wDir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wDir = b.dataset.k; renderRoute(); });
 
 // AccuWeather
+// Takvim (Bugün kartı ve plan) ve Eir tahmini buradan okur. wxYakin: son koşular seçili şehirde mi; değilse hava sözü söylenmez
+const havaKoy = () => { A.wxFc = WX.slots; A.wxAt = WX.at || 0; A.wxYakin = st.runs.slice(-5).some(r => kNearWeather(r, WX.key)); };
 async function loadWx(query) {
   if (!src) return; const msg = $('fMsg');
   try {
@@ -2081,7 +2084,7 @@ async function loadWx(query) {
     WX.slots = await src.wxForecast(WX.key); WX.sel = null; WX.at = Date.now(); ensureWxHist(); sahne();
     msg.textContent = '';
     $('locName').textContent = WX.place; $('fLoc').value = WX.q;
-    if (!$('ruzgar').hidden) renderRoute(); if (!$('antrenor').hidden) renderAntrenor();
+    if (!$('ruzgar').hidden) renderRoute(); if (A && S.ekip) { havaKoy(); if (COACH.eir.bakim(A)) LS.set('kl.set', S); } if (!$('antrenor').hidden) renderAntrenor();
   } catch (e) {
     const c = DATA.errCode(e);
     msg.textContent = !NATIVE && (c === 'server_not_connected' || c === 'not_in_manifest') ? 'AccuWeather bağlı değil ya da izin verilmedi. claude.ai\'de Ayarlar › Bağlayıcılar\'dan bağlayabilirsin.' : 'Hava tahmini alınamadı. Yenile\'ye basınca tekrar denenir.';

@@ -64,7 +64,7 @@
   // Bugünün sorusu. Aynı anda tek soru durur; gece soru yok (koşu günü sorusu kendi saatine bakar)
   const gece = X => X.h >= AY.gece[0] || X.h < AY.gece[1] || !!C.gecBitti(X.A);
   function aday(X, sart = () => true) {
-    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
+    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || s.tur !== 'saglik' && s.tur !== 'hava' && olaylar(X, 'sorma', 7).length || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
     return null;
   }
   // Eir'in satırında şimdi ne var? Sorulan soru kayda geçer; dönen v.yazildi ise app.js ayarları saklar
@@ -77,11 +77,12 @@
     if (K.bit && K.yer === 'p' && K.yol.length) { if (K.kon == null) { K.kon = sozSec(X, 'satir.konustuk', { kh: K.kh }); yeni = true; } return { q: null, metin: SOZ['satir.konustuk'].s[K.kon], sec: [], ben: null, degistir: false, bit: true, yeni }; }
     return { ...gorun(X, K), yeni };
   }
-  const gorun = (X, K) => { const L = K.bit ? [] : dugmeler(X, K); return { q: K.q, ilk: K.ilk, yer: K.yer, tur: K.tur, metin: metin(K), sec: L.map(o => ({ y: o.y, n: o.n })), ben: K.yol.map(y => y[2]).at(-1) || null, adim: K.yol.length, bit: !!K.bit,
+  const gorun = (X, K) => { const L = K.bit ? [] : dugmeler(X, K); return { q: K.q, ilk: K.ilk, yer: K.yer, tur: K.tur, metin: metin(K), sec: L.map(o => ({ y: o.y, n: o.n, ...(o.on != null && { on: o.on }) })), ben: K.yol.map(y => y[2]).at(-1) || null, adim: K.yol.length, bit: !!K.bit, baska: K.yer === 'p' && !X.S.dur && !X.S.ara && !/^durum\./.test(K.q) && !L.some(o => o.h === 'durum.liste') && ['gun', 'neden'].includes(K.tur),
     atla: !K.bit && !K.kal && !!L.length, degistir: !!K.yol.length && !!K.once, birdaha: !K.bit && K.tur === 'olagan' }; };
   // Düğmeye basıldı. q: ekrandaki durum; ekran eskiyse hiçbir şey yazılmaz
   function cevapla(A, q, n) {
     const X = ctx(A), K = X.E.k; if (!K || K.d !== X.d || K.bit || K.q !== q) return null; const o = dugmeler(X, K).find(o => o.n === n); if (!o) return null;
+    if (o.on != null) { K.v[o.ad] = o.on ? K.v[o.ad].filter(x => x !== o.w) : [...(K.v[o.ad] || []), o.w]; return gorun(X, K); } // çoklu seçim: gün düğmesi yanar ya da söner
     K.yol.push([q, n, o.y]); const s = X.E.soru.filter(s => s.d === X.d && s.q === K.ilk).at(-1); if (s && s.a == null) s.a = n;
     if (P.sec[q]) { const h = P.sec[q](X, o, K); if (typeof h === 'string') o.h = h; }
     if (o.h) gec(X, K, o.h); else bitti(X, K);
@@ -136,7 +137,7 @@
     return n;
   }
   // d: gün, w: haftanın günü, s: oturum
-  const konur = (x, d, w, s) => !(x.durSon && d <= x.durSon.d) && !x.bos.includes(d) && !(s.s.tasi !== d && x.kapali && x.kapali(d, w)) && !(['long', 'thr', 'int', 'spd'].includes(s.k) && d < x.sertten) && !(s.s.tasi != null && d !== s.s.tasi);
+  const konur = (x, d, w, s) => !(x.durSon && d <= x.durSon.d) && !x.bos.includes(d) && !(s.s.tasi !== d && x.kapali && x.kapali(d, w)) && !(['long', 'thr', 'int', 'spd'].includes(s.k) && (d < x.sertten || x.sertYok && x.sertYok(d))) && !(s.s.tasi != null && d !== s.s.tasi);
 
   // ---- Kheiron'un kartı: Eir'in konuşması bittikten sonraki karar. Eir'in penceresinde Kheiron konuşmaz ----
   function kartKoy(X, q, v = {}, o = {}) { const K = { d: X.d, v, yol: [], t: X.A.now, ...o }; kartGec(X, K, q); return X.E.kart = K; }

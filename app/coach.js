@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -2527,6 +2527,7 @@
     const pc=s.k==='thr'?A.mlss&&1000/A.mlss:s.k==='spd'?A.pred(5000)&&A.pred(5000)/5:pz&&1000/pz[3].slow;
     s.say='Önce 10 dakika rahat ısın. Sonra '+(pc?fmtPace(pc)+'/km ile ':{thr:'eşik temposunda ',int:'VO2max temposunda ',spd:'5K temposunda '}[s.k])+count+' kez '+(s.k==='spd'?'1 kilometre':t+' dakika')+' koş'+(s.k==='thr'?' (nabız '+zone.lo+'–'+zone.hi+')':'')+', aralarda 2 dakika çok yavaşla. 8 dakika soğumayla bitir.';
     s.text=num1(s.km)+' km: 10 dk rahat ısınma, '+count+' × '+unit+', aralarda 2 dk çok yavaş koşu, sonra 8 dk soğuma.';
+    if(yeni(A))EIR.yazim(A,s); // tempo istenmeyen dönemde (kan bağışı, sıcak, tempoyu tutturamayan) zorlukla yazılır
   }
 
   // Dün koşu önermiştim ve koşu yoksa söylenir (telafi istenmez): plan sessizce değişince sporcu neyin kaybolduğunu anlamıyordu.
@@ -2576,6 +2577,7 @@
     const day=cal.days[0], nx=cal.days.slice(1).find(d=>d.si!=null), nxt=nx?' '+calSay(cal,nx.d):'';
     const rest=(why,text)=>({kind:'rest',type:'Dinlenme günü',text:(yeni(A) ? text||nxt.trim()||'Bugün koşu yok.' : text||pick(['Bugün koşu yok.','Bugün dinlen.','Bugün bacakların dinlensin.'],seed+'r')+nxt),why});
     const EY=eirNe(A);if(EY&&EY.yok)return {...rest('','Bugün koşu yok.'),health:true}; // sağlık durdurması ve ara: sözü Kheiron'un kartında
+    if(EY&&EY.tavan&&cal.days[0]?.si!=null)x.limit=Math.min(x.limit||EY.tavan,EY.tavan); // yoldayken en çok 30 dakika
     if(x.check.state==='stop')return rest(x.reason);
     if(x.ill==='down')return {...rest('Ateş, öksürük ya da kas ağrısı gibi boyun altı belirtilerle koşmak iyileşmeyi uzatır ve nadir de olsa kalp kası iltihabı riskini artırır. Spor hekimlerinin “boyun kontrolü” kuralı: belirti boyun altındaysa antrenman yok.','Bugün koşu yok, tam dinlen. Ateş düşüp belirtiler geçince kısa ve kolay koşularla döneriz.'),health:true};
     if(x.pain>=3)return {...rest('Topallatan ya da yük vermeyi zorlaştıran ağrıyla koşmak küçük bir zorlanmayı sakatlığa çevirebilir.'+(x.doc||' İki üç günde geçmezse bir hekime ya da fizyoterapiste görün.'),'Bugün koşu yok. Ağrıyan yere yük bindirmeyen bir hareket (yüzme, bisiklet) ağrı yapmıyorsa olur.'),health:true};
@@ -3054,7 +3056,7 @@
     const pastQSet = new Set(pastQ), pastLSet = new Set(pastL);
     const days = [];
     for (let w = todayDow; w < 7; w++) {
-      const d = monD + w, at = hour[w], wx = wxByDow[w], item = byDow.get(w) || null;
+      const d = monD + w, at = EY && EY.saat && EY.saat[d] != null ? Math.floor(EY.saat[d]) : hour[w], wx = wxByDow[w], item = byDow.get(w) || null;
       let why, uzak = null, bos = false; // uzak: aynı gerekçenin, o gün gelmeden Bugün kartında söylenen hâli.
       // bos: sebebi başka bir koşu olmayan boş gün (ekip)
       if (item) {
