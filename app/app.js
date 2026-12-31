@@ -240,7 +240,7 @@ const ekImg = (kim, px, hal) => '<span class="ekc" data-ek="' + kim + '" style="
 let ekT = 0; // kartta aynı anda görünenler 1,2 saniye arayla başlar, göz yormasın
 const EKO = new Set, ekGoz = reduce ? null : new IntersectionObserver(L => { for (const { isIntersecting: g, target: x } of L) { if (!g || document.hidden) continue; ekGoz.unobserve(x); if (x.closest('.eks')) { x.classList.add('oy'); continue; } if (EKO.has(x.dataset.ek)) continue; EKO.add(x.dataset.ek); const t = Math.max(Date.now(), ekT); ekT = t + 1200; setTimeout(() => x.classList.add('oy'), t - Date.now()); } }, { threshold: .6 });
 const ekOyna = kok => { if (ekGoz) for (const x of kok.querySelectorAll('.ekc')) ekGoz.observe(x); };
-document.addEventListener('click', e => { const b = e.target.closest('[data-eks]'); if (!b) return; const p = b.parentNode.nextElementSibling, ac = b.getAttribute('aria-expanded') !== 'true'; for (const x of b.parentNode.children) x.setAttribute('aria-expanded', x === b && ac); p.hidden = !ac; if (ac) p.textContent = COACH.ekip(A).satir.find(r => r.kim === b.dataset.eks).metin; });
+document.addEventListener('click', e => { const b = e.target.closest('[data-eks]'); if (!b) return; const p = b.parentNode.nextElementSibling, ac = b.getAttribute('aria-expanded') !== 'true'; for (const x of b.parentNode.children) x.setAttribute('aria-expanded', x === b && ac); p.hidden = !ac; if (ac) { const r = COACH.ekip(A).satir.find(r => r.kim === b.dataset.eks); p.innerHTML = esc(r.metin) + '<button type="button" class="eirb" data-info="ek-' + r.kim + '">' + esc(r.ad) + ' kimdir?</button>'; } });
 document.addEventListener('visibilitychange', () => document.body.classList.toggle('ek-dur', document.hidden)); // ekran kapalıyken bekler
 // Hâl koşucunun gerçek ilerlemesidir (COACH.ekipDurum). Uzun dönem hâlleri kl.cm.ekd'de saklanır ve geri gitmez
 const EKU = ['hoca', 'yuk', 'beden', 'gelisim'];
@@ -322,7 +322,7 @@ function openSheet(title, html, onClose) {
   history.pushState({sheet: 1}, ''); addEventListener('popstate', close); // telefonun geri tuşu sayfayı değil pencereyi kapatır
   document.body.appendChild(el); el.firstChild.focus({preventScroll: true});
 }
-document.addEventListener('click', e => { const b = e.target.closest('.info, .ekt'); if (b) { e.preventDefault(); e.stopPropagation(); if (b.dataset.info === 'ek-beden') location.hash = 'defter'; else sheet(b.dataset.info); } }, true);
+document.addEventListener('click', e => { const b = e.target.closest('.info, .ekt, .ekx [data-info]'); if (b) { e.preventDefault(); e.stopPropagation(); if (b.dataset.info === 'ek-beden') location.hash = 'defter'; else sheet(b.dataset.info); } }, true);
 for (const h of document.querySelectorAll('[data-k-info]')) h.insertAdjacentHTML('beforeend', ' ' + inf(h.dataset.kInfo));
 
 /* ---------- senkron ---------- */
