@@ -174,7 +174,34 @@ section.in-r{animation:inR .28s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 .mad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px -10px 0;text-align:center}.mad .mdl{width:124px;max-width:none;margin:0 50% -2px;transform:translateX(-50%)}.mad b{display:block;font-size:16px;font-weight:560;line-height:1.25}.mad span{display:block;font-size:13px;line-height:1.35;color:var(--mute);margin-top:3px}
 .ab{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:60px minmax(0,1fr);gap:4px 14px;align-items:start}.ab:last-of-type{border:0}.ab .mdl{width:68px;margin:-4px}
 .ab .nm{font-size:16px;font-weight:560}.ab .lv{color:var(--ink-2)}.ab .st{font-size:14px;line-height:1.4;color:var(--ink-2);margin-top:2px}.ab.lock .nm,.ab.wait .nm,.ab.none .nm,.ab.sleep .nm{color:var(--ink-2)}.abh{margin:24px 0 0;font-size:16px}
-.sheet .chg{margin-top:10px}.sheet .chg i{text-align:right}.sheet .abar+.glh{margin-top:24px}.lvup{text-align:center;margin:18px 0 22px}.lvup .hx{animation:lvup .6s cubic-bezier(.2,.8,.2,1)}@keyframes lvup{from{opacity:0;transform:scale(.55)}}.abar{height:3px;border-radius:3px;margin-top:9px;background:var(--rule)}.abar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
+.sheet .chg{margin-top:10px}.sheet .chg i{text-align:right}.sheet .abar+.glh{margin-top:24px}.lvup{text-align:center;margin:18px 0 22px}.lvup .hx{animation:lvup .6s cubic-bezier(.2,.8,.2,1)}@keyframes lvup{from{opacity:0;transform:scale(.55)}}.abar{height:3px;border-radius:3px;margin-top:9px;background:var(--rule)}.ekg{padding:14px 0;border-bottom:1px solid var(--line)}.ekg p{margin-top:4px}/* ekip karşılaştırması */
+.abar.ek i{background:var(--good)}.abar.ek.kotu i{background:var(--caution)}
+/* antrenör ekibi: madalyalarla aynı tebeşir, halkasız (halka kazanılan madalyanın işareti) */
+.ekc{position:relative;display:block;flex:none}.ekc img{position:absolute;inset:0;width:100%;height:100%}.ek-ok,.ek-kiv{opacity:0}.ekt{flex:none;align-self:flex-start;padding:0;border:0;background:none;min-height:0}.eks{display:flex;justify-content:center;margin:4px 0 14px}.gunduz .ekc img:not(.ek-duz){filter:invert(1) hue-rotate(180deg)}.gunduz .ek-sut{filter:brightness(.8) saturate(1.1) contrast(1.8)}.gunduz .ek-bal{filter:brightness(.8) saturate(1.15)}.gunduz .ek-bitki{filter:brightness(.8) saturate(1.25)}
+@keyframes ek-sal{0%{transform:rotate(0deg)}25%{transform:rotate(3.4deg)}50%{transform:rotate(-2.4deg)}75%{transform:rotate(1.2deg)}100%{transform:rotate(0deg)}}.oy .ek-sal{animation:ek-sal 3.4s 0.1s ease-in-out both}
+@keyframes ek-salt{0%{transform:rotate(0deg)}25%{transform:rotate(-3.4deg)}50%{transform:rotate(2.4deg)}75%{transform:rotate(-1.2deg)}100%{transform:rotate(0deg)}}.oy .ek-salt{animation:ek-salt 3.4s 0.3s ease-in-out both}
+@keyframes ek-sac{0%{transform:rotate(0deg)}25%{transform:rotate(2deg)}50%{transform:rotate(-1.6deg)}75%{transform:rotate(0.8deg)}100%{transform:rotate(0deg)}}.oy .ek-sac{animation:ek-sac 3s 0.1s ease-in-out both}
+@keyframes ek-kan{0%{transform:rotate(0deg)}25%{transform:rotate(-1.6deg)}50%{transform:rotate(1.1deg)}75%{transform:rotate(-1.1deg)}100%{transform:rotate(0deg)}}.oy .ek-kan{animation:ek-kan 4.2s 0.2s ease-in-out both}
+@keyframes ek-yap{0%{transform:rotate(0deg)}25%{transform:rotate(5deg)}50%{transform:rotate(-3.5deg)}75%{transform:rotate(2deg)}100%{transform:rotate(0deg)}}.oy .ek-yap{animation:ek-yap 3.2s 0.1s ease-in-out both}
+@keyframes ek-yapt{0%{transform:rotate(0deg)}25%{transform:rotate(-5deg)}50%{transform:rotate(3.5deg)}75%{transform:rotate(-2deg)}100%{transform:rotate(0deg)}}.oy .ek-yapt{animation:ek-yapt 3.2s 0.3s ease-in-out both}
+@keyframes ek-isik{0%{opacity:1}25%{opacity:0.2}50%{opacity:1}75%{opacity:0.45}100%{opacity:1}}.oy .ek-isik{animation:ek-isik 2.4s 0.1s ease-in-out both}
+@keyframes ek-isik2{0%{opacity:1}25%{opacity:0.2}50%{opacity:1}75%{opacity:0.45}100%{opacity:1}}.oy .ek-isik2{animation:ek-isik2 2.4s 0.45s ease-in-out both}
+@keyframes ek-isik3{0%{opacity:1}25%{opacity:0.2}50%{opacity:1}75%{opacity:0.45}100%{opacity:1}}.oy .ek-isik3{animation:ek-isik3 2.4s 0.8s ease-in-out both}
+@keyframes ek-hop{0%{transform:translate(0%,0%)}25%{transform:translate(0%,-3.6%)}50%{transform:translate(0%,0%)}75%{transform:translate(0%,-1%)}100%{transform:translate(0%,0%)}}.oy .ek-hop{animation:ek-hop 1.3s 0.5s ease-in-out both}
+@keyframes ek-parla{0%{opacity:1}25%{opacity:0.25}50%{opacity:1}75%{opacity:0.55}100%{opacity:1}}.oy .ek-parla{animation:ek-parla 2.6s 0.4s ease-in-out both}
+@keyframes ek-acil{0%{transform:rotate(0deg) scale(1)}14%{transform:rotate(-24deg) scale(0.3)}24%{transform:rotate(-24deg) scale(0.3)}74%{transform:rotate(3deg) scale(1.05)}88%{transform:rotate(-1.5deg) scale(0.98)}100%{transform:rotate(0deg) scale(1)}}.oy .ek-acil{animation:ek-acil 3.2s 0.2s ease-in-out both}
+@keyframes ek-ok{0%{opacity:0}45%{opacity:0.9}100%{opacity:0}}.oy .ek-ok{animation:ek-ok 1s 0.2s ease-in-out both}
+@keyframes ek-kiv{0%{transform:translate(0%,0%) scale(0.6);opacity:0}20%{transform:translate(-0.3%,-1.5%) scale(1);opacity:1}80%{transform:translate(-2.9%,-10%) scale(1);opacity:1}100%{transform:translate(-3.1%,-11.6%) scale(0.8);opacity:0}}.oy .ek-kiv{animation:ek-kiv 0.8s 0.9s ease-in-out both}
+@keyframes ek-vur{0%{transform:rotate(0deg) scale(1)}40%{transform:rotate(14deg) scale(1.4)}100%{transform:rotate(0deg) scale(1)}}.oy .ek-vur{animation:ek-vur 0.9s 1.6s ease-in-out both}
+@keyframes ek-dol1{0%{opacity:1}12%{opacity:0}18%{opacity:0}34%{opacity:1}100%{opacity:1}}.oy .ek-dol1{animation:ek-dol1 4s 0.1s ease-in-out both}
+@keyframes ek-dol2{0%{opacity:1}12%{opacity:0}28%{opacity:0}44%{opacity:1}100%{opacity:1}}.oy .ek-dol2{animation:ek-dol2 4s 0.1s ease-in-out both}
+@keyframes ek-dol3{0%{opacity:1}12%{opacity:0}38%{opacity:0}54%{opacity:1}100%{opacity:1}}.oy .ek-dol3{animation:ek-dol3 4s 0.1s ease-in-out both}
+@keyframes ek-dol4{0%{opacity:1}12%{opacity:0}48%{opacity:0}64%{opacity:1}100%{opacity:1}}.oy .ek-dol4{animation:ek-dol4 4s 0.1s ease-in-out both}
+@keyframes ek-dol5{0%{opacity:1}12%{opacity:0}58%{opacity:0}74%{opacity:1}100%{opacity:1}}.oy .ek-dol5{animation:ek-dol5 4s 0.1s ease-in-out both}
+@keyframes ek-dol6{0%{opacity:1}12%{opacity:0}68%{opacity:0}84%{opacity:1}100%{opacity:1}}.oy .ek-dol6{animation:ek-dol6 4s 0.1s ease-in-out both}
+.ek-dur .ekc img{animation-play-state:paused}
+.ekb{display:flex;gap:14px;align-items:center;margin:18px 0 8px}.ekb b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}.ekb span{font-size:14px;color:var(--ink-2)}.today .ekp{margin:0 0 14px}.ekz>summary{color:var(--ink-2)}.ekl{margin-top:10px}.ekl .ab p{margin-top:5px}
+.abar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
 .rek>*{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px;padding:15px 0 14px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.rek>:last-child{border:0}.rek b{font-size:16px;font-weight:560;line-height:1.25}.rek b small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}.rek .n{font-size:33px}
 
 /* koşucu figürü */
@@ -253,6 +280,9 @@ details.card summary{min-height:52px;font-size:20px;font-weight:600;letter-spaci
 .flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0 4px;font-size:13px}.flow span{border-radius:11px;padding:8px 11px;background:var(--cam);text-align:center}.flow small{color:var(--mute)}.flow i{font-style:normal;color:var(--mute)}
 /* antrenörün sözü: ekrandaki tek balon. Sayı ve grafik balona girmez, antrenör balonun dışında konuşmaz */
 .cn{margin-top:20px;padding:12px 16px 13px;border-radius:4px 18px 18px 18px;background:color-mix(in srgb,var(--brand-fill) 13%,var(--bg))}.cn b{display:flex;gap:7px;align-items:center;font-size:14px;font-weight:560;color:var(--brand)}.cn b::before{width:17px;height:17px}.cn p{margin:4px 0 0;font-size:14px;line-height:1.45}.cn .eff{color:var(--ink-2);margin-top:6px}
+.ekt{box-shadow:none;border-radius:0}.ekn{padding:0 14px 0 8px;border-radius:18px;background:var(--cam)}.ekn>summary{min-height:56px;gap:10px;justify-content:flex-start}.eka{flex:1}.eka b,.eka small{display:block}.eka b,.ekn .eka b{color:var(--ink);font-size:14px;font-weight:560;line-height:1.3}.ekn .eka b::before{display:none}.eka small{font-size:13px;font-weight:400;line-height:1.35;color:var(--ink-2)}.ekn .mc{padding:0 4px 14px 54px}.ekn .mc>:first-child{margin-top:0}.ekn .lead{font-size:16px;line-height:1.45}
+.ekn.uy{background:color-mix(in srgb,var(--caution) 12%,var(--bg))}.ekn.uy .eka b::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border-radius:50%;background:var(--caution);vertical-align:1px}
+.ek5{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:10px -6px 0}.ek5 button{display:grid;justify-items:center;gap:4px;min-height:84px;padding:8px 0 7px;border-radius:14px;background:none;box-shadow:none;font-size:13px;font-weight:500;color:var(--ink-2)}.ek5 button[aria-expanded=true]{background:var(--cam);color:var(--ink)}.ek5 span:last-child::after{content:"";display:inline-block;width:5px;height:5px;margin-left:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:translateY(-2px) rotate(45deg)}.ek5 [aria-expanded=true] span:last-child::after{transform:translateY(1px) rotate(225deg)}.today .ekx{margin:8px 0 0;padding:12px 14px;border-radius:14px;background:var(--cam);font-size:16px;line-height:1.45}
 
 .mapbox{position:relative;overflow:hidden;border-radius:22px;background:var(--map);width:100%;aspect-ratio:1/1;max-height:480px}
 .map{touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden;background:var(--map);position:absolute;left:-100%;top:-100%;width:300%;height:300%;display:block}
@@ -475,6 +505,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
     <div class="card"><h3 data-ik="belge">Koşu raporu</h3><p class="sub">Gerçek bir antrenöre ya da bir yapay zekâya gösterebileceğin bir PDF hazırlar. İçinde koşuların, nabız bölgelerin, rekorların, antrenman yükün, toparlanman, bu haftanın planı ve hesap yöntemleri bulunur.</p>
       <label>Rapora eklenecek not<textarea id="rpMemo" rows="3" placeholder="İsteğe bağlı: hedefin, sakatlık geçmişin, haftada kaç gün koşabildiğin"></textarea></label>
       <div class="btns"><button type="button" class="go" id="rpOut">Raporu oluştur</button></div><p class="sub" id="rpState"></p></div>
+    <div class="card"><h3 data-ik="soz">Antrenör ekibi</h3><p class="sub">Yeni düzende beş antrenör ayrı ayrı bakar, kararı Kheiron verir. Eski düzene istediğin an dönebilirsin; verin değişmez.</p><div class="seg" id="sEk" role="group" aria-label="Antrenör düzeni"><button type="button" data-k="">Eski düzen</button><button type="button" data-k="1">Yeni ekip</button></div><div class="btns"><button type="button" id="sEkK">Son 60 günü karşılaştır</button></div></div>
     <div class="card"><h3 data-ik="yarim">Görünüm</h3><p class="sub">Gece koyu, gündüz açık renklidir. "Telefon gibi" seçiliyken telefonunun temasına uyar.</p><div class="seg" id="theme" role="group" aria-label="Tema"><button type="button" data-t="dark">Gece</button><button type="button" data-t="light">Gündüz</button><button type="button" data-t="auto">Telefon gibi</button></div><p class="sub" style="margin-top:20px">Uygulamada her rengin tek bir anlamı var.</p><div class="btns"><button type="button" class="ghost" data-renk>Renk sözlüğünü aç</button></div>
       <div id="medalBox" hidden><p class="sub" style="margin-top:14px">Telefonunun ana ekranına genel puanını, koşu dereceni ya da seviyeni gösteren bir widget ekleyebilirsin.</p><div class="btns" id="medalGo"><button type="button" class="ghost" data-w="ovr">Genel puan</button><button type="button" class="ghost" data-w="derece">Derece</button><button type="button" class="ghost" data-w="seviye">Seviye</button></div><p id="medalSt" class="sub"></p></div></div>
     <div class="card"><h3 data-ik="bulut">Veri ve yedek</h3><p class="sub" id="dbState"></p>
@@ -505,6 +536,20 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
 </defs></svg>
 
 <script src="model.js"></script>
+<script src="ekip/ayar.js"></script>
+<script src="ekip/ortak.js"></script>
+<script src="ekip/soz-ek.js"></script>
+<script src="ekip/soz.js"></script>
+<script src="ekip/not.js"></script>
+<script src="ekip/uyku.js"></script>
+<script src="ekip/gece.js"></script>
+<script src="ekip/yuk.js"></script>
+<script src="ekip/beden.js"></script>
+<script src="ekip/gelisim.js"></script>
+<script src="ekip/hoca.js"></script>
+<script src="ekip/cizim.js"></script>
+<script src="ekip/durum.js"></script>
+<script src="ekip/hikaye.js"></script>
 <script src="coach.js"></script>
 <script src="report.js"></script>
 <script src="data.js"></script>

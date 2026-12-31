@@ -1,0 +1,43 @@
+// Ekibin bütün adları ve sayıları. Karar değişince yalnız bu dosya değişir; öteki dosyalarda sayı ve ad yazılmaz.
+(function (root) {
+  const AYAR = {
+    ad: { hoca: 'Kheiron', uyku: 'Hypnos', gece: 'Maat', yuk: 'Atlas', beden: 'Eir', gelisim: 'Atalanta' },
+    is: { hoca: 'Ana antrenör', uyku: 'Uyku', gece: 'HRV ve dinlenik nabız', yuk: 'Yük', beden: 'Senin söylediklerin', gelisim: 'Gelişim' },
+    sira: ['uyku', 'gece', 'yuk', 'beden', 'gelisim'],
+    // net puan bu sınırlara ulaşınca adım: 1 nabza göre, 2 kısalt, 3 ertele, 4 dinlen
+    adim: [2.5, 4, 6, 8],
+    acik: 4, // antrenörün kendi önem puanı buna ulaşınca yorumu kendiliğinden açık gelir (adim: koşuyu kısaltma basamağı). Fren ve haftalık uyarı her zaman açık
+    dinlenKok: 2, // 4. adım için en az bu kadar ayrı sebep gerekir (fren hariç)
+    hafta: 6, // haftalık bir raporun puanı buna ulaşınca haftanın sert ve uzun koşuları kalkar
+    hafizaGun: 45, // aynı söz bu kadar gün içinde yinelenmez (yeterli söz varsa); kayıt da bu kadar gün saklanır
+    acilisGun: 21, // dünkü sözle ya da ekrandaki başka sözle aynı sözcükle başlayan söz sırasını bekler; yerine geçecek söz en az bu kadar gündür söylenmemiş olmalı
+    // Koşu bu saatten gün dönene (04:00) kadar bittiyse o gece uykuya uygun sözler seçilir; beslenme kartının sınırıyla aynı sayı (besin.js GECE).
+    // gecDegil: o saatte söylenmeyecekler, yani önünde daha bir akşam, bir öğleden sonra ya da bir öğün varmış gibi konuşan sözler; hepsi böyleyse yine söylenir. 'her akşam', 'akşam koşusu' gibi genel sözler kalır
+    gecSaat: 22,
+    gecDegil: /(?<!(her|bir|birkaç|iki|dört|erken|pazar|ilk) )akşam(?! koş|lar|ında|üst)|günün (geri )?kalan|gün içinde|gün bitmedi|iyi geçsin|sakin bir gün|öğleden|(bugün|rahat) kahve|kahven|bir şeyler ye|yemeği ye|öğünlerini büyüt|koşudan sonraya bırak|koşu saatini biraz ileri|saat onda yat|su iç|fazla iç|kahvaltı|öğlen |koşu bugün|güne (iyi|dengede)|uyandıysan|nasıl (uyandın|kalktı)|haftaya nasıl|bugünü (sakin|hafif|boş|sen|yine|de|ona)|bugünü düşün|bugüne odaklan|kalan gün için|günün tadını|ona göre harca|ona zaman var|kendine (iyi gelen|fazla iş|yüklenme)|bugün (de )?(kısa|dinlen|ağır kaldır|başka yük|hafiflet|bir iş|bir şey ekle|üstüne|ısrar|koşma|acele|yapılacak|hızı|kendinden|kendini dinle)/i,
+    olguGun: 12, // aynı bilgi (olgu) bu kadar gün içinde başka sözle de yinelenmez
+    bakGun: { bakYarisSonra: 2, bakEforSonra: 2, bakMesafeSonra: 2, bakAgriSonra: 2, bakNabizUzun: 4, bakGece: 2, bakYaris: 6, bakTuttu: 7, bakAsil: 12, bakOrta: 12, bakBasi: 13, bakTamam: 13, bakYarinBos: 12, bakDuzen: 21, bakGecen: 21, bakFazla: 21, bakSik: 21, bakUzunYok: 21 }, // Kheiron'un ek cümlesi: aynı konu bu kadar gün içinde yeniden açılmaz
+    gunPay: 1, // gün içinde net puan bu kadar değişmeden karar değişmez
+    ilgi: { sert: 1, long: 0.9, kolay: 0.6 }, // uyku ve gece raporunun bugünkü seans için ağırlığı
+    kisisel: { n: 40, kat: 1.2 }, // kişinin kendi verisinde etki n koşuda anlamlı ve iki yarıda aynı yöndeyse ağırlık
+    yumusat: { enAz: 4, pay: 0.4, enCok: 2 }, // önemi en az 4 olan iyi haber uyarıyı en çok bu kadar indirir; yalnız normal değerler hafifletmez
+    inat: { gun: 45, kez: 4 }, // kolay nabız öğüdü bu kadar günde bu kadar kez söylendiyse artık başka yoldan anlatılır
+    // Sert ve uzun koşunun beklediği günler (coach.js bekle; dayanakları plan.md'de). agri: arka arkaya ağrısız gün. yaris: [en az km, gün]. nabiz: Atalanta'nın 'agir'i bu kadar gün sürerse sert koşu durur
+    uzunDk: 180, // bir koşunun en uzun süresi (dk); hedef yarışı maraton olana uygulanmaz
+    bekle: { agri: 2, yaris: [[40, 14], [20, 7], [4.8, 3]], nabiz: 10, kolayDk: 60 /* yarı maraton ve maratondan sonra kolay koşunun üst sınırı */ },
+    fazlaGun: 6, // boş günde koşana bunu en çok bu kadar günde bir söyler
+    arti: { antrenor: 2, guclu: 4 }, // iyi günde bir tekrar fazlası: en az iki iyi haber, biri en az bu puanda
+    tanik: 1.5, // ortak sebepte ikinci antrenörün eklediği puan
+    uyku: { pay15: 0.25 /* saatin hata payı: gece uyarısı sınırın 15 dakika altında başlar */, genel: 6, genelOnem: 2 /* haftalık ortalama 6 saatin altındaysa kişi alışık olsa da söylenir, plana karışmaz */, sinir: 6, alt: 5.5, ust: 7, pay: 1, taban: 3, egim: 1, enCok: 7, ust3: 2, haftaTaban: 4, haftaEgim: 3, haftaEnCok: 7.5, yeter: 7, iyi: 3, azVeri: 0.7, duzel: 0.5 },
+    gece: { tekTavan: 2.4 /* tek sabahın HRV'si tek başına planı değiştirmez (adim[0] altı) */, hrvTaban: 3, hrvEgim: 2, ikiGece: 2, ikiGosterge: 2, enCok: 8, hrvHafta: 6.5, tekGece: 5.5, nabizTaban: 3, nabizEgim: 0.4, nabizHafta: 4.5, nabizHaftaEgim: 0.5, haftaEnCok: 7.5, beklenen: 0.5, tahminsiz: 0.6, yukselis: 5, normal: 2, ikili: 9 },
+    yuk: { form: 9, tek: 5, tekCok: 7, tekGun: 3, sicrama: 3, donus: 7, hafif: 0.7 },
+    beden: { dur: 10, temkin: 7, his: 6, kilo: 7, yorgunDoktor: 14 /* bu kadar gün üst üste yorgunsa her söz doktoru anar */ },
+    gelisim: { sapma: 4, taban: 4, egim: 0.5, enCok: 5.5, iyiSapma: 3, iyi: 4, r2: 0.3, n: 10, ara: 7, yokus: 5, sicak: 24 },
+    // çizimlerin hâli (durum.js): sınırı geçen her basamak bir sonraki çizim. hoca: tamamlanan hafta; yuk: en iyi 8 haftanın ortalama dakikası; beden: toplam koşu; gelisim: aynı hızda nabız düşüşü, atım; uyku: 7 gecenin olağandan farkı, saat
+    durum: { hoca: [4, 12, 26, 52], yuk: [75, 150, 240], beden: [10, 50, 150, 300], gelisim: [4, 8], uyku: [-0.75, -0.25, 0], uykuSaat: [6, 6.5, 7] },
+    // seansa etkisi
+    kisalt: { uzun: 0.8, enAzUzun: 3, enAzTekrar: 2 },
+    kisaDk: { pay: 0.65, alt: 20, ust: 45 } // hafifletilmiş kolay koşu: olağan sürenin üçte ikisi, dakika
+  };
+  if (typeof module !== 'undefined') module.exports = AYAR; else (root.EKIP = root.EKIP || {}).ayar = AYAR;
+})(this);

@@ -15,7 +15,7 @@
   const mon = t => new Date(t).toLocaleDateString('tr-TR', { month: 'short', year: 'numeric' });
   const pct = x => x == null || !Number.isFinite(x) ? '–' : '%' + Math.round(x * 100);
   const KN = { FastestMile: '1 mil', Fastest3k: '3K', Fastest2Mile: '2 mil', Fastest5k: '5K', Fastest10k: '10K', Fastest15k: '15K', Fastest10Mile: '10 mil', Fastest20k: '20K', FastestHalfMarathon: 'Yarı maraton', Fastest30k: '30K', FastestMarathon: 'Maraton', Fastest400: '400 m', Fastest1k: '1K' };
-  const REASON = { hill: 'yokuş', wind: 'rüzgâr', heat: 'sıcak', sleep: 'uykusuzluk', stop: 'mola', race: 'yarış' };
+  const REASON = { hill: 'yokuş', wind: 'rüzgâr', heat: 'sıcak', sleep: 'uykusuzluk', stop: 'mola', race: 'yarış', full: 'tok karnına koşmak', stitch: 'yan sancısı' };
 
   // ctx: {A, A30, S, st, well, prof, cl, kg, memo, note}; gerisi burada aynı COACH fonksiyonlarıyla hesaplanır
   function extras(ctx) {
@@ -226,7 +226,7 @@
     /* ---------- 9. Plan ---------- */
     h1('Bugün ve bu hafta');
     const w = ctx.coach, WP = ctx.weekPlan;
-    if (w) { out.push({ dl: ['Bugünün önerisi: ' + w.type, w.text] }); if (w.why) out.push({ dl: ['Gerekçe', w.why] }); }
+    if (w) { out.push({ dl: ['Bugünün önerisi: ' + w.type, w.text] }); if (w.why) out.push({ dl: ['Gerekçe', (w.sebep ? w.sebep + ' ' : '') + w.why] }); }
     if (WP) {
       p('Haftalık hedef ' + num(WP.targetKm, 1) + ' km, ' + WP.n + ' koşu (son 4 haftanın ortancası ' + num(WP.k4, 1) + ' km). ' + (WP.lim && WP.lim.why && WP.lim.why.length ? 'Bu hafta sert koşu yok: ' + WP.lim.why.join(', ') + '.' : ''));
       tbl(['Koşu', 'Tür', 'Plan', 'Durum'], C.planView(WP, w).map((s, i) => [String(i + 1), s.name, s.text, s.done ? 'yapıldı, ' + dS(s.done.t) : s.opt ? 'isteğe bağlı' : '']), { w: [0.8, 1.6, 7, 2], al: ['r', 'l', 'l', 'l'] });
