@@ -1261,7 +1261,7 @@ function renderDefter() {
   const p = DFO.ilk || !DFO.c ? 0 : DFO.c.p(); $('defter').innerHTML = bas + '<div></div>' + kim; DFO.c = DEFTER.ciz($('defter').children[3], {satir, cicek: ekDurum().beden >= 5, oynat: DFO.ilk ? DFO.kez ? 'kisa' : 1 : 0, daha: 'eski notum daha var', don: 'Yeni notlarıma dön', alt: 'Her yaprak, seninle ilgili öğrendiğim bir şey.'}); if (DFO.ilk) { DFO.ilk = 0; DFO.kez = 1; } if (p) DFO.c.sayfa(p);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-df]'); if (!b || !A) return; const k = b.dataset.df, v = b.dataset.v, ER = COACH.eir, y = scrollY;
+  const b = e.target.closest('[data-df]'); if (!b || !A) return; const k = b.dataset.df, v = b.dataset.v, ER = COACH.eir, y = scrollY; DEFTER.bitir();
   if (k === 'anlat') { ER.anlat(A); eirYaz(); return eirAc(); }
   if (k === 'bastan') return openSheet(EKIP.ayar.ad.beden, '<p>' + eirSoz('ay.basta.sor') + '</p><div class="eir"><div class="opts"><button type="button" class="x" data-df="basla">' + esc(ER.SOZ['ay.basta.sor'].c[0][0]) + '</button><button type="button" class="x">' + esc(ER.SOZ['ay.basta.sor'].c[1][0]) + '</button></div></div>');
   if (k === 'basla') { ER.bastan(A); eirYaz(); recompute(); return void setTimeout(() => { eirAc(ER.tanisAc(A) || 'tanis.ac'); }, 300); }
@@ -2631,7 +2631,8 @@ function render() {
   renderHeader();
   const id = [...TABS, 'ayarlar', 'defter'].find(t => !$(t).hidden) || 'karakter';
   if (shown[id]) return;
-  if (id === 'defter') return renderDefter(); if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute();
+  if (id === 'defter') return DFO.ilk || !DEFTER.suruyor() ? renderDefter() : undefined; // arkada süren eşitleme açılışı yarıda kesmesin
+  if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute();
   shown[id] = true;
 }
 

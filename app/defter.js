@@ -13,7 +13,7 @@ const DEFTER = (() => {
   })(EGRI);
   const der = r => r * 180 / Math.PI, aci = h => der(Math.atan((eg(h + 2) - eg(h - 2)) / 4)), lin = t => Math.max(0, Math.min(1, t)), ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, acil = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;
   const GEC = .18, SUR = .8, ADIM = .055, SON = GEC + SUR + ADIM * (2 * ACIK_N - 1) + .45;
-  const govde = new Image; let bit = null; // bit: süren hareketi bitirir
+  const govde = new Image; let bit = null, bekle = 0; // bit: süren hareketi bitirir, bekle: gövde çizimi yükleniyor
 
   // Sap: gövde parçası satır satır kıvrıma oturtulur; inc uçta incelen boy, sal(h) uzarken salınım
   function sap(cv, s, boy, inc, sal) {
@@ -69,7 +69,7 @@ const DEFTER = (() => {
     }
     for (const g in ET) if (ET[g]) ET[g].addEventListener('click', () => { const a = p, b = g === 'ust' ? 0 : p + 1; if (bit || !s.D[b]) return; p = b; if (azalt) { M.forEach(m => m.style.transition = 'opacity .15s'); return dur(); } oyna(t => gec(t, a, b), SON, dur, 1); });
     const hazir = () => { if (!kok.isConnected) return; yerlestir(); if (o.oynat && !azalt) { const S = acSon(), k = o.oynat === 'kisa' ? S / .5 : 1; oyna(t => ac(t * k), S / k, dur); } else { dur(); requestAnimationFrame(() => o.satir.forEach((s, i) => { if (!s.dus) return; const el = Y[i], y = duzenY(i); if (y == null) return; if (s.dus === 'yeni') el.style.transition = 'transform .5s ease-in,opacity .5s'; koy(el, cx(y) - 9, y + 40, 1, SIRA[i % 8][1] === 'l' ? -62 : 62); el.style.opacity = .5; })); } };
-    if (!govde.src) govde.src = 'medya/f-govde.webp'; (govde.decode ? govde.decode().catch(() => {}) : Promise.resolve()).then(hazir); return { sayfa: i => { p = Math.min(i, sayfa - 1); if (s.D) dur(); }, p: () => p };
+    if (!govde.src) govde.src = 'medya/f-govde.webp'; if (govde.complete && govde.naturalWidth) hazir(); else { bekle = 1; kok.style.visibility = 'hidden'; (govde.decode ? govde.decode().catch(() => {}) : Promise.resolve()).then(() => { bekle = 0; kok.style.visibility = ''; hazir(); }); } return { sayfa: i => { p = Math.min(i, sayfa - 1); if (s.D) dur(); }, p: () => p };
   }
-  return { ciz, bitir: () => bit && bit() };
+  return { ciz, bitir: () => bit && bit(), suruyor: () => !!(bit || bekle) };
 })();
