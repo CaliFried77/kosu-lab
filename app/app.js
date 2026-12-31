@@ -887,14 +887,16 @@ async function shareFile(bytes, name, type, title) {
 /* ---------- Koşu raporu (PDF, report.js): jsPDF ve yazı tipleri ilk raporda yüklenir ---------- */
 $('rpMemo').value = LS.get('kl.rpMemo', '');
 $('rpMemo').addEventListener('change', () => LS.set('kl.rpMemo', $('rpMemo').value));
+$('rpHepsi').checked = !!LS.get('kl.rpHepsi', 0);
+$('rpHepsi').addEventListener('change', () => LS.set('kl.rpHepsi', $('rpHepsi').checked ? 1 : 0));
 $('rpOut').addEventListener('click', async () => {
   const msg = t => { $('rpState').textContent = t; }, btn = $('rpOut');
   if (!A) return msg('Rapor için önce koşuların işlenmeli.');
   btn.disabled = true; msg('Rapor hazırlanıyor…');
   try {
     if (!window.jspdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'pdf/jspdf.umd.min.js'; s.onload = ok; s.onerror = () => no(Error('PDF kütüphanesi yüklenemedi')); document.head.appendChild(s); });
-    const [plex, plexB, baslik] = await Promise.all(['plex', 'plexB', 'baslik'].map(async f => b64(new Uint8Array(await (await fetch('pdf/' + f + '.ttf')).arrayBuffer()))));
-    const pdf = REPORT.pdf(REPORT.build({A, A30, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, memo: $('rpMemo').value, note: coachNote()}), window.jspdf.jsPDF, {plex, plexB, baslik});
+    const [metin, baslik] = await Promise.all(['metin', 'baslik'].map(async f => b64(new Uint8Array(await (await fetch('pdf/' + f + '.ttf')).arrayBuffer()))));
+    const pdf = REPORT.pdf(REPORT.build({A, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, kilo: kgTrend(HC.d && HC.d.days), defter: S.ekip ? COACH.eir.defter(A).map(n => n.metin) : [], memo: $('rpMemo').value, hepsi: $('rpHepsi').checked}), window.jspdf.jsPDF, {metin, baslik}, await REPORT.gorsel(S.ekip ? ekDurum() : COACH.ekipDurum(A)));
     const name = 'kau-kosu-raporu-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
     msg(name + ' (' + Math.round(pdf.length / 1024) + ' KB) ' + await shareFile(pdf, name, 'application/pdf', 'Koşu raporu') + '.');
   } catch (e) { if (e && e.name === 'AbortError') return msg(''); msg('Rapor oluşturulamadı: ' + ((e && e.message) || e)); }

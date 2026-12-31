@@ -19,33 +19,42 @@ for (let d = 300; d > 1; d -= 2 + Math.floor(rnd() * 3)) {
   if (dist > 12000) dec[id] = { p: 0.03 + rnd() * 0.03, s: 1, h: 0.01, e: [] };
 }
 runs.sort((a, b) => b.t - a.t);
-const days = []; for (let i = 100; i >= 0; i--) days.push({ d: new Date(NOW - i * DAY).toLocaleDateString('sv-SE'), rhr: 52 + Math.round(rnd() * 4), sl: 6 + rnd() * 2, ss: 70 + Math.round(rnd() * 15), hrv: 50 + Math.round(rnd() * 10) });
-const st = { runs, perf, dec, lt: {}, profile: { firstname: 'Deneme', lastname: 'Koşucu' } }, S = { by: 1990, goalD: '10000', goalT: '2027-03-14', journal: { ['run' + runs[0].id]: { effort: '6', reason: 'wind' } } };
-const A = C.analyze(st, S, NOW); A.fu = []; A.rec = C.wellness({ days }, A, NOW); const A30 = C.analyze(st, S, NOW - 30 * DAY);
-const prof = C.profile(A, dec), blocks = REPORT.build({ A, A30, S, st, well: { days }, prof, cl: C.classes(A, S), kg: 70, memo: 'Sağ dizde ağrı geçmişi.', note: C.note(A, A30, { mem: {}, slot: 0, prof, prev: C.profile(A30, dec) }) });
+const days = []; for (let i = 100; i >= 0; i--) days.push({ d: new Date(NOW - i * DAY).toLocaleDateString('sv-SE'), rhr: 52 + Math.round(rnd() * 4), sl: 6 + rnd() * 2, ss: 70 + Math.round(rnd() * 15), hrv: 50 + Math.round(rnd() * 10), ...(i % 4 ? {} : { kg: 72 - (100 - i) * 0.02 }) });
+const st = { runs, perf, dec, lt: {}, profile: { first_name: 'Deneme', last_name: 'Koşucu' } }, S = { by: 1990, goalD: '10000', goalT: '2027-03-14', journal: { ['run' + runs[0].id]: { effort: '6', reason: 'wind' }, ['run' + runs[1].id]: { effort: '7', reason: 'food' } } };
+const A = C.analyze(st, S, NOW); A.fu = []; A.rec = C.wellness({ days }, A, NOW);
+const prof = C.profile(A, dec), pts = days.filter(x => x.kg).map(x => ({ x: Date.parse(x.d), y: x.kg })), kilo = { pts, last: pts[pts.length - 1], d: -1.9, r: { m: 3 } };
+const ctx = { A, S, st, well: { days }, prof, cl: C.classes(A, S), kg: 70, kilo, defter: ['Eir böyle yazdı.'], memo: 'Sağ dizde ağrı geçmişi.' }, blocks = REPORT.build({ ...ctx, hepsi: true });
 
-// metin denetimi: her bloktaki yazı
-const texts = []; for (const b of blocks) { for (const k of ['t', 'p', 'title', 'sub']) if (b[k]) texts.push(b[k]); if (b.kv) for (const r of b.kv) texts.push(...r.map(String)); if (b.dl) texts.push(...b.dl); if (b.tbl) { texts.push(...b.tbl.head); for (const r of b.tbl.rows) texts.push(...r.map(String)); } if (b.chart) { texts.push(b.chart.title); for (const s of b.chart.series) for (const p of s.pts) if (!Number.isFinite(p.x)) texts.push('NaN x'); } }
-const bad = texts.filter(t => /NaN|undefined|null|Infinity|\[object/.test(t));
+// metin denetimi: bloklardaki her yazı ve sayı
+const topla = bl => { const t = []; (function gez(x) { if (typeof x === 'string') t.push(x); else if (typeof x === 'number') { if (!Number.isFinite(x)) t.push('NaN sayı'); } else if (Array.isArray(x)) x.forEach(gez); else if (x) Object.values(x).forEach(gez); })(bl); return t; };
+const texts = topla(blocks), KOTU = /NaN|undefined|\bnull\b|Infinity|\[object|±0,0|[−-]0(?![\d,:.])/;
+const bad = texts.filter(t => KOTU.test(t));
 chk('rapor metninde boş/bozuk değer yok', !bad.length, bad.slice(0, 3).join(' | '));
-const H1 = blocks.filter(b => b.h === 1).map(b => b.t);
-for (const h of ['Özet', 'Fizyolojik profil', 'Antrenman bölgeleri', 'Performans', 'Antrenman hacmi ve yük', 'Yoğunluk ve koşu türleri', 'Aerobik gelişim', 'Toparlanma ve ara', 'Bugün ve bu hafta', 'Son 12 haftanın koşuları', 'Ek A: Bütün koşular', 'Ek B: Yöntemler ve tanımlar']) chk('bölüm: ' + h, H1.includes(h));
-const all = blocks.find(b => b.tbl && b.tbl.head[0] === 'Tarih' && b.tbl.head[1] === 'Tür');
-chk('Ek A her koşuyu içerir', all && all.tbl.rows.length === runs.length, all && all.tbl.rows.length + '/' + runs.length);
-chk('sporcunun notu raporda', texts.includes('Sağ dizde ağrı geçmişi.'));
-chk('eşik nabzı özetteki değerle aynı', texts.includes(Math.round(A.lthr) + ' atım/dk'));
-chk('hedef yarış planı var', blocks.some(b => b.h === 2 && b.t === 'Hedef yarış planı'));
-chk('uyku ve dinlenik nabız tablosu var', blocks.some(b => b.tbl && b.tbl.head[0] === 'Saat verisi'));
-chk('sporcunun efor notu günlükte', blocks.some(b => b.tbl && b.tbl.rows.some(r => r.includes('6, rüzgâr'))));
+const H1 = blocks.filter(b => b.page).map(b => b.page), H2 = blocks.filter(b => b.h).map(b => b.t);
+for (const h of ['Antrenörleri ne diyor?', 'Değerleri ve bölgeleri', 'En iyi süreleri', 'Antrenman yükü', 'Toparlanması', 'Koşularından ayrıntılar', 'Kheiron\'un planı', 'Son 12 haftanın koşuları', 'Bütün koşuları', 'Nasıl hesaplanıyor?']) chk('bölüm: ' + h, H1.includes(h), H1.join(', '));
+for (const h of ['Aylık mesafe', 'Kişisel nabız modeli', 'Nabız bölgeleri', 'Haftalık mesafe', 'Uyku', 'Dinlenik nabız', 'HRV', 'Kilo', 'Eir\'in defterinden']) chk('başlık: ' + h, H2.includes(h), H2.join(', '));
+const kosular = bl => bl.filter(b => b.tbl && b.tbl.head[0] === 'Tarih' && b.tbl.rows.length === runs.length).length;
+chk('bütün koşular istenince eklenir, istenmeyince eklenmez', kosular(blocks) === 1 && kosular(REPORT.build(ctx)) === 0);
+chk('kapakta koşucunun adı var', blocks[0].kapak && blocks[0].kapak.ad === 'Deneme\'nin', blocks[0].kapak && blocks[0].kapak.ad);
+chk('altı antrenör de konuşur', blocks.filter(b => b.ko).length === 5 && blocks.some(b => b.hoca), blocks.filter(b => b.ko).length);
+chk('tanıtım son sayfada', !!blocks[blocks.length - 1].tanit);
+chk('sporcunun notu raporda', texts.some(t => t.includes('Sağ dizde ağrı geçmişi.')));
+chk('Eir\'in notu raporda', texts.includes('Eir böyle yazdı.'));
+chk('sporcunun efor notu Türkçe', texts.includes('6, rüzgâr') && !texts.some(t => /\bfood\b/.test(t)));
+// az veri: tek koşu, nabız ve ad yok
+const st1 = { runs: runs.slice(0, 1), perf: {}, dec: {}, lt: {}, profile: null }, A1 = C.analyze(st1, {}, NOW); A1.fu = []; A1.rec = null;
+const az = REPORT.build({ A: A1, S: {}, st: st1, well: null, prof: C.profile(A1, {}), cl: C.classes(A1, {}), kg: null, kilo: null, defter: [], memo: '' }), bad1 = topla(az).filter(t => KOTU.test(t));
+chk('tek koşuyla da kurulur, bozuk değer yok', az.length > 5 && !bad1.length, bad1.slice(0, 3).join(' | '));
 
 // PDF: geçerli, Türkçe harfler metin olarak (yazı tipi gömülü, ToUnicode)
-const F = f => fs.readFileSync(SRC + '/pdf/' + f).toString('base64'), bytes = REPORT.pdf(blocks, jsPDF, { plex: F('plex.ttf'), plexB: F('plexB.ttf'), baslik: F('baslik.ttf') });
+const F = f => fs.readFileSync(SRC + '/pdf/' + f).toString('base64'), TTF = { metin: F('metin.ttf'), baslik: F('baslik.ttf') }, bytes = REPORT.pdf(blocks, jsPDF, TTF);
+chk('tek koşulu rapor PDF olur', REPORT.pdf(az, jsPDF, TTF).length > 1e4);
 const head = Buffer.from(bytes.slice(0, 5)).toString();
 chk('PDF başlığı', head === '%PDF-', head);
 const pages = (Buffer.from(bytes).toString('latin1').match(/\/Type \/Page\b/g) || []).length;
 chk('sayfa sayısı makul (5–40)', pages >= 5 && pages <= 40, pages);
 const { execFileSync } = require('child_process'); let txt = null; try { txt = execFileSync('pdftotext', ['-', '-'], { input: Buffer.from(bytes) }).toString(); } catch {}
-if (txt != null) chk('PDF metni Türkçe harflerle okunur', /Eşik nabzı/.test(txt) && /Dayanıklılık/.test(txt) && /Özet/.test(txt), txt.slice(0, 80));
+if (txt != null) chk('PDF metni Türkçe harflerle okunur', /Eşik nabzı/.test(txt) && /Dayanıklılık/.test(txt) && /Değerleri ve bölgeleri/.test(txt), txt.slice(0, 80));
 console.log({ blok: blocks.length, sayfa: pages, kb: Math.round(bytes.length / 1024), metin: txt != null ? 'pdftotext' : 'atlandı' });
 
 // uygulamada: Ayarlar > Raporu oluştur → PDF iner (yerel sunucu: fetch file:// üzerinde çalışmaz)
@@ -62,8 +71,9 @@ let chromium; try { ({ chromium } = require('playwright')); } catch { chromium =
     await p.fill('#rpMemo', 'Deneme notu'); await p.dispatchEvent('#rpMemo', 'change');
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }).catch(() => null), p.click('#rpOut')]);
     const file = dl && await dl.path(), buf = file ? fs.readFileSync(file) : Buffer.alloc(0), state = await p.textContent('#rpState');
-    console.log({ indirilen: dl && dl.suggestedFilename(), kb: Math.round(buf.length / 1024), durum: state });
+    console.log({ indirilen: dl && dl.suggestedFilename(), kb: Math.round(buf.length / 1024), resim: (buf.toString('latin1').match(/\/Subtype \/Image/g) || []).length, durum: state });
     chk('uygulamada rapor PDF olarak iner', buf.slice(0, 5).toString() === '%PDF-' && /^kau-kosu-raporu-\d{4}-\d\d-\d\d\.pdf$/.test(dl.suggestedFilename()), state);
+    chk('kapak, altı antrenör, dört ekran ve simge raporda', (buf.toString('latin1').match(/\/Subtype \/Image/g) || []).length === 12);
     chk('not saklanır', await p.evaluate(() => JSON.parse(localStorage.getItem('kl.rpMemo'))) === 'Deneme notu');
     chk('uygulamada sayfa hatası yok', !errs.length, errs.join(' | '));
     await b.close(); srv.close();

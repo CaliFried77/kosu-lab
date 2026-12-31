@@ -1,264 +1,243 @@
-// Koşu raporu (PDF): bir antrenöre ya da yapay zekâya verilecek, uygulamanın bütün hesaplarını tek dosyada toplayan rapor.
-// build(ctx) içeriği bloklar hâlinde kurar (saf; Node'da sınanır), pdf(bloklar, jsPDF, yazı tipleri) sayfaya döker.
+// Koşu raporu (PDF): koşucuyu bir antrenöre, bir arkadaşa ya da yapay zekâya tanıtan rapor. Okuyan koşucu değildir: metinler ondan üçüncü kişi olarak söz eder.
+// build(ctx) içeriği bloklar hâlinde kurar (saf; Node'da sınanır), gorsel() resimleri hazırlar (tarayıcı), pdf(bloklar, jsPDF, yazı tipleri, resimler) sayfaya döker.
 // Sayılar ekrandakiyle aynı fonksiyonlardan gelir (COACH, RM); rapor yeni bir hesap uydurmaz, yalnız haftalık/aylık toplar.
 (function (root) {
   const C = root.COACH || require('./coach.js'), RM = root.RM || require('./model.js');
-  const DAY = 864e5, WEEK = 7 * DAY;
-  const num = (x, d = 0) => x == null || !Number.isFinite(+x) ? '–' : (+x).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const DAY = 864e5, WEEK = 7 * DAY, GUN = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+  const num = (x, d = 0) => x == null || !Number.isFinite(+x) ? '–' : (Math.abs(+x) < 0.5 / 10 ** d ? 0 : +x).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
   const sgn = (x, d = 0) => x == null || !Number.isFinite(x) ? '–' : (Math.round(x * 10 ** d) > 0 ? '+' : Math.round(x * 10 ** d) < 0 ? '−' : '') + num(Math.abs(x), d);
+  const az = x => num(x, Math.round(x * 10) % 10 ? 1 : 0); // 2,0 değil 2
   const pace = v => v > 0 ? C.fmtPace(1000 / v) : '–'; // m/sn → dk:sn (km başına)
   const dur = s => s > 0 ? C.fmtT(s) : '–';
   const hrs = s => num(s / 3600, 1);
   const dt = (t, o) => new Date(t).toLocaleDateString('tr-TR', o || { day: 'numeric', month: 'long', year: 'numeric' });
-  const dS = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
-  const dY = t => new Date(t).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit' });
-  const mon = t => new Date(t).toLocaleDateString('tr-TR', { month: 'short', year: 'numeric' });
+  const dS = t => dt(t, { day: 'numeric', month: 'short' }), dY = t => dt(t, { day: '2-digit', month: '2-digit', year: '2-digit' }), mon = t => dt(t, { month: 'short', year: 'numeric' }), ayS = t => dt(t, { month: 'short' });
   const pct = x => x == null || !Number.isFinite(x) ? '–' : '%' + Math.round(x * 100);
   const KN = { FastestMile: '1 mil', Fastest3k: '3K', Fastest2Mile: '2 mil', Fastest5k: '5K', Fastest10k: '10K', Fastest15k: '15K', Fastest10Mile: '10 mil', Fastest20k: '20K', FastestHalfMarathon: 'Yarı maraton', Fastest30k: '30K', FastestMarathon: 'Maraton', Fastest400: '400 m', Fastest1k: '1K' };
-  const REASON = { hill: 'yokuş', wind: 'rüzgâr', heat: 'sıcak', sleep: 'uykusuzluk', stop: 'mola', race: 'yarış', full: 'tok karnına koşmak', stitch: 'yan sancısı' };
+  const REASON = { hill: 'yokuş', wind: 'rüzgâr', heat: 'sıcak', sleep: 'uykusuzluk', stop: 'mola', race: 'yarış', food: 'az yemek', full: 'tok karnına koşmak', stitch: 'yan sancısı', uydum: 'yanındakine uymak', tired: 'yorgunluk', pace: 'hızlı başlangıç' };
+  const AYDAN = ['ocaktan', 'şubattan', 'marttan', 'nisandan', 'mayıstan', 'hazirandan', 'temmuzdan', 'ağustostan', 'eylülden', 'ekimden', 'kasımdan', 'aralıktan'];
+  // Kerem → Kerem'in, Ayşe → Ayşe'nin
+  const gen = ad => { const u = [...ad.toLocaleLowerCase('tr')].filter(c => 'aeıioöuüâî'.includes(c)).pop() || 'e', i = { a: 'ı', ı: 'ı', â: 'ı', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }[u] || 'i'; return ad + "'" + ('aeıioöuüâî'.includes(ad.slice(-1).toLocaleLowerCase('tr')) ? 'n' : '') + i + 'n'; };
 
-  // ctx: {A, A30, S, st, well, prof, cl, kg, memo, note}; gerisi burada aynı COACH fonksiyonlarıyla hesaplanır
+  // ctx: {A, S, st, well, prof, cl, kg, kilo, defter, memo, hepsi}; gerisi burada aynı COACH fonksiyonlarıyla hesaplanır
   function extras(ctx) {
-    const { A, A30, S = {}, st } = ctx, g = S.goalD && S.goalT ? C.racePlan(A, +S.goalD, new Date(S.goalT + 'T09:00:00+03:00').getTime()) : null;
-    return { coach: C.coach(A), weekPlan: C.weekPlan(A), race: g, insights: A30 ? C.insights(A, A30) : [], bt: C.backtest({ runs: st.runs, perf: st.perf, dec: st.dec || {}, lt: st.lt || {} }, S, A), eff: C.effVO2(A), mono: C.monotony(A), ready: C.readiness(A), hrTrend: C.hrTrend(A), easyCheck: C.easyCheck(A), cad: C.cadence(A), gap: C.gapEff(A, A.now), ...ctx };
+    const { A, S = {}, st } = ctx, g = S.goalD && S.goalT ? C.racePlan(A, +S.goalD, new Date(S.goalT + 'T09:00:00+03:00').getTime()) : null;
+    return { coach: C.coach(A), weekPlan: C.weekPlan(A), race: g, bt: C.backtest({ runs: st.runs, perf: st.perf, dec: st.dec || {}, lt: st.lt || {} }, S, A), eff: C.effVO2(A), mono: C.monotony(A), ready: C.readiness(A), hrTrend: C.hrTrend(A), easyCheck: C.easyCheck(A), cad: C.cadence(A), gap: C.gapEff(A, A.now), ...ctx };
   }
   function build(ctx) {
     ctx = extras(ctx);
     const { A, S = {}, st, well, prof, cl } = ctx, now = A.now, out = [];
-    const P = st.perf || {}, dec = st.dec || {}, J = S.journal || {};
+    const P = st.perf || {}, dec = st.dec || {}, J = S.journal || {}, U = st.profile || {};
     const runs = A.runs; // eskiden yeniye, olay ayıklanmış hız (v0 = ham)
     const hrRaw = r => A.perf[r.id] && (A.perf[r.id].hr0 || A.perf[r.id].hr) || null, mxRaw = r => P[r.id] && P[r.id].mx || null, vRaw = r => r.v0 || r.v;
-    const h1 = t => out.push({ h: 1, t }), h2 = t => out.push({ h: 2, t }), p = (t, s) => t && out.push({ p: t, s });
-    const kv = rows => out.push({ kv: rows.filter(r => r && r[1] != null && r[1] !== '–') });
+    const sayfa = (t, sub) => out.push({ page: t, sub }), h2 = (t, sub) => out.push({ h: 2, t, sub }), p = (t, s) => t && out.push({ p: t, s });
+    const kv = rows => { rows = rows.filter(r => r && r[1] != null && r[1] !== '–'); if (rows.length) out.push({ kv: rows }); };
     const tbl = (head, rows, o = {}) => rows.length && out.push({ tbl: { head, rows, ...o } });
     const chart = c => out.push({ chart: c });
     const z = RM.hrZones(A.lthr), EZ = C.easyZone(A), cls = r => C.classify(r, A);
     const load = r => A.loadOf(r), loadS = r => { const v = load(r); return v > 0 ? num(v) : '–'; };
-    const wsNow = C.weekStart(now);
-    const inWeek = (ws) => runs.filter(r => { const d = C.dayStart(r.t); return d >= ws && d < ws + WEEK; });
-    const sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0);
+    const wsNow = C.weekStart(now), gunB = r => C.dayStart(r.t);
+    const inWeek = ws => runs.filter(r => { const d = gunB(r); return d >= ws && d < ws + WEEK; });
+    const sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0), ort = a => a.length ? sum(a, x => x) / a.length : null, kmT = rs => sum(rs, r => r.dist) / 1000;
     const avgHr = rs => { const m = rs.filter(hrRaw), T = sum(m, r => r.time); return T ? sum(m, r => hrRaw(r) * r.time) / T : null; };
     const avgV = rs => { const T = sum(rs, r => r.time); return T ? sum(rs, r => r.dist) / T : null; };
-    const name = st.profile && [st.profile.firstname, st.profile.lastname].filter(Boolean).join(' ');
-
-    /* ---------- 1. Özet ---------- */
-    out.push({ title: 'Koşu raporu', sub: [name, 'Oluşturma: ' + dt(now) + ', ' + new Date(now).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ') });
-    p('Bu rapor K.A.U uygulamasının Strava koşu kayıtlarından ' + (well && well.days && well.days.length ? 've Intervals.icu üzerinden gelen saat verilerinden (uyku, dinlenik nabız) ' : '') + 'hesapladığı değerleri bir arada verir. Tempolar dakika:saniye/km, nabızlar atım/dk, mesafeler km. Hesap yöntemleri ve terimler en sondaki "Yöntemler ve tanımlar" bölümünde.', 'mute');
-    if (ctx.memo && ctx.memo.trim()) { h2('Sporcunun notu'); p(ctx.memo.trim()); }
-    h1('Özet');
-    const allRuns = runs, first = allRuns[0], last = allRuns[allRuns.length - 1];
-    const k4 = runs.filter(r => C.dayStart(r.t) >= wsNow - 28 * DAY && C.dayStart(r.t) < wsNow);
-    const age = +S.by ? new Date(now).getFullYear() - +S.by : null;
-    kv([
-      ['Yaş', age ? age + ' (doğum yılı ' + S.by + ')' : null], ['Cinsiyet', S.female ? 'kadın' : S.by ? 'erkek' : null],
-      ['Kilo', ctx.kg ? num(ctx.kg, ctx.kg % 1 ? 1 : 0) + ' kg' : null], ['Konum', st.profile && st.profile.city || null],
-      ['Kayıt aralığı', first ? dt(first.t) + ' – ' + dt(last.t) : '–'], ['Koşu sayısı', allRuns.length + ' (nabızlı ' + allRuns.filter(hrRaw).length + ')'],
-      ['Toplam', num(sum(allRuns, r => r.dist) / 1000) + ' km, ' + num(sum(allRuns, r => r.time) / 3600) + ' saat'],
-      ['Son 4 hafta', num(sum(k4, r => r.dist) / 4000, 1) + ' km/hafta, ' + num(k4.length / 4, 1) + ' koşu/hafta'],
-      ['Son 8 haftanın en uzun koşusu', num(A.longest, 1) + ' km'],
-      ['VDOT (Daniels)', A.V.v ? num(A.V.v, 1) : '–'],
-      ['Eşik nabzı (LTHR)', num(A.lthr) + ' atım/dk'], ['Maksimum nabız', num(A.hrmax) + ' atım/dk'], ['Dinlenik nabız', num(A.rest) + ' atım/dk'],
-      ['Eşik temposu (MLSS)', A.mlss ? pace(A.mlss) + ' /km' : null], ['Kolay tempo (Z2, kişisel model)', EZ ? pace(EZ.vHi) + '–' + pace(EZ.vLo) + ' /km, nabız ' + EZ.lo + '–' + EZ.hi : null],
-      ['Kondisyon (CTL)', num(A.L.ctl)], ['Yorgunluk (ATL)', num(A.L.atl)], ['Form (TSB)', sgn(A.L.tsb)],
-      ['Kolay koşu payı, son 8 hafta', A.easyShare != null ? pct(A.easyShare) + ' (süreye göre)' : null],
-      ['Koşucu tipi', prof && prof.cls ? prof.cls.name : null], ['Yaş derecesi (WMA)', cl && cl.p ? '%' + num(cl.p, 1) : null], ['Genel puan', A.ovr != null ? A.ovr + ' / 100' : null]
-    ]);
-    if (prof && prof.cls && prof.cls.why) p(prof.cls.name + ': ' + prof.cls.why);
-    if (ctx.note && ctx.note.paras && ctx.note.paras.length) { h2('Antrenörün notu (uygulama)'); for (const x of ctx.note.paras) p(x); }
-
-    /* ---------- 2. Fizyolojik profil ---------- */
-    h1('Fizyolojik profil');
-    const lt3 = [['Kişisel model', 'eşik hızında (MLSS) modelin beklediği nabız', A.lA], [A.frielConfirmed ? 'İşaretli saha testi (Friel)' : 'Friel penceresi', '30 dk ve üstü sert koşunun 10.–30. dakikasının ortalaması', A.lB], ['En sert koşu', '25–70 dk koşuların en yüksek ortalama nabzı', A.lC]];
-    tbl(['Eşik nabzı yöntemi', 'Ne ölçer', 'Sonuç'], lt3.map(x => [x[0], x[1], x[2] != null ? num(x[2]) : 'veri yok']), { w: [3, 6, 1.4], al: ['l', 'l', 'r'] });
-    p(A.manual ? 'Eşik nabzı elle girildi: ' + num(A.lthr) + '.' : 'Kullanılan eşik nabzı ' + num(A.lthr) + ': kişisel model ile (Friel penceresi, yoksa en sert koşu) ortalaması.');
-    kv([
-      ['Maksimum nabız kaynağı', S.max ? 'elle girildi' : A.hrmaxAt ? 'son 1 yılın en yüksek kaydı, ' + dt(A.hrmaxAt) : 'varsayılan'],
-      ['Dinlenik nabız kaynağı', S.rest ? 'elle girildi' : S.restAuto ? 'saat, son 14 sabahın ortancası' : 'varsayılan 60'],
-      ['Nabız–hız modeli', A.reg ? 'nabız = ' + num(A.reg.a, 1) + ' + ' + num(A.reg.b, 1) + ' × hız (m/sn)' : 'kurulamadı'],
-      ['Model verisi', A.reg ? 'son ' + A.poolWin + ' günün ' + A.pool.length + ' nabızlı koşusu' : null],
-      ['Model uyumu', A.reg ? 'R² ' + num(A.reg.r2, 2) + ', birini dışarıda bırak hatası ' + num(A.regMAE, 1) + ' atım' : null],
-      ['Sıcaklık etkisi', A.regT ? num(A.regT.c, 2) + ' atım/°C (referans ' + A.Tref + ' °C)' : 'modelde yok (veri ayırt etmiyor)'],
-      ['Kritik hız (CS)', A.cs ? pace(A.cs.cs) + ' /km, D′ ' + num(A.cs.dprime) + ' m (' + A.cs.n + ' efor)' : null],
-      ['VDOT kaynağı', A.V.e ? (KN[A.V.e.k] || A.V.e.k) + ' ' + dur(A.V.e.s) + ', ' + dt(A.V.e.t) + ' (son ' + A.effWin + ' gün)' : null],
-      ['Mesafe ×2 olunca VDOT kaybı', A.slope != null ? num(-A.slope * Math.LN2, 1) + ' puan (yarış benzeri eforlardan)' : null],
-      ['Kadans', ctx.cad && ctx.cad.now ? num(ctx.cad.now) + ' adım/dk (son ' + ctx.cad.n + ' koşu)' + (ctx.cad.prev ? ', önceki dönem ' + num(ctx.cad.prev) : '') : null]
-    ]);
-    h2('Statlar');
-    tbl(['Stat', 'Puan', 'Değer', 'Neye göre'], A.stats.map(s => [s.name, s.score != null ? String(s.score) : '–', s.raw.replace(' · ', ', '), s.how]), { w: [2.2, 1, 3.6, 5.4], al: ['l', 'r', 'l', 'l'] });
-
-    /* ---------- 3. Bölgeler ---------- */
-    h1('Antrenman bölgeleri');
-    const vAt = h => C.vAtHr(A, h);
-    tbl(['Nabız bölgesi (Friel, LTHR)', 'Nabız', '%LTHR', 'Bu nabızda tempon (model)'], z.map((x, i) => {
-      const lo = i ? x.lo : null, hi = i === z.length - 1 ? null : x.hi, mid = lo != null && hi != null ? (lo + hi) / 2 : lo != null ? lo : hi;
-      const v = mid ? vAt(mid) : null;
-      return [x.name, i === 0 ? '< ' + z[1].lo : hi == null ? lo + '+' : lo + '–' + hi, (lo != null ? Math.round(lo / A.lthr * 100) : '') + (hi != null ? (lo != null ? '–' : '< ') + Math.round(hi / A.lthr * 100) : '+'), v ? pace(v) + ' /km' : '–'];
-    }), { w: [4, 2, 2, 3], al: ['l', 'r', 'r', 'r'] });
-    p('Tempo sütunu kişisel nabız–hız modelinden, bölgenin ortasında okunur' + (A.Tref != null ? ' (' + A.Tref + ' °C)' : '') + '. Modelin dışına düşen bölgelerde boş kalır.', 'mute');
-    const pz = A.V.v ? RM.paceZones(A.V.v) : null;
-    if (pz) tbl(['Tempo bölgesi (Daniels, VDOT ' + num(A.V.v, 1) + ')', 'Tempo aralığı'], pz.map(x => [x.name, pace(x.fast) + '–' + pace(x.slow) + ' /km']), { w: [3, 2], al: ['l', 'r'] });
-
-    /* ---------- 4. Performans ---------- */
-    h1('Performans');
-    const be = (from) => Object.fromEntries(C.bestEfforts(runs, P, from, now).map(e => [e.k, e]));
+    // zorluk: mixOf ile aynı sınırlar. 0 kolay, 1 orta, 2 sert, 3 nabız yok
+    const zor = r => { const h = hrRaw(r); return !h ? 3 : h < RM.EASY_MAX * A.lthr ? 0 : h < 0.95 * A.lthr ? 1 : 2; };
+    const ZORLUK = [['data', 'kolay'], ['orta', 'orta'], ['hr', 'sert'], ['yok', 'nabız ölçülmemiş']]; // sırası zor() ile aynı
+    const yigin = rs => [0, 1, 2, 3].map(k => kmT(rs.filter(r => zor(r) === k)));
+    const ad = (U.first_name || '').trim(), tam = [U.first_name, U.last_name].filter(Boolean).join(' ').trim(), kim = ad || 'Koşucu';
+    const first = runs[0], last = runs[runs.length - 1], age = +S.by ? new Date(now).getFullYear() - +S.by : null;
+    const be = from => Object.fromEntries(C.bestEfforts(runs, P, from, now).map(e => [e.k, e]));
     const b120 = be(now - 120 * DAY), b365 = be(now - 365 * DAY), bAll = be(0);
-    const keys = Object.keys(KN).filter(k => bAll[k] && RM.DIST[k]).sort((a, b) => RM.DIST[a] - RM.DIST[b]);
-    const cell = e => e ? dur(e.s) + ' (' + dY(e.t) + ')' : '–';
-    tbl(['Mesafe', 'Son 120 gün', 'Son 365 gün', 'Tüm kayıtlar', 'VDOT eşdeğeri'], keys.map(k => [KN[k], cell(b120[k]), cell(b365[k]), cell(bAll[k]), bAll[k].d >= 1609 ? num(RM.vdot(bAll[k].d, bAll[k].s), 1) : '–']), { w: [2, 3, 3, 3, 2], al: ['l', 'r', 'r', 'r', 'r'] });
-    p('En iyi eforlar Strava\'nın koşu içi en hızlı bölümleridir (koşunun tamamı olmak zorunda değil). Tarihler gün.ay.yıl.', 'mute');
-    if (A.V.v) {
-      h2('Yarış tahminleri');
-      const D4 = [['5K', 5000], ['10K', 10000], ['Yarı maraton', 21097.5], ['Maraton', 42195]];
-      tbl(['Mesafe', 'Kişisel tahmin', 'Tempo', 'Daniels tablosu', 'Hazırlık'], D4.map(([n, d]) => { const t = A.pred(d), R = (ctx.ready || { rows: [] }).rows.find(x => x.d === d); return [n, dur(t), C.fmtPace(t / d * 1000) + ' /km', dur(RM.danielsTime(A.V.v, d)), R ? pct(R.p) : '–']; }), { w: [2.4, 2, 2, 2, 1.6], al: ['l', 'r', 'r', 'r', 'r'] });
-      p('Kişisel tahmin VDOT\'u yarış benzeri eforlarından çıkan kişisel mesafe eğimiyle taşır; Daniels sütunu standart tablo. Hazırlık: son 6 haftanın haftalık km\'si ve en uzun koşusunun o mesafe için hedefe oranı (antrenör kuralı, ölçüm değil).', 'mute');
+    const wk = []; for (let w = first ? C.weekStart(first.t) : wsNow; w <= wsNow; w = C.weekStart(w + 7.5 * DAY)) wk.push({ ws: w, rs: inWeek(w) });
+    const bos = wk.slice(0, -1).filter(w => !w.rs.length).length, k4 = runs.filter(r => gunB(r) >= wsNow - 28 * DAY && gunB(r) < wsNow), k4km = kmT(k4) / 4, k4n = k4.length / 4;
+    const years = new Map(); for (const r of runs) { const y = new Date(gunB(r)).getFullYear(); if (!years.has(y)) years.set(y, []); years.get(y).push(r); }
+    const yilOrt = y => { const rs = years.get(y); if (!rs) return null; return kmT(rs) / Math.max(1, (Math.min(now, new Date(y + 1, 0, 1).getTime()) - Math.max(first.t, new Date(y, 0, 1).getTime())) / WEEK); };
+    const gNow = last ? Math.round((C.dayStart(now) - gunB(last)) / DAY) : null;
+    const H = ctx.hrTrend, R = A.rec, W = well && well.days && well.days.length ? well.days.slice().sort((a, b) => a.d < b.d ? -1 : 1) : null;
+    const td = new Date(now).toLocaleDateString('sv-SE'), avW = (n, k) => { if (!W) return null; const from = new Date(now - n * DAY).toLocaleDateString('sv-SE'); return ort(W.filter(x => x.d > from && x.d <= td).map(x => x[k]).filter(x => x > 0)); };
+    // aynı tempoda nabız: yılın en iyi ve en kötü ayından bugüne değişim
+    const TR = (() => {
+      if (!H) return null; const q = H.rows.map(r => ({ t: r.t, y: r.hr[0] })).filter(x => x.y != null), b = q.pop(); if (!b || !q.length) return null;
+      const r0 = Math.round, lo = q.reduce((a, x) => x.y <= a.y ? x : a), hi = q.reduce((a, x) => x.y >= a.y ? x : a), up = r0(b.y) - r0(lo.y), dn = r0(hi.y) - r0(b.y), v = pace(H.zones[0].v) + ' /km', dan = x => AYDAN[new Date(x.t - DAY / 2).getMonth()] + ' beri';
+      return up >= 3 && lo.t > hi.t || up >= 3 && dn < 3 ? { d: up, x: lo, v, dan: dan(lo) } : dn >= 3 ? { d: -dn, x: hi, v, dan: dan(hi) } : { d: 0, v, n: q.length };
+    })();
+
+    /* ---------- Kapak ---------- */
+    out.push({ kapak: { ad: ad ? gen(ad) : '', aralik: first ? dt(first.t) + ' – ' + dt(now) : dt(now), nums: [[num(runs.length), 'koşu'], [num(kmT(runs)), 'kilometre'], ...['Fastest5k', 'Fastest10k', 'FastestHalfMarathon'].filter(k => bAll[k]).slice(0, 2).map(k => [dur(bAll[k].s), 'en iyi ' + (KN[k] === 'Yarı maraton' ? 'yarı maraton' : KN[k])])],
+      p: 'Bu raporu K.A.U hazırladı. Uygulama ' + (ad ? gen(ad) : 'koşucunun') + ' bütün koşularını okur, hangi hızda nabzının kaç olduğunu onlardan öğrenir ve antrenmanını buna göre planlar.' }, alt: (ad ? gen(ad) + ' koşu' : 'Koşu') + ' raporu · ' + dt(now) });
+
+    /* ---------- Antrenörler ---------- */
+    sayfa('Antrenörleri ne diyor?', 'K.A.U\'da altı antrenör ' + (ad ? gen(ad) : 'koşucunun') + ' verisine ayrı ayrı bakar. Bu sayfada, onu ilk kez görecek bir antrenöre anlatıyorlar.');
+    const s26 = wk.slice(-27, -1), b26 = s26.filter(w => !w.rs.length).length, duzenli = s26.length >= 8 && b26 <= s26.length * 0.1, pay = A.easyShare;
+    const cum = (...a) => a.filter(Boolean).join(' ');
+    out.push({ hoca: { kim: 'hoca', ad: 'Kheiron', is: 'Ana antrenör', soz: runs.length < 10 ? kim + ' henüz ' + runs.length + ' koşu kaydetti. Sağlam bir şey söylemek için birkaç hafta daha veri isterim.' : cum(
+      duzenli ? kim + ' düzenli koşuyor' + (k4km < 20 ? ' ama haftalık kilometresi az.' : ', haftalık kilometresi de yerinde.') : b26 ? kim + ' aralıklı koşuyor, son ' + s26.length + ' haftanın ' + b26 + ' tanesi boş geçti.' : kim + ' yolun başında, düzeni yeni oturuyor.',
+      k4.length ? 'Son dört haftanın ortalaması ' + num(k4km, 1) + ' km, haftada ' + az(k4n) + ' koşu.' : 'Son dört haftada hiç koşmadı.',
+      gNow > 9 ? 'Şu an ' + gNow + ' gündür ara veriyor. Dönüşünü kısa ve kolay koşularla yaparım.' : k4n < 3 ? 'Hızından önce hacmini büyütürüm: haftaya bir koşu daha, o da kolay.' : pay != null && pay < 0.6 ? 'Yeni bir tempo antrenmanından önce kolay koşuların payını büyütürüm. Şimdi süresinin yüzde ' + Math.round(pay * 100) + ' kadarı kolay.' : 'Bu düzeni bozmam, haftalık kilometreyi azar azar artırırım.') } });
+    const y0 = new Date(now).getFullYear(), oy = yilOrt(y0), og = yilOrt(y0 - 1), ko = (kim, ad, is, soz, say, bir) => out.push({ ko: { kim, ad, is, soz, say, bir } });
+    ko('yuk', 'Atlas', 'Yük', cum(
+      wk.length < 9 ? 'Kayıtlar henüz ' + wk.length + ' hafta.' : bos === 0 ? wk.length + ' haftadır boş geçen haftası yok.' : bos === 1 ? wk.length + ' haftadan yalnız biri boş geçmiş.' : wk.length + ' haftanın ' + bos + ' tanesi boş geçmiş.',
+      oy && og && Math.abs(oy / og - 1) >= 0.1 && now - new Date(y0, 0, 1) > 60 * DAY ? 'Haftalık ortalaması geçen yıl ' + num(og, 1) + ' km iken bu yıl ' + num(oy, 1) + ' km, yani ' + (oy < og ? 'azalmış.' : 'artmış.') : '',
+      A.L.tsb < -10 ? 'Son haftaların yükü ağır, önce biraz dinlenmeli.' : A.longest < 12 ? 'Uzun mesafeye henüz alışık değil, uzun koşusu yavaş yavaş büyümeli.' : 'Bacakları uzun koşuya alışık.'), num(A.longest, 1) + ' km', 'son 8 haftanın en uzun koşusu');
+    const yeniR = ['Fastest5k', 'Fastest10k'].filter(k => bAll[k] && bAll[k].t > now - 120 * DAY).map(k => KN[k]);
+    ko('gelisim', 'Atalanta', 'Gelişim', cum(
+      yeniR.length ? 'En iyi ' + yeniR.join(' ve ') + (yeniR.length > 1 ? ' sürelerini' : ' süresini') + ' son dört ayda koştu.' : bAll.Fastest5k ? 'En iyi 5K süresi ' + dur(bAll.Fastest5k.s) + ', tarihi ' + dt(bAll.Fastest5k.t) + '.' : '',
+      !TR ? 'Aynı tempoda nabzının nasıl değiştiğini görmek için daha çok nabızlı koşu gerekiyor.' : TR.d > 0 ? 'Rahat temposunda ise nabzı ' + TR.dan + ' ' + TR.d + ' atım yükseldi.' + (yeniR.length ? ' Hızı duruyor, dayanıklılığı biraz geriledi.' : ' Kolay ve düzenli koşular bunu geri çevirir.') : TR.d < 0 ? 'Rahat temposunda nabzı ' + TR.dan + ' ' + -TR.d + ' atım düştü, aerobik temeli güçleniyor.' : 'Rahat temposunda nabzı bir yıldır belirgin biçimde değişmedi.'),
+      TR && TR.d ? sgn(TR.d) + ' atım' : A.V.v ? num(A.V.v, 1) : '–', TR && TR.d ? TR.dan + ', ' + TR.v + ' tempoda' : 'VDOT, yarış gücü');
+    const s7 = avW(7, 'sl'), s30 = avW(30, 'sl'), sd = R && R.sleep && R.sleep.reg && R.sleep.reg.sd;
+    ko('uyku', 'Hypnos', 'Uyku', s30 == null ? 'Uyku verisi bağlı değil, bu konuda söyleyecek sözüm yok.' : cum(
+      s30 >= 7 ? 'Uyku süresi yeterli.' : s30 >= 6.5 ? 'Uyku süresi sınırda.' : 'Az uyuyor.', sd >= 60 ? 'Geceleri ise birbirini tutmuyor, uyku süresi ortalama ' + num(sd) + ' dakika oynuyor.' : sd != null ? 'Geceleri birbirine yakın geçiyor.' : '', s7 ? 'Son yedi gecede ortalama ' + C.hm(s7) + ' uyudu.' : ''), s30 != null ? C.hm(s30) : '–', s30 != null ? 'son 30 gecenin ortalaması' : 'uyku verisi yok');
+    const Hv = R && R.hrv && R.hrv.base != null && R.hrv.r7 != null ? R.hrv : null, rb = R && R.rhr && R.rhr.base, r7 = avW(7, 'rhr'), rUp = rb != null && r7 != null ? r7 - rb : null;
+    ko('gece', 'Maat', 'HRV ve dinlenik nabız', !Hv && rUp == null ? 'HRV ve dinlenik nabız kaydı yok, toparlanmasını ancak yükünden okuyabilirim.' : cum(
+      Hv ? 'HRV değeri bu hafta normal aralığının ' + (Hv.st7 === -1 ? 'altında, yani tam dinlenmiş değil.' : Hv.st7 === 1 ? 'üstünde.' : 'içinde.') : '', rUp != null ? rUp >= 2 ? 'Dinlenik nabzı normalinden ' + num(rUp) + ' atım yüksek.' : 'Dinlenik nabzında yükselme yok.' : '',
+      (!Hv || Hv.st7 !== -1) && (rUp == null || rUp < 2) ? 'Dinlenmiş görünüyor.' : 'Birkaç gün hafif koşması iyi olur.'), Hv ? num(Hv.r7) + ' ms' : num(r7) + (r7 ? ' atım' : ''), Hv ? 'son 7 gece, normali ' + Math.round(Hv.lo) + ' ile ' + Math.round(Hv.hi) + ' arası' : r7 ? 'dinlenik nabız, son 7 gün' : 'veri yok');
+    const ef = runs.filter(r => r.t > now - 60 * DAY && (J['run' + r.id] || {}).effort).slice(-1)[0], je = ef && J['run' + ef.id], agri = Object.keys(J).filter(k => /^day\d+$/.test(k) && +J[k].pain > 0 && +k.slice(3) > C.lday(now) - 60).length, yarim = ef && /yarım/i.test(cls(ef).name);
+    ko('beden', 'Eir', 'Kendi söyledikleri', cum(
+      ef ? dt(ef.t, { day: 'numeric', month: 'long' }) + ' koşusuna zorluk olarak ' + je.effort + ' verdi.' + (REASON[je.reason] ? ' Dikkatini çeken şeyi "' + REASON[je.reason] + '" diye yazdı.' : '') + (yarim ? ' O koşu yarım kalmıştı, tek başına bir gerileme saymayın.' : '') : 'Koşularının ne kadar zor geçtiğini son zamanlarda yazmadı.',
+      agri ? 'Son 60 günde ' + agri + ' gün ağrı bildirdi, konuşmaya oradan başlayın.' : ef ? 'Son 60 günde ağrı bildirmedi.' : 'Tanışınca önce ağrısı olup olmadığını sorun.'), ef ? je.effort + ' / 10' : agri ? agri + ' gün' : '–', ef ? 'son yazdığı koşu zorluğu' : agri ? 'ağrı bildirdiği gün, son 60 gün' : 'zorluk kaydı yok');
+    if (ctx.memo && ctx.memo.trim()) { h2(ad ? gen(ad) + ' notu' : 'Koşucunun notu'); p(ctx.memo.trim()); }
+
+    /* ---------- Geçmiş ---------- */
+    sayfa(wk.length < 9 ? 'Bütün koşuları' : bos === 0 ? wk.length + ' haftadır boş haftası yok' : bos === 1 ? wk.length + ' haftadan yalnız biri boş' : wk.length + ' haftanın ' + (wk.length - bos) + ' tanesinde koştu', 'Her nokta koşulan bir gün. Büyük nokta uzun koşu, renk ortalama nabza göre ne kadar zorlandığı.');
+    const gunM = new Map(); for (const r of runs) { const d = gunB(r), g = gunM.get(d) || { km: 0, r }; g.km += r.dist / 1000; if (r.dist > g.r.dist) g.r = r; gunM.set(d, g); }
+    out.push({ takvim: { yillar: [...years.keys()].sort().slice(-3), gun: [...gunM].map(([t, g]) => ({ t, km: g.km, z: zor(g.r) })), son: now }, lej: ZORLUK.filter((x, i) => runs.some(r => zor(r) === i)) });
+    const months = new Map(), n0 = first ? new Date(gunB(first)) : new Date(now), n1 = new Date(now); for (let k = Math.max(n0.getFullYear() * 12 + n0.getMonth(), n1.getFullYear() * 12 + n1.getMonth() - 35); k <= n1.getFullYear() * 12 + n1.getMonth(); k++) months.set(k, []);
+    for (const r of runs) { const d = new Date(gunB(r)), m = months.get(d.getFullYear() * 12 + d.getMonth()); if (m) m.push(r); }
+    const kolay = rs => { const m = C.mixOf(rs, hrRaw, A.lthr); return m && m[0]; }, yarisi = f => kolay(runs.filter(f)), kY = yarisi(r => r.t > now - 365 * DAY), kE = yarisi(r => r.t <= now - 365 * DAY);
+    h2('Aylık mesafe', 'Kilometre.' + (kY != null && kE != null && Math.abs(kY - kE) >= 0.1 ? ' Son bir yılda koşu süresinin yüzde ' + Math.round(kY * 100) + ' kadarı kolay geçti, öncesinde yüzde ' + Math.round(kE * 100) + ' kadarı.' : kY != null ? ' Son bir yılda koşu süresinin yüzde ' + Math.round(kY * 100) + ' kadarı kolay geçti.' : ''));
+    chart({ kind: 'bar', H: 32, pts: [...months].map(([k, rs]) => ({ x: new Date(Math.floor(k / 12), k % 12, 15).getTime(), s: yigin(rs) })), renk: ZORLUK, yf: v => num(v), xf: ayS, yil: true });
+    const wd = GUN.map((_, w) => runs.filter(r => (new Date(gunB(r)).getDay() + 6) % 7 === w).length), wm = Math.max(...wd), sa = [['sabah', 4, 11], ['öğlen', 11, 17], ['akşam', 17, 21], ['gece', 21, 28]].map(([n, a, b]) => [n, runs.filter(r => { const h = (new Date(r.t).getHours() + 20) % 24 + 4; return h >= a && h < b; }).length]).sort((a, b) => b[1] - a[1])[0];
+    if (runs.length) { h2('Ne zaman koşuyor?', 'En çok ' + GUN[wd.indexOf(wm)].toLocaleLowerCase('tr') + ' günü. Koşularının yüzde ' + Math.round(sa[1] / runs.length * 100) + ' kadarı ' + { sabah: 'sabah, 04:00 ile 11:00 arasında', 'öğlen': 'gündüz, 11:00 ile 17:00 arasında', 'akşam': 'akşam, 17:00 ile 21:00 arasında', gece: 'gece, 21:00 ile 04:00 arasında' }[sa[0]] + ' başlıyor.'); out.push({ gunler: wd }); }
+
+    /* ---------- Gelişim ---------- */
+    sayfa(!TR ? 'Gelişimi' : TR.d ? 'Rahat tempoda nabzı ' + TR.dan + ' ' + Math.abs(TR.d) + ' atım ' + (TR.d > 0 ? 'yükseldi' : 'düştü') : 'Rahat tempoda nabzı bir yıldır aynı', H ? 'Aynı tempoda nabzın düşmesi gelişmedir. Çizgiler, üç tempoda her ay beklenen nabzı gösterir.' : 'Nabız ile hız ilişkisi için en az altı nabızlı koşu gerekiyor.');
+    out.push({ gelisim: { cizgi: H && H.rows.filter(r => r.f).length >= 2 ? { rows: H.rows.filter(r => r.f).map(r => ({ x: r.t, hr: r.hr })), z: H.zones.map(q => [q.name, pace(q.v) + ' /km']), isaret: TR && TR.d ? { x: TR.x.t, y: TR.x.y, t: dt(TR.x.t - DAY / 2, { month: 'long' }) + ': ' + num(TR.x.y) + ' atım' } : null, xf: t => t >= now - DAY ? 'Bugün' : ayS(t - DAY / 2) } : null, stat: A.stats.map(s => [s.name, s.score]), ovr: A.ovr } });
+    if (A.reg && A.pool.length >= 6) {
+      h2('Kişisel nabız modeli', 'Noktalar son ' + A.poolWin + ' günün koşuları, çizgi uygulamanın ' + (ad || 'koşucu') + ' için bulduğu ilişki. Bölgeleri ve planı bu çizgi belirler.' + (A.regMAE ? ' Bir koşunun nabzını ortalama ' + num(A.regMAE, 1) + ' atım farkla tahmin ediyor.' : ''));
+      out.push({ model: { pts: A.pool.map(r => ({ v: r.v, h: A.perf[r.id].hr })), a: A.reg.a, b: A.reg.b, ad: ad ? gen(ad) + ' çizgisi' : 'kişisel çizgi' } });
     }
     const bt = ctx.bt || [];
-    if (bt.length) {
-      h2('Tahmin geri testi');
-      const mae = bt.reduce((s, b) => s + Math.abs(b.err), 0) / bt.length;
-      p('Son bir yılın her yarış benzeri eforu, yalnız o tarihten önceki veriyle tahmin edildi. Ortalama mutlak sapma %' + num(mae * 100, 1) + ' (' + bt.length + ' efor).');
-      tbl(['Efor', 'Tarih', 'Gerçek', 'Tahmin', 'Sapma'], bt.map(b => [KN[b.k] || b.k, dt(b.t), dur(b.actual), dur(b.pred), sgn(b.err * 100, 1) + '%']), { w: [2, 3, 2, 2, 1.5], al: ['l', 'l', 'r', 'r', 'r'] });
+    if (A.V.v) {
+      h2('Bugün yarışsa', bt.length ? 'Tahminler geçmişle sınandı: son bir yılın ' + bt.length + ' hızlı koşusunda ortalama yüzde ' + num(ort(bt.map(b => Math.abs(b.err))) * 100, 1) + ' saptı.' : '');
+      tbl(['Mesafe', 'En iyi süresi', 'Bugünkü tahmin', 'Tahmini tempo', 'Hazırlık'], [['Fastest5k', 5000], ['Fastest10k', 10000], ['FastestHalfMarathon', 21097.5], ['FastestMarathon', 42195]].map(([k, d]) => { const t = A.pred(d), q = (ctx.ready || { rows: [] }).rows.find(x => x.d === d); return [KN[k], bAll[k] ? dur(bAll[k].s) : '–', dur(t), C.fmtPace(t / d * 1000) + ' /km', q ? pct(q.p) : '–']; }), { w: [2.4, 2, 2, 2, 1.6], al: ['l', 'r', 'r', 'r', 'r'], kalin: 2 });
+      p('Hazırlık, son 6 haftanın kilometresinin ve en uzun koşunun o mesafe için gerekene oranıdır.', 'mute');
     }
+
+    /* ---------- Değerler ve bölgeler ---------- */
+    sayfa('Değerleri ve bölgeleri', 'Nabızlar atım/dk, tempolar kilometre başına dakika.');
+    kv([
+      ['Yaş', age ? String(age) : null], ['Cinsiyet', S.female ? 'kadın' : S.by ? 'erkek' : null],
+      ['Kilo', ctx.kg ? num(ctx.kg, ctx.kg % 1 ? 1 : 0) + ' kg' : null], ['Şehir', U.location && U.location.city || null],
+      ['Maksimum nabız', num(A.hrmax) + (S.max ? ' (elle girildi)' : A.hrmaxAt ? ' (' + dt(A.hrmaxAt, { month: 'long', year: 'numeric' }) + ')' : ' (varsayılan)')], ['Dinlenik nabız', num(A.rest) + (S.rest ? ' (elle girildi)' : S.restAuto ? ' (saatten)' : ' (varsayılan)')],
+      ['Eşik nabzı (LTHR)', num(A.lthr) + (A.manual ? ' (elle girildi)' : '')], ['Eşik temposu', A.mlss ? pace(A.mlss) + ' /km' : null],
+      ['Kolay koşu', EZ ? pace(EZ.vHi) + '–' + pace(EZ.vLo) + ' /km, nabız ' + EZ.lo + '–' + EZ.hi : null], ['VDOT (Daniels)', A.V.v ? num(A.V.v, 1) + (A.V.e ? ' (' + (KN[A.V.e.k] || A.V.e.k) + ', ' + dur(A.V.e.s) + ')' : '') : null],
+      ['Kadans', ctx.cad && ctx.cad.now ? num(ctx.cad.now) + ' adım/dk' : null], ['Kritik hız', A.cs ? pace(A.cs.cs) + ' /km' : null],
+      ['Yaş derecesi', cl && cl.p ? '%' + num(cl.p, 1) : null], ['Koşucu tipi', prof && prof.cls ? prof.cls.name : null]
+    ]);
+    const vAt = h => C.vAtHr(A, h);
+    h2('Nabız bölgeleri', 'Sınırlar eşik nabzından (Friel), tempolar kişisel nabız modelinden gelir.');
+    tbl(['Bölge', 'Nabız', 'Eşik nabzının yüzdesi', 'Bu nabızda temposu'], z.map((x, i) => {
+      const lo = i ? x.lo : null, hi = i === z.length - 1 ? null : x.hi, mid = lo != null && hi != null ? (lo + hi) / 2 : lo != null ? lo : hi, v = mid ? vAt(mid) : null;
+      return [x.name, i === 0 ? '< ' + z[1].lo : hi == null ? lo + '+' : lo + '–' + hi, (lo != null ? Math.round(lo / A.lthr * 100) : '') + (hi != null ? (lo != null ? '–' : '< ') + Math.round(hi / A.lthr * 100) : '+'), v ? pace(v) + ' /km' : '–'];
+    }), { w: [3.4, 2, 2.6, 2.6], al: ['l', 'r', 'r', 'r'] });
+    if (A.V.v) { h2('Antrenman tempoları', 'Son yarış gücüne göre (Daniels, VDOT ' + num(A.V.v, 1) + ').'); kv(RM.paceZones(A.V.v).map(x => [x.name, pace(x.fast) + '–' + pace(x.slow) + ' /km'])); }
+    const lt3 = [['kişisel model', A.lA], ['sert koşuların ilk yarım saati', A.lB], ['en sert koşu', A.lC]].filter(x => x[1] != null);
+    if (!A.manual && lt3.length > 1) p('Eşik nabzı ayrı yollardan bulunup karşılaştırılıyor: ' + lt3.map(x => x[0] + ' ' + num(x[1])).join(', ') + '. Kullanılan değer ' + num(A.lthr) + '.', 'mute');
+
+    /* ---------- Rekorlar ---------- */
+    const keys = Object.keys(KN).filter(k => bAll[k] && RM.DIST[k]).sort((a, b) => RM.DIST[a] - RM.DIST[b]), cell = e => e ? dur(e.s) : '–', agS = Object.fromEntries(Object.values(cl && cl.used && cl.ag || {}).filter(Boolean).map(e => [e.n || KN[e.k], e.p]));
+    sayfa('En iyi süreleri', 'Koşuların içindeki en hızlı bölümler. Bütün koşunun o mesafede olması gerekmez.');
+    if (keys.length) tbl(['Mesafe', 'En iyi', 'Tarih', 'Son 1 yıl', 'Son 120 gün', 'VDOT', 'Yaş derecesi'], keys.map(k => [KN[k], cell(bAll[k]), dt(bAll[k].t, { day: 'numeric', month: 'short', year: 'numeric' }), cell(b365[k]), cell(b120[k]), bAll[k].d >= 1609 ? num(RM.vdot(bAll[k].d, bAll[k].s), 1) : '–', agS[KN[k]] ? '%' + num(agS[KN[k]], 1) : '–']), { w: [2.2, 1.6, 2.2, 1.7, 1.8, 1.3, 1.9], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r'], kalin: 1 });
+    else p('Henüz en iyi süre kaydı yok.', 'mute');
+    if (Object.keys(agS).length) p('Yaş derecesi, süresinin aynı yaş ve cinsiyetteki dünya rekoruna oranıdır (WMA 2025).', 'mute');
     // aylık VDOT (ekrandaki grafikle aynı: ay sonunda son 120 gün, üç efor yoksa 365)
-    const mEnd = t => mon(t - DAY / 2); // ay sonu UTC gece yarısından 1 ms önce: yerel saatle ertesi ayın ilk saatleri
     const vt = []; for (let i = 11; i >= 0; i--) {
-      const n0 = new Date(now - 36e5), end = Math.min(now, Date.UTC(n0.getUTCFullYear(), n0.getUTCMonth() - i + 1, 1, 1) - 1);
+      const m0 = new Date(now - 36e5), end = Math.min(now, Date.UTC(m0.getUTCFullYear(), m0.getUTCMonth() - i + 1, 1, 1) - 1);
       let es = C.bestEfforts(runs, P, end - 120 * DAY, end); if (!C.maxVdot(es).v || es.length < 3) es = C.bestEfforts(runs, P, end - 365 * DAY, end);
       const m = C.maxVdot(es); if (m.v) vt.push({ x: end, y: m.v });
     }
-    const E = ctx.eff;
-    if (vt.length >= 2 || (E && E.series.length)) {
-      h2('VDOT ve koşu başına performans');
-      if (vt.length >= 2) chart({ title: 'VDOT, her ay sonunda', series: [{ pts: vt, col: 'data', dots: true }], yf: v => num(v, 1), xf: mEnd, kind: 'line' });
-      if (E && E.series.length) {
-        chart({ title: 'Koşu başına VO2max tahmini (nabız ve hızdan), son 12 ay', series: [{ pts: E.series.filter(x => x.t > now - 365 * DAY).map(x => ({ x: x.t, y: x.v })), col: 'data', dots: true, only: true }], yf: v => num(v), xf: mon, kind: 'line' });
-        p('Son 30 günün ortalaması ' + num(E.now, 1) + (E.prev ? ', önceki 30 gün ' + num(E.prev, 1) : '') + '. Her nabızlı koşunun hızı kişisel eğimle eşik nabzına taşınır ve yarış eforlarıyla kalibre edilir (×' + num(E.k, 2) + ').', 'mute');
-      }
-    }
-    if (cl && cl.used) {
-      h2('Yaş derecesi (WMA 2025)');
-      tbl(['Mesafe', 'Süre', 'Tarih', 'Yaş derecesi'], Object.values(cl.ag || {}).filter(Boolean).sort((a, b) => a.d - b.d).map(e => [e.n || KN[e.k], dur(e.s), dt(e.t), '%' + num(e.p, 1)]), { w: [2, 2, 3, 2], al: ['l', 'r', 'l', 'r'] });
-      p('Yaş derecesi: aynı yaş ve cinsiyetteki dünya rekoruna oran. Genel derece en yüksek iki mesafenin (5K, 10K, yarı maraton) ortalaması: %' + num(cl.p, 1) + '.', 'mute');
-    }
+    if (vt.length >= 2) { h2('Yarış gücü (VDOT)', 'Her ay sonunda, son 120 günün en iyi süresinden. Uzun süre sert koşu yapılmazsa düşük görünür.'); chart({ kind: 'line', H: 34, series: [{ pts: vt, col: 'brand', dots: true }], yf: v => num(v, 1), xf: t => ayS(t - DAY / 2) }); }
+    const E = ctx.eff, eS = E ? E.series.filter(x => x.t > now - 365 * DAY) : [];
+    if (eS.length > 5) { h2('Koşu başına performans', 'Her nokta bir koşu: hızına ve nabzına göre VO2max tahmini. Son 30 günün ortalaması ' + num(E.now, 1) + (E.prev ? ', önceki 30 gün ' + num(E.prev, 1) : '') + '.'); chart({ kind: 'line', H: 34, series: [{ pts: eS.map(x => ({ x: x.t, y: x.v })), col: 'data', dots: true, only: true }], yf: v => num(v), xf: ayS }); }
+    if (bt.length) { h2('Tahminler tuttu mu?', 'Her koşu, yalnız o günden önceki verilerle tahmin edildi.'); tbl(['Tarih', 'Mesafe', 'Tahmin', 'Gerçek', 'Fark'], bt.slice(-8).reverse().map(b => [dt(b.t), KN[b.k] || b.k, dur(b.pred), dur(b.actual), sgn(b.err * 100, 1) + '%']), { w: [3, 2, 2, 2, 1.5], al: ['l', 'l', 'r', 'r', 'r'], kalin: 3 }); }
 
-    /* ---------- 5. Hacim ve yük ---------- */
-    h1('Antrenman hacmi ve yük');
-    const wk = []; for (let i = 25; i >= 0; i--) { const ws = wsNow - i * WEEK, rs = inWeek(ws); wk.push({ ws, rs }); }
-    chart({ title: 'Haftalık mesafe, son 26 hafta (km)', kind: 'bar', series: [{ pts: wk.map(w => ({ x: w.ws, y: sum(w.rs, r => r.dist) / 1000 })), col: 'data' }], yf: v => num(v), xf: dS, cur: true });
-    tbl(['Hafta', 'Koşu', 'km', 'Süre', 'En uzun', 'Ort. tempo', 'Ort. nabız', 'Yük', 'Kolay'], wk.slice().reverse().map(w => {
-      const rs = w.rs, mix = C.mixOf(rs, hrRaw, A.lthr);
-      return [dS(w.ws) + ' – ' + dS(w.ws + 6 * DAY) + (w.ws === wsNow ? ' (sürüyor)' : ''), String(rs.length), num(sum(rs, r => r.dist) / 1000, 1), rs.length ? dur(sum(rs, r => r.time)) : '–', rs.length ? num(Math.max(...rs.map(r => r.dist)) / 1000, 1) : '–', rs.length ? pace(avgV(rs)) : '–', num(avgHr(rs)), rs.length ? num(sum(rs, load)) : '–', mix ? pct(mix[0]) : '–'];
-    }), { w: [3.2, 1, 1.2, 1.6, 1.4, 1.6, 1.5, 1.1, 1.2], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], small: true });
-    p('Hafta pazartesi başlar; gece yarısından sonra uyumadan yapılan koşu önceki güne sayılır. Yük: nabız temelli TRIMP, eşik nabzında 1 saat = 100. Kolay: ortalama nabzı eşiğin %90\'ının altında kalan koşuların süre payı. Nabzı ölçülmemiş ve tempo nabız modelinin aralığı dışında kalan koşunun yükü hesaplanamaz (tabloda –, toplamda 0).', 'mute');
+    /* ---------- Yük ---------- */
+    sayfa('Antrenman yükü', 'Yük, koşunun süresini ve nabzını tek sayıda toplar. Eşik nabzında bir saat koşmak 100 eder.');
+    const w26 = wk.slice(-26);
+    h2('Haftalık mesafe', 'Son ' + w26.length + ' hafta, kilometre. En sağdaki hafta sürüyor.'); chart({ kind: 'bar', H: 32, pts: w26.map(w => ({ x: w.ws, s: yigin(w.rs) })), renk: ZORLUK, yf: v => num(v), xf: dS, lej: true });
     // yük grafiği: haftalık ortalamalar (ekrandaki gibi)
     const ld = A.load.slice(-182), lw = []; for (let i = ld.length % 7; i + 7 <= ld.length; i += 7) { const w = ld.slice(i, i + 7), m = k => w.reduce((s, d) => s + d[k], 0) / 7; lw.push({ t: w[6].t, ctl: m('ctl'), atl: m('atl'), tsb: m('tsb') }); }
-    if (lw.length >= 3) {
-      chart({ title: 'Kondisyon (CTL), yorgunluk (ATL) ve form (TSB), haftalık ortalama, son 26 hafta', kind: 'line', series: [{ pts: lw.map(d => ({ x: d.t, y: d.ctl })), col: 'data', name: 'Kondisyon (CTL)' }, { pts: lw.map(d => ({ x: d.t, y: d.atl })), col: 'hr', name: 'Yorgunluk (ATL)' }, { pts: lw.map(d => ({ x: d.t, y: d.tsb })), col: 'ink2', name: 'Form (TSB)', dash: true }], yf: v => num(v), xf: dS, zero: true });
-    }
-    const acwr = A.L.ctl > 5 ? A.L.atl / A.L.ctl : null, M = ctx.mono || [];
-    kv([['Bugün CTL, ATL, TSB', num(A.L.ctl) + ', ' + num(A.L.atl) + ', ' + sgn(A.L.tsb)], ['Akut/kronik yük oranı', acwr != null ? num(acwr, 2) + ' (son 7 günün yükü ÷ 6 haftalık ortalama)' : 'kondisyon düşük, hesaplanmadı'],
-      ['Haftalık monotonluk (Foster), son hafta', M.length && M[M.length - 1].mono != null ? num(M[M.length - 1].mono, 2) : null]]);
-    // aylık özet (bütün geçmiş)
-    const months = new Map(); for (const r of runs) { const d = new Date(C.dayStart(r.t)), k = d.getFullYear() * 12 + d.getMonth(); if (!months.has(k)) months.set(k, []); months.get(k).push(r); }
-    h2('Aylık özet (bütün kayıtlar)');
-    tbl(['Ay', 'Koşu', 'km', 'Saat', 'En uzun', 'Ort. tempo', 'Ort. nabız', 'Yük', 'Kolay'], [...months.entries()].sort((a, b) => b[0] - a[0]).map(([k, rs]) => { const mix = C.mixOf(rs, hrRaw, A.lthr);
-      return [mon(new Date(Math.floor(k / 12), k % 12, 15).getTime()), String(rs.length), num(sum(rs, r => r.dist) / 1000, 1), hrs(sum(rs, r => r.time)), num(Math.max(...rs.map(r => r.dist)) / 1000, 1), pace(avgV(rs)), num(avgHr(rs)), num(sum(rs, load)), mix ? pct(mix[0]) : '–']; }),
-    { w: [2, 1, 1.3, 1.2, 1.4, 1.6, 1.5, 1.2, 1.2], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], small: true });
-    const years = new Map(); for (const r of runs) { const y = new Date(C.dayStart(r.t)).getFullYear(); if (!years.has(y)) years.set(y, []); years.get(y).push(r); }
-    if (years.size > 1) tbl(['Yıl', 'Koşu', 'km', 'Saat', 'En uzun', 'Haftada ort. km'], [...years.entries()].sort((a, b) => b[0] - a[0]).map(([y, rs]) => { const wks = Math.max(1, (Math.min(now, new Date(y + 1, 0, 1).getTime()) - Math.max(rs[0].t, new Date(y, 0, 1).getTime())) / WEEK); return [String(y), String(rs.length), num(sum(rs, r => r.dist) / 1000), hrs(sum(rs, r => r.time)), num(Math.max(...rs.map(r => r.dist)) / 1000, 1), num(sum(rs, r => r.dist) / 1000 / wks, 1)]; }), { w: [1, 1, 1.4, 1.4, 1.4, 1.8], al: ['l', 'r', 'r', 'r', 'r', 'r'] });
+    if (lw.length >= 3) { const L = k => lw.map(d => ({ x: d.t, y: d[k] })); h2('Kondisyon, yorgunluk ve form', 'Haftalık ortalamalar. Kondisyon son altı haftanın, yorgunluk son bir haftanın yükü. Form, bir önceki günün kondisyonundan yorgunluğu çıkarır; sıfırın altı yorgunluk demek.'); chart({ kind: 'line', H: 36, series: [{ pts: L('ctl'), col: 'data', name: 'Kondisyon (CTL)' }, { pts: L('atl'), col: 'hr', name: 'Yorgunluk (ATL)' }, { pts: L('tsb'), col: 'ink2', name: 'Form (TSB)', dash: true }], yf: v => num(v), xf: dS, zero: true }); }
+    const acwr = A.L.ctl > 5 ? A.L.atl / A.L.ctl : null, M = ctx.mono || [], mo = M.length && M[M.length - 1].mono;
+    kv([['Kondisyon, bugün', num(A.L.ctl)], ['Yorgunluk, bugün', num(A.L.atl)], ['Form, bugün', sgn(A.L.tsb)], ['Son haftanın yükü ÷ alışılan yük', acwr != null ? num(acwr, 2) : null], ['Kolay koşu payı, son 8 hafta', pay != null ? pct(pay) : null], ['Monotonluk (Foster)', mo != null && Number.isFinite(mo) && mo ? num(mo, 2) : null]]);
+    if (years.size) { h2('Yıllar'); tbl(['Yıl', 'Koşu', 'Kilometre', 'Saat', 'En uzun', 'Haftada ortalama', 'Kolay'], [...years].sort((a, b) => b[0] - a[0]).map(([y, rs]) => { const q = kolay(rs); return [String(y), String(rs.length), num(kmT(rs)), hrs(sum(rs, r => r.time)), num(Math.max(...rs.map(r => r.dist)) / 1000, 1) + ' km', num(yilOrt(y), 1) + ' km', q != null ? pct(q) : '–']; }), { w: [1, 1, 1.5, 1.2, 1.5, 2, 1], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r'] }); }
 
-    /* ---------- 6. Yoğunluk ve koşu türleri ---------- */
-    h1('Yoğunluk ve koşu türleri');
-    const blocks = []; for (let i = 5; i >= 0; i--) { const b1 = wsNow + WEEK - i * 28 * DAY, b0 = b1 - 28 * DAY; blocks.push({ b0, rs: runs.filter(r => { const d = C.dayStart(r.t); return d >= b0 && d < b1; }) }); }
-    const kinds = Object.keys(C.KIND);
-    const used = kinds.filter(k => blocks.some(b => b.rs.some(r => cls(r).k === k)));
-    tbl(['4 haftalık dönem', 'Koşu', 'Kolay süre', 'Orta süre', 'Sert süre', ...used.map(k => C.KIND[k])], blocks.slice().reverse().map(b => { const mix = C.mixOf(b.rs, hrRaw, A.lthr); return [dS(b.b0) + ' – ' + dS(b.b0 + 27 * DAY), String(b.rs.length), ...(mix ? mix.map(pct) : ['–', '–', '–']), ...used.map(k => String(b.rs.filter(r => cls(r).k === k).length || ''))]; }),
-      { w: [3.2, 0.8, 1.1, 1.1, 1.1, ...used.map(k => Math.max(1, C.KIND[k].length * 0.16))], al: ['l', 'r', 'r', 'r', 'r', ...used.map(() => 'r')], small: true });
-    p('Kolay, orta ve sert: koşu süresinin ortalama nabza göre dağılımı (kolay < %90 LTHR, orta %90–95, sert ≥ %95). Tür sütunları o türden koşu sayısı; tür ortalama nabız ve mesafeden, akış verisi olan koşularda tempo değişiminden (progresif, interval) belirlenir. Hedef çoğu dayanıklılık programında ~%80 kolay.', 'mute');
-    const hours = new Array(24).fill(0), wd = new Array(7).fill(0); for (const r of runs.filter(r => r.t > now - 365 * DAY)) { const d = new Date(r.t); hours[d.getHours()]++; wd[(d.getDay() + 6) % 7]++; }
-    const y1n = sum(hours, x => x);
-    if (y1n) {
-      const slot = [[5, 11, 'sabah (05–11)'], [11, 17, 'öğlen (11–17)'], [17, 21, 'akşam (17–21)'], [21, 29, 'gece (21–05)']].map(([a, b, n]) => [n, sum(Array.from({ length: b - a }, (_, i) => hours[(a + i) % 24]), x => x)]);
-      kv([['Son 1 yılda koşu saatleri', slot.filter(x => x[1]).map(x => x[0] + ' ' + pct(x[1] / y1n)).join(', ')], ['Haftanın günleri', ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((n, i) => n + ' ' + wd[i]).join(', ')]]);
-    }
-
-    /* ---------- 7. Aerobik gelişim ---------- */
-    const H = ctx.hrTrend;
-    h1('Aerobik gelişim');
-    const efM = new Map(); for (const r of A.withHr.filter(r => r.t > now - 365 * DAY)) { const d = new Date(C.dayStart(r.t)), k = d.getFullYear() * 12 + d.getMonth(); if (!efM.has(k)) efM.set(k, []); efM.get(k).push(r.v * 60 / A.perf[r.id].hr); }
-    if (H) {
-      const zs = H.zones;
-      tbl(['Ay sonu', 'Nabızlı koşu', 'Verimlilik (m/atım)', ...zs.map(x => x.name + ' temposunda (' + pace(x.v) + ') beklenen nabız')], H.rows.slice().reverse().map((r, i) => { const d = new Date(r.t - DAY / 2), e = efM.get(d.getFullYear() * 12 + d.getMonth()); return [i ? mEnd(r.t) : 'Bugün', String(r.n), e ? num(e.reduce((a, b) => a + b, 0) / e.length, 2) : '–', ...zs.map((x, i) => r.hr[i] != null ? num(r.hr[i]) : '–')]; }),
-        { w: [2, 1.5, 2, ...zs.map(() => 2.4)], al: ['l', 'r', 'r', ...zs.map(() => 'r')] });
-      p('Her ay sonunda o güne kadarki verinle kurulan nabız–hız modelinin, bugünkü bölge tempolarında beklediği nabız. Düşüyorsa aynı tempoyu daha düşük nabızla koşuyorsun (aerobik gelişim). Verimlilik: hız ÷ nabız, ayın nabızlı koşularının ortalaması.', 'mute');
-      const say = C.hrTrendSay(A, H.main); if (say && say.text) p(say.text);
-    } else p('Nabız–hız modeli için en az 6 nabızlı koşu gerekiyor.', 'mute');
-    const ec = ctx.easyCheck;
-    if (ec && ec.n) p('Kolay tempo tahmininin ileri sınaması: kolay nabızlı ' + ec.n + ' koşuda, önceki 180 günün modeli tempoyu ortalama ' + num(ec.mae) + ' sn/km saptı (model ' + (ec.bias > 0 ? 'yavaş' : 'hızlı') + ' tarafta, ' + num(Math.abs(ec.bias)) + ' sn/km).');
-    const dr = runs.filter(r => r.t > now - 365 * DAY && dec[r.id] && dec[r.id].s && dec[r.id].p != null);
-    if (dr.length) {
-      h2('Uzun ve sabit tempolu koşularda nabız kayması');
-      tbl(['Tarih', 'km', 'Süre', 'Tempo', 'Nabız', 'Kayma (Pa:HR)', 'İkinci yarı'], dr.slice(-12).reverse().map(r => { const q = dec[r.id]; return [dt(r.t), num(r.dist / 1000, 1), dur(r.time), pace(vRaw(r)), num(hrRaw(r)), sgn(q.p * 100, 1) + '%', q.h != null ? sgn(q.h * 100, 1) + '%' : '–']; }), { w: [3, 1.2, 1.5, 1.5, 1.3, 2, 1.8], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r'] });
-      p('Kayma: koşunun ikinci yarısında hız başına nabzın ilk yarıya göre artışı (Friel, %5 altı iyi aerobik dayanıklılık). İkinci yarı: ikinci yarının süresi ilk yarıdan yüzde kaç uzun (eksi = negatif split).', 'mute');
-    }
-
-    /* ---------- 8. Toparlanma ---------- */
-    const W = well && well.days && well.days.length ? well.days.slice().sort((a, b) => a.d < b.d ? -1 : 1) : null, R = A.rec;
-    h1('Toparlanma ve ara');
+    /* ---------- Toparlanma ---------- */
+    const sira = [];
     if (W) {
-      const td = new Date(now).toLocaleDateString('sv-SE'), win = n => { const from = new Date(now - n * DAY).toLocaleDateString('sv-SE'); return W.filter(x => x.d > from && x.d < td); };
-      const av = (a, k) => { const v = a.map(x => x[k]).filter(x => x > 0); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
-      const row = (n, k, f) => [n, ...[7, 30, 90].map(w => { const v = av(win(w), k); return v == null ? '–' : f(v); })];
-      tbl(['Saat verisi', 'Son 7 gün', 'Son 30 gün', 'Son 90 gün'], [row('Dinlenik nabız (atım/dk)', 'rhr', v => num(v, 1)), row('HRV, gece ortalaması (ms)', 'hrv', v => num(v)), row('Uyku (saat)', 'sl', v => C.hm(v)), row('Uyku puanı', 'ss', v => num(v)), row('Uykuda ortalama nabız', 'shr', v => num(v, 1))].filter(r => r.slice(1).some(x => x !== '–')), { w: [3.5, 2, 2, 2], al: ['l', 'r', 'r', 'r'] });
-      if (R) {
-        p([R.flags && R.flags.length ? 'Bugün dikkat: ' + R.flags.join(', ') + '.' : 'Bugün toparlanma göstergelerinde uyarı yok.', R.rhr && R.rhr.base != null ? 'Dinlenik nabız normali (önceki 8–60 gün) ' + num(R.rhr.base, 1) + '.' : '', R.resp && R.resp.rt != null ? 'Kişisel toparlanma süresi: sert koşudan sonra dinlenik nabız yaklaşık ' + R.resp.rt + ' günde normale dönüyor.' : '', R.sleep && R.sleep.debt ? 'Uyku borcu (8 saate göre, 7 günlük zaman sabitiyle birikimli) ' + num(Math.max(0, R.sleep.debt.now)) + ' saat; her gece 7 saat uyuyanda 7,5, 6 saat uyuyanda 15 olur.' : '', R.sleep && R.sleep.reg && R.sleep.reg.sd != null ? 'Gece uykusunun oynaması (son 60 gecenin standart sapması) ' + num(R.sleep.reg.sd) + ' dakika.' : '', R.late && R.late.sig ? 'Akşam koşusu bir saat geç bitince o gecenin uykusu ' + sgn(R.late.b) + ' dakika değişiyor (' + R.late.nE + ' koşu).' : '', R.dose && R.dose.sig && R.dose.b < 0 ? 'Bir saat az uyku, ertesi gün dinlenik nabızda ' + sgn(-R.dose.b, 1) + ' atım.' : '', R.hrv && R.hrv.base != null ? 'HRV (gece ortalaması, elle girildi) normali ' + Math.round(R.hrv.base) + ' ms, normal aralık ' + Math.round(R.hrv.lo) + '–' + Math.round(R.hrv.hi) + ' ms' + (R.hrv.r7 != null ? ', son ' + R.hrv.n7 + ' gecenin ortalaması ' + Math.round(R.hrv.r7) + ' ms (' + (R.hrv.st7 === -1 ? 'aralığın altında' : R.hrv.st7 === 1 ? 'aralığın üstünde' : 'aralıkta') + ')' : '') + '.' : '', R.hrvResp && R.hrvResp.rt != null && !R.hrvResp.missing ? 'Sert koşudan sonra HRV yaklaşık ' + R.hrvResp.rt + ' günde normale dönüyor.' : ''].filter(Boolean).join(' '));
-        if (R.rhr && R.rhr.series && R.rhr.series.length > 5) chart({ title: 'Dinlenik nabız, son 90 gün (nokta: sabah değeri, çizgi: 7 günlük ortalama)', kind: 'line', series: [{ pts: R.rhr.series.map(x => ({ x: x.t, y: x.v })), col: 'ink2', dots: true, only: true }, { pts: R.rhr.series.filter(x => x.r7 != null).map(x => ({ x: x.t, y: x.r7 })), col: 'data' }], yf: v => num(v), xf: dS });
-        if (R.hrv && R.hrv.series && R.hrv.series.length > 5) chart({ title: 'HRV, son 90 gün (nokta: gece ortalaması, çizgi: 7 gecelik ortalama; ms)', kind: 'line', series: [{ pts: R.hrv.series.map(x => ({ x: x.t, y: x.v })), col: 'ink2', dots: true, only: true }, { pts: R.hrv.series.filter(x => x.r7 != null).map(x => ({ x: x.t, y: x.r7 })), col: 'data' }], yf: v => num(v), xf: dS });
-        if (R.sleep && R.sleep.series && R.sleep.series.length > 5) chart({ title: 'Uyku, son 60 gece (saat; kesikli çizgi 7 saat)', kind: 'bar', series: [{ pts: R.sleep.series.map(x => ({ x: x.t, y: x.v })), col: 'data', low: C.SLEEP_LOW }], ref: 7, yf: v => num(v), xf: dS, y0: true });
-      }
-    } else p('Saat verisi (uyku, dinlenik nabız) bağlı değil; toparlanma yalnız antrenman yükünden okunuyor.', 'mute');
-    const gaps = []; for (let i = 1; i < runs.length; i++) { const g = Math.round((C.dayStart(runs[i].t) - C.dayStart(runs[i - 1].t)) / DAY); if (g >= 7 && runs[i].t > now - 365 * DAY) gaps.push([runs[i - 1].t, runs[i].t, g]); }
-    const gNow = last ? Math.round((C.dayStart(now) - C.dayStart(last.t)) / DAY) : null;
-    h2('Aralar (son 1 yıl, 7 gün ve üstü)');
-    if (gaps.length) tbl(['Son koşu', 'Dönüş', 'Gün'], gaps.reverse().map(g => [dt(g[0]), dt(g[1]), String(g[2])]), { w: [3, 3, 1], al: ['l', 'l', 'r'] });
-    p((gNow != null ? 'Son koşudan bu yana ' + gNow + ' gün geçti. ' : '') + (gaps.length ? 'Son bir yılda ' + gaps.length + ' kez en az bir hafta ara verildi.' : 'Son bir yılda bir haftayı aşan ara yok.') + (ctx.gap && ctx.gap.DT && ctx.gap.DT.fit ? ' Kişisel ara etkisi: aradan sonraki koşularda aynı tempodaki nabız farkı ara süresiyle ' + (ctx.gap.DT.sig ? 'anlamlı biçimde değişiyor (ara iki katına çıkınca ~' + num(ctx.gap.DT.perDbl, 1) + ' atım).' : 'belirgin bir ilişki göstermiyor (' + ctx.gap.DT.fit.n + ' koşu).') : ''));
+      const row = (n, k, f) => [n, ...[7, 30, 90].map(w => { const v = avW(w, k); return v == null ? '–' : f(v); })];
+      const rt = (Q, ne) => Q && Q.rt != null && !Q.missing ? 'Sert koşudan sonra ' + ne + (Q.rt === 1 ? ' ertesi sabah normal çıkıyor.' : Q.rt > 3 ? ' üç günden uzun sürede normale dönüyor.' : ' ' + (Q.rt === 2 ? 'bir' : 'iki') + ' günde normale dönüyor.') : '';
+      const a1 = R && R.resp, a2 = R && R.hrvResp, ayni = rt(a1, '') && rt(a1, '') === rt(a2, '');
+      sayfa('Toparlanması', (ayni ? rt(a1, 'dinlenik nabzı ve HRV değeri') : cum(rt(a1, 'dinlenik nabzı'), rt(a2, 'HRV değeri'))) || 'Saatten gelen uyku, dinlenik nabız ve HRV.');
+      tbl(['', 'Son 7 gün', 'Son 30 gün', 'Son 90 gün'], [row('Uyku süresi', 'sl', v => C.hm(v)), row('Uyku puanı', 'ss', v => num(v)), row('Dinlenik nabız', 'rhr', v => num(v, 1) + ' atım'), row('Uykuda ortalama nabız', 'shr', v => num(v, 1) + ' atım'), row('HRV, gece ortalaması', 'hrv', v => num(v) + ' ms')].filter(r => r.slice(1).some(x => x !== '–')), { w: [3.5, 2, 2, 2], al: ['l', 'r', 'r', 'r'] });
+      const iki = (Q, col) => [{ pts: Q.series.map(x => ({ x: x.t, y: x.v })), col: 'nokta', dots: true, only: true }, { pts: Q.series.filter(x => x.r7 != null).map(x => ({ x: x.t, y: x.r7 })), col }];
+      if (R && R.sleep && R.sleep.series && R.sleep.series.length > 5) { h2('Uyku', 'Saat, son ' + R.sleep.series.length + ' gece. Kırmızı çubuklar ' + num(C.SLEEP_LOW) + ' saatin altında kalan geceler, kesikli çizgi 7 saat.'); chart({ kind: 'bar', H: 28, pts: R.sleep.series.map(x => ({ x: x.t, s: x.v < C.SLEEP_LOW ? [0, x.v] : [x.v] })), renk: [['uyku', ''], ['bad', '']], ref: 7, yf: v => num(v), xf: dS }); }
+      if (R && R.rhr && R.rhr.series && R.rhr.series.length > 5) { h2('Dinlenik nabız', 'Noktalar tek tek günler, çizgi 7 günün ortalaması.'); chart({ kind: 'line', H: 28, series: iki(R.rhr, 'hr'), yf: v => num(v), xf: dS }); }
+      if (R && R.hrv && R.hrv.series && R.hrv.series.length > 5) { h2('HRV', 'Noktalar tek tek geceler, çizgi 7 gecenin ortalaması, şerit normal aralığı.'); chart({ kind: 'line', H: 28, series: iki(R.hrv, 'data'), serit: R.hrv.lo != null ? [R.hrv.lo, R.hrv.hi] : null, yf: v => num(v), xf: dS }); }
+    }
+    const K = ctx.kilo;
+    if (K && K.pts.length > 3) { if (!W) sayfa('Kilosu ve araları'); h2('Kilo', cum('Son ölçüm ' + num(K.last.y, 1) + ' kg.', K.r && Math.abs(K.d) >= 0.5 ? (K.r.m === 12 ? 'Bir yılda ' : K.r.m + ' ayda ') + num(Math.abs(K.d), 1) + ' kg ' + (K.d < 0 ? 'verdi.' : 'aldı.') : '')); chart({ kind: 'line', H: 24, series: [{ pts: K.pts, col: 'data', dots: K.pts.length < 40 }], yf: v => num(v, 1), xf: ayS }); }
+    // ara: kişinin olağan aralığını aşan boşluk (coach.js gapAlert); haftada bir koşanın her haftası ara değildir
+    const esik = C.gapAlert(A), gaps = []; for (let i = 1; i < runs.length; i++) { const g = Math.round((gunB(runs[i]) - gunB(runs[i - 1])) / DAY); if (g >= esik && runs[i].t > now - 365 * DAY) gaps.push([runs[i - 1].t, runs[i].t, g]); }
+    if (gaps.length) { h2('Araları', 'Son bir yılda ' + esik + ' gün ve daha uzun boşluklar.'); tbl(['Son koşu', 'Dönüş', 'Gün'], gaps.reverse().map(g => [dt(g[0]), dt(g[1]), String(g[2])]), { w: [3, 3, 1], al: ['l', 'l', 'r'] }); }
 
-    /* ---------- 9. Plan ---------- */
-    h1('Bugün ve bu hafta');
+    /* ---------- Koşularından ayrıntılar ---------- */
+    const iv = runs.filter(r => r.t > now - 365 * DAY && dec[r.id] && dec[r.id].iv).slice(-8).reverse(), dr = runs.filter(r => r.t > now - 365 * DAY && dec[r.id] && dec[r.id].s && dec[r.id].p != null).slice(-8).reverse();
+    const ayak = (A.ayak || U.shoes || []).filter(a => a.km > 0).sort((a, b) => !!a.retired - !!b.retired || b.km - a.km).slice(0, 6), dfN = (ctx.defter || []).slice(0, 8);
+    if (iv.length || dr.length || ayak.length || dfN.length) {
+      sayfa('Koşularından ayrıntılar');
+      if (iv.length) { h2('İnterval antrenmanları', 'Tekrarlar ve aralar koşu kaydından kendiliğinden bulunur.'); tbl(['Tarih', 'Tekrar', 'Süresi', 'Tempo', 'Nabız', 'Arada', 'Aradaki nabız'], iv.map(r => { const v = dec[r.id].iv; return [dt(r.t), String(v.n), dur(v.dur), C.fmtPace(v.p) + ' /km', num(v.pk), { run: 'yavaş koşu', walk: 'yürüyüş', stop: 'durma', mix: 'karışık' }[v.md] || '–', num(v.lo)]; }), { w: [2.6, 1.1, 1.2, 1.6, 1.1, 1.7, 1.7], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r'] }); }
+      if (dr.length) { h2('Uzun koşularda nabız kayması', 'Aynı hızda ikinci yarıda nabzın ne kadar yükseldiği. Yüzde 5 altı iyi dayanıklılık sayılır (Friel).'); tbl(['Tarih', 'Mesafe', 'Tempo', 'Nabız', 'Kayma'], dr.map(r => [dt(r.t), num(r.dist / 1000, 1) + ' km', pace(vRaw(r)) + ' /km', num(hrRaw(r)), sgn(dec[r.id].p * 100, 1) + '%']), { w: [3, 1.6, 1.8, 1.3, 1.5], al: ['l', 'r', 'r', 'r', 'r'], kalin: 4 }); }
+      if (ayak.length) { h2('Ayakkabıları', 'Strava\'da kayıtlı toplam kilometreleri.'); out.push({ ayak: ayak.map(a => ({ ad: a.name, km: a.km, eski: !!a.retired })), sinir: +S.shoeReminder || 600 }); }
+      if (dfN.length) { h2('Eir\'in defterinden', 'Eir öğrendiklerini koşucuya şöyle yazdı:'); out.push({ defter: dfN }); }
+    }
+
+    /* ---------- Plan ---------- */
     const w = ctx.coach, WP = ctx.weekPlan;
-    if (w) { out.push({ dl: ['Bugünün önerisi: ' + w.type, w.text] }); if (w.why) out.push({ dl: ['Gerekçe', (w.sebep ? w.sebep + ' ' : '') + w.why] }); }
-    if (WP) {
-      p('Haftalık hedef ' + num(WP.targetKm, 1) + ' km, ' + WP.n + ' koşu (son 4 haftanın ortancası ' + num(WP.k4, 1) + ' km). ' + (WP.lim && WP.lim.why && WP.lim.why.length ? 'Bu hafta sert koşu yok: ' + WP.lim.why.join(', ') + '.' : ''));
-      tbl(['Koşu', 'Tür', 'Plan', 'Durum'], C.planView(WP, w).map((s, i) => [String(i + 1), s.name, s.text, s.done ? 'yapıldı, ' + dS(s.done.t) : s.opt ? 'isteğe bağlı' : '']), { w: [0.8, 1.6, 7, 2], al: ['r', 'l', 'l', 'l'] });
+    if (w && runs.length) {
+      sayfa('Kheiron\'un planı', 'Bu bölümdeki cümleleri Kheiron koşucuya söylüyor.');
+      out.push({ hoca: { kim: 'hoca', ad: 'Bugün: ' + w.type, is: '', soz: w.text } });
+      if (WP) {
+        h2('Bu hafta', 'Hedef ' + num(WP.targetKm, 1) + ' km ve ' + WP.n + ' koşu.' + (WP.lim && WP.lim.why && WP.lim.why.length ? ' Bu hafta sert koşu yok: ' + WP.lim.why.join(', ') + '.' : ''));
+        tbl(['Koşu', 'Plan', 'Durum'], C.planView(WP, w).map(s => [s.name, s.text, s.done ? 'yapıldı, ' + dS(s.done.t) : s.opt ? 'isteğe bağlı' : '']), { w: [1.8, 6.4, 1.8], al: ['l', 'l', 'r'] });
+      }
+      if (ctx.race) {
+        const rp = ctx.race;
+        h2('Hedef yarış', rp.nm[0].toLocaleUpperCase('tr') + rp.nm.slice(1) + ', ' + rp.days + ' gün sonra.' + (rp.pred > 0 ? ' Bugünkü tahmin ' + dur(rp.pred) + '.' : ''));
+        if (rp.weeks) tbl(['Hafta', 'Başlangıç', 'Evre', 'km', 'Koşular'], rp.weeks.map(x => [String(x.i), dS(x.t), x.ph, num(x.targetKm, 1), x.sessions + ' koşu' + (x.long ? ', uzun ' + num(x.long, 1) + ' km' : '') + '. ' + x.key]), { w: [1, 1.6, 1.6, 1, 8], al: ['l', 'l', 'l', 'r', 'l'], small: true });
+      }
     }
-    if (ctx.race) {
-      const rp = ctx.race;
-      h2('Hedef yarış planı');
-      p(rp.nm[0].toLocaleUpperCase('tr') + rp.nm.slice(1) + ', ' + rp.days + ' gün sonra.' + (rp.pred > 0 ? ' Bugünkü tahmin ' + dur(rp.pred) + '.' : ''));
-      if (rp.weeks) tbl(['Hafta', 'Başlangıç', 'Evre', 'km', 'Koşular'], rp.weeks.map(x => [String(x.i), dS(x.t), x.ph, num(x.targetKm, 1), x.sessions + ' koşu' + (x.long ? ', uzun ' + num(x.long, 1) + ' km' : '') + '. ' + x.key]), { w: [1, 1.6, 1.6, 1, 8], al: ['r', 'l', 'l', 'r', 'l'], small: true });
+
+    /* ---------- Son 12 hafta ---------- */
+    const recent = runs.filter(r => gunB(r) >= wsNow - 11 * WEEK).reverse();
+    if (recent.length) {
+      sayfa('Son 12 haftanın koşuları', recent.some(r => (J['run' + r.id] || {}).effort) ? 'Zorluk, koşucunun 1 ile 10 arasında verdiği puandır.' : '');
+      tbl(['Tarih', 'Saat', 'Tür', 'km', 'Süre', 'Tempo', 'Nabız', 'En yüksek', 'Yük', 'Hava', 'Zorluk'], recent.map(r => { const j = J['run' + r.id] || {}, wx = r.wx, y = REASON[j.reason];
+        return [dt(r.t, { day: 'numeric', month: 'short', weekday: 'short' }), new Date(r.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), cls(r).name, num(r.dist / 1000, 1), dur(r.time), pace(vRaw(r)), num(hrRaw(r)), num(mxRaw(r)), loadS(r), wx && Number.isFinite(wx.temperature) ? num(wx.temperature) + ' °C' + (wx.wind_speed != null ? ', ' + num(wx.wind_speed * 3.6) + ' km/sa' : '') : '–', [j.effort, y].filter(Boolean).join(', ')];
+      }), { w: [2.1, 1, 1.9, 0.9, 1.3, 1.1, 1, 1.3, 0.8, 2.3, 1.7], al: ['l', 'r', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l'], small: true });
+      p('Tempo ve nabız saatin kaydıdır, koşu içindeki duraklamalar ayıklanmadı.', 'mute');
     }
-    if (ctx.insights && ctx.insights.length) { h2('Gözlemler (uygulama)'); for (const i of ctx.insights) p(i.k + ': ' + i.t); }
+    if (ctx.hepsi && runs.length) {
+      sayfa('Bütün koşuları');
+      tbl(['Tarih', 'Tür', 'km', 'Süre', 'Tempo', 'Nabız', 'En yüksek', 'Yük', 'Yükseliş (m)'], runs.slice().reverse().map(r => [dY(r.t) + ' ' + new Date(r.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), cls(r).name, num(r.dist / 1000, 2), dur(r.time), pace(vRaw(r)), num(hrRaw(r)), num(mxRaw(r)), loadS(r), r.elev != null ? num(r.elev) : '–']),
+        { w: [2.4, 2, 1.1, 1.3, 1.2, 1.2, 1.3, 0.9, 1.4], al: ['l', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], small: true });
+    }
 
-    /* ---------- 10. Son 12 hafta koşu günlüğü ---------- */
-    h1('Son 12 haftanın koşuları');
-    const recent = runs.filter(r => C.dayStart(r.t) >= wsNow - 11 * WEEK).reverse();
-    if (recent.length) tbl(['Tarih', 'Saat', 'Tür', 'km', 'Süre', 'Tempo', 'Nabız ort.', 'Nabız maks.', '%LTHR', 'Yük', 'Kadans', 'Hava', 'Efor (1–10)'], recent.map(r => {
-      const c = cls(r), q = dec[r.id], j = J['run' + r.id] || {}, wx = r.wx;
-      return [dt(r.t, { day: 'numeric', month: 'short', weekday: 'short' }), new Date(r.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), c.name, num(r.dist / 1000, 1), dur(r.time), pace(vRaw(r)), num(hrRaw(r)), num(mxRaw(r)), hrRaw(r) ? Math.round(hrRaw(r) / A.lthr * 100) + '' : '–', loadS(r), r.cad ? num(r.cad) : '–',
-        wx && Number.isFinite(wx.temperature) ? num(wx.temperature) + ' °C' + (wx.wind_speed != null ? ', ' + num(wx.wind_speed * 3.6) + ' km/sa' : '') : '–', (j.effort || '') + (j.reason ? (j.effort ? ', ' : '') + (REASON[j.reason] || j.reason) : '') + (q && q.e && q.e.length ? '' : '')];
-    }), { w: [2.3, 1, 1.9, 1, 1.4, 1.2, 1.2, 1.2, 1, 0.9, 1.1, 2.2, 1.5], al: ['l', 'r', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l'], small: true });
-    else p('Son 12 haftada koşu yok.', 'mute');
-    p('Tempo ve nabız ortalaması saatin kaydı (koşu içi duraklama ve parazit ayıklanmadan). Hava: o saatin kaydı (sıcaklık, rüzgâr). Efor: sporcunun uygulamaya girdiği puan ve not.', 'mute');
-
-    /* ---------- Ek A: bütün koşular ---------- */
-    h1('Ek A: Bütün koşular');
-    tbl(['Tarih', 'Tür', 'km', 'Süre', 'Tempo', 'Nabız ort.', 'Nabız maks.', 'Yük', 'Yükseliş (m)'], runs.slice().reverse().map(r => [dY(r.t) + ' ' + new Date(r.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), cls(r).name, num(r.dist / 1000, 2), dur(r.time), pace(vRaw(r)), num(hrRaw(r)), num(mxRaw(r)), loadS(r), r.elev != null ? num(r.elev) : '–']),
-      { w: [2.4, 2, 1.1, 1.3, 1.2, 1.2, 1.2, 0.9, 1.4], al: ['l', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], small: true });
-
-    /* ---------- Ek B: yöntemler ---------- */
-    h1('Ek B: Yöntemler ve tanımlar');
-    for (const [k, t] of [
-      ['Veri', 'Koşular ve koşu nabzı Strava\'dan (saatin kaydı). Hava kaydı Open-Meteo arşivinden, koşunun saatine göre. Uyku, dinlenik nabız ve HRV Huawei saatinden Intervals.icu üzerinden. Koşu içi kısa hızlanma, duraklama ve nabız paraziti akış verisinden ayıklanıp modele ve bölge hesabına öyle girer; yük (TRIMP) ham nabızla hesaplanır.'],
+    /* ---------- Yöntemler ---------- */
+    sayfa('Nasıl hesaplanıyor?', 'Sayıların yöntemleri ve kaynakları.');
+    out.push({ dl: [
+      ['Veri', 'Koşular ve koşu nabzı Strava\'dan (saatin kaydı). Hava kaydı Open-Meteo arşivinden, koşunun saatine göre. Uyku, dinlenik nabız ve HRV saatten Intervals.icu üzerinden. Koşu içi kısa hızlanma, duraklama ve nabız paraziti akış verisinden ayıklanıp modele ve bölge hesabına öyle girer; yük (TRIMP) ham nabızla hesaplanır.'],
       ['Antrenman günü', 'Gün gece yarısı değil, 04:00\'te değişir; o saatte uygulama hâlâ kullanılıyorsa uyku başlayana kadar, en geç 12:00\'ye kadar sürer. Uyumadan yapılan koşu önceki güne sayılır. Hafta pazartesi başlar.'],
       ['VDOT', 'Daniels & Gilbert (1979) oksijen maliyeti ve sürdürülebilir %VO2max denklemleri; son 120 günün 1 mil ve üzeri en iyi eforlarının en yükseği (üç efordan azsa 365 gün). Laboratuvar VO2max\'ı değil, koşudaki karşılığı.'],
       ['Kritik hız ve eşik temposu', '2–30 dakikalık en iyi eforlara doğrusal mesafe–zaman modeli (Monod & Scherrer 1965; Jones ve ark. 2019). Laktat eşiği hızı (MLSS) kritik hızın %95\'i (Pringle & Jones 2002).'],
@@ -271,115 +250,158 @@
       ['Yaş derecesi', 'WMA 2025 yol koşusu tabloları (Alan Jones); yaş yalnız doğum yılından, ±1 yıl.'],
       ['Ara etkisi', 'Literatür: plazma hacmi ve nabız (Coyle 1984, 1986; Houmard 1992; Mujika & Padilla 2000). Kişisel etki: aradan sonraki koşularda aynı tempodaki nabzın modelden sapması ara süresinin logaritmasına göre.'],
       ['Sınırlar', 'Yarış tahmini ve hazırlık oranları tahmindir. Nabız göğüs bandıyla ölçülmüşse güvenilirdir; bilek ölçümünde koşu başı sapmaları olabilir. Rüzgâr etkisi kişisel veriyle doğrulanamadı.']
-    ]) { out.push({ dl: [k, t] }); }
+    ] });
+    out.push({ tanit: { sapma: bt.length >= 3 ? 'Her tahmin eski koşularla denenir. ' + (ad ? gen(ad) : 'Bu raporda') + ' yarış tahminleri ortalama yüzde ' + num(ort(bt.map(b => Math.abs(b.err))) * 100, 1) + ' saptı.' : 'Her tahmin eski koşularla denenir, ne kadar yanıldığı da yazar.' } });
+    return out;
+  }
+
+  /* ---------------- Resimler (yalnız tarayıcı) ---------------- */
+  // jsPDF WebP okumaz: her resim beyaz zeminli JPEG'e çevrilir. durum: antrenör çizimlerinin hâli (COACH.ekipDurum)
+  async function gorsel(durum) {
+    const yukle = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('Resim yüklenemedi: ' + src)); i.src = src; });
+    const ciz = (w, h, f, q = 0.88) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); f(g); return c.toDataURL('image/jpeg', q); };
+    const out = {}, isle = async (ad, f) => { try { out[ad] = await f(); } catch (e) { console.warn('rapor resmi', ad, e); } }; // resim yoksa rapor yine çıkar
+    // kapak: koşucular başından ayağına görünür, başlık göğe gelir (sahnenin 330–1433. satırları A4 oranındadır)
+    await isle('kapak', async () => { const i = await yukle('medya/gunduz-kos.webp'); return ciz(1170, 1654, g => { g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 330, 780, 1103, 0, 0, 1170, 1654); const d = g.createLinearGradient(0, 0, 0, 560); d.addColorStop(0, 'rgba(38,112,172,.95)'); d.addColorStop(0.55, 'rgba(38,112,172,.7)'); d.addColorStop(1, 'rgba(38,112,172,0)'); g.fillStyle = d; g.fillRect(0, 0, 1170, 560); }); });
+    // tebeşir çizimler: açık temadaki renkleriyle (index.html .gunduz .ekc)
+    const TON = { 'ek-sut': 'brightness(.8) saturate(1.1) contrast(1.8)', 'ek-bal': 'brightness(.8) saturate(1.15)', 'ek-bitki': 'brightness(.8) saturate(1.25)' };
+    for (const [kim, hal] of Object.entries(durum)) await isle(kim, async () => { const L = await Promise.all(root.EKIP.cizim[kim][hal - 1].filter(([, h]) => !/^(ok|kiv)\b/.test(h || '')).map(async ([ad, h]) => [await yukle('medya/e-' + ad + 'b.webp'), (h || '').split(' ')])); return ciz(504, 504, g => { for (const [i, h] of L) { g.filter = TON[h.find(x => TON[x])] || (h.includes('ek-duz') ? 'none' : 'invert(1) hue-rotate(180deg)'); g.drawImage(i, 0, 0, 504, 504); } }); });
+    for (const ad of ['karakter', 'ekip', 'kosular', 'analiz']) await isle('ekran-' + ad, async () => { const i = await yukle('pdf/ekran-' + ad + '.webp'); return ciz(i.naturalWidth, i.naturalHeight, g => g.drawImage(i, 0, 0)); });
+    await isle('simge', async () => { const i = await yukle('pdf/simge.png'); return ciz(112, 112, g => g.drawImage(i, 0, 0, 112, 112), 0.92); });
     return out;
   }
 
   /* ---------------- PDF ---------------- */
-  // fonts: {plex: base64, plexB: base64, baslik: base64}. Dönüş: Uint8Array
-  const COL = { ink: [22, 33, 42], ink2: [87, 97, 106], brand: [242, 176, 86], data: [20, 106, 146], hr: [192, 60, 6], good: [44, 110, 76], bad: [176, 36, 42], rule: [205, 213, 217], zebra: [244, 246, 246] };
-  function pdf(blocks, jsPDF, fonts) {
+  const COL = { ink: [19, 33, 44], ink2: [87, 97, 106], brand: [147, 80, 0], acik: [240, 230, 216], data: [14, 108, 158], orta: [224, 163, 60], hr: [201, 63, 8], z3: [185, 121, 26], uyku: [150, 178, 196], nokta: [170, 180, 186], serit: [226, 238, 245], bad: [184, 35, 43], good: [31, 115, 71], yok: [180, 190, 196], bos: [205, 212, 216], rule: [213, 220, 223], beyaz: [255, 255, 255] };
+  // github.com/CaliFried77/kosu-lab adresinin karekodu (29 × 29, düzeltme M); her sayı bir satır, onaltılık
+  const QR = '1fce447f.10525441.1754315d.1759b35d.174b075d.10451941.1fd5557f.165400.105df8ce.1f0c62b6.1776bd10.108c2688.1342e361.8933d73.15d5359c.11206235.9de0aac.1085b677.186a2a19.120ca140.14ce4bf7.1d6518.1fcb335c.104a7713.1742d7f9.1743e38d.1749fbfe.1041206d.1fd97e74'.split('.'), ADRES = 'github.com/CaliFried77/kosu-lab';
+  // fonts: {metin: base64, baslik: base64}, resim: gorsel() çıktısı. Dönüş: Uint8Array
+  function pdf(blocks, jsPDF, fonts, resim = {}) {
     const d = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-    d.addFileToVFS('plex.ttf', fonts.plex); d.addFont('plex.ttf', 'plex', 'normal');
-    d.addFileToVFS('plexB.ttf', fonts.plexB); d.addFont('plexB.ttf', 'plex', 'bold');
-    d.addFileToVFS('baslik.ttf', fonts.baslik); d.addFont('baslik.ttf', 'baslik', 'normal');
-    const PW = 210, PH = 297, L = 14, Rm = 14, TOP = 16, BOT = 16, CW = PW - L - Rm, MM = 0.3528;
-    let y = TOP, head = '';
+    d.addFileToVFS('metin.ttf', fonts.metin); d.addFont('metin.ttf', 'm', 'normal');
+    d.addFileToVFS('baslik.ttf', fonts.baslik); d.addFont('baslik.ttf', 'm', 'bold');
+    const PW = 210, PH = 297, L = 17, TOP = 17, BOT = 21, CW = PW - 2 * L, MM = 0.3528;
+    let y = TOP, bos = true, alt = '';
     const col = (c, k = 'Text') => d['set' + k + 'Color'](...COL[c]);
-    const font = (f, s, sz) => { d.setFont(f, s); d.setFontSize(sz); };
-    const lh = sz => sz * MM * 1.32;
-    const page = () => { d.addPage(); y = TOP; };
+    const font = (b, sz) => { d.setFont('m', b ? 'bold' : 'normal'); d.setFontSize(sz); };
+    const lh = (sz, k = 1.42) => sz * MM * k, T = (t, x, yy, sz, c = 'ink', b = 0, al = 'left') => { font(b, sz); col(c); d.text(String(t), x, yy, { align: al }); };
+    const page = () => { d.addPage(); y = TOP; bos = true; };
     const room = h => { if (y + h > PH - BOT) { page(); return true; } return false; };
-    const para = (t, sz = 9.5, style = 'normal', c = 'ink', x = L, w = CW) => {
-      font('plex', style, sz); col(c); const ls = d.splitTextToSize(t, w), h = lh(sz);
-      for (const ln of ls) { room(h); d.text(ln, x, y + h * 0.78); y += h; }
-    };
-    function table(T) {
-      const sz = T.small ? 7.2 : 8.3, h = lh(sz), pad = 1.1, ws = T.w || T.head.map(() => 1), tw = ws.reduce((a, b) => a + b, 0), cw = ws.map(x => x / tw * CW), al = T.al || [];
-      const wrap = (row, bold) => { font('plex', bold ? 'bold' : 'normal', sz); return row.map((c, i) => d.splitTextToSize(String(c == null ? '' : c), cw[i] - 2 * pad)); };
-      const draw = (cells, bold, bg) => {
-        const n = Math.max(...cells.map(c => c.length)), rh = n * h + 2 * pad;
-        if (room(rh) && T.head && !bold) drawHead();
-        if (bg) { col(bg, 'Fill'); d.rect(L, y, CW, rh, 'F'); }
-        font('plex', bold ? 'bold' : 'normal', sz); col(bold ? 'ink' : 'ink');
-        let x = L; cells.forEach((ls, i) => { ls.forEach((ln, k) => { const ty = y + pad + h * k + h * 0.78; if (al[i] === 'r') d.text(ln, x + cw[i] - pad, ty, { align: 'right' }); else d.text(ln, x + pad, ty); }); x += cw[i]; });
-        y += rh; if (bold) { col('ink', 'Draw'); d.setLineWidth(0.3); d.line(L, y, L + CW, y); }
+    const bol = (t, sz, w, b = 0) => { font(b, sz); return d.splitTextToSize(String(t), w); };
+    const para = (t, sz = 10, b = 0, c = 'ink', x = L, w = CW, k = 1.45) => { const h = lh(sz, k); for (const ln of bol(t, sz, w, b)) { room(h); T(ln, x, y + h * 0.72, sz, c, b); y += h; } bos = false; };
+    const cizgi = (yy, c = 'rule', w = 0.2, x0 = L, x1 = L + CW) => { col(c, 'Draw'); d.setLineWidth(w); d.line(x0, yy, x1, yy); };
+    const img = (ad, x, yy, w, h) => { if (resim[ad]) d.addImage(resim[ad], 'JPEG', x, yy, w, h, ad, 'FAST'); };
+    const yol = (P, o, kapali) => d.lines(P.slice(1).map((p, i) => [p[0] - P[i][0], p[1] - P[i][1]]), P[0][0], P[0][1], [1, 1], o, !!kapali);
+    const lejant = (items, x = L) => { for (const [c, t, kes] of items) { if (kes) { col(c, 'Draw'); d.setLineWidth(0.5); d.setLineDashPattern([1, 0.8], 0); d.line(x, y + 1.7, x + 3.4, y + 1.7); d.setLineDashPattern([], 0); } else { col(c, 'Fill'); d.circle(x + 1.3, y + 1.7, 1.2, 'F'); } T(t, x + 4.4, y + 2.7, 8.4, 'ink2'); x += 4.4 + d.getTextWidth(t) + 6; } y += 5.5; };
+
+    function table(B) {
+      const dolu = B.head.map((h, i) => !i || !B.rows.length || B.rows.some(r => r[i] != null && r[i] !== '' && r[i] !== '–')), sec = a => a && a.filter((x, i) => dolu[i]); // hiç değeri olmayan sütun çizilmez
+      B = { ...B, head: sec(B.head), rows: B.rows.map(sec), w: sec(B.w), al: sec(B.al), kalin: dolu[B.kalin] ? B.kalin - dolu.slice(0, B.kalin).filter(x => !x).length : null };
+      const sz = B.small ? 7.4 : 9, h = lh(sz, 1.3), pad = B.small ? 1 : 1.45, ws = B.w || B.head.map(() => 1), tw = ws.reduce((a, b) => a + b, 0), cw = ws.map(x => x / tw * CW), al = B.al || [], G = 1.3;
+      const wrap = (row, bas) => row.map((c, i) => bol(c == null ? '' : c, bas ? sz - 0.6 : sz, cw[i] - (i ? G : 0) - (i < cw.length - 1 ? G : 0), !bas && i === B.kalin));
+      const draw = (cells, bas) => {
+        const n = Math.max(...cells.map(c => c.length)), rh = n * h + 2 * pad; if (room(rh) && !bas) draw(hc, true);
+        let x = L; cells.forEach((ls, i) => { ls.forEach((ln, k) => { const r = al[i] === 'r'; T(ln, r ? x + cw[i] - (i < cw.length - 1 ? G : 0) : x + (i ? G : 0), y + pad + h * k + h * 0.74, bas ? sz - 0.6 : sz, bas ? 'ink2' : 'ink', !bas && i === B.kalin, r ? 'right' : 'left'); }); x += cw[i]; });
+        y += rh; cizgi(y, 'rule', bas ? 0.35 : 0.15); bos = false;
       };
-      const hc = T.head && wrap(T.head, true), drawHead = () => draw(hc, true, null);
-      room(h * 3 + 6); if (hc) drawHead();
-      T.rows.forEach((r, i) => draw(wrap(r, false), false, i % 2 ? 'zebra' : null));
-      col('rule', 'Draw'); d.setLineWidth(0.2); d.line(L, y, L + CW, y); y += 3;
+      const hc = wrap(B.head, true); room(h * 3 + 8 * pad); draw(hc, true); B.rows.forEach(r => draw(wrap(r))); y += 3;
     }
     function kvs(rows) {
-      // iki sütun: etiket (soluk) + değer (kalın)
-      const sz = 8.6, h = lh(sz), cw = CW / 2, lw = cw * 0.46;
+      const sz = 9.4, h = lh(sz, 1.3), gap = 8, cw = (CW - gap) / 2, lw = cw * 0.42;
+      if (rows.length <= 10) room(Math.ceil(rows.length / 2) * (h + 3.4)); // kısa liste bölünmez
       for (let i = 0; i < rows.length; i += 2) {
-        const pair = rows.slice(i, i + 2).map(([k, v]) => { font('plex', 'normal', sz); const a = d.splitTextToSize(k, lw - 2); font('plex', 'bold', sz); const b = d.splitTextToSize(String(v), cw - lw - 3); return [a, b]; });
-        const n = Math.max(...pair.map(([a, b]) => Math.max(a.length, b.length))), rh = n * h + 1.6;
-        room(rh);
-        pair.forEach(([a, b], j) => { const x = L + j * cw; font('plex', 'normal', sz); col('ink2'); a.forEach((t, k) => d.text(t, x, y + 0.8 + h * k + h * 0.78)); font('plex', 'bold', sz); col('ink'); b.forEach((t, k) => d.text(t, x + lw, y + 0.8 + h * k + h * 0.78)); });
-        y += rh; col('rule', 'Draw'); d.setLineWidth(0.1); d.line(L, y, L + CW, y);
+        const pair = rows.slice(i, i + 2).map(([k, v]) => { const b = bol(v, sz, cw - 2, 1), w = Math.max(...b.map(t => d.getTextWidth(t))); return [bol(k, sz, Math.max(lw * 0.6, cw - w - 3)), w > cw - lw * 0.6 - 3 ? bol(v, sz, cw - lw - 3, 1) : b]; }), rh = Math.max(...pair.flatMap(([a, b]) => [a.length, b.length])) * h + 3.4;
+        room(rh); pair.forEach(([a, b], j) => { const x = L + j * (cw + gap); a.forEach((t, k) => T(t, x, y + 1.7 + h * k + h * 0.74, sz, 'ink2')); b.forEach((t, k) => T(t, x + cw, y + 1.7 + h * k + h * 0.74, sz, 'ink', 1, 'right')); cizgi(y + rh, 'rule', 0.15, x, x + cw); });
+        y += rh; bos = false;
       }
       y += 3;
     }
+    const adim = (a, b) => { const raw = (b - a) / 4, m = 10 ** Math.floor(Math.log10(raw)), f = raw / m; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * m; };
+    // eksen: y ızgarası ve sayıları
+    const izgara = (y0, y1, Y, ax, aw, yf, sifir) => { const s = Math.max(adim(y0, y1), yf(0.5) === yf(0.4) || /,/.test(yf(0.5)) ? 0 : 1); for (let i = Math.ceil(y0 / s - 1e-9); i * s <= y1 + 1e-9; i++) { const v = i * s; cizgi(Y(v), v === 0 && sifir ? 'ink2' : 'rule', 0.15, ax, ax + aw); T(yf(v), ax - 1.8, Y(v) + 0.9, 7.2, 'ink2', 0, 'right'); } };
     function chart(c) {
-      const H = 46, tH = lh(8.6) + 1, lg = c.series.some(s => s.name) ? 5 : 0; room(H + tH + lg + 10);
-      font('plex', 'bold', 8.6); col('ink'); d.text(c.title, L, y + lh(8.6) * 0.78); y += tH + 1;
-      const pts = c.series.flatMap(s => s.pts).filter(p => Number.isFinite(p.y));
-      if (!pts.length) return;
-      let y0 = Math.min(...pts.map(p => p.y), c.ref != null ? c.ref : Infinity), y1 = Math.max(...pts.map(p => p.y), c.ref != null ? c.ref : -Infinity);
-      if (c.kind === 'bar' || c.y0) y0 = Math.min(0, y0); if (c.zero) { y0 = Math.min(0, y0); y1 = Math.max(0, y1); }
-      const span = y1 - y0 || 1; y0 -= c.kind === 'bar' || c.y0 ? 0 : span * 0.08; y1 += span * 0.08;
-      const xs = pts.map(p => p.x), x0 = Math.min(...xs), x1 = Math.max(...xs), ax = L + 11, aw = CW - 13, top = y, bot = y + H;
-      const bw = c.kind === 'bar' ? aw / c.series[0].pts.length : 0;
-      const X = x => c.kind === 'bar' ? ax + (c.series[0].pts.findIndex(p => p.x === x) + 0.5) * bw : ax + (x1 > x0 ? (x - x0) / (x1 - x0) : 0.5) * aw, Y = v => bot - (v - y0) / (y1 - y0) * H;
-      // ızgara ve eksen yazıları
-      const step = (() => { const raw = (y1 - y0) / 4, m = 10 ** Math.floor(Math.log10(raw)), f = raw / m; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * m; })();
-      font('plex', 'normal', 6.8); d.setLineWidth(0.1);
-      for (let v = Math.ceil(y0 / step) * step; v <= y1 + 1e-9; v += step) { col(Math.abs(v) < 1e-9 && c.zero ? 'ink2' : 'rule', 'Draw'); d.line(ax, Y(v), ax + aw, Y(v)); col('ink2'); d.text(c.yf(v), ax - 1.5, Y(v) + 0.9, { align: 'right' }); }
-      if (c.ref != null) { col('ink2', 'Draw'); d.setLineDashPattern([1, 1], 0); d.line(ax, Y(c.ref), ax + aw, Y(c.ref)); d.setLineDashPattern([], 0); }
-      // x yazıları: en çok 6
-      const xt = c.kind === 'bar' ? c.series[0].pts.map(p => p.x) : (() => { const a = []; for (let i = 0; i <= 5; i++) a.push(x0 + (x1 - x0) * i / 5); return a; })();
-      const every = Math.max(1, Math.ceil(xt.length / 6)); col('ink2');
-      xt.forEach((x, i) => { if (i % every === 0 || (c.kind === 'bar' && i === xt.length - 1 && (xt.length - 1) % every > every / 2)) d.text(c.xf(x), X(x), bot + 3.4, { align: 'center' }); });
-      for (const s of c.series) {
-        const ps = s.pts.filter(p => Number.isFinite(p.y));
-        if (c.kind === 'bar') { for (const p of ps) { col(s.low != null && p.y < s.low ? 'bad' : c.cur && p === ps[ps.length - 1] ? 'brand' : s.col, 'Fill'); const yy = Y(Math.max(0, p.y)), hh = Math.abs(Y(p.y) - Y(0)); if (hh > 0.05) d.rect(X(p.x) - bw * 0.36, yy, bw * 0.72, hh, 'F'); } continue; }
-        col(s.col, 'Draw'); col(s.col, 'Fill'); d.setLineWidth(0.45); if (s.dash) d.setLineDashPattern([1.2, 0.9], 0);
-        if (!s.only) for (let i = 1; i < ps.length; i++) d.line(X(ps[i - 1].x), Y(ps[i - 1].y), X(ps[i].x), Y(ps[i].y));
-        d.setLineDashPattern([], 0);
-        if (s.dots || s.only) for (const p of ps) d.circle(X(p.x), Y(p.y), s.only ? 0.55 : 0.65, 'F');
+      const H = c.H || 34, ax = L + 9, aw = CW - 9 - (c.kind === 'bar' ? 0 : 4), adl = (c.series || []).filter(s => s.name); room(H + 8 + (adl.length || c.lej ? 7 : 0)); y += 1.5;
+      const top = y, alt = y + H, bar = c.kind === 'bar', pts = bar ? c.pts.map(p => ({ x: p.x, y: p.s.reduce((a, b) => a + b, 0) })) : c.series.flatMap(s => s.pts).filter(p => Number.isFinite(p.y)); if (!pts.length) return;
+      let y0 = Math.min(...pts.map(p => p.y), ...(c.serit || [])), y1 = Math.max(...pts.map(p => p.y), c.ref || -Infinity, ...(c.serit || [])); if (bar) y0 = 0; if (c.zero) { y0 = Math.min(0, y0); y1 = Math.max(0, y1); }
+      const span = y1 - y0 || 1; if (!bar) y0 -= span * 0.08; y1 += span * 0.06;
+      const x0 = Math.min(...pts.map(p => p.x)), x1 = Math.max(...pts.map(p => p.x)), bw = aw / pts.length, X = (x, i) => bar ? ax + (i + 0.5) * bw : ax + (x1 > x0 ? (x - x0) / (x1 - x0) : 0.5) * aw, Y = v => alt - (v - y0) / (y1 - y0) * (alt - top);
+      if (c.serit) { col('serit', 'Fill'); d.rect(ax, Y(c.serit[1]), aw, Y(c.serit[0]) - Y(c.serit[1]), 'F'); }
+      izgara(y0, y1, Y, ax, aw, c.yf, c.zero);
+      if (bar) {
+        c.pts.forEach((p, i) => { let yy = alt; p.s.forEach((v, k) => { if (!(v > 0)) return; const h = v / (y1 - y0) * (alt - top), g = Math.min(bw * 0.74, 14); yy -= h; col(c.renk[k] ? c.renk[k][0] : 'yok', 'Fill'); d.rect(ax + (i + 0.5) * bw - g / 2, yy, g, h, 'F'); }); });
+        if (c.ref != null) { d.setLineDashPattern([1, 1], 0); cizgi(Y(c.ref), 'ink2', 0.25, ax, ax + aw); d.setLineDashPattern([], 0); }
+        const her = Math.max(1, Math.ceil(pts.length / 9)); let son = null;
+        c.pts.forEach((p, i) => { const t = new Date(p.x), yb = c.yil && t.getFullYear() !== son; if (c.yil ? t.getMonth() % (pts.length > 14 ? 3 : 1) === 0 : i % her === 0) T(c.xf(p.x), X(0, i), alt + 3.6, 7.2, 'ink2', 0, 'center'); if (yb) { if (son === null && t.getMonth() > 9 && pts.length > 4) { son = t.getFullYear(); return; } son = t.getFullYear(); T(son, X(0, i), alt + 7, 7.4, 'ink', 1, 'center'); } });
+        y = alt + (c.yil ? 9.5 : 6.5); if (c.lej) lejant(c.renk.filter((q, k) => c.pts.some(p => p.s[k] > 0)));
+      } else {
+        for (const s of c.series) { const q = s.pts.filter(p => Number.isFinite(p.y)).map(p => [X(p.x), Y(p.y)]); if (!q.length) continue; if (!s.only && q.length > 1) { col(s.col, 'Draw'); d.setLineWidth(s.dash ? 0.4 : 0.6); d.setLineJoin('round'); if (s.dash) d.setLineDashPattern([1.2, 0.9], 0); yol(q, 'S'); d.setLineDashPattern([], 0); } if (s.dots) { col(s.col, 'Fill'); for (const [a, b] of q) d.circle(a, b, s.only ? 0.65 : 0.85, 'F'); } }
+        const nx = Math.min(6, Math.max(2, new Set(pts.map(p => p.x)).size)); let on = null; for (let i = 0; i < nx; i++) { const x = x0 + (x1 - x0) * i / (nx - 1), t = c.xf(x); if (t !== on) T(t, X(x), alt + 4, 7.2, 'ink2', 0, i === nx - 1 ? 'right' : i ? 'center' : 'left'); on = t; }
+        y = alt + 6.5; if (adl.length) lejant(adl.map(s => [s.col, s.name, s.dash]));
       }
-      y = bot + 5;
-      if (lg) { let x = ax; font('plex', 'normal', 7.2); for (const s of c.series.filter(s => s.name)) { col(s.col, 'Draw'); d.setLineWidth(0.6); if (s.dash) d.setLineDashPattern([1.2, 0.9], 0); d.line(x, y + 1.2, x + 5, y + 1.2); d.setLineDashPattern([], 0); col('ink'); d.text(s.name, x + 6.5, y + 2.2); x += 9 + d.getTextWidth(s.name) + 4; } y += lg; }
-      y += 3;
+      bos = false; y += 1;
     }
-    let first = true;
-    blocks.forEach((b, bi) => {
-      if (b.title) {
-        font('baslik', 'normal', 27); col('ink'); d.text(b.title, L, y + 9); y += 13;
-        col('brand', 'Fill'); d.rect(L, y, 24, 0.7, 'F'); y += 4.5;
-        if (b.sub) para(b.sub, 9.5, 'bold', 'ink2'); y += 2; head = b.sub || ''; return;
+    const F = {
+      kapak(k) {
+        img('kapak', 0, 0, PW, PH); if (!resim.kapak) { d.setFillColor(38, 112, 172); d.rect(0, 0, PW, PH, 'F'); }
+        T('K.A.U', L, 20, 11, 'beyaz', 1); const w = d.getTextWidth('K.A.U '); T('Koşu Analiz Uygulaması', L + w + 1, 20, 11, 'beyaz');
+        let sz = 44; const S = k.ad ? [k.ad, 'koşu raporu'] : ['Koşu raporu']; for (font(1, sz); sz > 20 && d.getTextWidth(S[0]) > CW; font(1, --sz)); S.forEach((s, i) => T(s, L, 40 + i * 16.5, sz, 'beyaz', 1)); T(k.aralik, L, 40 + S.length * 16.5 - 6.5, 11.5, 'beyaz'); F.kap = k;
+      },
+      page(b) { if (F.kap || y > PH * 0.45) page(); else if (!bos) { y += 9; cizgi(y); y += 8; } // yarısı boş kalan sayfada yeni bölüm başlayabilir
+        let sz = 24; for (font(1, sz); sz > 20 && d.getTextWidth(b.page) > CW; font(1, --sz)); bol(b.page, sz, CW, 1).forEach(s => { T(s, L, y + 7.5, sz, 'ink', 1); y += 10.2; }); y += 1; if (b.sub) para(b.sub, 10, 0, 'ink2', L, CW - 10); y += 3; bos = true;
+        if (F.kap) { const k = F.kap; F.kap = null; y += 2; k.nums.forEach(([a, c], i) => { const x = L + i * CW / 4; T(a, x, y + 7, 21, 'ink', 1); T(c, x, y + 12, 8.6, 'ink2'); }); y += 16; } },
+      h(b, nx) { room(nx.chart ? (nx.chart.H || 34) + 32 : nx.tbl ? 24 + 7 * Math.min(nx.tbl.rows.length, 8) : 34); if (!bos) y += 6; T(b.t, L, y + 4.6, 13, 'ink', 1); y += 7.2; if (b.sub) { para(b.sub, 9.2, 0, 'ink2', L, CW - 6); y += 1; } },
+      p(b) { para(b.p, b.s ? 8.4 : 10, 0, b.s ? 'ink2' : 'ink'); y += 2; },
+      hoca(b) { const k = b.hoca, r = 38, x = L + r + 7, sz = 12, h = lh(sz), ls = bol(k.soz, sz, CW - r - 7), H = Math.max(r, ls.length * h + 9); room(H + 4); img(k.kim, L, y + (H - r) / 2, r, r); let q = y + (H - ls.length * h - 9) / 2; T(k.ad, x, q + 5, 14, 'ink', 1); if (k.is) { const w = d.getTextWidth(k.ad); T(k.is, x + w + 2.5, q + 5, 9, 'ink2'); } q += 9; ls.forEach(s => { T(s, x, q + h * 0.72, sz); q += h; }); y += H + 4; bos = false; },
+      ko(b) { const k = b.ko, r = 23, x = L + r + 5, sag = 33, sz = 9.6, h = lh(sz), ls = bol(k.soz, sz, CW - r - 10 - sag), bs = bol(k.bir, 8, sag), H = Math.max(r, ls.length * h + 6) + 4.5; room(H); cizgi(y); img(k.kim, L, y + (H - r) / 2, r, r); let q = y + (H - ls.length * h - 6) / 2; T(k.ad, x, q + 4, 12, 'ink', 1); const w = d.getTextWidth(k.ad); T(k.is, x + w + 2.5, q + 4, 8.6, 'ink2'); q += 6; ls.forEach(s => { T(s, x, q + h * 0.72, sz); q += h; });
+        const hs = 7 + bs.length * 3.7; q = y + (H - hs) / 2; if (k.say !== '–') T(k.say, L + CW, q + 5.6, 17, 'ink', 1, 'right'), bs.forEach((s, i) => T(s, L + CW, q + 10 + i * 3.7, 8, 'ink2', 0, 'right')); y += H; bos = false; },
+      takvim(b) {
+        const t = b.takvim, x0 = L + 11, c = (CW - 11) / 53.6, M = new Map(t.gun.map(g => [new Date(g.t).toDateString(), g])), son = new Date(t.son);
+        for (const yil of t.yillar) { room(7 * c + 8); const j = new Date(yil, 0, 1), jw = (j.getDay() + 6) % 7; for (let m = 0; m < 12; m++) { const g = Math.round((new Date(yil, m, 1) - j) / DAY); T(ayS(new Date(yil, m, 15)), x0 + Math.floor((g + jw) / 7) * c, y + 2, 7, 'ink2'); } T(yil, L, y + 5 + 3.5 * c, 10.5, 'ink', 1);
+          for (const q = new Date(yil, 0, 1, 12); q.getFullYear() === yil && q <= new Date(+son + DAY / 2); q.setDate(q.getDate() + 1)) { const i = Math.round((q - j) / DAY - 0.5) + jw, x = x0 + (Math.floor(i / 7) + 0.5) * c, yy = y + 4 + (i % 7 + 0.5) * c, g = M.get(q.toDateString()); if (g) { col(['data', 'orta', 'hr', 'yok'][g.z], 'Fill'); d.circle(x, yy, Math.min(1.6, 0.45 + g.km * 0.078), 'F'); } else { col('bos', 'Fill'); d.circle(x, yy, 0.2, 'F'); } }
+          y += 7 * c + 7; }
+        lejant(b.lej); bos = false;
+      },
+      gunler(b) { const V = b.gunler, H = 15, bw = CW / 7, m = Math.max(...V) || 1; room(H + 12); y += 5; V.forEach((v, i) => { const h = v / m * H, x = L + i * bw; col(v === m ? 'brand' : 'bos', 'Fill'); if (h) d.rect(x + 2, y + H - h, bw - 4, h, 'F'); T(v, x + bw / 2, y + H - h - 1.4, 8.6, 'ink', 1, 'center'); T(GUN[i], x + bw / 2, y + H + 4, 7.8, 'ink2', 0, 'center'); }); y += H + 7; bos = false; },
+      gelisim(b) {
+        const g = b.gelisim, H = 60, sx = L + 145; room(H + 4); const top = y + 3;
+        if (g.cizgi) { const q = g.cizgi, ax = L + 9, aw = 78, alt = top + H - 11, V = q.rows.flatMap(r => r.hr), y0 = Math.min(...V) - 4, y1 = Math.max(...V) + 2, X = i => ax + i / (q.rows.length - 1) * aw, Y = v => alt - (v - y0) / (y1 - y0) * (alt - top); izgara(y0, y1, Y, ax, aw, v => num(v));
+          q.z.forEach(([n, t], k) => { const c = ['data', 'z3', 'hr'][k], P = q.rows.map((r, i) => [X(i), Y(r.hr[k])]), e = P[P.length - 1]; col(c, 'Draw'); d.setLineWidth(k ? 0.5 : 0.85); d.setLineJoin('round'); yol(P, 'S'); col(c, 'Fill'); d.circle(e[0], e[1], 1, 'F'); T(n, e[0] + 2.6, e[1] - 0.2, 9, c, 1); T(t, e[0] + 2.6, e[1] + 3.1, 7.2, 'ink2'); });
+          const i0 = g.cizgi.isaret, i = i0 && q.rows.findIndex(r => r.x === i0.x); if (i0 && i >= 0) { col('beyaz', 'Fill'); col('data', 'Draw'); d.setLineWidth(0.6); d.circle(X(i), Y(i0.y), 1.1, 'FD'); font(1, 7.8); const w = d.getTextWidth(i0.t) / 2; T(i0.t, Math.max(ax + w, Math.min(ax + aw - w, X(i))), Y(i0.y) + 4.6, 7.8, 'ink', 1, 'center'); }
+          const her = Math.ceil(q.rows.length / 6); q.rows.forEach((r, i) => { const s = i === q.rows.length - 1; if (s || i % her === 0 && i < q.rows.length - 2) T(q.xf(r.x), X(i), alt + 4.5, 7.2, 'ink2', 0, 'center'); }); }
+        // altıgen: ekrandaki gibi, puan 0–100
+        const cy = top + 32, R = 19, P = (i, r) => { const a = (-90 + i * 360 / g.stat.length) * Math.PI / 180; return [sx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, cok = f => g.stat.map((s, i) => P(i, f(s[1] || 0))); T('Statlar' + (g.ovr != null ? ', genel puan ' + g.ovr : ''), sx, top - 1, 9.6, 'ink', 1, 'center');
+        col('acik', 'Fill'); yol(cok(v => R * v / 100), 'F', 1); col('rule', 'Draw'); d.setLineWidth(0.2); for (const k of [0.25, 0.5, 0.75, 1]) yol(cok(() => R * k), 'S', 1); col('brand', 'Draw'); d.setLineWidth(0.6); d.setLineJoin('round'); yol(cok(v => R * v / 100), 'S', 1);
+        g.stat.forEach(([n, v], i) => { const [x, yy] = P(i, R + 2.5), c = Math.cos((-90 + i * 360 / g.stat.length) * Math.PI / 180), al = Math.abs(c) < 0.1 ? 'center' : c > 0 ? 'left' : 'right', dy = i === 0 ? -4 : i === 3 ? 3.5 : 0; T(v != null ? v : '–', x, yy + dy, 11.5, 'ink', 1, al); T(n, x, yy + dy + 3.2, 7.2, 'ink2', 0, al); });
+        y = top + H + 1; bos = false;
+      },
+      model(b) {
+        const m = b.model, H = 40, ax = L + 9, aw = CW - 11, V = m.pts.map(p => p.v), v0 = Math.min(...V) - 0.06, v1 = Math.max(...V) + 0.06, HR = m.pts.map(p => p.h).concat(m.a + m.b * v0, m.a + m.b * v1), y0 = Math.min(...HR) - 2, y1 = Math.max(...HR) + 2; room(H + 12); y += 1.5; const alt = y + H, X = v => ax + (v - v0) / (v1 - v0) * aw, Y = h => alt - (h - y0) / (y1 - y0) * H; izgara(y0, y1, Y, ax, aw, v => num(v));
+        const s0 = Math.ceil(1000 / v1 / 30) * 30; for (let s = s0; 1000 / s > v0; s += 30) T(C.fmtPace(s), X(1000 / s), alt + 4, 7.2, 'ink2', 0, 'center');
+        col('data', 'Fill'); m.pts.forEach(p => d.circle(X(p.v), Y(p.h), 0.85, 'F')); col('brand', 'Draw'); d.setLineWidth(0.6); d.line(X(v0), Y(m.a + m.b * v0), X(v1), Y(m.a + m.b * v1)); T(m.ad, L + CW - 2, alt - 2.5, 8.2, 'brand', 1, 'right');
+        T('Tempo (dakika/km), dikeyde ortalama nabız', L + CW / 2, alt + 8.5, 7.8, 'ink2', 0, 'center'); y = alt + 11; bos = false;
+      },
+      ayak(b) { for (const a of b.ayak) { room(9); T(a.ad + (a.eski ? ' (emekli)' : ''), L, y + 3.8, 9.4); T(num(a.km) + ' km', L + CW, y + 3.8, 9.4, 'ink', 1, 'right'); col('rule', 'Fill'); d.rect(L, y + 5.4, CW, 1.1, 'F'); col(a.eski ? 'yok' : a.km >= b.sinir + 200 ? 'bad' : a.km >= b.sinir ? 'orta' : 'good', 'Fill'); d.rect(L, y + 5.4, CW * Math.min(1, a.km / (b.sinir + 200)), 1.1, 'F'); y += 9.4; } bos = false; },
+      defter(b) { const r = 23; room(r + 3); img('beden', L, y, r, r); const y0 = y, s0 = d.getNumberOfPages(); for (const t of b.defter) { room(bol(t, 9.6, CW - r - 5).length * lh(9.6, 1.45)); para(t, 9.6, 0, 'ink', L + r + 5, CW - r - 5); y += 1.2; } if (d.getNumberOfPages() === s0) y = Math.max(y, y0 + r); y += 2; },
+      dl(b) { // iki sütun: ek bölümü tek sayfaya sığsın
+        const w = (CW - 9) / 2, H = b.dl.map(([k, t]) => { const ls = bol(t, 8.2, w); return ls.length * lh(8.2) + 7.5; }), top = y; let x = L, yari = H.reduce((a, c) => a + c, 0) / 2; b.dl.forEach(([k, t], i) => { if (x === L && y - top >= yari - H[i] / 2 || y + H[i] > PH - BOT) { if (x === L) { x = L + w + 9; y = top; } else { page(); x = L; } } T(k, x, y + 3.4, 9.2, 'ink', 1); y += 4.8; for (const s of bol(t, 8.2, w)) { T(s, x, y + lh(8.2) * 0.72, 8.2, 'ink2'); y += lh(8.2); } y += 2.7; }); bos = false;
+      },
+      tanit(b) {
+        page(); T('Bu raporu K.A.U hazırladı', L, y + 7.5, 24, 'ink', 1); y += 12; para('Strava koşularını okuyan, koşucusunu tanıdıkça planını ona göre kuran kişisel koşu antrenörü. Android için, Türkçe, ücretsiz ve açık kaynak.', 11.5, 0, 'ink2', L, CW - 8); y += 6;
+        const E = [['karakter', 'Karakter', 'Altı stat, koşu derecesi ve seviye.'], ['ekip', 'Antrenör ekibi', 'Uykuna, yüküne ve söylediklerine bakıp günün koşusunu seçer.'], ['kosular', 'Koşular', 'Her koşunun haritası, bölgeleri ve yorumu.'], ['analiz', 'Analiz', 'Yük, gelişim, toparlanma ve uyku.']], w = (CW - 15) / 4, h = w * 1720 / 800;
+        E.forEach(([k, t, s], i) => { const x = L + i * (w + 5); img('ekran-' + k, x, y, w, h); col('rule', 'Draw'); d.setLineWidth(0.25); d.roundedRect(x, y, w, h, 3, 3, 'S'); T(t, x, y + h + 6, 10.4, 'ink', 1); bol(s, 8.6, w).forEach((ln, j) => T(ln, x, y + h + 10.4 + j * 4.1, 8.6, 'ink2')); }); y += h + 25;
+        T('Ekran görüntülerindeki koşucu ve sayılar uydurmadır.', L, y, 7.6, 'ink2'); y += 9;
+        const I = [['Kişiye özel', 'Bölgeler ve tempolar genel tablolardan değil, koşucunun kendi koşularından hesaplanır.'], ['Kendini sınar', b.tanit.sapma], ['Bilime dayanır', 'Yöntemlerin kaynakları bir önceki sayfada yazar.'], ['Veriler telefonda kalır', 'K.A.U\'nun sunucusu yok, koşular ve sağlık kayıtları telefonda durur.']], iw = (CW - 12) / 2;
+        for (let i = 0; i < 4; i += 2) { let en = 0; [0, 1].forEach(j => { const x = L + j * (iw + 12), ls = bol(I[i + j][1], 9.4, iw); T(I[i + j][0], x, y + 3.6, 10.4, 'ink', 1); ls.forEach((s, k) => T(s, x, y + 8.4 + k * 4.6, 9.4, 'ink2')); en = Math.max(en, ls.length); }); y += 9 + en * 4.6 + 3; }
+        y += 2; cizgi(y); y += 8; const q = 30, n = QR.length, a = q / n; col('ink', 'Fill'); QR.forEach((s, r) => [...parseInt(s, 16).toString(2).padStart(n, '0')].forEach((v, c) => { if (v === '1') d.rect(L + c * a, y + r * a, a + 0.02, a + 0.02, 'F'); })); d.link(L, y, CW, q, { url: 'https://' + ADRES });
+        const x = L + q + 9; T('Sen de dene', x, y + 7, 15, 'ink', 1); T('Kodu telefonunla okut ya da şu adresi aç:', x, y + 13.5, 10); T(ADRES, x, y + 18.7, 10.4, 'ink', 1); T('Android 8 ve üstü. Strava bağlantısı için ücretli Strava aboneliği gerekir.', x, y + 25, 8.6, 'ink2');
       }
-      if (b.h === 1) {
-        if (!first) { if (y > TOP + (PH - TOP - BOT) * 0.62) page(); else y += 5; }
-        first = false; room(24);
-        font('baslik', 'normal', 15); col('ink'); d.text(b.t, L, y + 6); y += 8.2;
-        col('rule', 'Fill'); d.rect(L, y, CW, 0.3, 'F'); y += 3.5; return;
-      }
-      if (b.h === 2) { const nx = blocks[bi + 1] || {}; room(nx.chart ? 72 : nx.tbl ? 26 : 18); y += 2; font('plex', 'bold', 10.5); col('ink'); d.text(b.t, L, y + lh(10.5) * 0.78); y += lh(10.5) + 1.5; return; }
-      if (b.p) { para(b.p, b.s === 'mute' ? 8.2 : 9.5, 'normal', b.s === 'mute' ? 'ink2' : 'ink'); y += 2; return; }
-      if (b.kv) { kvs(b.kv); return; }
-      if (b.tbl) { table(b.tbl); return; }
-      if (b.chart) { chart(b.chart); return; }
-      if (b.dl) { room(12); para(b.dl[0], 9, 'bold'); para(b.dl[1], 8.6, 'normal', 'ink'); y += 2; }
-    });
-    // alt bilgi: her sayfada başlık + sayfa numarası
+    };
+    blocks.forEach((b, i) => { if (b.kapak) alt = b.alt; const k = Object.keys(F).find(k => k !== 'kap' && b[k] !== undefined); if (b.tbl) table(b.tbl); else if (b.kv) kvs(b.kv); else if (b.chart) chart(b.chart); else if (k === 'kapak') F.kapak(b.kapak); else F[k](b, blocks[i + 1] || {}); });
     const n = d.getNumberOfPages();
-    for (let i = 1; i <= n; i++) { d.setPage(i); font('plex', 'normal', 7); col('ink2'); d.text('K.A.U koşu raporu' + (head ? ' · ' + head : ''), L, PH - 8); d.text(i + ' / ' + n, PW - Rm, PH - 8, { align: 'right' }); }
+    for (let i = 2; i <= n; i++) { d.setPage(i); img('simge', L, PH - 14.6, 5.4, 5.4); T('K.A.U · Koşu Analiz Uygulaması', L + (resim.simge ? 7.4 : 0), PH - 11, 7.6, 'ink2'); T(alt + ' · ' + i + ' / ' + n, L + CW, PH - 11, 7.6, 'ink2', 0, 'right'); }
     return new Uint8Array(d.output('arraybuffer'));
   }
 
-  const api = { build, pdf };
+  const api = { build, pdf, gorsel };
   if (typeof module !== 'undefined') module.exports = api; else root.REPORT = api;
 })(this);
