@@ -265,7 +265,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await ctx.close(); }
   // Antrenör ekibi: sakin günde de her antrenörün hikâyesi, sözünün altındaki düğmeyle açılır
   { const p = await b.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.route(/^https?:/, r => r.abort());
-    await p.addInitScript(st => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.set', JSON.stringify({ ekip: 1 })); }, store);
+    await p.addInitScript(st => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.set', JSON.stringify({ ekip: 1, eirTan: { d: 0 } })); }, store);
     await p.goto('file://' + bundle(false) + '/index.html#antrenor'); await p.waitForTimeout(1500);
     const h = await p.evaluate(async () => { const o = {}, bek = ms => new Promise(f => setTimeout(f, ms)); for (const x of [...document.querySelector('.ek5').children]) { const k = x.dataset.eks; x.click(); const d = document.querySelector('.ekx [data-info]'); if (d) d.click(); await bek(100); const s = document.querySelector('.sheet'); o[k] = !!s && s.textContent.includes(EKIP.hikaye[k].kim); if (s) s.querySelector('.x').click(); await bek(700); } return o; });
     console.log({ hikaye: h }); chk('sakin antrenörlerin hikâyesi açılıyor', Object.keys(h).length > 0 && Object.values(h).every(Boolean) && !errs.length, JSON.stringify(h) + errs.join(' | ')); await p.close(); }
