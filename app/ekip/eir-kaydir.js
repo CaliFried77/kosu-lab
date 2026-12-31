@@ -81,7 +81,7 @@
   function kapatKart(X, w, d, ek) {
     const H = d >= X.d ? hesap(X, { d }) : null, R = (gunKapat(X, w, ek), kalici(X, w, H && H.k)), n = X.A.wkN; if (H) { diziYaz(X, H); const en = H.uygun.filter(x => !x.b.includes('sor')).find(x => R.L[0] && C.dowOf(x.d) === R.L[0].w) || H.uygun.filter(x => secilir(H, x))[0]; if (en) uygula(X, kimlik(H), { yeni: en.d }); else birak(X, H); }
     if (ek && ek.son) return E.kartKoy(X, 'k.ikihafta', { gun: w });
-    if (!R.L.length || R.az) return n > 1 && sorali2(X) ? sayi(X, 'k.sayi') : null; const y = R.L[0]; yerSec(X, R.k, y.w); const ad = i => buyuk(GUN[R.L[i].w]);
+    if (!R.L.length || R.az) return n > 1 && sorali2(X) ? sayi(X, 'k.sayi') : null; const y = R.L[0], dene = () => Object.assign(NOT(X).at(-1), { deneme: X.d, eski: w }); yerSec(X, R.k, y.w); dene(); const ad = i => buyuk(GUN[R.L[i].w]);
     return E.kartKoy(X, y.ayni ? 'k.kapandi' : 'k.baska.kalici', { gun: w, tur: R.k, oteki: R.oteki || 'easy', yeni: y.w, tek: R.oteki ? 0 : 1, kal: 1, ...(R.L[1] && { gunA: ad(1), wA: R.L[1].w }), ...(R.L[2] && { gunB: ad(2), wB: R.L[2].w }) });
   }
   const sorali2 = X => olaylar(X, 'sayi.kal', AY.sayiSor).length === 0;
@@ -117,7 +117,7 @@
     sec: {
       'k.engel': secGun({ 1: 'A', 2: 'B' }), 'k.baska': secGun({ 0: 'A', 1: 'B' }),
       'k.pazartesi': (X, o, K) => { if (o.n) uygula(X, K.v.hs, null); }, 'k.hickosmadi': (X, o, K) => { if (o.n) { uygula(X, K.v.hs, null); const h = hesap(X, { d: K.v.hs.d, bugunYok: K.v.hs.d !== X.d }), L = h ? h.uygun.filter(x => secilir(h, x)) : []; if (!L.length) return 'k.haftaya'; Object.assign(K.v, { gunA: null, gunB: null, dA: null, dB: null }, bilgiV(X, h, L)); uygula(X, K.v.hs, { yeni: L[0].d }); } },
-      'k.baska.kalici': (X, o, K) => { const w = K.v[['wA', 'wB'][o.n]]; if (w != null) { yerSec(X, K.v.tur, w); K.v.yeni = w; } },
+      'k.baska.kalici': (X, o, K) => { const w = K.v[['wA', 'wB'][o.n]]; if (w != null) { yerSec(X, K.v.tur, w); Object.assign(NOT(X).at(-1), { deneme: X.d, eski: K.v.gun }); K.v.yeni = w; } },
       'k.kapandi': (X, o, K) => { if (o.n && K.v.gunA == null) return sorali2(X) && X.A.wkN > 1 ? 'k.sayi' : 'k.haftaya'; },
       'k.bugun.olmaz': (X, o, K) => { if (!o.n) kolayKos(X, K.v.dk); }, 'k.bugun.dun': (X, o, K) => { if (!o.n) kolayKos(X, K.v.dk); },
     },
@@ -147,6 +147,6 @@
   });
   // Plan sayfasındaki kapalı gün satırları; [Değiştir] günü açar
   const kapaliGunler = A => { const X = E.ctx(A); return [0, 1, 2, 3, 4, 5, 6].filter(w => kapali(X, w)).map(w => ({ w, metin: E.dolu(E.SOZ['def.gun.kapali'].s[1], { gun: w }) })); };
-  Object.assign(E, { kapaliGunler, hesap, uygula, kimlik, kaydirQ, kaydir, birak, bilgiV, yerV, secilir, diziYaz, kapatKart, gunKapat, gunAc, yerSec, kapali, acikSay, sonKapat, sayi, sayiV, bugunVar, bugunKos, kolayKos, engelli, ekGun, ekKosu, tasindi, NIYET, hg, duzensiz, grup, pzt: d => pzt(d) });
+  Object.assign(E, { kapaliGunler, hesap, uygula, kimlik, kaydirQ, kaydir, birak, bilgiV, yerV, secilir, diziYaz, kapatKart, gunKapat, gunAc, kalici, yerSec, kapali, acikSay, sonKapat, sayi, sayiV, bugunVar, bugunKos, kolayKos, engelli, ekGun, ekKosu, tasindi, NIYET, hg, duzensiz, grup, pzt: d => pzt(d) });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

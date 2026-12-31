@@ -56,7 +56,7 @@
   // yer: 's' Eir'in satırı, 'p' penceresi. tur: 'saglik' | 'kosu' | 'gun' | 'neden' | 'olagan' | 'dugme' (koşucunun kendi açtığı)
   function basla(X, q, { yer = 's', tur = 'dugme', v = {}, kal, konu, si } = {}) {
     const K = X.E.k = { d: X.d, yer, tur, ilk: q, konu: konu || q, v, yol: [], t: X.A.now, once: once(X), ...(kal && { kal: 1 }) };
-    if (tur !== 'dugme' && !kal) X.E.soru.push({ d: X.d, q, t: tur, ...(konu && { kn: konu }), ...(v.kosu && { r: v.kosu }) });
+    if (tur !== 'dugme' && !kal) X.E.soru.push({ d: X.d, q, t: tur, ...(konu && { kn: konu }), ...(v.kosu && { r: v.kosu }), ...(v.w != null && { w: v.w }) });
     gec(X, K, q); if (si != null && K.q === q && dolu(SOZ[q].s[si], K.v) != null) K.si = si; if (tur === 'olagan' && K.bit) X.E.soru.at(-1).a = -1; return K; // düğmesiz söz cevapsız sayılmaz. si: bildirimde görünen söz, pencerede de aynısı
   }
   // Haftalık tavan: koşu, ağrı ve hastalık soruları dışında bütün sorular; cevapsızlar da sayılır
