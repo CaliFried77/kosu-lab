@@ -37,7 +37,18 @@
     durum: { hoca: [4, 12, 26, 52], yuk: [75, 150, 240], beden: [10, 50, 150, 300], gelisim: [4, 8], uyku: [-0.75, -0.25, 0], uykuSaat: [6, 6.5, 7] },
     // seansa etkisi
     kisalt: { uzun: 0.8, enAzUzun: 3, enAzTekrar: 2 },
-    kisaDk: { pay: 0.65, alt: 20, ust: 45 } // hafifletilmiş kolay koşu: olağan sürenin üçte ikisi, dakika
+    kisaDk: { pay: 0.65, alt: 20, ust: 45 }, // hafifletilmiş kolay koşu: olağan sürenin üçte ikisi, dakika
+    // Eir'in soruları (eir*.js). Karar yazanlar Kerem'in sözü, ötekiler bizim seçimimiz: arkalarında tek bir ölçülmüş değer yok
+    eir: {
+      gece: [22, 4], // bu saatler arasında soru yok
+      kapanDk: 10, // yarıda bırakılan konuşma bu kadar dakika sonra kapanır
+      sessiz: 14, // hastalıkta ve topallatan ağrıda bu kadar gün ses yoksa ara hâli
+      hastaSabah: 2, burunGun: 7, // hastalık iki sabah sorulur; burun ve boğazda cevap yoksa bir hafta kısa ve kolay
+      uzunAgri: 14, donen: [28, 3, 7], // karar 12 ve 15: 14 günü geçen ağrı; 28 günde 3 kez dönen ağrıda 7 ağrısız gün
+      agriAra: [3, 7], // ağrı sorusu: ilk üç gün her sabah, sonra 3 günde bir, 14. günden sonra haftada bir
+      durSor: 7, izinSor: 14, durDk: 20, // durdurmada 7 günde bir, doktor ara verdiyse 14 günde bir; dönüşte 20 dakika
+      tarama: [14, 7], // ağrı taraması; geçmiş sakatlığı olana 7 günde bir
+    },
   };
   if (typeof module !== 'undefined') module.exports = AYAR; else (root.EKIP = root.EKIP || {}).ayar = AYAR;
 })(this);

@@ -403,6 +403,7 @@
       if(k==='kl.set'){
         if(parsed.weekGoals!=null&&(!obj(parsed.weekGoals)||Object.values(parsed.weekGoals).some(x=>!Number.isInteger(x)||x<1||x>5)))throw Error('Hafta hedefi geçersiz');
         if(parsed.journal!=null&&(!obj(parsed.journal)||Object.values(parsed.journal).some(q=>!obj(q)||q.effort!=null&&!(+q.effort>=1&&+q.effort<=10)||q.minutes!=null&&!(+q.minutes>=1&&+q.minutes<=240))))throw Error('Efor kaydı geçersiz');
+        if(!(root.EKIP?root.EKIP.eir:require('./ekip/eir.js')).gecerli(parsed))throw Error('Eir\'in kaydı geçersiz');
       }
     }
     return {runs:ids.size, days:b.well?.days.length||0, owner:remote, unknown:!!((owner||remote)&&!(owner&&remote))};

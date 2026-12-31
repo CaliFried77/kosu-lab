@@ -8,7 +8,12 @@ function kosucu(o = {}) {
   for (let i = -112; i < 0; i++) { const k = w[((i % 7) + 7) % 7]; if (k !== '.') ekle(BAS + i * DAY + h0 * H, { e: 'easy', q: 'thr', l: 'long' }[k], KM[k]); }
   const an = (g, s) => BAS + g * DAY + s * H;
   const A = (g, s = 8) => { const t = an(g, s), a = C.analyze({ runs: runs.filter(r => r.t < t), perf, lt: {}, dec: {} }, S, t); Object.assign(a, { adv: [], ekg: [], kg: null, rec: null, ...cm }); return a; };
-  return { S, cm, runs, perf, ekle, A, an, gun: g => C.lday(an(g, 12)) };
+  // Eir'in satırındaki soruyu açar, düğmelere sırayla basar (yazısıyla ya da sırasıyla). Dönen: son görünüm ve o anki A
+  const ac = (g, s, ...dug) => { const a = A(g, s); C.eir.bakim(a); let v = C.eir.goster(a); for (const d of dug) { const o = v && v.sec.find(o => typeof d === 'number' ? o.n === d : o.y === d); if (!o) throw Error('düğme yok: ' + d + ' | ' + JSON.stringify(v)); v = C.eir.cevapla(a, v.q, o.n); } return { A: a, v, q: v && v.q }; };
+  const kart = (g, s, ...dug) => { const a = A(g, s); let v = C.eir.kart(a); for (const d of dug) { const o = v && v.sec.find(o => typeof d === 'number' ? o.n === d : o.y === d); if (!o) throw Error('kart düğmesi yok: ' + d + ' | ' + JSON.stringify(v)); v = C.eir.kartSec(a, v.q, o.n); } return { A: a, v, q: v && v.q }; };
+  const gunlukYaz = (g, o) => { const k = 'day' + C.lday(an(g, 12)); S.journal[k] = { ...S.journal[k], ...o }; };
+  const plan = (g, s = 8) => { const a = A(g, s), c = C.coach(a), P = C.weekPlan(a); return { a, kind: c.kind, km: c.km, c, P, cal: C.calendar(a, P), sert: P.ses.filter(x => !x.done && !x.opt && ['thr', 'int', 'spd', 'long'].includes(x.k)).length, kalan: P.ses.filter(x => !x.done && !x.opt).length }; };
+  return { ac, kart, gunlukYaz, plan, S, cm, runs, perf, ekle, A, an, gun: g => C.lday(an(g, 12)) };
 }
 const fails = [], chk = (ad, ok, i) => { if (!ok) fails.push(ad + (i !== undefined ? ' (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };
 const bitir = ad => { if (fails.length) { console.error('KALDI (' + fails.length + '):\n  ' + [...new Set(fails)].slice(0, 40).join('\n  ')); process.exit(1); } console.log(ad + ' tamam'); };

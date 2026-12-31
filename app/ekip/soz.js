@@ -129,7 +129,8 @@
     'beden.dur': 'kendini iyi hissetmiyorsun', 'beden.hasta': 'hastasın', 'beden.hastaSordu': 'iyileştin mi henüz bilmiyorum', 'beden.topal': 'ağrın var', 'beden.agri': 'ağrın var', 'beden.nezle': 'biraz üşütmüşsün', 'beden.iyilesme': 'hastalıktan yeni çıktın', 'beden.sordu': 'dünkü ağrının geçip geçmediğini bilmiyorum', 'beden.yorgun': 'yorgunsun', 'beden.zor': 'son koşu seni çok yordu', 'beden.kolayzor': 'kolay koşular bile sana ağır geliyor', 'beden.desen': 'bu ara çabuk yoruluyorsun', 'beden.kilo': 'kilo kaybediyorsun',
     'gelisim.agir': 'son koşuların ağır geçti' };
   const buyut = s => s ? s[0].toLocaleUpperCase('tr') + s.slice(1) : s;
-  const doldur = (s, d) => s.replace(/^[*!~^<]/, '').replace(/\{([\p{L}\d]+)\}/gu, (_, k) => { const kk = k[0].toLocaleLowerCase('tr') + k.slice(1), v = d[kk]; if (v == null) throw new Error('söz: ' + k + ' yok: ' + s); return k === kk ? v : buyut(String(v)); });
+  // “Bugünkü planı hâline göre ayarla” formu yeni ekipte "Eir'e söyle" adıyla durur
+  const doldur = (s, d) => s.replace(/^[*!~^<]/, '').replace(/Bugünkü planı hâline göre ayarla|(?<=“)Bugün nasıl hissediyorsun\?(?=”)/, "Eir'e söyle").replace(/\{([\p{L}\d]+)\}/gu, (_, k) => { const kk = k[0].toLocaleLowerCase('tr') + k.slice(1), v = d[kk]; if (v == null) throw new Error('söz: ' + k + ' yok: ' + s); return k === kk ? v : buyut(String(v)); });
   const neden = L => L.slice(0, 2).map(r => doldur(CUNKU[r.kim + '.' + r.sinyal], r.d)).join(' ve ') + ' için';
   // sebep dünle aynıysa aynı cümle yinelenmez: sürdüğü söylenir. n: kaç gündür sürüyor (1 = ikinci gün)
   const SUREN = { uyku: [['uykun hâlâ eksik olduğu', 'uykun hâlâ eksik'], ['kısa geceler devam ettiği', 'kısa geceler devam ediyor']], gece: [['hâlâ tam toparlanmadığın', 'hâlâ tam toparlanmadın'], ['vücudun biraz daha zaman istediği', 'vücudun biraz daha zaman istiyor']],
