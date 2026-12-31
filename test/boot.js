@@ -59,13 +59,13 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('gizli grafik SVG yer kaplamıyor', hs === 0, hs);
     // 5.1 Antrenör: bugün, sonra kartlar (sırayla); Form ve diğerleri Analiz › Yük'te
     const ac = await p.evaluate(() => [...document.querySelectorAll('#antrenor > .card,#antrenor > .today')].map(c => c.id || c.querySelector('h3').textContent.trim()));
-    chk('5.1 Antrenör: önce bugün, sonra kartlar sırayla', ac.join() === 'today,note,besin,Bu hafta,lastRun,rec,Hedef yarış,Gözlemler,detr', ac.join());
+    chk('5.1 Antrenör: önce bugün, sonra kartlar sırayla', ac.join() === 'today,note,besin,Bu hafta,lastRun,rec,hedefK,Gözlemler,detr', ac.join());
     await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(600);
     await p.evaluate(() => document.querySelector('#anSeg [data-p=anYuk]').click()); await p.waitForTimeout(600);
     const an = await p.evaluate(() => ['anModel', 'anYuk', 'anGel', 'anTop', 'anUyku'].map(id => document.getElementById(id).hidden).concat(document.getElementById('gauge').closest('.anp').id, document.getElementById('chLoad').getBoundingClientRect().width > 0, localStorage.getItem('kl.an')));
     chk('5.1 alt sayfa Yük açıldı, form orada ve çizildi, seçim hatırlandı', an.join() === 'true,false,true,true,true,anYuk,true,"anYuk"', an.join());
     // 5.1 Ayarlar dişliden açılan ayrı sayfa; sekme çubuğunda yok
-    await p.evaluate(() => document.getElementById('gear').click()); await p.waitForTimeout(600);
+    await p.evaluate(() => { document.getElementById('gear').click(); document.querySelector('#ayPlan>summary').click(); }); await p.waitForTimeout(600);
     const ay = await p.evaluate(() => [location.hash, !document.getElementById('ayarlar').hidden, document.getElementById('setCard').closest('section').id, document.getElementById('gear').getAttribute('aria-current'), document.querySelectorAll('nav.tabs a[aria-current]').length, !!document.getElementById('sWkN').offsetHeight]);
     chk('5.1 dişli Ayarlar sayfasını açar', ay.join() === '#ayarlar,true,ayarlar,page,0,true', ay.join());
     await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(600);
@@ -134,17 +134,19 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.route(/^https?:/, async r => { const u = r.request().url();
       if (u.includes('/oauth/token')) { n.tok++; await new Promise(f => setTimeout(f, 150)); return r.fulfill({ json: { access_token: 'a' + n.tok, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 60 } }); } // 60 sn: her istek tazelemek ister
       if (u.includes('strava.com/api')) { n.api++; if (kota) return r.fulfill({ status: 429, json: {} }); return r.fulfill({ json: u.includes('/athlete/activities') ? [] : u.includes('/activities/') ? { average_heartrate: 150, max_heartrate: 170, best_efforts: [] } : {} }); }
+      if (u.includes('/activities?')) return r.fulfill({ json: [] }); // Intervals'ın koşu listesi
       if (u.includes('intervals.icu')) return n.icu++, r.fulfill({ json: [{ id: new Date().toLocaleDateString('sv-SE'), restingHR: icu, sleepSecs: 25200, updated: new Date(Date.now() + kay).toISOString() }] });
       return r.abort(); });
     await p.addInitScript(st => { window.__L = {}; localStorage.setItem('kl.icu', JSON.stringify({ id: '0', key: 'x' }));
       window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener: (e, f) => { (window.__L[e] ||= []).push(f); } }, Browser: { open(o) { window.__open = o.url; }, close: async () => {} } } };
-      st = { ...st, perf: {} }; localStorage.setItem('kl.v2', JSON.stringify(st)); if (location.search === '?baglisiz') localStorage.removeItem('kl.strava'); else localStorage.setItem('kl.strava', JSON.stringify({ id: '1', secret: 'x'.repeat(30), refresh: 'r', exp: 0 })); }, store);
+      st = { ...st, perf: {} }; localStorage.setItem('kl.v2', JSON.stringify(st)); if (location.search === '?baglisiz') { localStorage.removeItem('kl.strava'); localStorage.removeItem('kl.icu'); } else localStorage.setItem('kl.strava', JSON.stringify({ id: '1', secret: 'x'.repeat(30), refresh: 'r', exp: 0 })); }, store);
     await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(4000);
     const L = await p.evaluate(() => Object.fromEntries(Object.entries(window.__L).map(([k, v]) => [k, v.length])));
     console.log({ apk: n, dinleyici: L, hatalar: errs });
     chk('1.8 eşzamanlı istekler tek tazelemede birleşiyor', n.api > 5 && n.tok < n.api, JSON.stringify(n));
     chk('1.8 dinleyiciler bir kez (resume: uygulama + update.js)', L.resume === 2 && L.appUrlOpen === 1, JSON.stringify(L));
     // 5.8 son senkrondan 10 dakika geçmeden uygulamaya dönünce Strava'ya yeniden gidilmez
+    for (let k = 0, e = -1; k < 20 && e !== n.api; k++) { e = n.api; await p.waitForTimeout(700); } // ilk senkronun kalan istekleri bitsin
     const a0 = n.api, i0 = n.icu; await p.evaluate(() => { window.__L.resume.forEach(f => f()); document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(1500);
     chk('kısa aradan dönüşte dinlenik nabız yine okunur, iki olayda bir kez', i0 === 1 && n.icu === 2, i0 + ' → ' + n.icu);
     chk('5.8 kısa aradan dönüşte yeniden senkron yok', n.api === a0, a0 + ' → ' + n.api);

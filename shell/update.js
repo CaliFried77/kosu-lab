@@ -43,7 +43,7 @@
   };
   let state = 'denetleniyor';
   const say = t => { state = t; const p = document.getElementById('updState'); if (p) p.textContent = 'Uygulama sürümü ' + VER + ' · ' + t; };
-  const ver = () => { const s = document.getElementById('stravaReset'); if (s) { s.insertAdjacentHTML('afterend', '<p id="updState" style="opacity:.6;font-size:12px;margin-top:8px"></p>'); say(state); } };
+  const ver = () => { const s = document.getElementById('surum'); if (s) { s.insertAdjacentHTML('afterend', '<p id="updState" style="opacity:.6;font-size:12px;margin-top:8px"></p>'); say(state); } };
   document.readyState === 'loading' ? addEventListener('DOMContentLoaded', ver) : ver();
   setTimeout(check, 3000); // açılıştaki Strava senkronunun önünü kesmesin
   Capacitor.Plugins.App.addListener('resume', check);

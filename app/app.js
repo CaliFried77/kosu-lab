@@ -173,6 +173,7 @@ function route() {
   $('runList').hidden = !!run; $('runDet').hidden = !run;
   if (run) { RD = null; renderRun(run[1]); scrollTo(0, 0); return; }
   if (id === 'defter') { DFO.ilk = 1; DFO.sil = new Map(); DFO.ac = null; } render(); kaydi(); const to = GOTO && $(GOTO); GOTO = null;
+  if (to && to.tagName === 'DETAILS') to.open = true;
   if (to && !to.hidden) to.scrollIntoView({block: 'start'}); else scrollTo(0, SCR[key] || 0);
 }
 addEventListener('hashchange', route);
@@ -244,7 +245,7 @@ const GLOSS = {
   fiber: ['Lif eğilimi', 'Koşuların kaslarını hangi yöne geliştiriyor: uzun süre yorulmamaya mı, kısa ve güçlü olmaya mı? Kolay ve uzun koşu kasları dayanıklılığa (tip I lif), tempo koşuları ve daha hızlısı güce ve hıza (tip II lif) iter. Kas lifi tipini gerçekten ölçmek için biyopsi gerekir; bu yüzden buradaki değer bir ölçüm değil, son koşularından çıkarılan bir eğilimdir. Yarış hızında koşuların varsa, mesafe uzadıkça ne kadar yavaşladığın da hesaba katılır: uzun mesafede hızını çok kaybeden koşucu güç tarafına yakındır.', 'eğilim = 0,8 × (orta payı ÷ 2 + sert payı − 0,1) ÷ 0,5 + 0,2 × (mesafe iki katına çıkınca VDOT kaybı ÷ 3)\n0: tümüyle dayanıklılık yönü, 1: tümüyle güç yönü'],
   iv: ['İnterval', 'Hızlı tekrarlar ve aralarından oluşan koşuların ayrıntısı. Aranın yürüyüş mü koşu mu olduğu adım sayından anlaşılır: dakikada 140 adımın altı yürüyüştür (Chase 2023). Nabız tempoyu geriden izler; arada yavaşladığında nabzın hâlâ yüksektir. Bu yüzden interval koşularının ortalaması nabız modeline, kolay koşu tempona, nabız kaymana ve eşik nabzı hesabına girmez.', 'Koşunun interval sayılması için hızlı bölümler yavaşlardan en az %15 hızlı olmalı ve en az üç kez gelmeli; uzun ve birbirine eşit iki tekrar da yeter.\nHer tekrarda nabzın kolay sınırını geçmesi gerekir. Böylece yavaş koşudaki yürüyüş molaları ve yokuşlar tekrar sayılmaz.\nAradaki nabız, kişisel modelinin aynı tempo için beklediği nabızla karşılaştırılır:\nbeklenen nabız = a + b × aradaki hız'],
   drift: ['Nabız kayması', 'Aynı tempoda giderken nabzının koşu ilerledikçe ne kadar yükseldiği. %5\'in altındaysa o süreyi rahat taşıyorsun demektir; üstündeyse vücudun o kadar uzun koşuya henüz alışmamıştır, hava sıcaktır ya da tempo o süre için hızlıdır. Yalnız sabit tempolu ve en az 40 dakikalık koşulardan hesaplanır. Ortalama seçiliyken son 180 günün ortancasını, Son koşu seçiliyken o koşunun kaymasını görürsün.', 'Friel\'in yöntemi: ısınma çıkarılır, koşu ikiye bölünür ve iki yarıda hızın nabza oranı karşılaştırılır.\nkayma = (ilk yarının oranı − ikinci yarının oranı) ÷ ilk yarının oranı'],
-  cad: ['Kadans', 'Dakikada attığın adım sayısı. Ortalama seçiliyken son 20 koşunun ortancasını, Son koşu seçiliyken o koşudaki adım sayını görürsün. Karakterdeki koşucu da bu hızda adım atar.', 'adım boyu = hız ÷ dakikadaki adım sayısı\nStrava yalnız bir bacağın adımlarını sayar; uygulama bunu ikiyle çarpar.'],
+  cad: ['Kadans', 'Dakikada attığın adım sayısı. Ortalama seçiliyken son 20 koşunun ortancasını, Son koşu seçiliyken o koşudaki adım sayını görürsün. Karakterdeki koşucu da bu hızda adım atar.', 'adım boyu = hız ÷ dakikadaki adım sayısı\nKayıt yalnız bir bacağın adımlarını sayıyorsa uygulama bunu ikiyle çarpar.'],
   gap: ['Ara', 'Son koşundan bu yana geçen gün. Son koşu seçiliyken o koşudan önce verdiğin ara. Birkaç günlük ara dinlendirir; uzadıkça önce kan plazması azalır, iki haftadan sonra VO2max düşmeye başlar. Ara 4 günü geçince karakterin rengi yavaş yavaş solar.', 'solma = (gün sayısı − 3) ÷ 25, en çok %70'],
   note: ['Antrenörün notu', 'Yapay zekâ kullanılmaz. Uygulama verinden 20 kadar konu çıkarır: son koşu, ara, yoğunluk, sıklık, yük, gelişim, nabız kayması, rekor, hedef, uyku, dinlenik nabız ve ötekiler. Her konu önemine ve ne kadar emin olunduğuna göre puanlanır; en önemli ikisi bir antrenörün konuşacağı sırayla (ne gördü, neden, ne yapmalı) cümleye dökülür. Son günlerde konuşulan konular geri plana düşer. Verilen tavsiyeye uyup uymadığın ertesi gün konuşulur. Notta anlatılan konu aşağıdaki gözlemlerde tekrarlanmaz. Emin olunmayan konularda antrenör "bence" ya da "galiba" der.', ''],
   abil: ['Yetenekler', 'Koşularında düzenli gösterdiğin özellikler: yokuşta iyi olmak, sıcağa dayanmak, sonu hızlı bitirmek gibi. Yetenek dağıtılmaz, verinden ortaya çıkar. Bir yeteneğe bakılması için ona uygun en az 10 koşun olmalı. Kartta en yüksek seviyeli 3 yeteneğin durur; hepsi Yetenek kitabındadır. Kitaptaki Kurallar bölümü her sınırın nereden geldiğini yazar: bilimsel bir makaleden, antrenörlükte yaygın bir kuraldan, kendi geçmişinden ya da oyun tasarımından.', 'Yetenek, son 10 uygun koşunun en az 7\'sinde sınır geçilince ya da art arda yeterince koşuda geçilince açılır.'],
@@ -351,7 +352,7 @@ function gradeSec(k) {
   if (k === 'thr') return h + sub('Eşik statına harf verilmez, çünkü bu oran yeni başlayanla şampiyonda birbirine yakındır (Støa 2020); insanları birbirinden ayırmaz.');
   if (k === 'fit') return h + sub('Kondisyona harf verilmez. Bu sayı ne kadar antrenman yaptığını gösterir, ne kadar iyi koştuğunu değil.');
   if (!A || !['spd', 'end', 'aero', 'eco'].includes(k)) return '';
-  if (!CL) return h + sub('Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar">Ayarlar</a>\'da doğum yılını gir.');
+  if (!CL) return h + sub('Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'da doğum yılını gir.');
   const c = k === 'eco' ? FE : k === 'aero' ? CL.aero && CL.aero.q && {...CL.aero, p: CL.aero.q.p} : CL[k]; if (!c || !c.g) return '';
   const vo = k === 'aero' && RM.friendRow(new Date(A.now).getFullYear() - CL.by, CL.female), B = (vo ? RM.FBANDS : RM.BANDS).slice().reverse(),
     need = (lo, i) => vo ? num(vo[i - 1], 1) : F(1000 / (k === 'eco' ? c.std * lo / 100 : c.d / c.s / c.p * lo)), i = B.findIndex(b => b[1] === c.g), lo = Math.max(0, B[i][0]), hi = i + 1 < B.length ? B[i + 1][0] : 100;
@@ -435,60 +436,78 @@ let INFO = ''; // oturum boyunca kalan bilgi (ör. aynadan geri yükleme)
 const banner = m => { $('banner').innerHTML = [m, INFO, saveErr()].filter(Boolean).map(x => '<div class="banner">' + esc(x) + '</div>').join(''); }; // kayıt hatası başka uyarının altında da görünür
 DATA.DB.onErr = () => { const el = $('banner'); if (!/kaydedilemedi/.test(el.textContent)) el.insertAdjacentHTML('beforeend', '<div class="banner">' + esc(saveErr()) + '</div>'); dbState(); };
 function errText(e) {
-  const c = DATA.errCode(e);
-  if (NATIVE && c === 'needs_reauth') return 'Strava oturumu düştü. Ayarlar\'daki "Strava bağlantısını sıfırla" ile yeniden bağlan.';
-  if (c === 'offline') return 'İnternet bağlantısı yok; nabız verisi bağlantı gelince inmeye devam edecek.';
+  const c = DATA.errCode(e); if (NATIVE && !AUTH.c.refresh) return icuHata(c);
+  if (NATIVE && c === 'needs_reauth') return 'Strava bağlantısı düştü. Ayarlar › Bağlantılar bölümünden yeniden bağlan.';
+  if (c === 'offline') return 'İnternet bağlantısı yok. Koşuların bağlantı gelince güncellenecek.';
   if (NATIVE && c === 'tool_error') return 'Strava\'dan veri alınamadı. İnternet bağlantını kontrol et.';
   if (c === 'server_not_connected' || c === 'selection_required') return 'Strava bağlı değil. claude.ai\'de Ayarlar › Bağlayıcılar sayfasından bağlayabilirsin.';
   if (c === 'needs_reauth') return 'Strava oturumu kapanmış. claude.ai\'de Ayarlar › Bağlayıcılar sayfasından yeniden bağla.';
   if (c === 'not_in_manifest' || c === 'approval_required' || c === 'consent_required') return 'Strava\'yı okuma izni verilmedi. Yenile\'ye basıp izni onayla.';
+  if (NATIVE && ICU.key && ['server_unavailable', 'rate_limited', 'tool_error'].includes(c)) return 'Koşu kaynakların şu an yanıt vermiyor. Uygulama birazdan kendisi tekrar dener.';
   if (c === 'server_unavailable' || c === 'rate_limited') return 'Strava şu an yanıt vermiyor (istek sınırı olabilir). Uygulama birazdan kendisi tekrar dener.';
   if (c === 'held_export') return e.message || 'Bağlayıcılar bu görünümde çalışmıyor.';
   return 'Strava\'dan veri alınamadı.';
 }
+const icuHata = c => c === 'needs_reauth' ? 'Intervals.icu anahtarını kabul etmiyor. Ayarlar › Bağlantılar bölümüne yeni anahtarını yapıştır.' : c === 'other_owner' ? 'Bu anahtar başka bir Intervals.icu hesabına ait. Koşular karışmasın diye oradan yeni koşu alınmadı.' :
+  c === 'offline' ? 'İnternet bağlantısı yok. Koşuların bağlantı gelince güncellenecek.' : 'Intervals.icu şu an yanıt vermiyor. Uygulama birazdan kendisi tekrar dener.';
 const kotaTxt = () => 'Strava bir süre daha yeni veri vermeyecek, istek sınırı doldu. Uygulama kendisi yeniden dener; en erken zaman: ' + new Date(src.budget.resume).toLocaleString('tr-TR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'}) + '.';
+// Strava'dan koşu listesi. Hesap başkasınınsa hiçbir şey alınmaz
+async function stravaAl(force) {
+  if(src.budget){
+    if(Date.now()<src.budget.resume)throw Object.assign(Error('Kota'),{code:'rate_limited'});
+    if(!src.budget.owner){
+      const profile=await src.profile(),id=profile.id,old=st.owner||st.profile?.id;
+      if(old && String(id)!==String(old))throw Object.assign(Error('hesap'),{code:'other_strava'});
+      if(id){ if(!st.owner){const L=LS.get('kl.ledger',{});if(L.local&&!L[id]){L[id]=L.local;delete L.local;LS.set('kl.ledger',L);}} // önce yalnız Intervals ile kullanılan uygulamanın yetenek kayıtları
+        st.owner=String(id);st.profile=profile;}
+      src.budget.owner=true;
+    }
+  }
+  await DATA.syncRuns(src, st, t => syncUI('busy', t), force);
+}
+// Yeni koşular hangi kaynaktan? Intervals.icu seçiliyse önce oradan alınır, Strava da bağlıysa eksik kalanı ve ayakkabıyı o tamamlar.
+// Biri yanıt vermezse öteki yeter; ikisi de vermezse uyarı çıkar.
+const bagli = () => !!(AUTH.c.refresh || ICU.key), icuOnce = () => !!ICU.key && (S.src !== 'strava' || !AUTH.c.refresh);
 async function sync(force) {
   if (!src || busy) return; busy = true; banner('');
+  let q = src, uyari = '', alindi = false;
   try {
     syncUI('busy', 'Koşular kontrol ediliyor…');
-    const before = st.runs.length;
-    if(src.budget){
-      if(Date.now()<src.budget.resume)throw Object.assign(Error('Kota'),{code:'rate_limited'});
-      if(!src.ownerChecked){
-        const profile=await src.profile(),id=profile.id,old=st.owner||st.profile?.id;
-        if(old && String(id)!==String(old)){syncUI('err','Farklı Strava hesabı');banner('Bağlandığın Strava hesabı, telefondaki koşuların hesabı değil. Koşular karışmasın diye yeni koşu alınmadı. Devam etmek için eski hesabınla yeniden bağlan.');busy=false;return;}
-        if(id){st.owner=String(id);st.profile=profile;}
-        src.ownerChecked=true;
-      }
-    }
-    await DATA.syncRuns(src, st, t => syncUI('busy', t), force);
+    if (NATIVE) { q = src = mkSrc();
+      if (icuOnce()) try { await DATA.syncIcu(ICUS(), st, force); alindi = true; } catch (e) { const c = e.code ? DATA.errCode(e) : 'offline'; if (!AUTH.c.refresh) throw Object.assign(e, {code: c, icu: 1}); if (['needs_reauth', 'other_owner'].includes(c)) uyari = icuHata(c) + ' Yeni koşuların bu arada Strava\'dan geliyor.'; }
+      if (AUTH.c.refresh) try { await stravaAl(force); } catch (e) { if (!alindi) throw e; q = mkSrc({strava: false}); const c = DATA.errCode(e);
+        uyari = c === 'needs_reauth' ? 'Strava bağlantısı düştü. Yeni koşuların Intervals.icu\'dan gelmeye devam ediyor. Ayakkabılarını da görmek istersen Ayarlar › Bağlantılar bölümünden Strava\'yı yeniden bağla.' : c === 'other_strava' ? STRAVA_BASKA : ''; }
+    } else await stravaAl(force);
     if(st.changed?.length){for(const id of st.changed){delete PS.p[id];SCACHE.delete(id);polyCache.delete(id)}st.changed=[];}
-    if (src.more) { try { await src.more(st); DATA.save(st); } catch (e) { banner('Intervals.icu koşuları okunamadı: ' + (e.message || e)); } } // 4.4
     if(!A && st.runs.length)recompute();
-    if (!st.profile || (NATIVE && !st.profile.shoes) || force || Date.now() - (st.profAt || 0) > DAY) {
-      const [p, b] = await Promise.all([src.profile().catch(() => null), src.allBest().catch(() => null)]);
-      if (p) st.profile = p; if (b) st.allBest = b; st.profAt = Date.now(); DATA.save(st);
+    if (!st.profile || (NATIVE && AUTH.c.refresh && !st.profile.shoes) || force || Date.now() - (st.profAt || 0) > DAY) {
+      const [p, b] = await Promise.all([q.profile().catch(() => null), q.allBest().catch(() => null)]);
+      if (p && (!p.icu || !st.profile || st.profile.icu)) st.profile = p; if (b) st.allBest = b; st.profAt = Date.now(); DATA.save(st);
       // Strava profilde yalnız kullanılan ayakkabıları verir; koşularda adı geçen bırakılmış olanlar bir kez ayrıca okunur
-      if (src.ayak) for (const id of [...new Set(st.runs.map(r => r.gear).filter(Boolean))].filter(id => !(st.profile?.shoes || []).some(x => x.id === id) && !st.ayak?.[id]).slice(0, 8)) { const g = await src.ayak(id).catch(() => null); if (g) { (st.ayak = st.ayak || {})[id] = g; DATA.save(st); } }
+      if (q.ayak) for (const id of [...new Set(st.runs.map(r => r.gear).filter(Boolean))].filter(id => !(st.profile?.shoes || []).some(x => x.id === id) && !st.ayak?.[id]).slice(0, 8)) { const g = await q.ayak(id).catch(() => null); if (g) { (st.ayak = st.ayak || {})[id] = g; DATA.save(st); } }
       if (A) ufakKoy();
     }
-    DATA.syncPolys(src, PS, st, force).then(() => { polyDone = true; if (A) ufakKoy(); polyCache.clear(); buildRoutes(); if (!$('ruzgar').hidden) renderRoute(); shown.kosular = false; if (!$('kosular').hidden && location.hash === '#kosular') render(); wxFresh(); }).catch(() => {});
-    const res = await DATA.syncPerf(src, st, (d, n) => syncUI('busy', 'İşleniyor, ' + (n - d) + ' koşu kaldı'), 40);
+    DATA.syncPolys(q, PS, st, force).then(() => { polyDone = true; if (A) ufakKoy(); polyCache.clear(); buildRoutes(); if (!$('ruzgar').hidden) renderRoute(); shown.kosular = false; if (!$('kosular').hidden && location.hash === '#kosular') render(); wxFresh(); }).catch(() => {});
+    const res = await DATA.syncPerf(q, st, (d, n) => syncUI('busy', 'İşleniyor, ' + (n - d) + ' koşu kaldı'), 40);
     recompute();
-    const ltCount=A&&!res.stop?await DATA.syncLT(src,st,A.lthr):0;
-    const decCount=A&&!res.stop?await DATA.syncDec(src,st,A.reg?.b,RM.hrZones(A.lthr)[1].hi).catch(()=>0):0;if(ltCount||decCount)recompute();
+    const ltCount=A&&!res.stop?await DATA.syncLT(q,st,A.lthr):0;
+    const decCount=A&&!res.stop?await DATA.syncDec(q,st,A.reg?.b,RM.hrZones(A.lthr)[1].hi).catch(()=>0):0;if(ltCount||decCount)recompute();
     ensureWxHist();
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time > 0).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
     syncUI(res.stop ? 'err' : 'on', (res.left ? 'İşleniyor, ' + res.left + ' koşu kaldı' : 'Güncel, ' + st.runs.length + ' koşu'));
     if(!st.runs.length)syncUI('','Koşu bulunamadı');
-    if (res.stop) banner(errText({code: res.stop}));
-    if(src.budget?.resume>Date.now())banner(kotaTxt());
+    const kota = q.budget?.resume > Date.now();
+    if (kota && res.left) uyari = kotaTxt(); else if (res.stop) uyari = errText({code: res.stop});
+    if (uyari) banner(uyari);
     dbState();
     if (!res.left && !res.stop) lvlUp();
-    if (res.left && !res.stop && !(src.budget?.resume>Date.now())) setTimeout(sync, 4000); // kilidi burada açma: o arada başlamış bir senkron olabilir
-  } catch (e) { syncUI('err', 'Bağlantı hatası'); if (NATIVE && DATA.errCode(e) === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.'); } banner(src?.budget?.resume>Date.now()?kotaTxt():errText(e)); }
-  busy = false; eirBekleyen();
+    if (res.left && !res.stop && !kota) setTimeout(sync, 4000); // kilidi burada açma: o arada başlamış bir senkron olabilir
+  } catch (e) { const c = e.code || !NATIVE ? DATA.errCode(e) : 'offline'; syncUI('err', c === 'other_strava' ? 'Farklı Strava hesabı' : 'Bağlantı hatası');
+    if (e.icu) banner(icuHata(c)); else if (c === 'other_strava') banner(STRAVA_BASKA);
+    else { if (NATIVE && c === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.', 'strava'); } banner(src?.budget?.resume>Date.now()?kotaTxt():errText(NATIVE ? {code: c} : e)); } }
+  busy = false; baglantiYaz(); eirBekleyen();
 }
+const STRAVA_BASKA = 'Bağlandığın Strava hesabı, telefondaki koşuların hesabı değil. Koşular karışmasın diye oradan yeni koşu alınmadı. Eski hesabınla yeniden bağlan.';
 // Uyumadan gün değişmesin (COACH.awake): uygulamanın her kullanımı uyanık olduğunun işaretidir. sl: bugünün uykusu, saat
 COACH.setLate(LS.get('kl.gun', {}).late);
 const bugunYmd = () => new Date().toLocaleDateString('sv-SE');
@@ -514,7 +533,7 @@ function autoFields() {
 }
 function dataD() { return {runs: st.runs, perf: st.perf, lt: st.lt, dec: st.dec || {}}; } // analizin tek girişi: olay ayıklaması (dec) dahil
 function recompute() {
-  gunIsle(); kSeparateSources();
+  gunIsle(); kEksikler();
   if(!st.runs.length){A=null;return;} screenFailures.clear();
   if (st.wxh) for (const r of st.runs) if ((!r.wx || r.wx.src) && st.wxh[r.id] && kNearWeather(r,st.wxh[r.id][5])) { const [ws, wd, T, pr, p12] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, precip: pr, rain12: p12, src: 'Open-Meteo'}; } // pr: koşu saatlerinde yağış, p12: önceki 12 saat (mm)
   const D = dataD();
@@ -644,8 +663,8 @@ function renderAbil() {
 // 7.2–7.4 Koşu sınıfı kartı
 function renderCls() {
   const box = $('cls'); if (!box) return;
-  if (!S.by) { box.innerHTML = '<h3>Koşu derecesi ' + inf('cls') + '</h3><p class="verdict">Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
-  if (!CL) { box.innerHTML = '<h3>Koşu derecesi ' + inf('cls') + '</h3><p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar">Ayarlar</a>\'dan düzelt.</p>'; return; }
+  if (!S.by) { box.innerHTML = '<h3>Koşu derecesi ' + inf('cls') + '</h3><p class="verdict">Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
+  if (!CL) { box.innerHTML = '<h3>Koşu derecesi ' + inf('cls') + '</h3><p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'dan düzelt.</p>'; return; }
   const P = CL.prev, pc = x => '%' + num(x, 1), sg = x => { const q = Math.round(x * 10) / 10; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), 1) + ' puan'; };
   const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? rarB(g, 22) + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
   const used = CL.used.map(x => x.n + ' ' + pc(x.p)), how = CL.used.length > 1 ? 'Derecen, son 12 aydaki derecelerinin en iyi ikisinin ortalaması: ' + used.join(' ve ') + '.' : used.length ? 'Derecen, son 12 aydaki tek mesafeden geliyor: ' + used[0] + '.' : '';
@@ -856,7 +875,7 @@ async function aynaOku() {
     if(st.runs.length){const current=new Set(st.runs.map(x=>x.id));if(mirror.st?.runs?.some(x=>!current.has(x.id))){
       const copy=AYNA+'.onceki'; await FS().writeFile({path:copy,directory:'DATA',encoding:'utf8',data});
       INFO='Otomatik yedekte, uygulamanın listesinde olmayan koşular var. O yedeğin bir kopyası telefonda saklandı.';}return 0;}
-    const R=DATA.restore(st,PS,HC.d,mirror); HC.d=R.well; Object.assign(S,LS.get('kl.set',{}));kSeparateSources();
+    const R=DATA.restore(st,PS,HC.d,mirror); HC.d=R.well; Object.assign(S,LS.get('kl.set',{}));kEksikler();
     await DATA.save(st); await DATA.put('polys', PS); if (HC.d) await DATA.put('well', HC.d); return R.n.runs; } catch (e) { return 0; } // dosya yoksa (ilk kurulum) sessizce geç
 }
 // 4.2 Yedek: APK'da Filesystem + Share eklentileriyle (yeni APK), yoksa Web Share ile dosya, tarayıcıda indirme
@@ -910,7 +929,7 @@ $('bkFile').addEventListener('change', async e => {
     if((st.runs.length||HC.d?.days?.length||preview.unknown)&&!await sor('Yedeği ekle','Yedekte '+preview.runs+' koşu ve '+preview.days+' günün sağlık kaydı var. '+(preview.unknown?'Bu yedeğin senin Strava hesabına ait olup olmadığı anlaşılamadı. ':'')+'Telefondaki kayıtlar silinmeden bunlar da eklensin mi?','Ekle'))return;
     if(!DATA.DB.ok)throw Error('Telefonun kayıt alanı açılamadı, bu yüzden hiçbir şey değiştirilmedi.');
     await DATA.put('beforeImport',DATA.backup(st,PS,HC.d));if(DATA.DB.err)throw Error('Telefondaki kayıtların önce kopyası alınamadı, bu yüzden hiçbir şey değiştirilmedi.');
-    const R=DATA.restore(st,PS,HC.d,b);HC.d=R.well;Object.assign(S,LS.get('kl.set',{}));kSeparateSources();medalSync.sent=false;
+    const R=DATA.restore(st,PS,HC.d,b);HC.d=R.well;Object.assign(S,LS.get('kl.set',{}));kEksikler();medalSync.sent=false;
     await DATA.save(st); await DATA.put('polys', PS); if (HC.d) await DATA.put('well', HC.d); polyCache.clear();
     $('bkState').textContent = DATA.DB.err ? 'Okundu ama kaydedilemedi: ' + DATA.DB.err : 'İçe aktarıldı: ' + R.n.runs + ' yeni koşu, ' + R.n.perf + ' nabız kaydı, ' + R.n.well + ' günlük sağlık kaydı, ' + R.n.ls + ' ayar. Telefonda zaten olan kayıtlar değişmedi.' + (R.n.ls ? ' Ayarların geçmesi için uygulamayı yeniden aç.' : '');
     buildRoutes(); if (st.runs.length) recompute(); dbState();
@@ -918,7 +937,7 @@ $('bkFile').addEventListener('change', async e => {
 });
 /* ---------- Intervals.icu (yalnız APK): Huawei Health → (Huawei'nin resmi bağlantısı) → Intervals.icu → burası ---------- */
 // Günlük wellness kaydı tümüyle gelir (API alan seçtirmiyor) ama yalnız 5 alan saklanır: dinlenik nabız, HRV, uyku süresi, uyku puanı,
-// uykuda ortalama nabız. Koşular ve koşu nabzı Strava'dan; Intervals'ın kendi yük/fitness alanları ve kilo, adım vb. atılır.
+// uykuda ortalama nabız. Koşular ayrı okunur (sync, DATA.intervalsSource); Intervals'ın kendi yük/fitness alanları ve kilo, adım vb. atılır.
 // İlk bağlantıda ve günde bir 365 gün (Huawei bir yıl geçmiş aktarır), arada son 14 gün okunup birleştirilir. Hangi alanların
 // geldiği yalnız sayı olarak tutulur (Ayarlar > Gelen veri), değerleri tutulmaz.
 // Bugünün dinlenik nabzı gün bitene kadar değişir: okunan ara değerler o günün kaydında gi: [[saat, atım], …] olarak birikir; COACH.wellness bunlardan
@@ -929,7 +948,7 @@ const ICU = LS.get('kl.icu', {});
 localStorage.removeItem('kl.icu.d'); // 2026.1212.2320 biçimi
 const ICU_KEEP = {restingHR: 'rhr', hrv: 'hrv', sleepSecs: 'sl', sleepScore: 'ss', avgSleepingHR: 'shr', weight: 'kg'};
 const ICU_NAME = {restingHR: 'Dinlenik nabız', hrv: 'HRV (RMSSD)', sleepSecs: 'Uyku süresi', sleepScore: 'Uyku puanı', avgSleepingHR: 'Uykuda ortalama nabız', hrvSDNN: 'HRV (SDNN)', sleepQuality: 'Uyku kalitesi (1 iyi, 4 kötü)', tempWeight: 'Kilo bir önceki günden mi alındı', tempRestingHR: 'Dinlenik nabız bir önceki günden mi alındı', steps: 'Adım', weight: 'Kilo', bodyFat: 'Yağ oranı', systolic: 'Tansiyon (büyük)', diastolic: 'Tansiyon (küçük)', vo2max: 'VO2max (saatin)', spO2: 'SpO2', respiration: 'Solunum', readiness: 'Hazırlık puanı', menstrualPhase: 'Adet döngüsü', menstrualPhasePredicted: 'Adet döngüsü (tahmin)', kcalConsumed: 'Alınan kalori', ctl: 'Intervals kondisyonu (CTL)', atl: 'Intervals yorgunluk (ATL)', rampRate: 'Intervals artış hızı', ctlLoad: 'Intervals kondisyon yükü', atlLoad: 'Intervals yorgunluk yükü', sportInfo: 'Intervals spor özeti', soreness: 'Kas ağrısı (elle)', fatigue: 'Yorgunluk (elle)', stress: 'Stres', mood: 'Ruh hali', motivation: 'Motivasyon', injury: 'Sakatlık (elle)', hydration: 'Sıvı', lactate: 'Laktat', abdomen: 'Bel çevresi', baevskySI: 'Baevsky stres indeksi', bloodGlucose: 'Kan şekeri', hydrationVolume: 'Sıvı miktarı', comments: 'Not'};
-const ICU_WHY = {steps: 'koşu dışı hareket, gerekmiyor', sleepQuality: 'uyku puanının kaba özeti', tempWeight: 'Intervals.icu işareti, ölçüm değil', tempRestingHR: 'Intervals.icu işareti, ölçüm değil', bodyFat: 'gerekmiyor', vo2max: 'VO2max koşularından hesaplanıyor', ctl: 'Strava koşularından hesaplanıyor', atl: 'Strava koşularından hesaplanıyor', rampRate: 'Strava koşularından hesaplanıyor', ctlLoad: 'Strava koşularından hesaplanıyor', atlLoad: 'Strava koşularından hesaplanıyor', sportInfo: 'koşular Strava\'dan geliyor', hrvSDNN: 'RMSSD değeri yetiyor', systolic: 'gerekmiyor', diastolic: 'gerekmiyor'};
+const ICU_WHY = {steps: 'koşu dışı hareket, gerekmiyor', sleepQuality: 'uyku puanının kaba özeti', tempWeight: 'Intervals.icu işareti, ölçüm değil', tempRestingHR: 'Intervals.icu işareti, ölçüm değil', bodyFat: 'gerekmiyor', vo2max: 'VO2max koşularından hesaplanıyor', ctl: 'koşularından hesaplanıyor', atl: 'koşularından hesaplanıyor', rampRate: 'koşularından hesaplanıyor', ctlLoad: 'koşularından hesaplanıyor', atlLoad: 'koşularından hesaplanıyor', sportInfo: 'koşularından hesaplanıyor', hrvSDNN: 'RMSSD değeri yetiyor', systolic: 'gerekmiyor', diastolic: 'gerekmiyor'};
 function hcMsg(t) { if ($('hcState')) $('hcState').textContent = t; }
 async function hcSync(ask) {
   if (!NATIVE || HC.busy || !ICU.key) { if (ask) hcMsg('API anahtarını gir.'); return; } HC.busy = true;
@@ -1028,14 +1047,13 @@ function renderInv() {
   $('icuRawGo').addEventListener('click', icuRaw);
 }
 if ($('icuKey')) {
-  $('icuId').value = ICU.id || ''; $('icuKey').value = ICU.key || '';
-  // 4.4 Intervals.icu'da koşular var mı, hangi kaynaktan, akışla mı? (koşu kaynağı seçimi bu sonuca göre açılacak)
+  // Intervals.icu'da koşular var mı, hangi kaynaktan, ayrıntısıyla mı?
   $('icuAudit').addEventListener('click', async () => { const el = $('icuAuditTxt'); if (!ICU.key) return el.textContent = 'Önce API anahtarını gir.'; el.textContent = 'Bakılıyor…';
     try { const R = await DATA.intervalsSource(ICU).audit(), ks = Object.keys(R.by);
       el.textContent = !ks.length ? 'Intervals.icu\'da hiç koşu yok.' : 'Intervals.icu\'daki koşular: ' + ks.map(k => k + ' ' + R.by[k].n + (R.by[k].ok < R.by[k].n ? ' (' + R.by[k].ok + ' tanesi okunabiliyor)' : '')).join(', ') + '.' +
         (R.last ? ' Okunabilen en yeni koşu ' + new Date(R.last.t).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) + ', ' + num(R.last.dist / 1000, 2) + ' km; ayrıntılı kaydında ' + (Array.isArray(R.streams) ? R.streams.join(', ') || 'veri yok' : R.streams) + '.' : ' Okunabilen koşu yok. Intervals.icu\'daki Huawei bağlantısında koşuların da aktarıldığını kontrol et.');
     } catch (e) { el.textContent = 'Intervals.icu\'daki koşulara bakılamadı: ' + (e.message || e); } });
-  $('hcGo').addEventListener('click', () => { ICU.id = $('icuId').value.trim(); ICU.key = $('icuKey').value.trim(); LS.set('kl.icu', ICU); hcSync(true); });
+  $('hcGo').addEventListener('click', () => icuBagla($('icuKey').value.trim(), $('icuId').value.trim(), hcMsg));
   hcMsg(hcText());
 }
 localStorage.removeItem('kl.hc'); // eski Health Connect önbelleği (1.4) artık kullanılmıyor
@@ -1260,15 +1278,10 @@ function renderUyku() {
 }
 
 /* ---------- ANTRENÖR ---------- */
-function kSeparateSources() {
+function kEksikler() { // süresi olmayan koşular (eski yedekler) listeye girmez
   if (st.runs.some(r=>r.incomplete)) {
     st.incompleteRuns = [...(st.incompleteRuns || []), ...st.runs.filter(r=>r.incomplete)];
     st.runs = st.runs.filter(r=>!r.incomplete);
-  }
-  const old = st.runs.filter(r => r.src === 'icu');
-  if (old.length) {
-    st.inactiveIcu = [...new Map([...(st.inactiveIcu || []), ...old].map(x=>[x.id,x])).values()];
-    st.runs = st.runs.filter(r=>r.src !== 'icu');
   }
 }
 // Sessiz deneme: son 60 günde eski ve yeni düzenin kararı yan yana (Ayarlar). Günler parça parça hesaplanır, ekran donmaz
@@ -1285,7 +1298,7 @@ const eirYaz = () => LS.set('kl.set', S);
 const eirDugme = (v, ad) => (v.ben ? '<p class="me">' + esc(v.ben) + (v.degistir && ad === 'data-eir' ? '<button type="button" data-eir="degistir">' + eirSoz('ay.degistir') + '</button>' : '') + '</p>' : '') + (v.sec.length ? '<div class="opts" role="group">' + v.sec.map(o => '<button type="button" ' + ad + '="' + o.n + '" data-q="' + esc(v.q) + '"' + (o.on != null ? ' aria-pressed="' + !!o.on + '"' : '') + '>' + esc(o.y) + '</button>').join('') + '</div>' : '') +
   (v.ilk === 'sor.ac' && v.bit ? '<div class="eira"><button type="button" data-eirac="sor.ac">' + eirSoz('ay.sor') + '</button></div>' : '') +
   (/^sor\.(tanima$|gun)/.test(v.q) ? '<a class="btn" href="#defter">Eir\'in defteri</a>' : '') +
-  (['tani.yaris.evet', 'sor.degisiklik'].includes(v.q) ? '<a class="btn" href="#ayarlar">Ayarlar\'ı aç</a>' : '') +
+  (['tani.yaris.evet', 'sor.degisiklik'].includes(v.q) ? '<a class="btn" href="#ayarlar" data-to="ayPlan">Ayarlar\'ı aç</a>' : '') +
   (ad === 'data-eir' && v.atla ? '<div class="eira">' + (v.baska ? '<button type="button" data-eir="baska">' + eirBaska() + '</button>' : '') + (v.birdaha ? '<button type="button" data-eir="birdaha">' + eirSoz('ay.birdaha') + '</button>' : '') + (/^tanis\.(\d|y2)/.test(v.q) && /^tanis\.ac/.test(v.ilk) ? '<button type="button" data-eir="sonra">' + eirSoz('ay.sonra') : '<button type="button" data-eir="atla">' + eirSoz('ay.atla')) + '</button></div>' : '');
 const eirBaska = () => esc(COACH.eir.SOZ['gun.neden'].c.at(-1)[0]); // "Başka bir şey var"
 const eirSoz = k => esc(COACH.eir.SOZ[k].s[0]);
@@ -1580,7 +1593,7 @@ function renderReady() {
 function renderShoes() {
   const sh = (st.profile && st.profile.shoes || []).filter(x => !x.retired).sort((a, b) => b.primary - a.primary || b.km - a.km);
   const warnAt=+S.shoeReminder||600;
-  $('shoes').innerHTML = !st.profile || !st.profile.shoes ? empty('Ayakkabı bilgisi Strava\'dan bekleniyor.') : !sh.length ? empty('Strava\'da kayıtlı ayakkabın yok. Strava\'da Ayarlar › Ekipman sayfasından ekleyebilirsin.') :
+  $('shoes').innerHTML = !st.profile || !st.profile.shoes ? empty(!NATIVE || AUTH.c.refresh ? 'Ayakkabı bilgisi Strava\'dan bekleniyor.' : 'Ayakkabılarının kilometresi yalnız Strava bağlıyken görünür.') : !sh.length ? empty('Strava\'da kayıtlı ayakkabın yok. Strava\'da Ayarlar › Ekipman sayfasından ekleyebilirsin.') :
     sh.map(x => { const n = A.runs.filter(r => r.gear === x.id), last = n.length ? n[n.length - 1].t : null; return '<div class="dbar"><span>' + esc(x.name) + (x.primary ? ' (varsayılan)' : '') + '</span><b>' + num(x.km) + ' km</b><div class="zb"><i style="left:0;width:0;background:' + (x.km>=warnAt+200 ? 'var(--bad)' : x.km>=warnAt ? 'var(--caution)' : 'var(--good)') + '" data-w="' + Math.min(100, x.km * 100 / (warnAt+200)).toFixed(1) + '"></i></div>' + (x.km>=warnAt || last ? '<p class="sub" style="grid-column:1/-1">' + (x.km>=warnAt+200 ? 'Değiştirme zamanı gelmiş olabilir. ' : x.km>=warnAt ? 'Tabanının aşınmasını kontrol et. ' : '') + (last ? 'Son koşu: ' + new Date(last).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long'}) : '') + '</p>' : '') + '</div>'; }).join('');
   bars($('shoes'));
 }
@@ -2216,7 +2229,7 @@ $('wDir').addEventListener('click', e => { const b = e.target.closest('button');
 
 // AccuWeather
 // Eir için: telefonun saat dilimi ve haritası gelmeyen son koşu (rota listesi bu oturumda alındıysa)
-const ufakKoy = () => { const r = st.runs[0] && st.runs.reduce((a, b) => b.t > a.t ? b : a); A.saatDilimi = -new Date().getTimezoneOffset() / 60; A.ayak = [...(st.profile && st.profile.shoes || []), ...Object.entries(st.ayak || {}).filter(([id]) => !(st.profile && st.profile.shoes || []).some(x => x.id === id)).map(([id, x]) => ({...x, id, retired: true}))]; A.yolsuz = polyDone && r && r.src !== 'icu' && !PS.p[r.id] ? r.id : null; };
+const ufakKoy = () => { const r = st.runs[0] && st.runs.reduce((a, b) => b.t > a.t ? b : a); A.saatDilimi = -new Date().getTimezoneOffset() / 60; A.ayak = [...(st.profile && st.profile.shoes || []), ...Object.entries(st.ayak || {}).filter(([id]) => !(st.profile && st.profile.shoes || []).some(x => x.id === id)).map(([id, x]) => ({...x, id, retired: true}))]; A.yolsuz = polyDone && r && (r.src === 'icu' ? PS.p[r.id] === '' : !PS.p[r.id]) ? r.id : null; };
 // Takvim (Bugün kartı ve plan) ve Eir tahmini buradan okur. wxYakin: son koşular seçili şehirde mi; değilse hava sözü söylenmez
 const havaKoy = () => { A.wxFc = WX.slots; A.wxAt = WX.at || 0; const L = st.runs.slice(-5); A.wxYakin = L.some(r => kNearWeather(r, WX.key)); A.wxYer = WX.key; // wxUzak: yeri bilinen son koşuların hepsi seçili şehrin dışındaysa şehrin adı
   const Y = L.filter(r => r.sport !== 'VirtualRun' && !r.timeUncertain && decoded(r.id)?.[0]); A.wxUzak = WX.key && WX.place && Y.length >= 3 && !Y.some(r => kNearWeather(r, WX.key)) ? WX.place : null; };
@@ -2320,7 +2333,7 @@ function renderRoute() {
   setType();
   for (const b of $('wType').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === wType);
   const rt = ROUTES.find(r => r.key === $('rRoute').value) || ROUTES[0];
-  if (!rt) { $('wBest').innerHTML = polyDone ? empty('GPS kayıtlı koşu bulunamadı; rüzgâr hesabı için rota gerekiyor.') : '<p class="mute">Rotaların Strava\'dan yükleniyor…</p>'; return; }
+  if (!rt) { $('wBest').innerHTML = polyDone ? empty('GPS kayıtlı koşu bulunamadı; rüzgâr hesabı için rota gerekiyor.') : '<p class="mute">Rotaların yükleniyor…</p>'; return; }
   const pace = typePace(wType), base = {pace, mass: kgOf(), z0: 0.1}, pts0 = decoded(rt.id);
   $('wPace').textContent = (W_TYPES.find(t => t[0] === wType) || [, ''])[1] + ' koşu temposu ' + F(pace) + '/km' + (!A || !(wType === 'thr' && A.mlss) && !COACH.easyZone(A) ? ' (henüz verin az olduğu için genel bir değer).' : wType === 'thr' && A.mlss ? ', en iyi eforlarından hesaplandı.' : COACH.easyZone(A).src==='model' ? ', kendi nabız kayıtlarından hesaplandı.' : ', VDOT değerinden hesaplandı.');
   if (!WX.slots.length) { $('wBest').innerHTML = '<div class="k">En iyi zaman</div><p>' + esc($('fMsg').textContent || 'Hava tahmini bekleniyor…') + '</p>'; RW = {pts: pts0, res: null}; renderMap(); $('rOut').innerHTML = ''; $('rKm').innerHTML = ''; $('fSlots').innerHTML = ''; return; }
@@ -2427,7 +2440,7 @@ async function renderRun(id) {
   const at = st.runs.indexOf(r), nav = (x, t, p) => x ? '<a class="icon" href="#kosu/' + esc(x.id) + '" aria-label="' + t + '"><svg viewBox="0 0 24 24"><path d="' + p + '"/></svg></a>' : '<span class="icon off"><svg viewBox="0 0 24 24"><path d="' + p + '"/></svg></span>';
   box.innerHTML = '<div class="rnav"><a class="back" href="#kosular">‹ Koşular</a>' + nav(st.runs[at + 1], 'Önceki koşu', 'm15 5-7 7 7 7') + nav(st.runs[at - 1], 'Sonraki koşu', 'm9 5 7 7-7 7') + '<button type="button" class="icon" id="rdShare" aria-label="Paylaşım kartı"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8"/></svg></button></div><div class="fade"><div class="gun">' + esc(d.toLocaleDateString('tr-TR', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}) + ', ' + d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})) + '</div><h1 id="rdTitle">' + esc(runTitle(c0.k)) + '</h1>' +
     '<div class="vitals six">' + [[num(r.dist / 1000, 2), 'km'], [fmtT(r.time), 'süre'], [F(r.time / r.dist * 1000), '/km'], [hOf(r) ? Math.round(hOf(r)) : '–', 'ort. nabız'], [r.cad ? Math.round(r.cad) : '–', 'adım/dk'], [r.elev != null ? Math.round(r.elev) + ' m' : '–', 'tırmanış']].map(([v, l]) => '<div><div class="n">' + esc(v) + '</div><span>' + l + '</span></div>').join('') + '</div>' + (x => x ? '<p class="sub">Bu koşu ' + xpSay(x) + '</p>' : '')(LV.rows.find(x => x.r.id === id)) +
-    '<div class="card"><h3 data-ik="soz">' + (S.ekip ? 'Koşunun yorumu' : 'Antrenör yorumu') + '</h3><div id="rdRep"><p class="mute">Koşunun saniye saniye verisi Strava\'dan alınıyor…</p></div></div>' +
+    '<div class="card"><h3 data-ik="soz">' + (S.ekip ? 'Koşunun yorumu' : 'Antrenör yorumu') + '</h3><div id="rdRep"><p class="mute">Koşunun saniye saniye kaydı alınıyor…</p></div></div>' +
     '<div class="card" id="rdIv" hidden></div>' +
     '<div class="card"><div class="mapbox"><svg class="map" id="rdMap" role="img" aria-label="Nabız bölgesine göre renklendirilmiş rota"></svg></div><div class="legend" id="rdLeg"></div></div>' +
     '<div class="card" id="rdRev" hidden><h3 data-ik="goz">Koşu incelemesi</h3><div id="rdRevB"></div><svg class="ch" id="rdDrift" hidden></svg><div id="rdRevC"></div></div>' +
@@ -2450,7 +2463,7 @@ async function renderRun(id) {
   }
   const rep = COACH.runReport(r, s || {}, A, {wind});
   $('rdTitle').textContent = rep.part ? (rep.part.after ? 'Antrenmanın devamı' : 'Antrenmanın ilk kaydı') : runTitle(rep.kind);
-  $('rdRep').innerHTML = (s ? '' : '<p class="mute">Koşunun ayrıntılı kaydı Strava\'dan alınamadı. Bu yorum yalnız mesafe, süre ve ortalama nabza dayanıyor.</p>') + (S.ekip ? '<details class="cn ekn" open>' + ekBas('gelisim') + '<div class="mc">' : '<div class="cn ses">') + (lead => rep.lead.length >= 3 ? '<ul class="lead">' + rep.lead.map(x => '<li>' + esc(x.t) + '</li>').join('') + '</ul>' : '<p class="lead">' + esc(lead) + '</p>')(COACH.runNote(rep, r)) + (S.ekip ? '</div></details>' : '</div>') + (rest => rest.length ? more('Diğer bulgular (' + rest.length + ')', bulgu(rest)) : '')(rep.items.filter(i => !rep.lead.includes(i)).slice(0, 8));
+  $('rdRep').innerHTML = (s ? '' : '<p class="mute">Koşunun ayrıntılı kaydı alınamadı. Bu yorum yalnız mesafe, süre ve ortalama nabza dayanıyor.</p>') + (S.ekip ? '<details class="cn ekn" open>' + ekBas('gelisim') + '<div class="mc">' : '<div class="cn ses">') + (lead => rep.lead.length >= 3 ? '<ul class="lead">' + rep.lead.map(x => '<li>' + esc(x.t) + '</li>').join('') + '</ul>' : '<p class="lead">' + esc(lead) + '</p>')(COACH.runNote(rep, r)) + (S.ekip ? '</div></details>' : '</div>') + (rest => rest.length ? more('Diğer bulgular (' + rest.length + ')', bulgu(rest)) : '')(rep.items.filter(i => !rep.lead.includes(i)).slice(0, 8));
   $('rdRep').insertAdjacentHTML('beforeend',kJournal(r)+(!s&&src?'<button type="button" id="retryStream">Ayrıntılı kaydı yeniden iste</button>':''));
   if (S.ekip) ekOyna($('rdRep'));
   if($('retryStream'))$('retryStream').onclick=()=>{SCACHE.delete(id);renderRun(id)};
@@ -2621,11 +2634,14 @@ function trace() {
 }
 
 /* ---------- ayarlar ---------- */
-for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sBy', 'by'], ['sWkN', 'wkN'], ['sSrc', 'src']]) { $(id).value = S[k] || ''; $(id).addEventListener('change', () => { if(k==='wkN'&&A){
+// Kutulardaki sayı sınırın dışındaysa yazılmaz, sebebi altında yazar: yanlış bir rakam bütün hesapları bozmasın
+const ALAN = [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['sKg', 'kg'], ['sBy', 'by'], ['sWkN', 'wkN']];
+function alanTam(el, adim) { const ok = el.checkValidity(); el.classList.toggle('bad', !ok); const n = $(el.id + 'Src'); if (n) { n._y ??= n.textContent; n.textContent = ok ? n._y : el.min + ' ile ' + el.max + ' arasında ' + (adim || 'bir sayı yaz'); if (ok) delete n._y; } return ok; }
+for (const [id, k] of ALAN) $(id).addEventListener('change', () => { if (!alanTam($(id))) return; if(k==='wkN'&&A){
     const wk=t=>COACH.lday(COACH.weekStart(t)+12*3600000);
     S.weekGoals||={};const now=wk(A.now);
     for(const r of A.runs)if(wk(r.t)<now)S.weekGoals[wk(r.t)]??=A.wkN;
-  }S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
+  }S[k] = $(id).value; LS.set('kl.set', S); recompute(); });
 $('sEkK').addEventListener('click', ekKiyas);
 const ekA = () => { for (const b of $('sEk').children) b.setAttribute('aria-pressed', b.dataset.k === (S.ekip || '')); }; ekA();
 // Eir'in iki bildirim ayarı: koşu günü sorusu ve hava haberi
@@ -2642,12 +2658,39 @@ $('sEirB')?.addEventListener('change', e => { const k = e.target.dataset.eirk; i
 $('sEk').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === (S.ekip || '')) return; S.ekip = b.dataset.k; LS.set('kl.set', S); ekA(); eirAy(); recompute(); });
 const cins = () => { for (const b of $('sSex').children) b.setAttribute('aria-pressed', b.dataset.k === (S.female || '')); }; cins();
 $('sSex').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === (S.female || '')) return; S.female = b.dataset.k; LS.set('kl.set', S); cins(); recompute(); });
-for(const name of ['modelSport','shoeReminder']){
-  const el=$(name);el.value=S[name]||(name==='shoeReminder'?600:'');
-  el.onchange=()=>{const ok=el.checkValidity();if(name==='shoeReminder'){el.classList.toggle('bad',!ok);el.nextElementSibling.textContent=ok?'Ayakkabın bu mesafeye gelince uyarı çıkar':'100 ile 3000 arasında, 50\'nin katı olan bir sayı yaz';}if(!ok)return;S[name]=el.value;LS.set('kl.set',S);recompute()};
+for (const name of ['modelSport', 'shoeReminder']) $(name).onchange = () => { const el = $(name); if (!alanTam(el, '50\'nin katı bir sayı yaz')) return; S[name] = el.value; LS.set('kl.set', S); recompute(); };
+// Bütün alanları kayıttaki hâline getirir (açılışta ve geri alınca)
+function ayarYaz() {
+  for (const [id, k] of ALAN) $(id).value = S[k] || ''; $('modelSport').value = S.modelSport || ''; $('shoeReminder').value = S.shoeReminder || 600; $('sNotif').value = notifAt(); $('sHrv').value = S.hrvAt || '';
+  for (const id of ['sRest', 'sMax', 'sLthr', 'sKg', 'sBy', 'shoeReminder']) alanTam($(id), '50\'nin katı bir sayı yaz'); ekA(); cins(); eirAy(); baglantiYaz(); autoFields();
+}
+// Kapalı bölümlerin altında şu anki seçim yazar
+function ayOzet() {
+  const y = (id, t) => { $(id + 'O').textContent = t; }, kisi = S.ekip ? 'Kheiron' : 'antrenör', sec = id => $(id).selectedOptions[0]?.text || '', kg = +S.kg || icuKg() || (st.profile && st.profile.weight);
+  y('aySen', [S.female ? 'Kadın' : 'Erkek', S.by ? S.by + ' doğumlu' : 'doğum yılı girilmedi', kg && num(kg, kg % 1 ? 1 : 0) + ' kg'].filter(Boolean).join(', '));
+  y('ayPlan', 'Haftada ' + (+S.wkN || 2) + ' koşu');
+  y('ayEkip', S.ekip ? 'Yeni ekip, Eir ' + ({az: 'az', sik: 'sık'}[S.eirSik] || 'dengeli') + ' sorar' : 'Eski düzen, tek antrenör');
+  y('ayBil', !notifAt() ? 'Kapalı' : notifAt() === 'auto' ? 'Koşudan önce, saatini ' + kisi + ' seçer' : 'Koşu günlerinde saat ' + notifAt());
+  y('ayHrv', S.hrvAt ? 'Her sabah sorulur, saat ' + S.hrvAt : 'Sabah sorusu kapalı');
+  y('ayBag', !NATIVE ? '' : !bagli() ? 'Henüz bağlı hesap yok' : icuOnce() ? 'Koşuların Intervals.icu\'dan geliyor' : 'Koşuların Strava\'dan geliyor');
+  y('ayGor', {dark: 'Gece', light: 'Gündüz', auto: 'Telefonun temasına uyar'}[theme] || ''); y('ayVeri', st.runs.length + ' koşu telefonda kayıtlı');
+}
+// Yanlışlıkla değişen ayar tek dokunuşla geri alınır. Sayfadaki her değişiklik buradan geçer: önce kaydın kopyası alınır, bir şey değiştiyse altta "Geri al" çıkar
+const GERI = {female: v => v ? 'Cinsiyet kadın oldu' : 'Cinsiyet erkek oldu', by: v => v ? 'Doğum yılın ' + v + ' oldu' : 'Doğum yılın silindi', kg: v => v ? 'Kilon ' + num(+v, +v % 1 ? 1 : 0) + ' kg oldu' : 'Kilon otomatiğe döndü', rest: v => v ? 'Dinlenik nabzın ' + v + ' oldu' : 'Dinlenik nabız otomatiğe döndü', max: v => v ? 'En yüksek nabzın ' + v + ' oldu' : 'En yüksek nabız otomatiğe döndü', lthr: v => v ? 'Eşik nabzın ' + v + ' oldu' : 'Eşik nabzı otomatiğe döndü',
+  wkN: v => 'Planın artık haftada ' + (+v || 2) + ' koşu', eir: () => 'Koşu günlerin değişti', shoeReminder: v => 'Ayakkabı uyarısı ' + v + ' km oldu', modelSport: v => 'Nabzın artık ' + ({TrailRun: 'patika', VirtualRun: 'sanal'}[v] || 'yol') + ' koşularından öğrenilecek', ekip: v => v ? 'Yeni ekibe geçtin' : 'Eski düzene geçtin', eirSik: v => 'Eir artık ' + ({az: 'az', sik: 'sık'}[v] || 'dengeli') + ' soracak', eirSus: () => 'Eir bu konuyu yeniden sorabilir',
+  eirBil: v => v === 0 ? 'Koşu günü bildirimi kapandı' : 'Koşu günü bildirimi açıldı', eirHava: v => v === 0 ? 'Hava haberleri kapandı' : 'Hava haberleri açıldı', notif: v => !v ? 'Koşu hatırlatması kapandı' : v === 'auto' ? 'Hatırlatma saatini ' + (S.ekip ? 'Kheiron' : 'antrenör') + ' seçecek' : 'Hatırlatma saati ' + v + ' oldu', hrvAt: v => v ? 'HRV her sabah ' + v + ' saatinde sorulacak' : 'Sabah HRV sorusu kapandı', src: v => 'Yeni koşular ' + (v === 'strava' ? 'Strava\'dan' : 'Intervals.icu\'dan') + ' gelecek', tema: v => ({dark: 'Gece', light: 'Gündüz', auto: 'Telefonun'}[v]) + ' görünümüne geçtin'};
+const ayarKopya = () => JSON.stringify(Object.fromEntries([...Object.keys(GERI), 'weekGoals'].map(k => [k, k === 'eir' ? S.eir && S.eir.not : k === 'tema' ? theme : S[k]]))); let AYO = null, geriT = 0;
+for (const o of ['change', 'click']) { $('ayarlar').addEventListener(o, () => { AYO = ayarKopya(); }, true); $('ayarlar').addEventListener(o, () => { if (!AYO) return; const once = JSON.parse(AYO), son = JSON.parse(ayarKopya()); AYO = null; ayOzet();
+  const F = Object.keys(son).concat(Object.keys(once)).filter((k, i, L) => L.indexOf(k) === i && JSON.stringify(once[k]) !== JSON.stringify(son[k])), ana = F.find(k => k !== 'eir' && k !== 'weekGoals') || F.find(k => k === 'eir'); if (ana) geriAl(GERI[ana](son[ana]), () => {
+    for (const k of F) if (k === 'tema') { theme = once.tema; LS.set('kl.theme', theme); reTheme(); } else if (k === 'eir') { if (S.eir) S.eir.not = once.eir || []; } else if (once[k] === undefined) delete S[k]; else S[k] = once[k];
+    LS.set('kl.set', S); ayarYaz(); if (F.includes('src')) kaynakDegis(); if (A) recompute(); notify(); hrvNotify(); ayOzet(); }); }); }
+function geriAl(yazi, fn) {
+  document.querySelector('.geri')?.remove(); clearTimeout(geriT); const el = document.createElement('div'); el.className = 'geri'; el.setAttribute('role', 'status');
+  el.innerHTML = '<span>' + esc(yazi) + '</span><button type="button">Geri al</button>'; el.lastChild.onclick = () => { el.remove(); fn(); }; document.body.appendChild(el); geriT = setTimeout(() => el.remove(), 8000);
 }
 $('forgetBase').onclick=async()=>{if(BASE.busy)return banner('Harita yenileniyor. Tamamlandığında tekrar dene.');
-  await idb('readwrite',s=>s.delete('yalova2'));BASE.d=null;banner('Harita altlığı temizlendi. Koşuların korundu.');};
+  if(!await sor('Haritayı sil','İndirilen harita telefondan silinsin mi? İnternet varken kendisi yeniden iner. Koşularına ve rotalarına dokunulmaz.','Sil'))return;
+  await idb('readwrite',s=>s.delete('yalova2'));BASE.d=null;mapMsg('Harita silindi. Hava sayfasını açınca yeniden iner.');};
 $('tryReminder').onclick=async()=>{
   const ln=NATIVE&&Capacitor.Plugins.LocalNotifications;if(!ln)return banner('Deneme bildirimi yalnız Android uygulamasında çalışır.');
   try{const perm=await ln.requestPermissions();if(perm.display!=='granted')return banner('Bildirim izni kapalı. Android ayarlarından izin verebilirsin.');
@@ -2667,7 +2710,7 @@ async function reminderChannel(plugin){
     return {channelId:id};
  }
 const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', ...(x.eir && !/^(pazar|hava\.)/.test(x.eir.q) && {actionTypeId: EIR_TIP[/hatirlat/.test(x.eir.q) ? 2 : /gecti/.test(x.eir.q) ? 1 : 0]}), extra: {tab: 'antrenor', k: x.k, ...(x.eir && {eir: x.eir})}});
-if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value; if (S.eir && S.eir.not) S.eir.not = S.eir.not.filter(n => n.konu !== 'hatirlat'); // buradaki seçim Eir'e söylenenin yerine geçer
+if ($('sNotif')) { $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value; if (S.eir && S.eir.not) S.eir.not = S.eir.not.filter(n => n.konu !== 'hatirlat'); // buradaki seçim Eir'e söylenenin yerine geçer
   const plugin=NATIVE&&Capacitor.Plugins.LocalNotifications;
   if(S.notif&&plugin?.requestPermissions)try{
     if((await plugin.requestPermissions()).display!=='granted')banner('Bildirim izni kapalı. Android ayarlarından izin verebilirsin.');
@@ -2688,7 +2731,7 @@ async function notify() {
     await LN.cancel({notifications: NOTIF_IDS.map(id => ({id}))});
     if (!notifAt()) return kosuWatch();
     if (S.ekip) await LN.registerActionTypes({types: ['gun.once.kolay', 'gun.gecti', 'gun.hatirlat'].map((q, i) => ({id: EIR_TIP[i], actions: COACH.eir.EYLEM(q)}))}).catch(() => {});
-    const ch = await reminderChannel(LN), o = {hm: notifAt(), name: st.profile?.first_name, stale: Date.now() - st.lastSync > 6 * 36e5 || st.perfLeft > 0, eir: !!AUTH.c.refresh}, L = COACH.pings(A, o).slice(0, NOTIF_IDS.length), out = L.map((x, i) => ({...pingOf(x, NOTIF_IDS[i], ch), schedule: {at: new Date(x.at), allowWhileIdle: true}}));
+    const ch = await reminderChannel(LN), o = {hm: notifAt(), name: st.profile?.first_name, stale: Date.now() - st.lastSync > 6 * 36e5 || st.perfLeft > 0, eir: bagli()}, L = COACH.pings(A, o).slice(0, NOTIF_IDS.length), out = L.map((x, i) => ({...pingOf(x, NOTIF_IDS[i], ch), schedule: {at: new Date(x.at), allowWhileIdle: true}}));
     if (S.ekip) { COACH.eir.bilYaz(A, L.filter(x => x.eir && x.eir.sor).map(x => ({at: x.at, q: x.eir.q, d: x.eir.d}))); eirYaz(); }
     if (out.length) await LN.schedule({notifications: out});
     kosuWatch(out, S.ekip ? COACH.eir.havaHazir(A, L.map((x, i) => ({id: NOTIF_IDS[i], at: x.at, k: x.k, hava: x.eir && /^hava\./.test(x.eir.q)})), () => COACH.pings(A, {...o, havasiz: true})) : []);
@@ -2699,8 +2742,8 @@ async function notify() {
 const kosuP = () => NATIVE && Capacitor.isPluginAvailable?.('Kosu') && Capacitor.Plugins.Kosu || null;
 function kosuWatch(sent = [], hava = []) {
   const K = kosuP(); if (!K) return;
-  const c = AUTH.c, on = !!(notifAt() && c.refresh && st.runs[0]);
-  K.set({on, id: c.id || '', secret: c.secret || '', access: c.access || '', refresh: c.refresh || '', exp: c.exp || 0, after: st.runs[0] ? Math.floor(st.runs[0].t / 1000) : 0, say: on ? JSON.stringify({...COACH.runPings(A), pings: sent.map(x => ({id: x.id, at: +x.schedule.at, k: x.extra.k})), hava}) : ''}).catch(() => {});
+  const c = AUTH.c, on = !!(notifAt() && bagli() && st.runs[0]); // Strava bağlı değilse after 0 gider: telefon arkada koşu aramaz, yalnız havaya bakar. +5 dk: aynı koşu iki kaynakta birkaç saniye farklı başlayabilir
+  K.set({on, id: c.id || '', secret: c.secret || '', access: c.access || '', refresh: c.refresh || '', exp: c.exp || 0, after: st.runs[0] && c.refresh ? Math.floor(st.runs[0].t / 1000) + 300 : 0, say: on ? JSON.stringify({...COACH.runPings(A), pings: sent.map(x => ({id: x.id, at: +x.schedule.at, k: x.extra.k})), hava}) : ''}).catch(() => {});
 }
 // Sabah HRV bildirimi: seçilen saatte, önümüzdeki 7 gün; o sabahın değeri girildiyse o gün sorulmaz. Bildirime yazılan değer (Android yanıt kutusu)
 // uygulamayı açar ve localNotificationActionPerformed ile gelir (uygulama kapalıyken de: Capacitor açılış niyetini saklar).
@@ -2722,7 +2765,7 @@ async function hrvNotify() {
     if (out.length) await LN.schedule({notifications: out});
   } catch (e) { console.warn('hrv bildirimi', e); }
 }
-if ($('sHrv')) { $('sHrv').value = S.hrvAt || ''; $('sHrv').addEventListener('change', async () => { S.hrvAt = $('sHrv').value; LS.set('kl.set', S);
+if ($('sHrv')) { $('sHrv').addEventListener('change', async () => { S.hrvAt = $('sHrv').value; LS.set('kl.set', S);
   const plugin = NATIVE && Capacitor.Plugins.LocalNotifications;
   if (S.hrvAt && plugin?.requestPermissions) try { if ((await plugin.requestPermissions()).display !== 'granted') banner('Bildirim izni kapalı. Android ayarlarından izin verebilirsin.'); } catch { banner('Bildirim izni kontrol edilemedi.'); }
   hrvNotify(); renderRec(); }); }
@@ -2751,7 +2794,7 @@ function render() {
   }
   if (id === 'kosular') listeGel(); if (id !== 'karakter') canli($(id), id); onHazirla();
 }
-const yapSayfa = id => COACH.toplu(() => { if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute(); });
+const yapSayfa = id => COACH.toplu(() => { if (id === 'ayarlar') { safe(renderInv); safe(ayOzet); } else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute(); });
 // Koşular ve Analiz, telefon boştayken arkada hazırlanır: sekmeye basınca bekletmez. Dokunma ve kaydırma sürerken başlamaz
 let onT = 0, sonDok = 0; for (const e of ['pointerdown', 'touchmove', 'scroll']) addEventListener(e, () => { sonDok = Date.now(); }, {passive: true});
 function onHazirla() {
@@ -2780,22 +2823,48 @@ const AUTH = {
   },
   async token() { const c = this.c; if (!c.refresh) throw Object.assign(new Error('no token'), {code: 'needs_reauth'}); if (Date.now() / 1000 > c.exp - 120) await (this.inFlight ||= this.renew().finally(() => { this.inFlight = null; })); return this.c.access; }
 };
-function setupScreen(msg) {
-  const c = AUTH.c;
-  $('banner').innerHTML = '<div class="setup"><h2>Strava\'ya bağlan</h2><p>Bir kez yapılır. <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> sayfasındaki Client ID ve Client Secret\'ı gir. Authorization Callback Domain orada <b>localhost</b> olmalı.</p>' +
-    (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + (INFO ? '<p>' + esc(INFO) + ' Strava anahtarları yedeğe girmediği için bağlantıyı yeniden kur.</p>' : '') +
-    '<label>Client ID<input id="cId" inputmode="numeric" autocomplete="off" value="' + esc(c.id || '') + '"></label><label>Client Secret<input id="cSec" type="password" autocomplete="off" value="' + esc(c.secret || '') + '"></label><button type="button" class="go" id="cGo">Strava ile bağlan</button></div>';
+// kim: 'strava' ya da 'icu' açık gelir. Birini bağlamak yeter
+const ICUS = () => (ICUS.k === ICU.key + '|' + ICU.id ? ICUS.s : (ICUS.k = ICU.key + '|' + ICU.id, ICUS.s = DATA.intervalsSource(ICU)));
+function setupScreen(msg, kim = 'icu') {
+  const c = AUTH.c, hata = k => msg && k === kim ? '<p class="err">' + esc(msg) + '</p>' : '', bol = (k, ad, alt, ic) => '<details class="more"' + (k === kim ? ' open' : '') + '><summary>' + ad + '</summary><div class="mc"><div class="setup"><p>' + alt + '</p>' + hata(k) + ic + '</div></div></details>';
+  $('banner').innerHTML = '<div class="setup"><h2>' + (bagli() ? 'Hesabını bağla' : 'Koşuların nereden gelsin?') + '</h2><p>Birini bağlaman yeter. Ötekini sonra Ayarlar › Bağlantılar bölümünden ekleyebilirsin.</p>' + (INFO ? '<p>' + esc(INFO) + ' Anahtarlar yedeğe girmediği için bağlantıyı yeniden kur.</p>' : '') +
+    bol('icu', 'Intervals.icu (ücretsiz)', '<a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> sitesinde hesap aç ve Settings sayfasında saatinin markasını bağla. Sonra aynı sayfanın altındaki Developer Settings bölümünde yazan API key’i buraya yapıştır. Koşuların, uykun ve dinlenik nabzın birlikte gelir.',
+      '<label>API key<input id="kKey" type="password" autocomplete="off"></label><button type="button" class="go" id="kGo">Intervals.icu ile bağlan</button><p id="kMsg" role="status"></p>') +
+    bol('strava', 'Strava (ücretli üyelik gerekir)', '<a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> sayfasındaki Client ID ve Client Secret\'ı gir. Authorization Callback Domain orada <b>localhost</b> olmalı.',
+      '<label>Client ID<input id="cId" inputmode="numeric" autocomplete="off" value="' + esc(c.id || '') + '"></label><label>Client Secret<input id="cSec" type="password" autocomplete="off" value="' + esc(c.secret || '') + '"></label><button type="button" class="go" id="cGo">Strava ile bağlan</button>') +
+    (bagli() ? '<button type="button" id="kVaz">Vazgeç</button>' : '') + '</div>';
   scrollTo(0, 0);
-  $('banner').querySelector('a').onclick = e => { e.preventDefault(); Capacitor.Plugins.Browser.open({url: e.currentTarget.href}); };
+  for (const a of $('banner').querySelectorAll('a')) a.onclick = e => { e.preventDefault(); Capacitor.Plugins.Browser.open({url: e.currentTarget.href}); };
+  if ($('kVaz')) $('kVaz').onclick = () => banner('');
+  $('kGo').onclick = () => icuBagla($('kKey').value.trim(), '', t => { if ($('kMsg')) $('kMsg').textContent = t; });
   $('cGo').onclick = () => {
-    const id = $('cId').value.trim(), secret = $('cSec').value.trim(); if (!/^\d+$/.test(id) || secret.length < 20) return setupScreen('Client ID sayı, Client Secret uzun bir metin olmalı.');
+    const id = $('cId').value.trim(), secret = $('cSec').value.trim(); if (!/^\d+$/.test(id) || secret.length < 20) return setupScreen('Client ID sayı, Client Secret uzun bir metin olmalı.', 'strava');
     AUTH.c = {id, secret};
     // 6 OAuth state: dönüşteki kod yalnız bu uygulamanın başlattığı isteğe aitse kabul edilir (başka bir uygulamanın kosulab:// bağlantısıyla kod sokmasına karşı)
     const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); LS.set('kl.oauth', state);
     Capacitor.Plugins.Browser.open({url: DATA.STRAVA.oauth + '/mobile/authorize?client_id=' + id + '&redirect_uri=' + encodeURIComponent(REDIRECT) + '&response_type=code&approval_prompt=auto&scope=read,activity:read_all,profile:read_all&state=' + state});
   };
 }
-const mkSrc = () => DATA.restSource(AUTH);
+// Anahtar önce denenir, çalışıyorsa yazılır: yanlış yapıştırılan anahtar çalışan bağlantıyı bozmaz
+async function icuBagla(key, id, yaz) {
+  if (!key) return yaz('Önce API key\'i yapıştır.'); yaz('Deneniyor…');
+  try { const L = await DATA.intervalsSource({key, id}).list(Date.now() - 30 * DAY); if (L.owner && st.icuOwner && L.owner !== st.icuOwner) return yaz(icuHata('other_owner')); }
+  catch (e) { return yaz(e.code === 'needs_reauth' ? 'Intervals.icu bu anahtarı kabul etmedi. Developer Settings sayfasındaki API key\'i yeniden kopyala.' : icuHata(e.code || 'offline')); }
+  ICU.key = key; ICU.id = id; LS.set('kl.icu', ICU); if ($('kGo')) banner(''); yaz('Bağlandı.'); $('icuForm').open = false; await hcSync(true); basla();
+}
+const REST = DATA.restSource(AUTH), mkSrc = o => DATA.kaynak(REST, ICUS(), {strava: !!AUTH.c.refresh, icu: !!ICU.key, ...o}, id => st.runs.find(r => r.id === id));
+function basla() { src = mkSrc(); ensureBase(); wxFresh(); hcSync(); sync(); baglantiYaz(); } // hava ve harita senkronu beklemez
+// Kaynak değişince: Strava'ya dönülürse geçiş anı unutulur, Intervals'a yeniden geçişte o güne kadarki koşular yine olduğu gibi kalır
+function kaynakDegis() { if (S.src === 'strava') { delete st.icuFrom; delete st.icuFull; DATA.save(st); } sync(); }
+function baglantiYaz() {
+  if (!NATIVE) return; const str = !!AUTH.c.refresh, dur = (id, on) => { $(id).textContent = on ? 'Bağlı' : 'Bağlı değil'; $(id).className = on ? 'ok' : ''; };
+  dur('icuDur', ICU.key); dur('strDur', str); $('kayS').hidden = !(str && ICU.key); for (const r of $('kayS').querySelectorAll('input')) r.checked = r.value === (icuOnce() ? 'icu' : 'strava');
+  $('icuFormT').textContent = ICU.key ? 'Bağlantıyı değiştir' : 'Nasıl bağlanır?'; $('icuBak').hidden = $('icuKes').hidden = !ICU.key; if (document.activeElement !== $('icuKey')) { $('icuKey').value = ICU.key || ''; $('icuId').value = ICU.id || ''; }
+  $('strForm').hidden = !str; $('strGoB').hidden = str; $('strTxt').textContent = str ? 'Ayakkabıların ve Intervals.icu\'da bulunmayan koşuların buradan gelir.' : 'Koşularını Strava\'dan da okuyabilirsin. Bunun için Strava\'nın verdiği bir API anahtarı gerekir, Strava bunu yalnız ücretli üyelere açıyor.';
+  ayOzet();
+}
+$('kayS').addEventListener('change', e => { S.src = e.target.value; LS.set('kl.set', S); kaynakDegis(); });
+$('icuKes').addEventListener('click', async () => { if (!await sor('Bağlantıyı kes', 'Intervals.icu\'dan artık koşu, uyku ve dinlenik nabız gelmeyecek. Telefondaki kayıtların silinmez. Yeniden bağlamak için API key gerekir.', 'Bağlantıyı kes')) return; ICU.key = ''; ICU.id = ''; LS.set('kl.icu', ICU); hcMsg(''); if (bagli()) basla(); else { src = null; syncUI('err', 'Bağlı hesap yok'); baglantiYaz(); } });
 async function nativeBoot() {
   const {App, Browser} = Capacitor.Plugins;
   if (!nativeBoot.on) { nativeBoot.on = 1; // Yenile boot()'u yeniden çağırabilir: dinleyiciler bir kez eklenir
@@ -2804,25 +2873,26 @@ async function nativeBoot() {
     if (!url.startsWith(REDIRECT)) return; Browser.close().catch(() => {});
     const q = new URL(url.replace(REDIRECT, 'https://localhost')).searchParams;
     const want = LS.get('kl.oauth', null); localStorage.removeItem('kl.oauth');
-    if (!want || q.get('state') !== want) return setupScreen('Bu bağlantı isteği uygulamadan başlatılmamış ya da süresi geçmiş. "Strava ile bağlan"a yeniden bas.');
-    if (!q.get('code')) return setupScreen('Strava izni verilmedi. Tekrar dene ve izinleri onayla.');
-    if (!/activity:read_all/.test(q.get('scope') || '')) return setupScreen('Koşuları okuma izni ("activities") işaretli değildi. Tekrar dene ve tüm kutuları işaretle.');
-    try { await AUTH.exchange({code: q.get('code'), grant_type: 'authorization_code'}); banner(''); start(); } catch (e) { setupScreen('Bağlantı kurulamadı: Client ID ya da Secret yanlış olabilir.'); }
+    if (!want || q.get('state') !== want) return setupScreen('Bu bağlantı isteği uygulamadan başlatılmamış ya da süresi geçmiş. "Strava ile bağlan"a yeniden bas.', 'strava');
+    if (!q.get('code')) return setupScreen('Strava izni verilmedi. Tekrar dene ve izinleri onayla.', 'strava');
+    if (!/activity:read_all/.test(q.get('scope') || '')) return setupScreen('Koşuları okuma izni ("activities") işaretli değildi. Tekrar dene ve tüm kutuları işaretle.', 'strava');
+    try { await AUTH.exchange({code: q.get('code'), grant_type: 'authorization_code'}); banner(''); basla(); } catch (e) { setupScreen('Bağlantı kurulamadı: Client ID ya da Secret yanlış olabilir.', 'strava'); }
   });
   App.addListener('resume', () => { hcSync(); if (Date.now() - st.lastSync < 10 * 60e3) return; if (src) { sync(); wxFresh(); ensureBase(); } }); // 5.8 10 dakikadan kısa aradan dönünce Strava'ya yeniden gidilmez
   }
-  const start = () => { src = mkSrc(); ensureBase(); wxFresh(); hcSync(); sync(); }; // hava ve harita senkronu beklemez
-  if (!AUTH.c.refresh) { syncUI('err', 'Strava bağlı değil'); return setupScreen(); }
-  start();
+  baglantiYaz(); if (!bagli()) { syncUI('err', 'Bağlı hesap yok'); return setupScreen(); }
+  basla();
 }
-S.src = ''; $('sSrc').value = '';
-if (NATIVE) { $('stravaReset').hidden = false; for (const e of document.querySelectorAll('.nat')) e.hidden = false; }
-$('stravaReset').addEventListener('click', () => { AUTH.c = {}; src = null; setupScreen(); });
+if (NATIVE) for (const e of document.querySelectorAll('.nat')) e.hidden = false;
+ayarYaz(); ayOzet();
+for (const id of ['stravaGo', 'stravaYen']) $(id).addEventListener('click', () => setupScreen('', 'strava'));
+$('stravaReset').addEventListener('click', async () => { if (!await sor('Bağlantıyı kes', (ICU.key ? 'Yeni koşuların Intervals.icu\'dan gelmeye devam eder, ayakkabı kilometren yenilenmez.' : 'Uygulamaya yeni koşu gelmeyecek.') + ' Telefondaki koşuların silinmez. Yeniden bağlamak için Client ID ve Client Secret gerekir.', 'Bağlantıyı kes')) return;
+  AUTH.c = {}; delete REST.budget.owner; if (bagli()) return basla(); src = null; syncUI('err', 'Bağlı hesap yok'); notify(); setupScreen(); });
 $('perfRetry').addEventListener('click', () => { for (const id in st.perf) if (st.perf[id].err) delete st.perf[id]; DATA.save(st); sync(true); }); // indirilemeyen nabız kayıtlarını hemen yeniden dene
 
 async function boot() {
   if (!boot.db) { boot.db = 1; const O = await DATA.open(st, PS); HC.d = O.well || null; HC.ready = 1; hrvFlush(); hrvState(); const nA = await aynaOku(); if (nA) { INFO = 'Telefondaki veri silinmişti; uygulama klasöründeki yedekten ' + nA + ' koşu geri yüklendi.'; banner(''); } } // 4.1 Yenile boot'u yeniden çağırır: yükleme bir kez
-  kSeparateSources();
+  kEksikler();
   buildRoutes(); route(); dbState();
   // İlk çizim başarıyla biterse hazır sinyali ver.
   if (st.runs.length) { recompute(); syncUI('', 'Telefonda ' + st.runs.length + ' koşu'); }

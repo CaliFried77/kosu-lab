@@ -67,7 +67,7 @@ let chromium; try { ({ chromium } = require('playwright')); } catch { chromium =
     await p.route(u => !u.href.startsWith('http://127.0.0.1:' + port), r => r.abort());
     const small = { runs: runs.slice(0, 40).map(r => ({ ...r, t: Date.now() - (NOW - r.t) })), perf, lt: {}, dec: {}, profile: null, allBest: [], lastFull: Date.now(), lastSync: Date.now(), total: 40 };
     await p.addInitScript(s => { window.Capacitor = { Plugins: { App: { addListener() {} } } }; if (!localStorage.getItem('kl.v2')) localStorage.setItem('kl.v2', JSON.stringify(s)); }, small);
-    await p.goto('http://127.0.0.1:' + port + '/index.html#ayarlar'); await p.waitForTimeout(2000);
+    await p.goto('http://127.0.0.1:' + port + '/index.html#ayarlar'); await p.waitForTimeout(2000); await p.click('#ayRap > summary');
     await p.fill('#rpMemo', 'Deneme notu'); await p.dispatchEvent('#rpMemo', 'change');
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }).catch(() => null), p.click('#rpOut')]);
     const file = dl && await dl.path(), buf = file ? fs.readFileSync(file) : Buffer.alloc(0), state = await p.textContent('#rpState');

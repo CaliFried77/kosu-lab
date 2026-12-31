@@ -289,7 +289,7 @@ details summary{cursor:pointer;min-height:48px;display:flex;align-items:center;j
 details>summary::after{content:"";flex:none;width:8px;height:8px;margin-right:4px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-3px) rotate(45deg);transition:transform .34s cubic-bezier(.2,.8,.2,1)}
 details[open]:not(.closing)>summary::after{transform:translateY(2px) rotate(225deg)}
 details .mc{overflow:hidden}/* ikincil bilgi: sessiz satır, içerikle yarışmaz */details.more{margin-top:8px}details.more+details.more,details.more+[data-journal] details.more{margin-top:0}details.more>summary{justify-content:flex-start;min-height:44px;gap:12px;font-size:14px;font-weight:500;color:var(--ink-2)}details.more>summary::after{width:7px;height:7px}details.more .mc>:first-child{margin-top:0}details.more .mc>:last-child{margin-bottom:12px}
-details.card summary{min-height:52px;font-size:20px;font-weight:600;letter-spacing:-.012em}details.card{padding-block:14px}.sbas{display:flex;align-items:center;gap:9px}
+details.card summary{min-height:52px;font-size:20px;font-weight:600;letter-spacing:-.012em}details.card{padding-block:14px}.eirk input{accent-color:var(--brand-fill)}.ayg{padding-block:9px}.ayg>summary{padding-block:4px}.ayg .more>summary{min-height:44px;font-size:14px;font-weight:500;letter-spacing:0}.btns a.btn{flex:1 1 auto;margin-top:0;padding:0 18px}.ayg .sbas{gap:14px;align-items:center}.ayg .sbas small{display:block;margin-top:3px;font-size:14px;font-weight:400;letter-spacing:0;line-height:1.35;color:var(--ink-2)}.ayg .mc{padding-top:4px}.ayg .mc>:last-child{margin-bottom:14px}.ayg .form{margin-bottom:12px}.ayg #sEirB:not(:empty){margin-top:20px}.bgh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.bgh small{font-size:14px;font-weight:450;letter-spacing:0;color:var(--ink-2)}.bgh small.ok{color:var(--good)}.bgh small.warn{color:var(--bad)}.adim{margin:6px 0 4px;padding-left:20px;font-size:14px;line-height:1.5;color:var(--ink-2)}.adim li+li{margin-top:4px}.sbas{display:flex;align-items:center;gap:9px}
 .sub{font:14px/1.5 var(--txt);color:var(--mute);margin:4px 0 8px} /* 11.1 cümleler en az 14 px */
 .verdict{margin:16px 0 0;text-wrap:pretty}
 .mh{margin:28px 0 8px;font-size:16px}
@@ -333,7 +333,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-temp
 nav.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:68px;font-size:12px;font-weight:480;line-height:1.15;color:var(--ink-2);text-decoration:none;text-align:center;padding:0 2px}
 nav.tabs a[aria-current=page]{color:var(--ink);font-weight:580}
 nav.tabs a[aria-current=page]::before{content:"";position:absolute;top:0;left:50%;width:34px;margin-left:-17px;height:2px;border-radius:2px;background:var(--hale);box-shadow:0 0 14px 2px color-mix(in srgb,var(--hale) 55%,transparent)}
-#banner:not(:empty)~section .sahne{margin-top:22px}.setup{padding:18px 0 8px;display:grid;gap:16px}.setup h2{margin:0}.setup p{margin:0}.setup .err{color:var(--bad)}
+#banner:not(:empty)~section .sahne{margin-top:22px}.setup{padding:18px 0 8px;display:grid;gap:16px}.setup h2{margin:0}.setup p{margin:0}.setup .err{color:var(--bad)}.setup details.more>summary{font-size:16px;color:var(--ink)}
+.geri{position:fixed;left:50%;bottom:calc(88px + var(--alt));z-index:15;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:min(448px,calc(100vw - 32px));padding:8px 8px 8px 18px;border-radius:18px;background:var(--ink);color:var(--paper-0);font-size:14px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:geriG .3s cubic-bezier(.25,1.25,.4,1)}.geri button{flex:none;min-height:40px;padding:0 14px;border-radius:12px;background:color-mix(in srgb,var(--paper-0) 14%,transparent);color:inherit;box-shadow:none;font-size:14px}@keyframes geriG{from{opacity:0;transform:translate(-50%,16px)}}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px}.btns button{flex:1 1 auto}
 .banner{position:relative;z-index:4;border-radius:16px;padding:13px 16px;margin:12px 0;background:var(--surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent);font-size:14px}
 
@@ -412,7 +413,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
     <div class="card"><h3 data-ik="takvim">Bu hafta</h3><div id="week"></div><div id="plan"></div></div>
     <div class="card" id="lastRun" hidden></div>
     <div class="card" id="rec" hidden></div>
-    <div class="card"><h3 data-ik="bayrak">Hedef yarış</h3>
+    <div class="card" id="hedefK"><h3 data-ik="bayrak">Hedef yarış</h3>
       <div class="form"><label>Mesafe<select id="gD"><option value="">Seçilmedi</option><option value="5000">5K</option><option value="10000">10K</option><option value="21097.5">Yarı maraton</option><option value="42195">Maraton</option></select></label><label>Tarih<button type="button" id="gTb" class="alan" aria-haspopup="dialog">Seçilmedi</button></label><input id="gT" type="hidden"></div>
       <div id="goal"></div></div>
     <div class="card"><h3 data-ik="goz">Gözlemler</h3><div id="ins"></div></div>
@@ -498,50 +499,80 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
 
   <section id="ayarlar" hidden>
     <h1 class="bsl">Ayarlar</h1>
-    <div class="card" id="setCard"><h3 data-ik="kisi">Sen</h3>
-      <p class="sub">Cinsiyetin "Koşu biçimin" bölümündeki koşucuyu değiştirir. Koşu dereceni ve antrenman yükünü de etkiler.</p>
-      <div class="seg" id="sSex" role="group" aria-label="Cinsiyet"><button type="button" data-k="">Erkek</button><button type="button" data-k="1">Kadın</button></div>
+    <details class="card ayg" id="aySen"><summary><span class="sbas" data-ik="kisi"><span>Sen<small id="aySenO"></small></span></span></summary><div class="mc">
+      <div id="setCard"><div class="seg" id="sSex" role="group" aria-label="Cinsiyet"><button type="button" data-k="">Erkek</button><button type="button" data-k="1">Kadın</button></div>
       <div class="form">
-        <label>Doğum yılı<input id="sBy" type="number" inputmode="numeric" min="1920" max="2020" placeholder="ör. 1990"><small>Koşu derecesi için</small></label>
-        <label>Dinlenik nabız<input id="sRest" type="number" inputmode="numeric"><small id="sRestSrc"></small></label>
-        <label>En yüksek nabız<input id="sMax" type="number" inputmode="numeric"><small id="sMaxSrc"></small></label>
-        <label>Eşik nabzı (LTHR)<input id="sLthr" type="number" inputmode="numeric"><small id="sLthrSrc"></small></label>
-        <label>Kilo<input id="sKg" type="number" inputmode="decimal"><small id="sKgSrc"></small></label>
+        <label>Doğum yılı<input id="sBy" type="number" inputmode="numeric" min="1920" max="2020" placeholder="ör. 1990"><small id="sBySrc"></small></label>
+        <label>Kilo<input id="sKg" type="number" inputmode="decimal" min="30" max="200" step="any"><small id="sKgSrc"></small></label>
       </div>
-      <details class="more"><summary>Boş bırakırsan ne olur?</summary><div class="mc"><p class="sub">Kutuda soluk yazan otomatik değer kullanılır. Dinlenik nabız antrenman yükünün, kilo da rüzgâr etkisinin hesabına girer. Dinlenik nabzını kendin yazacaksan sabah yataktan kalkmadan ölç.</p></div></details>
-    </div>
-    <div class="card"><h3 data-ik="takvim">Antrenman</h3>
+      <p class="sub">Koşu derecen yaşına ve cinsiyetine göre bulunur. Cinsiyetin, Karakter sayfasındaki koşucuyu da değiştirir. Kilon rüzgârın seni ne kadar yavaşlattığını hesaplarken kullanılır.</p>
+      <h4 class="mh">Nabız değerlerin</h4>
+      <p class="sub">Bunları uygulama kendisi bulur, boş bırakabilirsin. Emin olduğun bir değer varsa yaz. Yazdığını silersen yine otomatik değere döner.</p>
       <div class="form">
-        <label>Haftada kaç koşu<select id="sWkN"><option value="">2 (varsayılan)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+        <label>Dinlenik nabız<input id="sRest" type="number" inputmode="numeric" min="30" max="110"><small id="sRestSrc"></small></label>
+        <label>En yüksek nabız<input id="sMax" type="number" inputmode="numeric" min="120" max="240"><small id="sMaxSrc"></small></label>
+        <label>Eşik nabzı (LTHR)<input id="sLthr" type="number" inputmode="numeric" min="90" max="230"><small id="sLthrSrc"></small></label>
+      </div>
+      <details class="more"><summary>Bu değerler ne işe yarıyor?</summary><div class="mc"><dl class="basis"><dt>Dinlenik nabız</dt><dd>Sabah yataktan kalkmadan önceki nabzındır. Bir koşunun seni ne kadar yorduğu buna göre hesaplanır.</dd><dt>En yüksek nabız</dt><dd>Kalbinin çıkabildiği en yüksek sayıdır. Yanlış yazılırsa bütün yorgunluk hesabı kayar.</dd><dt>Eşik nabzı</dt><dd>Yaklaşık bir saat dayanabileceğin en sert tempodaki nabzındır. Nabız bölgelerin ve kolay koşu sınırın buradan çıkar.</dd></dl></div></details>
+      <details class="more"><summary>Nabzın hangi koşulardan öğrenilsin?</summary><div class="mc"><p class="sub">Uygulama, hangi hızda nabzının kaç olduğunu geçmiş koşularından öğrenir. Çoğunlukla patikada ya da sanal koşuyorsan onu seç, yoksa Yol kalsın.</p><div class="form"><label>Koşu türü<select id="modelSport"><option value="">Yol</option><option value="TrailRun">Patika</option><option value="VirtualRun">Sanal</option></select></label></div></div></details></div>
+    </div></details>
+    <details class="card ayg" id="ayPlan"><summary><span class="sbas" data-ik="takvim"><span>Koşu planın<small id="ayPlanO"></small></span></span></summary><div class="mc">
+      <div class="form">
+        <label>Haftada kaç koşu<select id="sWkN"><option value="">2 (varsayılan)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select><small>Haftalık planın bu sayıya göre kurulur</small></label>
         <label id="sHfL" hidden>Koşu günlerin<select id="sHf"><option value="ayni">Her hafta aynı düzende</option><option value="degisken">Haftadan haftaya değişiyor</option><option value="gunluk">Günden güne değişiyor</option></select><small id="sHfN"></small></label>
-        <div id="sEirB" class="nat" hidden></div><label class="nat" hidden>Antrenör mesajları<select id="sNotif"><option value="auto">Koşudan önce, saati antrenör seçsin</option><option value="">Kapalı</option><option value="06:00">06:00</option><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option><option value="22:00">22:00</option><option value="23:00">23:00</option></select></label>
-        <label>Ayakkabı uyarısı (km)<input type="number" id="shoeReminder" min="100" max="3000" step="50"><small>Ayakkabın bu mesafeye gelince uyarı çıkar</small></label>
-        <label>Nabız modelinin koşuları<select id="modelSport"><option value="">Yol</option><option value="TrailRun">Patika</option><option value="VirtualRun">Sanal</option></select></label>
-        <select hidden id="sSrc"><option value="">Strava</option></select>
+        <label>Ayakkabı uyarısı (km)<input type="number" id="shoeReminder" min="100" max="3000" step="50"><small id="shoeReminderSrc">Ayakkabın bu mesafeye gelince uyarı çıkar</small></label>
       </div>
-      <p class="sub" style="margin-top:8px">Koşular ve koşu nabzı Strava’dan gelir. Nabız modeli, hangi hızda nabzının kaç olduğunu yalnız seçtiğin türdeki koşulardan öğrenir.</p>
-      <div class="nat" hidden><button id="tryReminder" type="button" class="ghost">Deneme bildirimi gönder</button></div>
-    </div>
-    <div class="card nat" hidden><h3 data-ik="bag"><span><span lang="en">Huawei</span> verisi</span></h3><p class="sub">Uyku ve dinlenik nabız <span lang="en">Intervals.icu</span> üzerinden gelir. Bağlamak için oradaki Settings › Developer Settings sayfasında yazan API key’i aşağıya yapıştır.</p>
-      <div class="form"><label>Sporcu kimliği<input id="icuId" autocomplete="off" placeholder="i123456"><small>İstersen boş bırak</small></label><label>API key<input id="icuKey" type="password" autocomplete="off"></label></div>
-      <div class="btns"><button type="button" class="go" id="hcGo">Bağla</button><button type="button" id="icuAudit" class="ghost">Orada koşu var mı, bak</button></div>
-      <p id="icuAuditTxt" class="sub"></p><p id="hcState" class="sub"></p><div id="icuInv" hidden></div></div>
-    <div class="card"><h3 data-ik="atim">Sabah HRV</h3><p class="sub"><span lang="en">Huawei</span>, uykuda ölçtüğü HRV’yi uygulamaya göndermiyor; bu yüzden sabahları kendin yazarsın. Değeri <span lang="en">Huawei Health</span>’te Uyku › Gün sayfasında, HRV (KHD) adıyla bulursun.</p>
+      <p class="sub" style="margin-top:18px">Hazırlandığın bir yarış varsa gününü ve mesafesini yaz, plan ona göre kurulur.</p><div class="btns"><a class="btn" href="#antrenor" data-to="hedefK">Hedef yarışını yaz</a></div>
+    </div></details>
+    <details class="card ayg" id="ayEkip"><summary><span class="sbas" data-ik="soz"><span>Antrenörlerin<small id="ayEkipO"></small></span></span></summary><div class="mc">
+      <p class="sub">Yeni ekipte beş antrenör sana ayrı ayrı bakar, kararı Kheiron verir. Eski düzende tek antrenör konuşur. İstediğin an değiştirebilirsin, kayıtlarına dokunulmaz.</p><div class="seg" id="sEk" role="group" aria-label="Antrenör düzeni"><button type="button" data-k="">Eski düzen</button><button type="button" data-k="1">Yeni ekip</button></div>
+      <div id="sEirQ" hidden></div>
+      <details class="more"><summary>İki düzeni karşılaştır</summary><div class="mc"><p class="sub">Son 60 günün her sabahı için iki düzenin ne önerdiğini gün gün gösterir. Hiçbir şeyi değiştirmez.</p><div class="btns"><button type="button" class="ghost" id="sEkK">Son 60 günü karşılaştır</button></div></div></details>
+    </div></details>
+    <details class="card ayg nat" id="ayBil" hidden><summary><span class="sbas" data-ik="saat"><span>Bildirimler<small id="ayBilO"></small></span></span></summary><div class="mc">
+      <div class="form"><label>Koşu hatırlatması<select id="sNotif"><option value="auto">Koşudan önce, saati antrenör seçsin</option><option value="">Kapalı</option><option value="06:00">06:00</option><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option><option value="22:00">22:00</option><option value="23:00">23:00</option></select><small>Koşu günlerinde planın, koşudan sonra da kısa bir yorum gelir. Kapatırsan antrenörlerden hiç bildirim gelmez.</small></label></div>
+      <div id="sEirB"></div>
+      <div class="btns"><button id="tryReminder" type="button" class="ghost">Deneme bildirimi gönder</button></div>
+    </div></details>
+    <details class="card ayg" id="ayHrv"><summary><span class="sbas" data-ik="atim"><span>Sabah HRV<small id="ayHrvO"></small></span></span></summary><div class="mc">
+      <p class="sub">HRV, vücudunun gece ne kadar dinlendiğini gösterir. <span lang="en">Huawei</span> bunu başka uygulamalara göndermiyor, bu yüzden sabahları kendin yazarsın. Değeri <span lang="en">Huawei Health</span>’te Uyku › Gün sayfasında, HRV (KHD) adıyla bulursun.</p>
       <div class="form nat" hidden><label>Her sabah sorulacak saat<select id="sHrv"><option value="">Kapalı</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option></select><small>Gelen bildirime değeri yazıp gönderebilirsin. O sabahın değerini zaten yazdıysan bildirim gelmez.</small></label></div>
-      <div class="btns"><button type="button" class="ghost" id="hrvPast">Geçmiş değerleri gir</button></div><p id="hrvState" class="sub"></p></div>
-    <div class="card"><h3 data-ik="belge">Koşu raporu</h3><p class="sub">Bir antrenöre, arkadaşına ya da bir yapay zekâya gösterebileceğin bir PDF hazırlar. Antrenörler seni anlatır; gelişimin, bölgelerin, en iyi sürelerin, yükün, uykun, kilon, Eir'in defterindeki notlar ve bu haftanın planı da içindedir.</p>
+      <div class="btns"><button type="button" class="ghost" id="hrvPast">Geçmiş değerleri gir</button></div><p id="hrvState" class="sub"></p>
+    </div></details>
+    <details class="card ayg nat" id="ayBag" hidden><summary><span class="sbas" data-ik="bag"><span>Bağlantılar<small id="ayBagO"></small></span></span></summary><div class="mc">
+      <p class="sub">Koşuların, uykun ve dinlenik nabzın bu hesaplardan gelir. Birini bağlaman yeter, ikisi birlikte de çalışır.</p>
+      <div id="kayS" role="radiogroup" aria-label="Yeni koşular nereden gelsin?" hidden><h4 class="mh">Yeni koşular nereden gelsin?</h4>
+        <label class="eirk"><input type="radio" name="kay" value="icu"><span><b lang="en">Intervals.icu</b><br>Koşu, saatinden oraya, oradan da buraya gelir. Orada bulunmayan koşu Strava’dan alınır. Ayakkabıların da Strava’dan okunur.</span></label>
+        <label class="eirk"><input type="radio" name="kay" value="strava"><span><b>Strava</b><br><span lang="en">Intervals.icu</span> yalnız uykunu ve dinlenik nabzını verir.</span></label>
+        <p class="sub">Seçimin bundan sonraki koşular içindir. Telefondaki koşuların olduğu gibi kalır.</p></div>
+      <h4 class="mh bgh"><span lang="en">Intervals.icu</span><small id="icuDur"></small></h4>
+      <p class="sub">Ücretsizdir. Saatinin uygulamasını oraya bir kez bağlarsın; koşuların, uykun ve dinlenik nabzın kendiliğinden gelir.</p><p id="hcState" class="sub"></p>
+      <details class="more" id="icuForm"><summary id="icuFormT">Nasıl bağlanır?</summary><div class="mc"><ol class="adim"><li><span lang="en">intervals.icu</span> sitesinde hesap aç ve Settings sayfasında saatinin markasını bağla.</li><li>Aynı sayfanın altındaki Developer Settings bölümünde yazan API key’i kopyala.</li><li>Aşağıya yapıştır ve Bağla’ya bas.</li></ol>
+        <div class="form"><label>API key<input id="icuKey" type="password" autocomplete="off"></label><label>Sporcu kimliği<input id="icuId" autocomplete="off" placeholder="i123456"><small>Boş bırakabilirsin</small></label></div>
+        <div class="btns"><button type="button" class="go" id="hcGo">Bağla</button><button type="button" id="icuKes" class="danger" hidden>Bağlantıyı kes</button></div></div></details>
+      <details class="more" id="icuBak" hidden><summary>Gelen veriyi incele</summary><div class="mc"><div class="btns"><button type="button" id="icuAudit" class="ghost">Orada koşu var mı, bak</button></div><p id="icuAuditTxt" class="sub"></p><div id="icuInv" hidden></div></div></details>
+      <h4 class="mh bgh"><span>Strava</span><small id="strDur"></small></h4>
+      <p class="sub" id="strTxt"></p>
+      <div class="btns" id="strGoB"><button type="button" id="stravaGo" class="ghost">Strava’yı bağla</button></div>
+      <details class="more" id="strForm" hidden><summary>Bağlantıyı değiştir</summary><div class="mc"><div class="btns"><button type="button" id="stravaYen" class="ghost">Yeniden bağlan</button><button type="button" id="stravaReset" class="danger">Bağlantıyı kes</button></div></div></details>
+    </div></details>
+    <details class="card ayg" id="ayGor"><summary><span class="sbas" data-ik="yarim"><span>Görünüm<small id="ayGorO"></small></span></span></summary><div class="mc">
+      <p class="sub">Gece koyu, gündüz açık renklidir. "Telefon gibi" seçiliyken telefonunun temasına uyar.</p><div class="seg" id="theme" role="group" aria-label="Tema"><button type="button" data-t="dark">Gece</button><button type="button" data-t="light">Gündüz</button><button type="button" data-t="auto">Telefon gibi</button></div><p class="sub" style="margin-top:20px">Uygulamada her rengin tek bir anlamı var.</p><div class="btns"><button type="button" class="ghost" data-renk>Renk sözlüğünü aç</button></div>
+      <div id="medalBox" hidden><p class="sub" style="margin-top:14px">Telefonunun ana ekranına genel puanını, koşu dereceni ya da seviyeni gösteren bir widget ekleyebilirsin.</p><div class="btns" id="medalGo"><button type="button" class="ghost" data-w="ovr">Genel puan</button><button type="button" class="ghost" data-w="derece">Derece</button><button type="button" class="ghost" data-w="seviye">Seviye</button></div><p id="medalSt" class="sub"></p></div>
+    </div></details>
+    <details class="card ayg" id="ayRap"><summary><span class="sbas" data-ik="belge"><span>Koşu raporu<small id="ayRapO">Paylaşabileceğin bir PDF</small></span></span></summary><div class="mc">
+      <p class="sub">Bir antrenöre, arkadaşına ya da bir yapay zekâya gösterebileceğin bir PDF hazırlar. Antrenörler seni anlatır; gelişimin, bölgelerin, en iyi sürelerin, yükün, uykun, kilon, Eir'in defterindeki notlar ve bu haftanın planı da içindedir.</p>
       <label>Rapora eklenecek not<textarea id="rpMemo" rows="3" placeholder="İsteğe bağlı: hedefin, sakatlık geçmişin, haftada kaç gün koşabildiğin"></textarea></label>
       <label class="eirk" style="margin-top:14px"><input type="checkbox" id="rpHepsi"><span>Bütün koşuların tablosunu da ekle</span></label>
-      <div class="btns"><button type="button" class="go" id="rpOut">Raporu oluştur</button></div><p class="sub" id="rpState"></p></div>
-    <div class="card"><h3 data-ik="soz">Antrenör ekibi</h3><p class="sub">Yeni düzende beş antrenör ayrı ayrı bakar, kararı Kheiron verir. Eski düzene istediğin an dönebilirsin; verin değişmez.</p><div class="seg" id="sEk" role="group" aria-label="Antrenör düzeni"><button type="button" data-k="">Eski düzen</button><button type="button" data-k="1">Yeni ekip</button></div><div class="btns"><button type="button" id="sEkK">Son 60 günü karşılaştır</button></div><div id="sEirQ" hidden></div></div>
-    <div class="card"><h3 data-ik="yarim">Görünüm</h3><p class="sub">Gece koyu, gündüz açık renklidir. "Telefon gibi" seçiliyken telefonunun temasına uyar.</p><div class="seg" id="theme" role="group" aria-label="Tema"><button type="button" data-t="dark">Gece</button><button type="button" data-t="light">Gündüz</button><button type="button" data-t="auto">Telefon gibi</button></div><p class="sub" style="margin-top:20px">Uygulamada her rengin tek bir anlamı var.</p><div class="btns"><button type="button" class="ghost" data-renk>Renk sözlüğünü aç</button></div>
-      <div id="medalBox" hidden><p class="sub" style="margin-top:14px">Telefonunun ana ekranına genel puanını, koşu dereceni ya da seviyeni gösteren bir widget ekleyebilirsin.</p><div class="btns" id="medalGo"><button type="button" class="ghost" data-w="ovr">Genel puan</button><button type="button" class="ghost" data-w="derece">Derece</button><button type="button" class="ghost" data-w="seviye">Seviye</button></div><p id="medalSt" class="sub"></p></div></div>
-    <div class="card"><h3 data-ik="bulut">Veri ve yedek</h3><p class="sub" id="dbState"></p>
+      <div class="btns"><button type="button" class="go" id="rpOut">Raporu oluştur</button></div><p class="sub" id="rpState"></p>
+    </div></details>
+    <details class="card ayg" id="ayVeri"><summary><span class="sbas" data-ik="bulut"><span>Veri ve yedek<small id="ayVeriO"></small></span></span></summary><div class="mc">
+      <p class="sub" id="dbState"></p>
       <div class="btns"><button type="button" class="go" id="bkOut">Yedeği dışa aktar</button><button type="button" id="bkIn" class="ghost">İçe aktar</button><input type="file" id="bkFile" accept="application/json,.json" hidden></div>
       <p class="sub" id="bkState">Yedek tek bir dosyadır; içinde koşuların, rotaların, sağlık kayıtların ve ayarların bulunur. Strava ve Intervals.icu anahtarların girmez. İçe aktarınca dosyadakiler telefondakilere eklenir, hiçbir kayıt silinmez.</p>
-      <details class="more"><summary>Sorun giderme</summary><div class="mc"><div class="btns"><button type="button" id="perfRetry" class="ghost">Nabız verisini yeniden indir</button><button id="forgetBase" type="button" class="ghost">İndirilen haritayı temizle</button><button type="button" id="stravaReset" class="danger" hidden>Strava bağlantısını sıfırla</button></div><p id="mapState" class="sub"></p></div></details>
-      <p class="sub">Harita: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları, ODbL</a>. Hava tahmini: Open-Meteo.</p>
-    </div>
+      <details class="more"><summary>Sorun giderme</summary><div class="mc"><p class="sub">Bazı koşularında nabız görünmüyorsa eksik kayıtlar yeniden istenir. Var olanlara dokunulmaz.</p><div class="btns"><button type="button" id="perfRetry" class="ghost">Eksik nabız kayıtlarını iste</button></div><p class="sub" style="margin-top:14px">Harita bozuk görünüyorsa indirilen altlığı sil, kendisi yeniden iner. Koşularına dokunulmaz.</p><div class="btns"><button id="forgetBase" type="button" class="ghost">İndirilen haritayı sil</button></div><p id="mapState" class="sub"></p></div></details>
+      <p class="sub">Harita: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları, ODbL</a>. Hava tahmini: Open-Meteo.</p><div id="surum"></div>
+    </div></details>
   </section>
 </main>
 
