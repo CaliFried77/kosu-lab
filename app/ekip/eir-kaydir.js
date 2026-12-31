@@ -34,7 +34,7 @@
   const kimlik = H => ({ d: H.gun, i0: H.i0, k: H.k, km: H.km, hf: H.mon });
   function uygula(X, hs, nereye, gece) {
     X.E.olay = X.E.olay.filter(o => !(['tasi', 'dus'].includes(o.ne) && o.hf === hs.hf && o.i0 === hs.i0) && !(o.ne === 'bos' && o.d === hs.d)); if (!nereye) return; const g = gece ? { gece: 1 } : {};
-    olay(X, 'bos', { d: hs.d, ...g }); olay(X, nereye.dus ? 'dus' : 'tasi', { ...hs, ...(nereye.dus ? {} : { yeni: nereye.yeni }), ...g });
+    olay(X, 'bos', { d: hs.d, ...g }); olay(X, nereye.dus ? 'dus' : 'tasi', { ...hs, ...(nereye.dus ? {} : { yeni: nereye.yeni }), ...g }); if (!nereye.dus && !X.E.olay.some(o => o.ne === 'kez' && o.d === X.d && o.i0 === hs.i0)) olay(X, 'kez', { hf: hs.hf, i0: hs.i0 }); // aynı koşu haftada en çok iki kez kayar
   }
   const yerV = (X, d) => ({ yeni: C.dowOf(d), yarin: d === X.d + 1 });
   // Kart sözlerinin ortak bilgisi: koşu, öteki koşu ve gün düğmeleri

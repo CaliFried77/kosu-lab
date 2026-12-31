@@ -381,7 +381,7 @@ async function sync(force) {
     if (!res.left && !res.stop) lvlUp();
     if (res.left && !res.stop && !(src.budget?.resume>Date.now())) setTimeout(sync, 4000); // kilidi burada açma: o arada başlamış bir senkron olabilir
   } catch (e) { syncUI('err', 'Bağlantı hatası'); if (NATIVE && DATA.errCode(e) === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.'); } banner(src?.budget?.resume>Date.now()?kotaTxt():errText(e)); }
-  busy = false;
+  busy = false; eirBekleyen();
 }
 // Uyumadan gün değişmesin (COACH.awake): uygulamanın her kullanımı uyanık olduğunun işaretidir. sl: bugünün uykusu, saat
 COACH.setLate(LS.get('kl.gun', {}).late);
@@ -1181,6 +1181,7 @@ async function ekKiyas() {
     '<p class="sub">Her gün, o sabah bilinenlerle yeniden hesaplandı. Kaydettiğin yorgunluk, ağrı ve hastalık notları da hesapta.</p>';
 }
 // Eir'in sorusu: kendi satırında ya da penceresinde. Kararları ekip/eir*.js verir, burası çizer ve düğmeyi iletir
+const X0 = () => document.visibilityState === 'visible' && !$('antrenor').hidden && !$('eirP'); // Kheiron'un kartı ekranda mı
 const eirYaz = () => LS.set('kl.set', S);
 const eirDugme = (v, ad) => (v.ben ? '<p class="me">' + esc(v.ben) + (v.degistir && ad === 'data-eir' ? '<button type="button" data-eir="degistir">' + eirSoz('ay.degistir') + '</button>' : '') + '</p>' : '') + (v.sec.length ? '<div class="opts" role="group">' + v.sec.map(o => '<button type="button" ' + ad + '="' + o.n + '" data-q="' + esc(v.q) + '"' + (o.on != null ? ' aria-pressed="' + !!o.on + '"' : '') + '>' + esc(o.y) + '</button>').join('') + '</div>' : '') +
   (ad === 'data-eir' && v.atla ? '<div class="eira">' + (v.baska ? '<button type="button" data-eir="baska">' + eirBaska() + '</button>' : '') + '<button type="button" data-eir="atla">' + eirSoz('ay.atla') + '</button></div>' : '');
@@ -1205,13 +1206,23 @@ document.addEventListener('click', e => {
   // Kheiron'a doğrudan söylenenler: "Bugün koşabilirim", kapalı günü yeniden açmak
   if (b.dataset.eiris) { if (b.dataset.eiris === 'bugun') COACH.eir.bugunKos(A); else COACH.eir.gunAc(COACH.eir.ctx(A), +b.dataset.gun); eirYaz(); recompute(); return scrollTo(0, b.dataset.eiris === 'bugun' ? 0 : y); }
   if (b.dataset.kart != null) COACH.eir.kartSec(A, b.dataset.q, +b.dataset.kart); else if (n === 'atla') COACH.eir.atla(A); else if (n === 'degistir') COACH.eir.degistir(A); else if (n === 'baska') return eirAc('durum.liste'); else COACH.eir.cevapla(A, b.dataset.q, +n);
-  eirYaz(); if (b.closest('#eirP')) return n === 'atla' ? b.closest('.sheet').querySelector('.x').click() : eirCiz();
+  eirYaz(); kartKur(); if (!b.closest('#eirP') && n != null && COACH.eir.simdi(A).yer === 'p' && n !== 'atla') return eirAc(); // koşu günü sorusu satırda başlar, pencerede sürer
+  if (b.closest('#eirP')) return n === 'atla' ? b.closest('.sheet').querySelector('.x').click() : eirCiz();
   recompute(); scrollTo(0, y);
 });
+// Bugünkü koşunun saati: dokununca saat seçilir, o gün için söz budur (hatırlatma ve Eir'in sorusu ona göre gelir)
+const eirSaat = () => { const b = S.ekip && !S.dur && !S.ara && COACH.eir.havaBugun(COACH.eir.ctx(A)); return b ? '<label class="eirt">Koşu saati<input type="time" data-eirsaat value="' + COACH.eir.saatYazi(b.at) + '"></label>' : ''; };
+document.addEventListener('change', e => { const b = e.target.closest('[data-eirsaat]'), m = b && /^(\d\d):(\d\d)$/.exec(b.value); if (!m || !A) return; const X = COACH.eir.ctx(A); COACH.eir.saatYaz(X, +m[1] + m[2] / 60); X.E.olay.at(-1).secili = 1; eirYaz(); recompute(); });
+// Bildirimden gelen cevap: önce eşitleme biter; koşu bu arada geldiyse soru kapanmıştır
+let EIRB = null;
+function eirBekleyen() {
+  if (!EIRB || !A || busy || !S.ekip) return; const {q, si, d, n} = EIRB; EIRB = null; const X = COACH.eir.ctx(A); if (d !== X.d || S.dur || S.ara || !COACH.eir.havaBugun(X)) return renderAntrenor();
+  eirAc(q, {tur: 'gun', si, v: COACH.eir.gunV(X)}); if (n != null) { COACH.eir.cevapla(A, COACH.eir.simdi(A).q, n); eirYaz(); kartKur(); eirCiz(); }
+}
 // Kheiron'un sözü (Bugün kartında) ve alt antrenörler ("Neden bu antrenman?" açılınca)
 const ekBas = kim => '<summary aria-label="' + esc(EKIP.ayar.ad[kim]) + ' yorumu"><span class="ekr">' + ekImg(kim, 44, ekDurum()[kim]) + '</span><span class="eka"><b>' + esc(EKIP.ayar.ad[kim]) + '</b><small>' + esc(EKIP.ayar.is[kim]) + '</small></span></summary>';
 const ekNot = (kim, ic, ac) => '<details class="cn ekn"' + (ac ? ' open' : '') + '>' + ekBas(kim) + '<div class="mc">' + ic + '</div></details>';
-const ekHoca = () => { const K = S.ekip && COACH.ekip(A), kart = K && COACH.eir.kart(A); if (kart) eirYaz(); return K ? '<div class="ekb">' + ekCiz('hoca', 84) + '<div><b>' + esc(K.ad) + ' ' + inf('ekip') + '</b><span>' + esc(K.is) + '</span></div></div>' + (kart ? '<div class="eir" role="status"><p class="ekp">' + esc(kart.metin) + '</p>' + eirDugme(kart, 'data-kart') + '</div>' : '<p class="ekp">' + esc(K.metin) + '</p>') : ''; };
+const ekHoca = () => { const K = S.ekip && COACH.ekip(A), kart = K && COACH.eir.kart(A); if (kart) { if (X0()) { S.eir.kart.gor = 1; kartKur(); } eirYaz(); } return K ? '<div class="ekb">' + ekCiz('hoca', 84) + '<div><b>' + esc(K.ad) + ' ' + inf('ekip') + '</b><span>' + esc(K.is) + '</span></div></div>' + (kart ? '<div class="eir" role="status"><p class="ekp">' + esc(kart.metin) + '</p>' + eirDugme(kart, 'data-kart') + '</div>' : '<p class="ekp">' + esc(K.metin) + '</p>') : ''; };
 function ekSatir() {
   const K = S.ekip && COACH.ekip(A); if (!K) return '';
   const sat = r => '<div class="ab">' + ekCiz(r.kim, 64) + '<div><div class="nm">' + esc(r.ad) + '</div><div class="st">' + esc(r.is) + '</div><p>' + esc(r.metin) + '</p>' +
@@ -1235,7 +1246,7 @@ function renderAntrenor() {
   const best = w.kind==='rest'||w.kind==='done'?null:bestSlot(), S0 = st.runs[0] ? COACH.session(A, st.runs[0]) : null, last = S0 && S0.main; // bölünmüş koşu: ana kayıt ve toplam
   kRecord();
   safe(() => renderRec(w));
-  $('today').innerHTML = '<span class="gun">Bugün</span><h1>' + esc(w.type) + '</h1><p>' + esc(w.text) + '</p>' + ekHoca() + (S.ekip && COACH.eir.bugunVar(A) ? '<button type="button" class="btn" data-eiris="bugun">' + eirSoz('ay.bugun') + '</button>' : '') + eirSatir() + ekSatir() + '<div class="chips"><span>Form ' + num(A.L.tsb) + ', ' + formAd(A.L.tsb).split(',')[0].toLocaleLowerCase('tr') + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'iyi' : 'için veri eksik') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', (w.why ? '<p class="why">' + esc(w.why) + '</p>' : '') + ekSatir());
+  $('today').innerHTML = '<span class="gun">Bugün</span><h1>' + esc(w.type) + '</h1><p>' + esc(w.text) + '</p>' + ekHoca() + (S.ekip && COACH.eir.bugunVar(A) ? '<button type="button" class="btn" data-eiris="bugun">' + eirSoz('ay.bugun') + '</button>' : '') + eirSatir() + ekSatir() + eirSaat() + '<div class="chips"><span>Form ' + num(A.L.tsb) + ', ' + formAd(A.L.tsb).split(',')[0].toLocaleLowerCase('tr') + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'iyi' : 'için veri eksik') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', (w.why ? '<p class="why">' + esc(w.why) + '</p>' : '') + ekSatir());
   for (const x of $('today').querySelectorAll('.ekb, .ekl')) ekOyna(x);
   const nt = coachNote(); const pp = nt.paras; if (nt.kutu) $('note').innerHTML = '<h3 data-ik="soz">Antrenörlerin notu ' + inf('note') + '</h3>' + nt.kutu.map(b => ekNot(b.kim, b.t.map((x, i) => '<p' + (i ? '' : ' class="lead"') + '>' + esc(x) + '</p>').join(''), b.ac)).join(''); else $('note').innerHTML = '<h3 data-ik="soz">Antrenörün notu ' + inf('note') + '</h3>' + '<div class="cn ses">' + pp.filter(x => x !== nt.side).map(x => '<p class="lead">' + esc(x) + '</p>').join('') + '</div>' + (nt.side ? more('Başka neler var?', '<p>' + esc(nt.side) + '</p>') : '');
   const ak = (q => S.ekip && q && q.f !== 'reason' ? null : q)(COACH.ask(A)); // yeni düzende koşu ve kaçan koşu sorusu Eir'in satırındadır. Antrenörün sorusu, notun hemen altında; cevaplanınca o günün sonuna kadar cevap ve karşılığı görünür
@@ -2470,7 +2481,10 @@ for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['
   }S[k] = $(id).value; LS.set('kl.set', S); recompute(); }); }
 $('sEkK').addEventListener('click', ekKiyas);
 const ekA = () => { for (const b of $('sEk').children) b.setAttribute('aria-pressed', b.dataset.k === (S.ekip || '')); }; ekA();
-$('sEk').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === (S.ekip || '')) return; S.ekip = b.dataset.k; LS.set('kl.set', S); ekA(); recompute(); });
+// Eir'in iki bildirim ayarı: koşu günü sorusu ve hava haberi
+const eirAy = () => { const B = $('sEirB'); if (B) B.innerHTML = S.ekip ? [['eirBil', 'ay.bildirim'], ['eirHava', 'ay.hava']].map(([k, q]) => '<label class="eirk"><input type="checkbox" data-eirk="' + k + '"' + (S[k] === 0 ? '' : ' checked') + '><span>' + eirSoz(q) + '</span></label>').join('') : ''; }; eirAy();
+$('sEirB')?.addEventListener('change', e => { const k = e.target.dataset.eirk; if (!k) return; if (e.target.checked) delete S[k]; else S[k] = 0; LS.set('kl.set', S); notify(); });
+$('sEk').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === (S.ekip || '')) return; S.ekip = b.dataset.k; LS.set('kl.set', S); ekA(); eirAy(); recompute(); });
 const cins = () => { for (const b of $('sSex').children) b.setAttribute('aria-pressed', b.dataset.k === (S.female || '')); }; cins();
 $('sSex').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === (S.female || '')) return; S.female = b.dataset.k; LS.set('kl.set', S); cins(); recompute(); });
 for(const name of ['modelSport','shoeReminder']){
@@ -2497,12 +2511,18 @@ async function reminderChannel(plugin){
     await plugin.createChannel({id,name:'Antrenör',description:'Koşudan önce, koşudan sonra ve hafta başında antrenörün mesajları',importance:4,vibration:true});
     return {channelId:id};
  }
-const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', extra: {tab: 'antrenor', k: x.k}});
+const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', ...(x.eir && {actionTypeId: EIR_TIP[/hatirlat/.test(x.eir.q) ? 2 : /gecti/.test(x.eir.q) ? 1 : 0]}), extra: {tab: 'antrenor', k: x.k, ...(x.eir && {eir: x.eir})}});
 if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value;
   const plugin=NATIVE&&Capacitor.Plugins.LocalNotifications;
   if(S.notif&&plugin?.requestPermissions)try{
     if((await plugin.requestPermissions()).display!=='granted')banner('Bildirim izni kapalı. Android ayarlarından izin verebilirsin.');
   }catch{banner('Bildirim izni kontrol edilemedi.')} LS.set('kl.set', S); notify(); }); }
+const EIR_TIP = ['eir_once', 'eir_gecti', 'eir_hatirlat'], KART_ID = 120; // Eir'in bildirim düğmeleri; Kheiron'un karar bildirimi hep aynı kimlikte
+// Konuşmadan sonra uygulamadan çıkana Kheiron'un kararı tek bildirimle gelir; kart görülünce iptal olur
+async function kartKur() {
+  const LN = NATIVE && Capacitor.Plugins.LocalNotifications; if (!LN || !A || !S.ekip) return;
+  try { await LN.cancel({notifications: [{id: KART_ID}]}); const b = notifAt() && COACH.eir.kartBildirim(A); if (b) await LN.schedule({notifications: [{...pingOf({...b, k: 'kart'}, KART_ID, await reminderChannel(LN)), schedule: {at: new Date(b.at), allowWhileIdle: true}}]}); } catch (e) { console.warn('kart bildirimi', e); }
+}
 async function notify() {
   const LN = NATIVE && Capacitor.Plugins.LocalNotifications; if (!LN || !A) return;
   try {
@@ -2512,7 +2532,9 @@ async function notify() {
     if (perm && perm.display !== 'granted') return;
     await LN.cancel({notifications: NOTIF_IDS.map(id => ({id}))});
     if (!notifAt()) return kosuWatch();
-    const ch = await reminderChannel(LN), out = COACH.pings(A, {hm: notifAt(), name: st.profile?.first_name, stale: Date.now() - st.lastSync > 6 * 36e5 || st.perfLeft > 0}).slice(0, NOTIF_IDS.length).map((x, i) => ({...pingOf(x, NOTIF_IDS[i], ch), schedule: {at: new Date(x.at), allowWhileIdle: true}}));
+    if (S.ekip) await LN.registerActionTypes({types: ['gun.once.kolay', 'gun.gecti', 'gun.hatirlat'].map((q, i) => ({id: EIR_TIP[i], actions: COACH.eir.EYLEM(q)}))}).catch(() => {});
+    const ch = await reminderChannel(LN), L = COACH.pings(A, {hm: notifAt(), name: st.profile?.first_name, stale: Date.now() - st.lastSync > 6 * 36e5 || st.perfLeft > 0, eir: !!AUTH.c.refresh}).slice(0, NOTIF_IDS.length), out = L.map((x, i) => ({...pingOf(x, NOTIF_IDS[i], ch), schedule: {at: new Date(x.at), allowWhileIdle: true}}));
+    if (S.ekip) { COACH.eir.bilYaz(A, L.filter(x => x.eir && x.eir.sor).map(x => ({at: x.at, q: x.eir.q, d: x.eir.d}))); eirYaz(); }
     if (out.length) await LN.schedule({notifications: out});
     kosuWatch(out);
   } catch (e) { console.warn('bildirim', e); }
@@ -2550,8 +2572,9 @@ if ($('sHrv')) { $('sHrv').value = S.hrvAt || ''; $('sHrv').addEventListener('ch
   if (S.hrvAt && plugin?.requestPermissions) try { if ((await plugin.requestPermissions()).display !== 'granted') banner('Bildirim izni kapalı. Android ayarlarından izin verebilirsin.'); } catch { banner('Bildirim izni kontrol edilemedi.'); }
   hrvNotify(); renderRec(); }); }
 if (NATIVE && Capacitor.Plugins.LocalNotifications) Capacitor.Plugins.LocalNotifications.addListener('localNotificationActionPerformed', e => {
-  const d = e && e.notification && e.notification.extra && e.notification.extra.hrv;
+  const d = e && e.notification && e.notification.extra && e.notification.extra.hrv, q = e && e.notification && e.notification.extra && e.notification.extra.eir;
   location.hash = 'antrenor';
+  if (q && COACH.eir.SOZ[q.q]) { EIRB = {...q, n: /^\d$/.test(e.actionId) ? +e.actionId : null}; return void setTimeout(eirBekleyen, 1500); } // eşitleme sürüyorsa bitince açılır (sync)
   if (!d || !/^\d{4}-\d\d-\d\d$/.test(d)) return;
   const v = hrvVal(e.inputValue);
   if (e.actionId === 'gir' && v != null) { const q = LS.get('kl.hrvQ', {}); q[d] = v; LS.set('kl.hrvQ', q); if (hrvFlush()) hrvSaved(); banner('HRV kaydedildi: ' + v + ' ms.'); }

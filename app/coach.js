@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -2515,7 +2515,7 @@
     const pace=minutes||6.5, room=pace*s.km;
     if(!['thr','spd','int'].includes(s.k))return;
     const {t,cost}=qualCost(A,s.k,pace);
-    let count=Math.min(maxN||9,s.k==='thr'?3:4); // haftada 15–35 km koşanda VO2max ≤ 4 × 3 dk, 5K temposu ≤ 4 × 1 km (Gemini denetimi kural 5)
+    let count=Math.min(maxN||9,yeni(A)&&EIR.etki(A).tekrar||9,s.k==='thr'?3:4); // haftada 15–35 km koşanda VO2max ≤ 4 × 3 dk, 5K temposu ≤ 4 × 1 km (Gemini denetimi kural 5)
     while(count && cost(count)>s.km)count--;
     if(count<2||!minutes||room<20) {
       s.k='easy';s.name='Kolay';s.text=num1(s.km)+' km konuşabilecek kadar rahat. Isınma ve tekrarlar bu mesafeye sığmıyor.';return;
@@ -2764,17 +2764,20 @@
     const SH = { easy: 'kolay koşu', rec: 'toparlanma koşusu', long: 'uzun koşu', thr: 'eşik antrenmanı', int: 'interval', spd: '5K temposu' }, seed = i => dayStart(A.now) + i;
     // ekip açıkken metinler Kheiron'un: ilk cümle başlık olur
     const HB = yeni(A) && ((g, k, d, i) => NOT.soyle(d0 + g, 'hoca', 'bildirim.' + k, d, i)), iki = (t, ad) => { const m = /^(.+?[.?!]) (.+)$/s.exec(t); return [m[1].replace(/\.$/, ''), ad && nm ? nm + lc1(m[2]) : m[2]]; };
-    let seen = !!o.stale; // eşitleme eskiyse yapılmış koşu görünmüyor olabilir
+    const say = { n: 0 }; let seen = !!o.stale; // eşitleme eskiyse yapılmış koşu görünmüyor olabilir
     rows.forEach((x, i) => {
       if (G && G.left === i) { if (HB) add(i, 8, 'msg', ...iki(HB(i, 'yaris', {}, 0), 1)); else add(i, 8, 'msg', 'Bugün yarış günün', nm + 'yeni bir şey deneme, alıştığın gibi yap. İlk kilometreyi hedefinden biraz yavaş aç, son üçte birde hızlan. Kolay gelsin!'); seen = true; return; }
       if (G && G.left === i + 1) { if (i && HB) add(i, 20, 'msg', ...iki(HB(i, 'yaris', {}, 1))); else if (i) add(i, 20, 'msg', 'Yarın yarış var', 'Eşyalarını bu akşamdan hazırla, erken yat. Bugün yapılacak başka bir şey kalmadı.'); return; }
       if (w0.health && i < 3) { if (i === 1 && HB) add(i, 11, 'msg', ...iki(HB(i, 'iyimisin'))); else if (i === 1) add(i, 11, 'msg', 'Bugün nasılsın?', 'Dün iyi değildin. Uygulamaya bugünkü durumunu yaz; geçtiyse koşulara yavaş yavaş döneriz.'); return; }
       if (x.s) {
+        // koşu günü sorusu: geç koşana hatırlatmanın yerine, ötekilere koşu saatinden sonra; sonraki günlerde de kurulur çünkü uygulama açılmayabilir
+        const EB = HB && o.eir && EIR.gunBildirim(A, i, x, x.s, say), eb = (an, y) => { const at = dayStart(ldayT(d0 + i)) + an * HR; if (at > A.now + 5 * 6e4) out.push({ at, k: 'run', title: EKA.ad.beden, body: y.metin, eir: { q: y.q, si: y.si, d: d0 + i, sor: y.sor ? 1 : 0 } }); };
+        if (EB && EB.sus) { seen = true; return; } if (EB && EB.q && EB.sor !== undefined && !EB.yerine) eb(EB.an, EB); if (EB && EB.yerine) { eb(Math.max(8, EB.an), EB); seen = true; return; }
         const cut = i === 0 && w0.cut, k = cut ? 'easy' : x.s.k, h = x.at < 4 ? x.at + 24 : x.at, dawn = hm == null && h - 2 < 8;
         const when = dawn ? 'Yarın sabah' : hm > h ? 'Bugün' : h >= 21 ? 'Bu gece' : h >= 17 ? 'Bu akşam' : h < 11 ? 'Bu sabah' : 'Bugün', km = num1(x.s.km);
         const body = cut ? w0.text : CAL_Q.includes(k) ? x.s.say || x.s.text : HB ? HB(i, 'kosu', { hi, hiyi: acc(hi) }, k === 'long' ? (d0 + i) % 2 : 2 + (d0 + i) % 3) : k === 'long' ? pick(['Başta kendini tut, nabız ' + hi + ' altında kalsın. Yanına su al.', 'Baştan sona aynı rahatlıkta; nabız ' + acc(hi) + ' geçerse yavaşla. Çıkmadan iki üç saat önce hafif bir şey ye.'], seed(i)) :
           pick(['Acelemiz yok, nabız ' + hi + ' altında kalsın.', 'Konuşabiliyorsan tempo doğru. Nabız ' + acc(hi) + ' geçerse yavaşla.', 'Bugün hız aramıyoruz; nabız ' + hi + ' altında, rahat rahat.'], seed(i));
-        add(dawn ? i - 1 : i, dawn ? 20 : h - 2, dawn ? 'msg' : 'run', when + ' ' + (CAL_Q.includes(k) || cut ? '' : km + ' km ') + SH[k] + ' var', body + (seen && HB ? ' ' + HB(i, 'islenmedi') : seen ? ' Son koşunu plana daha işlemedim; koştuysan uygulamayı aç, güncelleyeyim.' : ''));
+        (EB && EB.sonra ? (i, h, k, t, b) => out.push({ at: dayStart(ldayT(d0 + i)) + EB.an * HR, k, title: t, body: b }) : add)(dawn ? i - 1 : i, dawn ? 20 : h - 2, dawn ? 'msg' : 'run', when + ' ' + (CAL_Q.includes(k) || cut ? '' : km + ' km ') + SH[k] + ' var', body + (seen && HB ? ' ' + HB(i, 'islenmedi') : seen ? ' Son koşunu plana daha işlemedim; koştuysan uygulamayı aç, güncelleyeyim.' : ''));
         seen = true; return;
       }
       const prev = i && rows[i - 1].s, mon = i && x.dow === 0;
@@ -2904,6 +2907,8 @@
     const hour = hasHabit
       ? hrsByDow.map(a => a.length >= 2 ? Math.round(median(a)) % 24 : allMed)
       : [18, 18, 18, 18, 18, 18, 18];
+    // saati değişen: son 4 koşunun 3'ü ortancadan 2 saat ve daha çok ayrıysa bu dördünün ortancası (yoksa yeni saate altı haftada yetişiyor)
+    if (yeni(A) && hasHabit) { const S4 = allHrs.slice(-4), m = median(allHrs); if (S4.length === 4 && S4.filter(h => Math.abs(h - m) >= 2).length >= 3) hour.fill(Math.round(median(S4)) % 24); }
     const longDow = TER.long != null ? TER.long : hasHabit ? topDow(longCnt, longLast, longTot) : 6;
     const hardDow = TER.q != null ? TER.q : hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2;
     const habit = { dows, hour, longDow, hardDow, n: hRuns.length };

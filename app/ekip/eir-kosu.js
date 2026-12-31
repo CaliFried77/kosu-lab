@@ -55,7 +55,7 @@
 
   // ---- Dün olmayan koşu ----
   function dunSoru(X) {
-    const m = C.missed(X.A); if (!m || sorular(X, /^(dun\.neden|gun\.)/, 7).some(s => s.q === 'dun.neden' || s.d === X.d - 1 && s.a != null)) return null; const d = X.d - 1;
+    const m = C.missed(X.A); if (!m || sorular(X, 'dun.neden', 7).length || X.E.olay.some(o => o.d === X.d - 1 && ['sonra', 'cikacak'].includes(o.ne))) return null; const d = X.d - 1;
     if (olaylar(X, 'neden', 2).some(o => o.d === d) || ['ill', 'pain', 'belirsiz'].some(k => ![undefined, '0', 'no'].includes(gun(X, d)[k]))) return null;
     return { q: 'dun.neden', tur: 'neden', v: { hg: d, gun: C.dowOf(d), tur: m.kind } };
   }
