@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim', '-tani', '-sor', '-haber', '-ufak'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim', '-tani', '-sor', '-haber', '-ufak', '-gordu'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -891,6 +891,7 @@
     for (const s of R) if (s.k === 'long' && !s.opt && (!deload || s.km < 0.8 * (pk.get(s) || 0)) && (ses.some(q => Qs.includes(q.k) && q.km > s.km) || dists.length >= 3 && s.km < median(dists))) Object.assign(s, { k: 'easy', name: NM.easy, text: T.easy(s.km) });
     for(const s of R) if(!s.opt)fitSession(A,s,minutes);
     if (yeni(A)) EIR.ekKosu(A, ses, k => k === 'long' || k === 'easy' || k === 'rec' ? { name: NM[k], text: T[k] } : { name: NM[k], text: T[k], sonra: s => fitSession(A, s, minutes) }); // geçen haftadan pazartesi ya da salıya alınan koşu: haftanın sayısına ve km'sine girmez
+    if (yeni(A)) EIR.yolaYaz(A, ses, T.easy);
     if (taper) for (const s of R) if (s.dose && s.dose.count > 3) fitSession(A, s, minutes, 3); // yarış öncesi en çok 3 tekrar
     return { ...(cik && { cik }), targetKm: kmT, usual: A.recent.length ? median(A.recent.map(r => session(A, r).time / 60)) : null, minutes:minutes, n: n - cik, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30, deload, taper, ...(uzunKm < Infinity && { uzunKm, uzunSinir: uzunSinir && ses.some(s => s.k === 'long' && !s.done) }) };
   }
@@ -2974,7 +2975,7 @@
       } else if (hasHabit) {
         c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
       }
-      if (HARD.includes(k)) c += calWxCost(wxByDow[w]) + (EY && EIR.sevmez(EY.hava, wxByDow[w]) ? 2 : 0);
+      if (HARD.includes(k)) c += calWxCost(wxByDow[w]) + (EY && EIR.sevmez(EY.hava, wxByDow[w]) ? 2 : 0) + (EY && EY.sicakZor && EIR.sevmez('sicak', wxByDow[w]) ? 2 : 0);
       return c;
     };
 
@@ -3012,7 +3013,7 @@
     const ranD = new Set(runs.filter(r => r.t <= now && !isPart(A, r)).map(r => lday(r.t)));
     // haftada 5 koşanda toparlanma koşusunun yeri sert ya da uzun koşunun ertesi: o komşuluk toparlanmaya cezasız, kolay koşuya biraz daha pahalı
     const after = (w, cur) => (pastQ.includes(monD + w - 1) || pastL.includes(monD + w - 1) || cur.some((cw, i) => cw >= 0 && cw === w - 1 && HARD.includes(todo[i].k)));
-    const adj = (w, cur, k) => 3 * (({ rec: -1, easy: 0.5 }[k] || 0) * after(w, cur) + cur.filter(cw => cw >= 0 && Math.abs(cw - w) === 1).length + (ranD.has(monD + w - 1) ? 1 : 0) + (ranD.has(monD + w + 1) ? 1 : 0));
+    const adj = (w, cur, k) => 3 * (({ rec: -1, easy: 0.5 }[k] || 0) * after(w, cur) + cur.filter(cw => cw >= 0 && Math.abs(cw - w) === 1).length + (ranD.has(monD + w - 1) ? 1 : 0) + (ranD.has(monD + w + 1) ? 1 : 0)) * (EY && EY.ardi ? 1.5 : 1) + (EY && EY.topar && after(w - 1, cur) ? 2 : 0); // ardi, topar: koşucunun kendi nabzında görülen (eir-gordu.js)
     let best = null;
     const used = Array(7).fill(false);
     const cur = [];

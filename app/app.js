@@ -365,6 +365,9 @@ async function sync(force) {
     if (!st.profile || (NATIVE && !st.profile.shoes) || force || Date.now() - (st.profAt || 0) > DAY) {
       const [p, b] = await Promise.all([src.profile().catch(() => null), src.allBest().catch(() => null)]);
       if (p) st.profile = p; if (b) st.allBest = b; st.profAt = Date.now(); DATA.save(st);
+      // Strava profilde yalnız kullanılan ayakkabıları verir; koşularda adı geçen bırakılmış olanlar bir kez ayrıca okunur
+      if (src.ayak) for (const id of [...new Set(st.runs.map(r => r.gear).filter(Boolean))].filter(id => !(st.profile?.shoes || []).some(x => x.id === id) && !st.ayak?.[id]).slice(0, 8)) { const g = await src.ayak(id).catch(() => null); if (g) { (st.ayak = st.ayak || {})[id] = g; DATA.save(st); } }
+      if (A) ufakKoy();
     }
     DATA.syncPolys(src, PS, st, force).then(() => { polyDone = true; if (A) ufakKoy(); polyCache.clear(); buildRoutes(); if (!$('ruzgar').hidden) renderRoute(); shown.kosular = false; if (!$('kosular').hidden && location.hash === '#kosular') render(); wxFresh(); }).catch(() => {});
     const res = await DATA.syncPerf(src, st, (d, n) => syncUI('busy', 'İşleniyor, ' + (n - d) + ' koşu kaldı'), 40);
@@ -1258,7 +1261,7 @@ function renderDefter() {
     if (n.silindi) return {hal: 'sil', dus: n.silindi.yeni ? (n.silindi.yeni = 0, 'yeni') : 1, html: '<p role="status">' + esc(n.silindi.metin) + '</p><div class="dfb">' + dug('Geri al', 'geri', n.id) + '</div>'};
     const sor = ac && !dz && COACH.eir.defterDokun(A, n.id), [g, dg, sl] = COACH.eir.SOZ[n.sor || 'def.dokun.soyledi'].c.map(c => esc(c[0]));
     return {hal: ac ? 'ac' : '', html: (n.sabit ? '<p>' + esc(n.metin) + '</p>' : '<button type="button" data-df="not" data-v="' + esc(n.id) + '" aria-expanded="' + ac + '">' + esc(n.metin) + '</button>') + (dz ? '<p class="dfs" role="status">' + esc(dz.metin) + '</p><div class="dfb">' + dz.sec.map(([y, i]) => dug(esc(y), 'cevap', i)).join('') + '</div>' : ac ? (sor ? '<p class="dfs">' + esc(sor) + '</p>' : '') + '<div class="dfb">' + (n.sor ? dug(g, 'not', n.id) : '') + (n.deg ? dug(dg, 'degil', n.id) : '') + dug(sl, 'sil', n.id) + '</div>' : '')}; });
-  const p = DFO.ilk || !DFO.c ? 0 : DFO.c.p(); $('defter').innerHTML = bas + '<div></div>' + kim; DFO.c = DEFTER.ciz($('defter').children[3], {satir, cicek: ekDurum().beden >= 5, oynat: DFO.ilk ? DFO.kez ? 'kisa' : 1 : 0, daha: 'eski notum daha var', don: 'Yeni notlarıma dön', alt: 'Her yaprak, seninle ilgili öğrendiğim bir şey.'}); if (DFO.ilk) { DFO.ilk = 0; DFO.kez = 1; } if (p) DFO.c.sayfa(p);
+  const p = DFO.ilk || !DFO.c ? 0 : DFO.c.p(); $('defter').innerHTML = bas + '<div></div>' + kim; DFO.c = DEFTER.ciz($('defter').children[3], {satir, cicek: ekDurum().beden >= 5, oynat: DFO.ilk ? DFO.kez ? 'kisa' : 1 : 0, daha: 'notum daha var', don: 'İlk notlarıma dön', alt: 'Her yaprak, seninle ilgili öğrendiğim bir şey.'}); if (DFO.ilk) { DFO.ilk = 0; DFO.kez = 1; } if (p) DFO.c.sayfa(p);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-df]'); if (!b || !A) return; const k = b.dataset.df, v = b.dataset.v, ER = COACH.eir, y = scrollY; DEFTER.bitir();
@@ -2114,7 +2117,7 @@ $('wDir').addEventListener('click', e => { const b = e.target.closest('button');
 
 // AccuWeather
 // Eir için: telefonun saat dilimi ve haritası gelmeyen son koşu (rota listesi bu oturumda alındıysa)
-const ufakKoy = () => { const r = st.runs[0] && st.runs.reduce((a, b) => b.t > a.t ? b : a); A.saatDilimi = -new Date().getTimezoneOffset() / 60; A.yolsuz = polyDone && r && r.src !== 'icu' && !PS.p[r.id] ? r.id : null; };
+const ufakKoy = () => { const r = st.runs[0] && st.runs.reduce((a, b) => b.t > a.t ? b : a); A.saatDilimi = -new Date().getTimezoneOffset() / 60; A.ayak = [...(st.profile && st.profile.shoes || []), ...Object.entries(st.ayak || {}).filter(([id]) => !(st.profile && st.profile.shoes || []).some(x => x.id === id)).map(([id, x]) => ({...x, id, retired: true}))]; A.yolsuz = polyDone && r && r.src !== 'icu' && !PS.p[r.id] ? r.id : null; };
 // Takvim (Bugün kartı ve plan) ve Eir tahmini buradan okur. wxYakin: son koşular seçili şehirde mi; değilse hava sözü söylenmez
 const havaKoy = () => { A.wxFc = WX.slots; A.wxAt = WX.at || 0; const L = st.runs.slice(-5); A.wxYakin = L.some(r => kNearWeather(r, WX.key)); A.wxYer = WX.key; // wxUzak: yeri bilinen son koşuların hepsi seçili şehrin dışındaysa şehrin adı
   const Y = L.filter(r => r.sport !== 'VirtualRun' && !r.timeUncertain && decoded(r.id)?.[0]); A.wxUzak = WX.key && WX.place && Y.length >= 3 && !Y.some(r => kNearWeather(r, WX.key)) ? WX.place : null; };

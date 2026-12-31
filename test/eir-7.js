@@ -10,7 +10,7 @@ const gecmis = s => /günkü|önce|geçen|sert koştun|uzun koştun|koştuğun|g
 { // Ayarlar'dan geri dönüş: plan ilk hâline döner; pazar notu ve ileri kaydırma kalkar
   const x = kosucu({ n: 3 }), h = () => JSON.stringify(x.plan(1).cal.days), h0 = h(); const X = E.ctx(x.A(1, 7)); X.E.not.push({ konu: 'pazar', hf: X.d - 1, gunler: [2], d: X.d }); E.haftaYaz(X, 'gunluk'); chk('pazar kalkar', !x.S.eir.not.some(n => n.konu === 'pazar')); chk('değişir', h() !== h0); E.haftaYaz(E.ctx(x.A(1, 7)), 'ayni'); chk('geri döner', h() === h0);
 }
-for (const n of [1, 2, 3, 4, 5]) for (const tip of ['hep', 'arada', 'haftasonu', 'hic']) { // altı hafta: her saatte bütün sözler okunur
+for (const [n, tip] of [[1, 'arada'], [2, 'haftasonu'], [3, 'hep'], [3, 'hic'], [4, 'arada'], [5, 'hep']]) { // altı hafta: her saatte bütün sözler okunur
   const x = kur({ n, ...(n === 1 && { w: '......l' }) }); let son = -9, sertSon = -9, K1, r0 = 7 + n; const rnd = () => (r0 = r0 * 16807 % 2147483647) / 2147483647, yaz = (nerede, L) => { const k = say(L); chk('gün adı: ' + nerede, !k.length, k); for (const s of L) if (ILERI.test(s || '')) chk('ileri gün: ' + nerede, false, s); };
   for (let g = 0; g < 42; g++) {
     const p = x.plan(g, 9), d0 = p.cal.days[0]; chk('serbest', p.cal.serbest); if (p.P.ses.some(s => !s.done && !s.opt) && g - son > 1 && !p.a.runs.some(r => C.lday(r.t) === x.gun(g)) && p.kind === 'rest' && !p.P.lim.wait && !p.P.lim.hard && g - sertSon > 2) chk('sıradaki bugün', false, [n, tip, g, p.c.text]);

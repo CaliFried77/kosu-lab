@@ -1,4 +1,4 @@
-// Eir'in sözleri. Kerem onayladı (31 Aralık 2026, 13:06): cümle değiştirilmez, yenisi eklenmez.
+// Eir'in sözleri. Kerem onayladı (31 Aralık 2026, 13:06): cümle değiştirilmez, yenisi eklenmez. Sonradan Kerem'in isteğiyle eklenenler: 'gunluk' başlıkları ve 'def.g.'.
 (function (root) {
 // Eir'in bütün sözleri ve Kheiron'un ona bağlı kart sözleri. Tek kaynak: PDF, sozler.md ve deneme buradan üretilir.
 // b okunur ad, k kim konuşur (E Eir, K Kheiron, A uygulama), yer, z ne zaman, s sözler (sırayla karıştırılır), c seçenekler [yazı, gittiği başlık], ek koşula bağlı seçenek, not uygulayana.
@@ -1947,6 +1947,106 @@ const S = {
     s: [
       "Haftaların birbirine benzemiyor. Bu yüzden her pazar boş günlerini soruyorum.",
       "Günlerin birbirine uymuyor. Bu yüzden koşularını günlere bağlamıyoruz, uygun olduğun gün koşuyorsun."] },
+  // ───────── Koşu kayıtlarından görülenler (eir-gordu.js). Kerem 31 Aralık 2026 15:08'de istedi, cümleler yayından önce onun onayına gider
+  "def.g.ardi": { g: "Eir'in defteri", b: "Arka arkaya iki gün", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, planı değiştirir",
+    s: [
+      "Arka arkaya iki gün koştuğunda ikinci gün nabzın aynı tempoda {n} atım yükseliyor. Kheiron bu yüzden koşularının arasına boş gün koymaya daha çok dikkat ediyor."] },
+  "def.g.topar": { g: "Eir'in defteri", b: "Uzun ya da sert koşudan sonra", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, ilki planı değiştirir",
+    s: [
+      "Uzun ya da sert koşudan iki gün sonra nabzın aynı tempoda hâlâ {n} atım yüksek. Kheiron bu yüzden araya bir gün daha koymaya çalışıyor.",
+      "Uzun ya da sert koşudan iki gün sonra nabzın yerine dönmüş oluyor, {n} koşuna baktım. İki gün sana yetiyor."] },
+  "def.g.sicak": { g: "Eir'in defteri", b: "Sıcağın nabza etkisi", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, ilki planı değiştirir",
+    s: [
+      "Hava 10 derece ısınınca aynı tempoda nabzın {n} atım yükseliyor. Kheiron sert ve uzun koşularını sıcak günlerden uzak tutuyor.",
+      "Sıcak nabzını pek yükseltmiyor. Aynı tempoda serin günle sıcak gün arasında neredeyse fark yok."] },
+  "def.g.kayma": { g: "Eir'in defteri", b: "Uzun koşunun sonu", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, ilki planı değiştirir",
+    s: [
+      "Son üç uzun koşunun ikinci yarısında nabzın belirgin yükselmiş. Kheiron uzun koşunu bir süre daha uzatmıyor.",
+      "Uzun koşularında nabzın sonuna kadar yerinde kalıyor, {n} koşuna baktım. Dayanıklılığın iyi."] },
+  "def.g.tur": { g: "Eir'in defteri", b: "Alıştığı yol", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, planı değiştirir",
+    s: [
+      "{n} koşun {uzunluk} km civarında bitmiş, belli ki alıştığın bir yol var. Buna yakın kolay koşularını Kheiron tam {uzunluk} km yazıyor."] },
+  "def.g.ayak": { g: "Eir'in defteri", b: "Şimdiki ayakkabı", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "{ayakkabi} ile {yol} km koştun. Bu gidişle {sinir} km sınırına yaklaşık {ay} ay sonra varırsın.",
+      "{ayakkabi} ile {yol} km koştun. {sinir} km sınırına {kalan} km var.",
+      "{ayakkabi} ile {yol} km koştun, sınırın {sinir} km'ydi. Tabanına bir bak, incelmişse yenisini düşünme zamanı."] },
+  "def.g.ayakeski": { g: "Eir'in defteri", b: "Eski ayakkabılar", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Bıraktığın {ayakkabi} seni {yol} km taşımış.",
+      "{NSoz} ayakkabı eskitmişsin, her biri ortalama {orta} km gitmiş. En çok yol yapan {ayakkabi} olmuş, {yol} km."] },
+  "def.g.ayakiki": { g: "Eir'in defteri", b: "İki ayakkabı", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Son üç ayda iki ayakkabıyı sırayla giymişsin. İyi bir alışkanlık, bacaklarına hep aynı yük binmiyor."] },
+  "def.g.saat": { g: "Eir'in defteri", b: "Günün hangi saati", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, saat notu yoksa",
+    s: [
+      "Son üç aydaki {n} koşunun {tanesine} akşam dokuzdan sonra çıkmışsın. Sen gece koşucususun.",
+      "Son üç aydaki {n} koşunun {tanesine} sabah dokuzdan önce çıkmışsın. Sen sabah koşucususun."] },
+  "def.g.gunler": { g: "Eir'in defteri", b: "Haftanın günleri", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "En çok {gun1} ve {gun2} koşuyorsun.",
+      "En çok {gun1} ve {gun2} koşuyorsun. Son üç ayda {bosGun} hiç koşmamışsın.",
+      "En çok {gun1} ve {gun2} koşuyorsun. Son üç ayda {bosGun} hiç koşmamışsın, Kheiron da oraya koşu yazmıyor."] },
+  "def.g.uzungun": { g: "Eir'in defteri", b: "Uzun koşunun günü", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Son bir yıldaki {n} uzun koşunun {tanesi} {gun} gününe denk gelmiş."] },
+  "def.g.aralik": { g: "Eir'in defteri", b: "Koşuların arası", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "İki koşunun arası genelde {nSoz} gün. Son bir yılda arka arkaya iki gün yalnız {k} kez koşmuşsun.",
+      "İki koşunun arası genelde {nSoz} gün. Son bir yılda {k} kez de arka arkaya iki gün koşmuşsun.",
+      "İki koşunun arası genelde {nSoz} gün. Son bir yılda hiç arka arkaya iki gün koşmamışsın."] },
+  "def.g.seri": { g: "Eir'in defteri", b: "Aksamayan haftalar", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "{n} haftadır koşmadan geçirdiğin tek bir hafta yok."] },
+  "def.g.donus": { g: "Eir'in defteri", b: "Bir haftalık aradan sonra", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Bir iki hafta ara verdiğin {n} seferde de dönüş koşularına baktım, nabzın pek değişmemiş. Kısa bir ara seni geriletmiyor.",
+      "Bir haftadan uzun aradan sonra ilk koşunda nabzın aynı tempoda {n} atım yüksek oluyor. O gün acele etmene gerek yok."] },
+  "def.g.adim": { g: "Eir'in defteri", b: "Adım sıklığı", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Adımların sıklaşmış. Geçen yıl bu aylarda dakikada {a} adım atıyordun, şimdi {b}.",
+      "Dakikada {b} adım atıyorsun, geçen yıl bu aylarda da böyleydi.",
+      "Koşarken dakikada {b} adım atıyorsun."] },
+  "def.g.yagmur": { g: "Eir'in defteri", b: "Yağmurda koşu", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Son bir yılda {n} kez yağmurda koşmuşsun. Hava seni kolay kolay evde tutmuyor."] },
+  "def.g.uclar": { g: "Eir'in defteri", b: "En soğuk ve en sıcak koşu", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "En soğuk koşunda hava {a} dereceymiş ({tarih}), en sıcağında {b} derece ({tarih2})."] },
+  "def.g.duz": { g: "Eir'in defteri", b: "Yolun eğimi", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Neredeyse hep düz yolda koşuyorsun. Yokuşlu bir yere gidersen nabzın hemen yükselir, şaşırma.",
+      "Yokuşlu yerlerde koşuyorsun, her kilometrede yaklaşık {n} metre tırmanıyorsun. Tempon bu yüzden düz yoldakinden yavaş görünür."] },
+  "def.g.toplam": { g: "Eir'in defteri", b: "Bütün koşular", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Elimdeki ilk koşun {tarih} günü. O günden beri {n} koşuda {yol} km gittin, bu {saatSay} saat koşmak demek."] },
+  "def.g.buyil": { g: "Eir'in defteri", b: "Bu yıl ve geçen yıl", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Bu yıl {yol} km koştun, geçen yıl aynı güne kadar {once} km koşmuştun. Bu yıl daha çok yol aldın.",
+      "Bu yıl {yol} km koştun, geçen yıl aynı güne kadar {once} km koşmuştun.",
+      "Bu yıl {yol} km koştun, geçen yıl da aynı güne kadar neredeyse o kadar koşmuştun."] },
+  "def.g.yogun": { g: "Eir'in defteri", b: "En yoğun ay", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "En çok koştuğun ay {ayAdi} olmuş, {n} koşuda {yol} km. Son dört haftada {son} km koştun."] },
+  "def.g.enuzun": { g: "Eir'in defteri", b: "En uzun koşu", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "En uzun koşun {uzunluk} km, {tarih} günü. Son üç ayın en uzunu {son} km.",
+      "En uzun koşun {uzunluk} km, {tarih} günü."] },
+  "def.g.rekor": { g: "Eir'in defteri", b: "En iyi süre", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "{mesafe} için en iyi süren {sure}, {tarih} günü. Önceki yılların en iyisinden {fark} daha hızlı.",
+      "{mesafe} için en iyi süren {sure}, {tarih} günü."] },
+  "def.g.enara": { g: "Eir'in defteri", b: "En uzun ara", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan",
+    s: [
+      "Koşuyu hiç bırakmamışsın. En uzun aran {n} gün sürmüş, o da {ayAdi} içinde.",
+      "En uzun aran {n} gün sürmüş, {ayAdi} içinde başlamış. Sonra yine dönmüşsün."] },
+  "def.dokun.kayit": { g: "Eir'in defteri", b: "Kayıtlardan görülen nota dokununca", k: "E", yer: "Eir'in defteri", z: "",
+    s: [
+      "Bunu koşu kayıtlarından çıkardım, yeni koşular geldikçe kendim güncelliyorum. İstemezsen silebilirsin."],
+    c: [["Kalsın",null],["Artık değil","def.degisti"],["Bunu sil","def.sil"]] },
+  "ayak.sinir": { g: "Küçük sorular", b: "Ayakkabı sınırı geçti", k: "E", yer: "Eir'in satırı", z: "Ayakkabı Ayarlar'daki sınırı geçince, bir kez",
+    s: [
+      "{ayakkabi} ile {yol} km koştun, belirlediğin sınırı geçti. Tabanına bir bak, incelmişse yenisini düşünme zamanı."] },
   "def.dokun.soyledi": { g: "Eir'in defteri", b: "Nota dokununca, söylediyse", k: "E", yer: "Eir'in defteri", z: "",
     s: [
       "Bunu {tarihte} söylemiştin. Hâlâ öyle mi?"],
@@ -2117,7 +2217,7 @@ const IS = [
   [3, /^(tanis|pazar|def|deneme|usen|ara|eski|hafta\.donus)|^k\.(tanis|pazar(\.|$)|deneme|kendi|buara|ikihafta|ara$|donus|alt)|^duzen\.(gun|uc|ac|geccer|rastlanti|bosgun|ikinci)|^ay\.(basta|sonra|ara)/],
   [4, /^(duzen|tani|uyku|bacak|bugun|hafta|nabiz|yorgun)|^k\.(tur|sayi\.artir|sayi\.artti|kaydir|hafta(\.|$)|uyku)/],
   [5, /^sor\.|^ay\.sor$/],
-  [6, /^hava\.(yagmur|buz|kar|soguk$|sicak$|sicak\.saat|ruzgar$|kirli$|kirli\.cok|sis|duzeldi|sehir|saat)|^karanlik|^saatfarki|^ayakkabi|^bant|^yaris|^k\.(hava\.nabiz|hava\.sicak|saatfarki)|^ay\.hava/],
+  [6, /^hava\.(yagmur|buz|kar|soguk$|sicak$|sicak\.saat|ruzgar$|kirli$|kirli\.cok|sis|duzeldi|sehir|saat)|^karanlik|^saatfarki|^ayak|^bant|^yaris|^k\.(hava\.nabiz|hava\.sicak|saatfarki)|^ay\.hava/],
   [2, /./],
 ];
 for (const k in S) S[k].is = IS.find(x => x[1].test(k))[0];
