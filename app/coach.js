@@ -1517,16 +1517,30 @@
     return { n: pts.length, eff, sd, slope: fit && fit.b, gain: 1 - mae1 / mae0 };
   }
 
-  // Ara verme (detraining). Literatür eğrileri yaklaşık: plazma hacmi birkaç günde düşmeye başlar, 2–4 haftada ~%12
-  // (Coyle, Hemmert & Coggan 1986); VO2max 12–21 günde ~%7, 56 günde ~%16 (Coyle ve ark. 1984); mitokondri enzimleri yarı ömrü ~12 gün.
-  const LIT = {
-    // τ = 14 gün: koşucularda 14 günlük arada plazma −%5, aynı tempoda nabız +11 atım (Houmard ve ark. 1992); 2–4 haftada −%12 / +%11
-    // (Coyle 1986); nabız 56 güne kadar artmaya devam eder (Coyle 1985). Önceki τ = 5 gün ilk günleri abartıyordu.
-    pv: d => -0.12 * (1 - Math.exp(-d / 14)),
-    hr: d => 0.11 * (1 - Math.exp(-d / 14)), // aynı submaksimal tempoda nabız (Coyle 1986: +%11, atım hacmi −%12)
-    vo2: d => -0.16 * (1 - Math.exp(-d / 30)),
-    enz: d => -(1 - Math.pow(2, -d / 12)) // antrenmanla kazanılan enzim artışının kaybolan payı
-  };
+  // Ara verme (detraining). Aynı submaksimal tempoda nabız: 14 günde +11 atım (Houmard ve ark. 1992), 2–4 haftada +%11 (Coyle 1986).
+  const LIT = { hr: d => 0.11 * (1 - Math.exp(-d / 14)) };
+  // Ara verme kartı: hangi değer kaç gün koşmayınca değişir. [g, y, r] gün: g'ye kadar kayıp beklenmez, y'de azalma ölçülmüş, r'de belirgin.
+  // Yüzde yazılmaz: ölçümler az sayıda, çoğu çok koşan sporcudan; iki ölçümün arası bilinmiyor.
+  // pv: kısa süreli antrenmanın plazma artışı 6 günde sıfırlandı (Mujika ve Padilla 2001 derlemesi), 10 günde −%5 (Thompson 1984), 14 günde −%5 (Houmard 1992),
+  //   2–4 haftada −%12 (Coyle 1986). Her gün koşanda kan hacmi ilk 2 günde azalabilir (aynı derleme). hr: 7 günde fark yok (Kennesaw tezi, n = 9), 14 günde +11 atım.
+  // vo2: 10 günde değişmedi (Cullinane 1986), 14 günde −%4,7, 56 günde −%16 (Coyle 1984). enz: 6 günde −%5, 10–14 günde −%25–29 (McCoy 1994, Houmard), 56 günde −%40.
+  const ARA = { pv: [6, 12, 21], hr: [7, 14, 28], vo2: [10, 14, 56], enz: [5, 10, 56] };
+  // Koşudan sonraki artış yalnız sert (VO2max'ın ~%85'i) koşudan sonra ölçüldü: 24 saatte +%4 ile +%10, 48 saatte +%7 (Gillen 1991, Nelson 2023, Gorini Pereira 2024);
+  // aynı iş kolay tempoda yapılınca değişmedi (Gorini Pereira 2024). Maratonun 2. günü +%16 (Schmidt 1989). İlk saatlerde terle kaybedilen sıvı yerine gelir.
+  const ARTIS = 48, TERLE = 3; // saat
+  function araEtki(A, now) {
+    const last = A.runs.at(-1), bit = r => (now - r.t - r.time * 1000) / 36e5, h = Math.max(0, bit(last)), n = h / 24, g = Math.floor(n); // süre koşunun bitişinden: takvim günü gece yarısını aşan koşuda 48 saatten 3 güne atlıyordu
+    const zor = r => { const c = classify(mainOf(A, r), A), T = session(A, r).time; return T >= 150 * 60 || T >= 16 * 60 && (isQ(c) || c.f >= 0.95); };
+    const evre0 = h < TERLE ? 'yeni' : A.runs.some(r => bit(r) <= ARTIS && zor(r)) ? 'artis' : null;
+    const Z = { ...ARA }, pg = A.perWeek >= 5 ? 2 : Math.max(ARA.pv[0], Math.min(usualGap(A) || 0, 9)); // olağan aran kadar koşmamak senin için kayıp değil
+    Z.pv = [pg, ...ARA.pv.slice(1)];
+    // nabız satırı kişisel: ara ile nabız arasındaki bağ belirginse renkler kendi eğrinden, verindeki en uzun aradan sonrası araştırmalardan
+    const G = gapEff(A, now), D = G.DT, sen = !!(D && D.sig && G.gap <= D.maxGap); // kişisel ölçüm takvim günüyle kuruldu, burada da öyle okunur
+    if (sen) { const b = D.fit.b * G.k, z = [1, MODEL_D, 10].map((x, i) => { const q = b > 0 ? D.gMed * Math.exp(x / b) : Infinity; return q <= D.maxGap ? q : Math.max(D.maxGap, ARA.hr[i]); }); z[1] = Math.max(z[1], z[0] * 1.5); z[2] = Math.max(z[2], z[1] * 1.5); Z.hr = z; }
+    const rows = Object.entries(Z).map(([k, z]) => ({ k, z, lv: n <= z[0] ? 0 : n < z[1] ? 1 : n < z[2] ? 2 : 3 }));
+    const evre = evre0 || (n <= pg ? 'tam' : n < 10 ? 'plazma' : n < 14 ? 'kalp' : n < 28 ? 'vo2' : 'uzun');
+    return { h, g, n, evre, erken: h < 12 || calDays(now, last.t) < 1, artis: evre0 === 'artis', nabizsiz: !A.hrOf(last), rows, D, G, sen, off: sen ? G.off : null };
+  }
   // Ara etkisi: t anında, son koşudan bu yana geçen günün SENİN verindeki nabız etkisi (detraining pers, tipik arana göre).
   // Kişisel eğim belirsizliğe göre sıfıra doğru küçültülür (k = b² / (b² + se²)) ve verindeki en uzun aranın ötesine taşınmaz.
   // Model beklentisi (koşu raporu, son koşu konusu), ara konusu ve Ara verme kartı aynı değeri kullanır.
@@ -3099,6 +3113,6 @@
     return o;
   }
 
-  const api = { N, gunde, istedi, suredeDe, krun, brkSay, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { N, gunde, istedi, suredeDe, krun, brkSay, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);

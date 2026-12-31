@@ -90,6 +90,8 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('5.8 gizli sekmedeki grafik açılınca çizildi', g1 > 3, g1); chk('5.8 sayfa uzayınca yeniden çizilmedi', g2); chk('5.8 genişlik değişince yeniden çizildi', !g3);
     chk('5.6 saat ve tartı yokken varsayılan yazıyor', af[2][0] === 'varsayılan 60' && af[3][0] === 'varsayılan 70' && /^Veri yok; hesaplarda 60/.test(af[2][1]), JSON.stringify(af));
     const sub = await p.evaluate(() => [...document.querySelectorAll('#detr .sub')].map(e => e.textContent).join(' | '));
+    const yol = await p.evaluate(() => [...document.querySelectorAll('#detr .ayol')].map(e => [e.querySelector('b').textContent, parseFloat(e.querySelector('em').style.left) > 0 && parseFloat(e.querySelector('em').style.left) <= 100]));
+    chk('ara verme yolu: dört satır, nokta yolun içinde, yüzde yok', yol.length === 4 && yol.every(y => y[1] && !/%/.test(y[0])), JSON.stringify(yol));
     chk('2.11 ara verme kıyası tipik arayı ve koşu sayısını yazar', /olağan arandan \(\d+ gün\) sonraki nabzınla karşılaştırır.*Bütün geçmişindeki \d+ koşudan hesaplandı/.test(sub), sub);
     chk('2.7 takvimde en uzun ara gün farkı olarak (3 günde bir koşu → 3)', /12 haftada en uzun ara 3 gün/.test(cal), cal);
     // 0.3 analiz girişi: app.js'in kurduğu D, coach.analyze'ın okuduğu tüm alanları taşımalı
