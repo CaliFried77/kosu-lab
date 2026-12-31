@@ -55,6 +55,14 @@ for (const wx of [true, false]) {
 { const A = C.analyze(hist(), S, NOW), I = JSON.stringify(C.insights(A, null)), m = I.match(/son (\d+) günün hava kaydı olan (\d+) koşusu/);
   chk('2.5 model penceresi COACH.WIN.model', A.poolWin === C.WIN.model, A.poolWin);
   chk('2.5 sıcaklık gözlemi pencere ve sayı yazar', m && +m[1] === A.poolWin && +m[2] === A.regT.n, m && m[0]); }
+// 2.6 yük, sıklık ve yıllık verimlilik: sayılar pencerenin ucuna ve kaydın başladığı güne takılmaz
+{ const gun = (n, y) => { const D = { runs: [], perf: {}, lt: {} }; for (let i = n; i > 0; i--) { const id = 'g' + i; D.runs.push({ id, t: new Date(NOW - i * DAY).setHours(18, 0, 0, 0), dist: 6000, time: 2400, v: 2.5, name: 'Run', sport: 'Run' }); D.perf[id] = { hr: 150, mx: 180, be: {} }; } return D; };
+  const A = C.analyze(gun(42), S, NOW); chk('2.6 hep aynı yükle koşan yeni kullanıcı aşırı yorgun görünmez', A.L.tsb > -8 && Math.abs(A.L.atl / A.L.ctl - 1) < 0.2, JSON.stringify([A.L.ctl, A.L.atl, A.L.tsb]));
+  const D = gun(56), P = C.analyze(D, S, NOW).perWeek; for (const r of [...D.runs]) if (+r.id.slice(1) % 7 === 0) { D.runs.push({ ...r, id: r.id + 'b', t: r.t + 2700e3, dist: 300, time: 120 }); D.perf[r.id + 'b'] = { hr: 140, mx: 150, be: {} }; } D.runs.sort((a, b) => a.t - b.t);
+  chk('2.6 bölünmüş kayıt haftalık koşu sayısını artırmaz', C.analyze(D, S, NOW).perWeek === P && Math.abs(P - 7) < 0.3, P + ' ' + C.analyze(D, S, NOW).perWeek);
+  chk('2.6 üç haftadır koşanın sıklığı koştuğu haftalara bölünür', Math.abs(C.analyze(gun(21), S, NOW).perWeek - 7) < 0.4, C.analyze(gun(21), S, NOW).perWeek);
+  const son = [0, 6, 12, 17, 23].map(h => { const N = new Date(NOW).setHours(h); return !!C.analyze(hist(), S, N).regT; }); chk('2.6 sıcaklık modeli bir koşuyla açılıp kapanmaz', son.every(Boolean), son.join());
+  for (const wx of [true, false]) { const B = C.analyze(hist(wx), S, NOW), e = C.fairEf(B); chk('2.6 yıllık verimlilik farkı aynı yöntemin iki ucundan', e.rows.length > 1 && Math.abs(e.d - (e.rows.at(-1).v / e.rows[0].v - 1)) < 1e-12); } }
 // 2.8 kadans tek kaynaktan: Karakter (profile) ve gözlem aynı sayı
 { const D = hist(false); D.runs.forEach((r, i) => { r.cad = 160 + (i % 9) + (i > D.runs.length - 21 ? 8 : 0); }); const A = C.analyze(D, S, NOW), P = C.profile(A, {}), CD = C.cadence(A);
   const I = JSON.stringify(C.insights(A, null)), m = I.match(/Dakikadaki adım sayın (\d+) iken (\d+) oldu/);

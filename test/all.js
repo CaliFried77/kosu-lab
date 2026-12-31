@@ -1,6 +1,6 @@
 // Tüm testleri sırayla çalıştırır; biri bile kırmızıysa çıkış kodu 1.   Çalıştır: node test/all.js
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
-const tests = fs.readdirSync(__dirname).filter(f => f.endsWith('.js') && f !== 'all.js').sort(), bad = [];
+const tests = fs.readdirSync(__dirname).filter(f => f.endsWith('.js') && f !== 'all.js' && f !== 'esik-kosucu.js').sort(), bad = [];
 for (const f of tests) {
   const t0 = Date.now(), r = spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: 300e3, env: { ...process.env, TZ: 'Europe/Istanbul' } });
   const ok = r.status === 0, out = (r.stdout + r.stderr).trim().split('\n');

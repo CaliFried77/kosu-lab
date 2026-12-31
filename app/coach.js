@@ -198,14 +198,16 @@
     // Maks. nabız: son 365 günde kaydedilen en yüksek değer (göğüs bandı verisi; filtre yok). Ayarlar'dan elle girilebilir.
     const hrmaxRun = runs.reduce((m, r) => r.t > g1 - 365 * DAY && perf[r.id] && perf[r.id].mx > (m ? perf[m.id].mx : 0) ? r : m, null), hrmaxAuto = hrmaxRun ? perf[hrmaxRun.id].mx : null;
     const validHR = x => Number.isFinite(+x) && +x > 0 && +x <= 260;
-    const hrmax = validHR(S.max) && +S.max > 70 ? +S.max : hrmaxAuto > 70 && hrmaxAuto <= 260 ? hrmaxAuto : 190;
+    // Hiç tam güç koşmamış kişide kayıttaki en yüksek nabız maksimum değildir. Yaşa göre beklenenin (208 − 0,7 × yaş, Tanaka 2001; SD ~7–10) 20 atım altındaysa beklenen kullanılır.
+    const yas = +S.by > 1900 ? new Date(now).getFullYear() - +S.by : null, hrBek = yas >= 10 && yas <= 95 ? Math.round(208 - 0.7 * yas) : null, zorsuz = hrBek != null && !(validHR(S.max) && +S.max > 70) && hrmaxAuto > 70 && hrmaxAuto < hrBek - 20;
+    const hrmax = validHR(S.max) && +S.max > 70 ? +S.max : zorsuz ? hrBek : hrmaxAuto > 70 && hrmaxAuto <= 260 ? hrmaxAuto : 190;
     const rest = [+S.rest, +S.restAuto, 60].find(x => validHR(x) && x < hrmax - 4);
     const warnings = [];
     if (S.max && +S.max !== hrmax) warnings.push('Maksimum nabız değeri kullanılmadı.');
     if (S.rest && +S.rest !== rest) warnings.push('Dinlenik nabız değeri kullanılmadı.');
 
     // Kişisel nabız ~ hız modeli (son 180 gün, yetersizse 365)
-    let poolWin = WIN.model, pool = withHr.filter(r => (S.modelSport ? r.sport===S.modelSport : r.sport!=='VirtualRun' && r.sport!=='TrailRun') && r.t > now - poolWin * DAY); if (pool.length < 10) pool = withHr.filter(r => (S.modelSport ? r.sport===S.modelSport : r.sport!=='VirtualRun' && r.sport!=='TrailRun') && r.t > now - (poolWin = 365) * DAY);
+    let poolWin = WIN.model, pool = withHr.filter(r => (S.modelSport ? r.sport===S.modelSport : r.sport!=='VirtualRun' && r.sport!=='TrailRun') && r.t > g1 - poolWin * DAY); if (pool.length < 10) pool = withHr.filter(r => (S.modelSport ? r.sport===S.modelSport : r.sport!=='VirtualRun' && r.sport!=='TrailRun') && r.t > g1 - (poolWin = 365) * DAY);
     const reg = pool.length >= 6 ? RM.linreg(pool.map(r => r.v), pool.map(r => perf[r.id].hr)) : null;
     const regMAE = reg ? RM.looMAE(pool.map(r => r.v), pool.map(r => perf[r.id].hr)) : null;
     const wx = pool.filter(r => r.wx && Number.isFinite(r.wx.temperature));
@@ -218,10 +220,12 @@
     let eff = bestEfforts(runs, perf, g1 - 120 * DAY, now), effWin = 120;
     if (maxVdot(eff).v === 0 || eff.length < 3) { eff = bestEfforts(runs, perf, g1 - 365 * DAY, now); effWin = 365; }
     const V = maxVdot(eff), cs = RM.criticalSpeed(eff);
-    const mlss = cs ? cs.cs * RM.MLSS_FRAC : V.v ? RM.vAtVO2(V.v * 0.88) : null;
+    // Eşik temposu VDOT'un %88'i. Kritik hız kullanılmaz: noktaları ayrı ayrı tam güç denemeler değil, çoğu aynı koşunun bölümleri. Bilinen fizyolojiyle üretilen
+    // koşucularda kritik hız −17…+3, bu oran −5…+2 (yüzde) yanıldı; interval yapıp yarış koşmayanda eşik %14 yavaş çıkıyordu (test/esik.js)
+    let mlss = V.v ? RM.vAtVO2(V.v * 0.88) : null;
 
     // LTHR: (A) model nabzı @ MLSS hızı, (B) Friel penceresi (akış verisi), (C) en sert 25–70 dk koşunun ortalaması
-    const lA = reg && inBand(mlss,validation.v) && reg.b > 0 && reg.r2 > 0.3 ? reg.a + reg.b * mlss : null;
+    const lA = !zorsuz && reg && inBand(mlss,validation.v) && reg.b > 0 && reg.r2 > 0.3 ? reg.a + reg.b * mlss : null;
     const field=r=>S.journal?.['run'+r.id]?.field;
     const candidates=runs.filter(r=>r.t>g1 - 365 * DAY&&r.time>=1800&&noIv(r)&&Number.isFinite(D.lt?.[r.id])&&D.lt[r.id]>rest&&D.lt[r.id]<=hrmax&&field(r)!=='no');
     const confirmed=candidates.filter(r=>field(r)==='yes');
@@ -229,12 +233,17 @@
     const lB=frielRun?D.lt[frielRun.id]:null;
     const hard = pool.filter(r => field(r)!=="no" && r.time >= 1500 && r.time <= 4200).sort((a, b) => perf[b.id].hr - perf[a.id].hr)[0];
     const lC = hard && pool.length >= 3 ? perf[hard.id].hr : null;
-    const parts = [lA, lB != null ? lB : lC].filter(x => x);
+    // Otomatik seçilen 10–30. dakika nabzı bir alt sınırdır: 30 dakikayı geçen sert koşusu olmayanda kolay koşudan gelir. Modelin (model yoksa maksimumun %85'inin) altındaysa sayılmaz
+    const lF = lB != null ? lB : lC, lBok = lF != null && (confirmed.length > 0 || lF >= (lA ?? 0.85 * hrmax)), parts = [lA, lBok ? lF : null].filter(x => x);
     const manual = validHR(S.lthr) && +S.lthr > rest;
     if (manual && +S.lthr > hrmax - 3) warnings.push('Eşik, maksimum nabzın 3 atım altıyla sınırlandı.');
     if (S.lthr && !manual) warnings.push('Eşik nabzı dinlenik nabzın üstünde ve maksimumdan en az 3 atım düşük olmalı. Otomatik değer kullanıldı.');
-    let lthr = manual ? +S.lthr : parts.length && mean(parts) > rest ? mean(parts) : Math.max(rest + 1, hrmax * 0.92);
-    lthr = Math.min(lthr, hrmax - 3);
+    let lthrAuto = zorsuz && !confirmed.length ? Math.max(0.9 * hrmax, lF || 0) : parts.length && mean(parts) > rest ? mean(parts) : Math.max(rest + 1, hrmax * 0.92);
+    lthrAuto = Math.min(lthrAuto, hrmax - 3); const lthr = manual ? Math.min(+S.lthr, hrmax - 3) : lthrAuto;
+    if (zorsuz) { // eşik nabzı beklenen maksimumdan, eşik temposu kişisel modelde o nabza denk gelen hızdan: kolay koşuların rekoru gücünü göstermez
+      const mh = pool.length ? mean(pool.map(r => perf[r.id].hr)) : 0, v = reg && reg.b > 5 && reg.r2 > 0.3 ? (lthr - reg.a) / reg.b : mh > rest ? mean(pool.map(r => r.v)) * (lthr - rest) / (mh - rest) : null; // model kurulamıyorsa hız nabız payıyla orantılı
+      if (v > (mlss || 0)) mlss = v;
+    }
 
     // Yarış benzeri eforlar: mesafe ≥ 3 km, koşunun ≥ %75'i, ortalama nabız ≥ %93 LTHR
     const race = bestEfforts(runs, perf, g1 - 365 * DAY, now, (r, d, p) => d >= 3000 && d >= 0.75 * r.dist && p.hr >= 0.93 * lthr && noIv(r))
@@ -269,7 +278,8 @@
     const rh = recent.map(r => ({ r, h: measuredHr(r) })).filter(x => x.h);
     const easyShare = rh.length ? mixOf(recent, measuredHr, lthr)[0] : null;
     const longest = recent.reduce((m, r) => Math.max(m, r.dist), 0) / 1000;
-    const perWeek = recent.length / 8, wkN = RM.clamp(Math.round(+S.wkN || WK_N), 1, 5); // haftalık koşu sayısı hedefi (Ayarlar)
+    // aynı gün art arda açılan kayıtlar tek koşudur; geçmişi sekiz haftadan kısa olanda yalnız koştuğu haftalara bölünür
+    const part = sessParts(runs), perWeek = recent.filter(r => !part[r.id]).length / RM.clamp(runs.length ? (g1 - runs[0].t) / (7 * DAY) : 8, 1, 8), wkN = RM.clamp(Math.round(+S.wkN || WK_N), 1, 5); // haftalık koşu sayısı hedefi (Ayarlar)
 
     // Stats
     const vV = V.v ? RM.vAtVO2(V.v) : null;
@@ -280,7 +290,7 @@
     const endParts = [RM.lin(longest, ...RM.SCALE.endLong), slope != null ? RM.lin(slope, ...RM.SCALE.endSlope) : null].filter(x => x != null);
     const stats = [
       { key: 'aero', name: 'Aerobik motor', score: V.v ? RM.lin(V.v, ...RM.SCALE.aero) : null, raw: V.v ? 'VDOT ' + num1(V.v) : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
-      { key: 'thr', name: 'Eşik', score: mlss && vV ? RM.lin(mlss / vV, ...RM.SCALE.thr) : null, raw: mlss && vV ? 'eşik hızın, VO2max hızının ' + pcP(mlss / vV) : '–', how: 'Laktat eşiği hızının VO2max hızına oranı' },
+      { key: 'thr', name: 'Eşik', score: mlss && vV && !zorsuz ? RM.lin(mlss / vV, ...RM.SCALE.thr) : null, raw: mlss && vV && !zorsuz ? 'eşik hızın, VO2max hızının ' + pcP(mlss / vV) : '–', how: 'Laktat eşiği hızının VO2max hızına oranı' },
       { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: 'son ' + WIN.recent / 7 + ' haftada en uzun koşun ' + num1(longest) + ' km' + (slope == null ? '' : -slope * Math.LN2 < 0.05 ? '; mesafe uzayınca VDOT\'un düşmüyor' : '; mesafe iki katına çıkınca VDOT\'un ' + num1(-slope * Math.LN2) + ' düşüyor'), how: 'Son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT kaybın' },
       { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? 'en iyi 5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? '' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'Son ' + effWin + ' günün en hızlı 5K\'sı (ya da 3K eforundan eşdeğeri)' },
       { key: 'eco', name: 'Verimlilik', score: vFair ? RM.lin(vFair, ...RM.SCALE.econ) : null, raw: vFair ? Math.round(hrFair) + ' nabızda ' + fmtPace(1000 / vFair) + '/km' : '–', how: 'Nabız aralığının %75\'inde (Karvonen) koşabildiğin hız, kişisel modelden' },
@@ -290,7 +300,7 @@
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
     if (S.ekip) NOT.gec(lday(now), gecBitti({ now, prefs: S, runs }));
-    return { now, part: sessParts(runs), prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
+    return { now, zorsuz, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -848,7 +858,7 @@
     // sayısını tamamladıysan ve hiçbiri doğal hafif hafta değilse (km'si 4 haftanın ortancasının %85'inden az) bu hafta koşu sayısı aynı, her oturum
     // %25 kısa. Hafifletilen hafta kendisi hafif sayıldığından sonraki dört hafta yeniden birikir. Atlanan ya da kısa geçen hafta zaten dinlenme yerine geçer.
     // Planı izlemeyen koşucunun km'si hafifletmeden düşmez; bu yüzden önceki üç haftadan birinde hafifletme önerildiyse bu hafta önerilmez (12 hafta geriye kadar sırayla).
-    const wRuns = i => A.runs.filter(r => r.t >= ws - i * 7 * DAY && r.t < ws - (i - 1) * 7 * DAY && !isPart(A, r)), wKm = i => wRuns(i).reduce((a, r) => a + r.dist, 0) / 1000;
+    const wRuns = i => A.runs.filter(r => r.t >= ws - i * 7 * DAY && r.t < ws - (i - 1) * 7 * DAY && !isPart(A, r)), wKm = i => wRuns(i).reduce((a, r) => a + session(A, r).dist, 0) / 1000;
     const full = j => { const kmM = median([1, 2, 3, 4].map(i => wKm(i + j))); return [1, 2, 3, 4].every(i => wRuns(i + j).length >= n && wKm(i + j) >= 0.85 * kmM); };
     // 12 haftadan uzun süredir hep tam koşanda zincirin başı takvimden (mutlak hafta no % 4); böylece her gün aynı haftayı seçer
     const dl = [13, 14, 15].reduce((a, j) => (a[j] = Math.round((ws - j * 7 * DAY) / (7 * DAY)) % 4 === 0, a), []); for (let j = 12; j >= 0; j--) dl[j] = n >= 2 && full(j) && !dl[j + 1] && !dl[j + 2] && !dl[j + 3];
@@ -1699,7 +1709,7 @@
     const v = A.vFair, hr = A.hrFair, H = v && trendOf(A); if (!v) return null;
     const rows = H ? H.rows.filter(r => r.f).map(r => ({ t: r.t, v: (hr - r.f.a) / r.f.b })).filter(r => r.v > 1.2) : [];
     const P = A.prefs || {}, by = +P.by, std = by > 1900 ? RM.fairStd(new Date(A.now).getFullYear() - by, !!P.female) : null, p = std ? v / std * 100 : null;
-    return { hr, v, rows, std, p, g: RM.gradeOf(p), d: rows.length ? v / rows[0].v - 1 : null };
+    return { hr, v, rows, std, p, g: RM.gradeOf(p), d: rows.length ? rows.at(-1).v / rows[0].v - 1 : null };
   }
   // Bir bölgenin model beklentisi yorumu: 12 ay ve son ~3 ay değişimi, en düşük ay, o tempodaki koşu sayısı. Tek paragraf olarak
   // okunsun diye cümleler birbirine bağlanır; aynı şeyi iki kez söylemez (12 ay da 3 ay da değişmediyse 3 ay cümlesi yok).
@@ -2399,7 +2409,8 @@
     }
     const metric=i=>{const x=errors.map(y=>y[i]);return x.length?{mae:mean(x.map(Math.abs)),bias:mean(x),median:median(x.map(Math.abs))}:null};
     const simple=metric(0),weather=metric(1);
-    return {n:errors.length,simple,weather,guarded:metric(2),prefer:errors.length>=6 && weather.mae+.2<simple.mae && metric(2).mae<=simple.mae,
+    return {n:errors.length,simple,weather,guarded:metric(2),prefer:errors.length>=6 && weather.mae+.2<simple.mae && metric(2).mae<=simple.mae+.2, // hava tek yönde soğurken her koşu görülmüş aralığın dışındadır, son ölçü basit modele eşit çıkar: küçük fark kararı çevirmesin
+     
       v:pool.length?[Math.min(...pool.map(r=>r.v)),Math.max(...pool.map(r=>r.v))]:null,
       temp:samples.length?[Math.min(...samples.map(r=>r.wx.temperature)),Math.max(...samples.map(r=>r.wx.temperature))]:null};
   }

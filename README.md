@@ -94,7 +94,7 @@ Uygulamada sayıların yanındaki (?) işareti, o sayının nasıl bulunduğunu 
 | Ne | Nasıl |
 |---|---|
 | VO2max | Daniels & Gilbert (1979) VDOT denklemleri, en iyi eforlarından |
-| Eşik | Kritik hız (Monod & Scherrer 1965; Jones ve ark. 2019), MLSS ≈ %95 CS |
+| Eşik temposu | En iyi eforlardan bulunan VDOT'un %88'i (Daniels) |
 | Eşik nabzı (LTHR) | Kişisel nabız–hız modeli, Friel saha testi penceresi ve en sert 25–70 dk koşu |
 | Nabız bölgeleri | Friel, LTHR yüzdeleri |
 | Verimlilik derecesi | Nabız aralığının %75'indeki hız (Karvonen), aynı zorlukta dünya düzeyindeki hıza oranla: WMA 10K standardı, %HRR → %VO2R (Swain 1998) |

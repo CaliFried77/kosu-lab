@@ -77,7 +77,8 @@
   }
   // Fitness (CTL, 42 gün) / yorgunluk (ATL, 7 gün) / form (TSB) — Banister impuls-yanıt, Coggan sabitleri
   function loadSeries(daily) { // daily: [{t, load}] gün gün, boşluksuz
-    let ctl = 0, atl = 0; const k1 = 1 - Math.exp(-1 / 42), k2 = 1 - Math.exp(-1 / 7);
+    // kaydın başladığı gün kişi sıfırdan başlamıyor: ilk 28 günün ortalaması başlangıç sayılır, yoksa yeni kullanıcı haftalarca aşırı yorgun görünür
+    let ctl = daily.slice(0, 28).reduce((s, d) => s + d.load, 0) / 28, atl = ctl; const k1 = 1 - Math.exp(-1 / 42), k2 = 1 - Math.exp(-1 / 7);
     return daily.map(d => { const tsb = ctl - atl; ctl += (d.load - ctl) * k1; atl += (d.load - atl) * k2; return { t: d.t, ctl, atl, tsb }; });
   }
 

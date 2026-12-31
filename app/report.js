@@ -135,10 +135,10 @@
     kv([
       ['Doğum yılı', +S.by ? String(+S.by) : null], ['Cinsiyet', S.female ? 'kadın' : S.by ? 'erkek' : null],
       ['Kilo', ctx.kg ? num(ctx.kg, ctx.kg % 1 ? 1 : 0) + ' kg' : null], ['Şehir', (U.location && U.location.city || '').trim().replace(/(^|[\s-])\p{Ll}/gu, x => x.toLocaleUpperCase('tr')) || null],
-      ['Maksimum nabız', num(A.hrmax) + (S.max ? ' (elle girildi)' : A.hrmaxAt ? ' (' + dt(A.hrmaxAt, { month: 'long', year: 'numeric' }) + ')' : ' (varsayılan)')], ['Dinlenik nabız', num(A.rest) + (S.rest ? ' (elle girildi)' : S.restAuto ? ' (son 14 günün ortancası)' : ' (varsayılan)')],
+      ['Maksimum nabız', num(A.hrmax) + (S.max ? ' (elle girildi)' : A.zorsuz ? ' (yaşa göre beklenen; kayıtta tam güç koşu yok)' : A.hrmaxAt ? ' (' + dt(A.hrmaxAt, { month: 'long', year: 'numeric' }) + ')' : ' (varsayılan)')], ['Dinlenik nabız', num(A.rest) + (S.rest ? ' (elle girildi)' : S.restAuto ? ' (son 14 günün ortancası)' : ' (varsayılan)')],
       ['Eşik nabzı (LTHR)', num(A.lthr) + (A.manual ? ' (elle girildi)' : '')], ['Eşik temposu', A.mlss ? pace(A.mlss) + ' /km' : null],
       ['Kolay koşu', EZ ? pace(EZ.vHi) + '–' + pace(EZ.vLo) + ' /km, nabız ' + EZ.lo + '–' + EZ.hi : null], ['VDOT (Daniels)', A.V.v ? num(A.V.v, 1) + (A.V.e ? ' (' + (KN[A.V.e.k] || A.V.e.k) + ', ' + dur(A.V.e.s) + ')' : '') : null],
-      ['Kadans', ctx.cad && ctx.cad.now ? num(ctx.cad.now) + ' adım/dk' : null], ['Kritik hız', A.cs ? pace(A.cs.cs) + ' /km' : null],
+      ['Kadans', ctx.cad && ctx.cad.now ? num(ctx.cad.now) + ' adım/dk' : null],
       ['Yaş derecesi', cl && cl.p ? '%' + num(cl.p, 1) : null], ['Koşucu tipi', prof && prof.cls ? prof.cls.name : null]
     ]);
     const vAt = h => C.vAtHr(A, h);
@@ -147,7 +147,7 @@
     tbl(['Bölge', 'Nabız', 'Eşik nabzının yüzdesi', 'Bu nabızda temposu'], zr.map((x, i) => { const v = vAt(!i ? z[0].hi : x.hi == null ? x.lo : (x.lo + x.hi) / 2); return [x.name, x.say, x.pay, v ? pace(v) + ' /km' : '–']; }), { w: [3.4, 2, 2.6, 2.6], al: ['l', 'r', 'r', 'r'] });
     if (zr.length < z.length) p(z.slice(zr.length).map(x => x.name).join(' ve ') + ' bölgesi ' + z[zr.length].lo + ' atımda başlardı, maksimum nabzının üstünde kaldığı için yazılmadı.', 'mute');
     if (A.V.v) { h2('Antrenman tempoları', 'Son yarış gücüne göre (Daniels, VDOT ' + num(A.V.v, 1) + ').' + (EZ && EZ.src === 'model' ? ' Kheiron kolay koşuda bu tabloya değil, yukarıdaki kişisel aralığa bakar.' : '')); kv(RM.paceZones(A.V.v).map(x => [x.name, pace(x.fast) + '–' + pace(x.slow) + ' /km'])); }
-    const lt3 = [['kişisel model', A.lA], ['sert bir koşunun 10–30. dakikası', A.lB], ['en sert koşu', A.lC]].filter(x => x[1] != null);
+    const lt3 = [['kişisel model', A.lA], ['sert bir koşunun 10–30. dakikası', A.lBok ? A.lB : null], ['en sert koşu', A.lBok && A.lB == null ? A.lC : null]].filter(x => x[1] != null);
     if (!A.manual && lt3.length > 1) p('Eşik nabzı ayrı yollardan bulunup karşılaştırılıyor: ' + lt3.map(x => x[0] + ' ' + num(x[1])).join(', ') + '. Kullanılan değer ' + num(A.lthr) + '.', 'mute');
 
     /* ---------- Rekorlar ---------- */
@@ -245,7 +245,7 @@
       ['Veri', 'Koşular ve koşu nabzı saatin kaydıdır; ' + ([runs.some(r => r.src !== 'icu') && 'Strava', runs.some(r => r.src === 'icu') && 'Intervals.icu'].filter(Boolean).join(' ve ') || 'Intervals.icu ya da Strava') + ' üzerinden gelir. Hava kaydı Open-Meteo arşivinden, koşunun saatine göre. Uyku, dinlenik nabız ve HRV saatten Intervals.icu üzerinden. Koşu içi kısa hızlanma, duraklama ve nabız paraziti akış verisinden ayıklanıp modele ve bölge hesabına öyle girer; yük (TRIMP) ham nabızla hesaplanır.'],
       ['Antrenman günü', 'Gün gece yarısı değil, 04:00\'te değişir; o saatte uygulama hâlâ kullanılıyorsa uyku başlayana kadar, en geç 12:00\'ye kadar sürer. Uyumadan yapılan koşu önceki güne sayılır. Hafta pazartesi başlar.'],
       ['VDOT', 'Daniels & Gilbert (1979) oksijen maliyeti ve sürdürülebilir %VO2max denklemleri; son 120 günün 1 mil ve üzeri en iyi eforlarının en yükseği (üç efordan azsa 365 gün). Laboratuvar VO2max\'ı değil, koşudaki karşılığı.'],
-      ['Kritik hız ve eşik temposu', '2–30 dakikalık en iyi eforlara doğrusal mesafe–zaman modeli (Monod & Scherrer 1965; Jones ve ark. 2019). Laktat eşiği hızı (MLSS) kritik hızın %95\'i (Pringle & Jones 2002).'],
+      ['Eşik temposu', 'En iyi eforlardan bulunan VDOT\'un %88\'ine denk gelen hız (Daniels); yaklaşık bir saat sürdürülebilir.'],
       ['Eşik nabzı (LTHR)', 'Kişisel nabız–hız regresyonunda MLSS hızına karşılık gelen nabız ile Friel saha penceresinin (30 dk+ sert koşunun 10.–30. dakikası, akış verisinden; yoksa en sert 25–70 dk koşunun ortalaması) ortalaması. Maksimum nabzın 3 atım altıyla sınırlı.'],
       ['Nabız bölgeleri', 'Friel %LTHR: Z1 < %85, Z2 %85–89, Z3 %90–94, Z4 %95–99, Z5a %100–102, Z5b %103–106, Z5c > %106. Kolay koşu sınırı Z2 üstü.'],
       ['Nabız–hız modeli', 'Son 180 günün (yetersizse 365) 15 dakikadan uzun nabızlı koşularında ortalama nabız ile ortalama hız arasında doğrusal regresyon; sıcaklık terimi yalnız çapraz doğrulamada hatayı düşürüyorsa kullanılır. Kişisel kolay tempo ve bölge tempoları bu modelden okunur.'],
