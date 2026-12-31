@@ -112,16 +112,16 @@ const TABS = ['karakter', 'antrenor', 'kosular', 'ruzgar', 'analiz'];
 // Her sekme (ve koşu listesi) kendi kaydırma yerini hatırlar; geçişte bölüm, sekmenin yönünden kayarak gelir
 const SCR = {}; let curKey = null;
 function route() {
-  const h = location.hash.slice(1), run = /^kosu\/(\w+)$/.exec(h), id = run ? 'kosular' : TABS.includes(h) || h === 'ayarlar' ? h : 'karakter', key = run ? h : id;
+  const h = location.hash.slice(1), run = /^kosu\/(\w+)$/.exec(h), id = run ? 'kosular' : TABS.includes(h) || h === 'ayarlar' || h === 'defter' && S.ekip ? h : 'karakter', key = run ? h : id;
   if (curKey) SCR[curKey] = scrollY;
   const prev = curKey ? TABS.indexOf(curKey.startsWith('kosu/') ? 'kosular' : curKey) : -1, nxt = TABS.indexOf(id);
   for (const s of document.querySelectorAll('main section')) { s.hidden = s.id !== id; s.classList.remove('in-l', 'in-r'); }
-  if (curKey && key !== curKey && !reduce) { const sec = $(id); void sec.offsetWidth; sec.classList.add(run || nxt > prev ? 'in-r' : 'in-l'); }
+  if (curKey && key !== curKey && !reduce) { const sec = $(id); void sec.offsetWidth; sec.classList.add(run || id === 'defter' || nxt > prev && curKey !== 'defter' ? 'in-r' : 'in-l'); }
   curKey = key; document.body.classList.toggle('sahnede', id === 'karakter' || id === 'antrenor');
-  for (const a of document.querySelectorAll('nav.tabs a, #gear')) a.getAttribute('href') === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  for (const a of document.querySelectorAll('nav.tabs a, #gear')) a.getAttribute('href') === '#' + (id === 'defter' ? 'antrenor' : id) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   $('runList').hidden = !!run; $('runDet').hidden = !run;
   if (run) { RD = null; renderRun(run[1]); scrollTo(0, 0); return; }
-  render(); kaydi(); const to = GOTO && $(GOTO); GOTO = null;
+  if (id === 'defter') { DFO.ilk = 1; DFO.sil = new Map(); DFO.ac = null; } render(); kaydi(); const to = GOTO && $(GOTO); GOTO = null;
   if (to && !to.hidden) to.scrollIntoView({block: 'start'}); else scrollTo(0, SCR[key] || 0);
 }
 addEventListener('hashchange', route);
@@ -322,7 +322,7 @@ function openSheet(title, html, onClose) {
   history.pushState({sheet: 1}, ''); addEventListener('popstate', close); // telefonun geri tuşu sayfayı değil pencereyi kapatır
   document.body.appendChild(el); el.firstChild.focus({preventScroll: true});
 }
-document.addEventListener('click', e => { const b = e.target.closest('.info, .ekt'); if (b) { e.preventDefault(); e.stopPropagation(); sheet(b.dataset.info); } }, true);
+document.addEventListener('click', e => { const b = e.target.closest('.info, .ekt'); if (b) { e.preventDefault(); e.stopPropagation(); if (b.dataset.info === 'ek-beden') location.hash = 'defter'; else sheet(b.dataset.info); } }, true);
 for (const h of document.querySelectorAll('[data-k-info]')) h.insertAdjacentHTML('beforeend', ' ' + inf(h.dataset.kInfo));
 
 /* ---------- senkron ---------- */
@@ -1203,8 +1203,8 @@ function eirCiz() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-eir], [data-kart], [data-eirac], [data-eiris]'); if (!b || !A) return; const y = scrollY, n = b.dataset.eir;
   if (b.dataset.eirac) return eirAc(b.dataset.eirac, b.dataset.gun ? {v: {hg: +b.dataset.gun}} : {});
-  // Kheiron'a doğrudan söylenenler: "Bugün koşabilirim", kapalı günü yeniden açmak
-  if (b.dataset.eiris) { if (b.dataset.eiris === 'bugun') COACH.eir.bugunKos(A); else COACH.eir.gunAc(COACH.eir.ctx(A), +b.dataset.gun); eirYaz(); recompute(); return scrollTo(0, b.dataset.eiris === 'bugun' ? 0 : y); }
+  // Kheiron'a doğrudan söylenen: "Bugün koşabilirim"
+  if (b.dataset.eiris) { COACH.eir.bugunKos(A); eirYaz(); recompute(); return scrollTo(0, 0); }
   if (b.dataset.kart != null) COACH.eir.kartSec(A, b.dataset.q, +b.dataset.kart); else if (n === 'atla') COACH.eir.atla(A); else if (n === 'sonra') COACH.eir.tanisBirak(A); else if (n === 'degistir') COACH.eir.degistir(A); else if (n === 'birdaha') { COACH.eir.birdaha(A); eirAy(); } else if (n === 'baska') return eirAc('durum.liste'); else COACH.eir.cevapla(A, b.dataset.q, +n);
   eirYaz(); kartKur(); if (!b.closest('#eirP') && n != null && COACH.eir.simdi(A).yer === 'p' && n !== 'atla') return eirAc(); // koşu günü sorusu satırda başlar, pencerede sürer
   if (b.closest('#eirP')) return n === 'atla' ? b.closest('.sheet').querySelector('.x').click() : eirCiz();
@@ -1241,6 +1241,32 @@ function renderBesin() {
     '<div class="cn ekn bsn"><span class="ekr">' + ekImg(B.KIM, 44, ekDurum()[B.KIM]) + '</span><div class="eka"><b>' + esc(EKIP.ayar.ad[B.KIM]) + '</b><small>' + esc(B.IS) + '</small><p class="lead">' + esc(K.metin) + '</p></div></div>', bas = '<h3 data-ik="besin">' + esc(K.baslik) + '</h3>';
   box.innerHTML = K.acik ? bas + ic : '<details class="bsd"' + (acik ? ' open' : '') + '><summary>' + bas + '</summary><div class="mc">' + ic + '</div></details>';
 }
+// Eir'in defteri: çizimine dokununca açılır. Notlar COACH.eir.defter'den, filiz defter.js'ten. sil: sayfa kapanana kadar geri alınabilen notlar
+const DFO = {ilk: 0, kez: 0, sil: new Map(), ac: null, duz: null};
+function dfSatir() { const L = COACH.eir.defter(A).map(n => ({...n})); for (const [id, x] of DFO.sil) if (!L.some(n => n.id === id)) L.splice(x.i, 0, {id, silindi: x}); return L; }
+function renderDefter() {
+  if (!A) return; const L = dfSatir(), dug = (y, k, v = '') => '<button type="button" data-df="' + k + '" data-v="' + esc(v) + '">' + y + '</button>', H = EKIP.hikaye.beden;
+  const kim = '<div class="dfson">' + more('Eir kimdir?', '<p>' + esc(H.kim) + '</p><h4 class="glh">Burada ne yapıyor</h4><p>' + esc(H.biz) + '</p><h4 class="glh">Çizimi ne zaman değişiyor</h4><p>' + esc(H.degisir) + '</p>') + (S.eirTan ? '<button type="button" class="eirb" data-df="bastan">' + eirSoz('ay.basta') + '</button>' : '') + '</div>';
+  const bas = '<a class="back" href="#antrenor"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>Bugün</a><h1>Eir\'in defteri</h1><p>' + (L.length ? 'Seni tanıdıkça buraya yazıyorum. Yanlışım varsa üstüne dokun, düzelteyim.' : eirSoz('def.bos')) + '</p>';
+  if (!L.length) { $('defter').innerHTML = bas + '<button type="button" class="go" data-df="anlat">' + esc(COACH.eir.SOZ['def.bos'].c[0][0]) + '</button><img class="dfbos" alt="" src="medya/e-beden-gb.webp">' + kim; return; }
+  const satir = L.map(n => { const ac = DFO.ac === n.id, dz = ac && DFO.duz;
+    if (n.silindi) return {hal: 'sil', dus: n.silindi.yeni ? (n.silindi.yeni = 0, 'yeni') : 1, html: '<p role="status">' + esc(n.silindi.metin) + '</p><div class="dfb">' + dug('Geri al', 'geri', n.id) + '</div>'};
+    const sor = ac && !dz && COACH.eir.defterDokun(A, n.id), [g, dg, sl] = COACH.eir.SOZ[n.sor || 'def.dokun.soyledi'].c.map(c => esc(c[0]));
+    return {hal: ac ? 'ac' : '', html: (n.sabit ? '<p>' + esc(n.metin) + '</p>' : '<button type="button" data-df="not" data-v="' + esc(n.id) + '" aria-expanded="' + ac + '">' + esc(n.metin) + '</button>') + (dz ? '<p class="dfs" role="status">' + esc(dz.metin) + '</p><div class="dfb">' + dz.sec.map(([y, i]) => dug(esc(y), 'cevap', i)).join('') + '</div>' : ac ? (sor ? '<p class="dfs">' + esc(sor) + '</p>' : '') + '<div class="dfb">' + (n.sor ? dug(g, 'not', n.id) : '') + (n.deg ? dug(dg, 'degil', n.id) : '') + dug(sl, 'sil', n.id) + '</div>' : '')}; });
+  const p = DFO.ilk || !DFO.c ? 0 : DFO.c.p(); $('defter').innerHTML = bas + '<div></div>' + kim; DFO.c = DEFTER.ciz($('defter').children[3], {satir, cicek: ekDurum().beden >= 5, oynat: DFO.ilk ? DFO.kez ? 'kisa' : 1 : 0, daha: 'eski notum daha var', don: 'Yeni notlarıma dön', alt: 'Her yaprak, seninle ilgili öğrendiğim bir şey.'}); if (DFO.ilk) { DFO.ilk = 0; DFO.kez = 1; } if (p) DFO.c.sayfa(p);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-df]'); if (!b || !A) return; const k = b.dataset.df, v = b.dataset.v, ER = COACH.eir, y = scrollY;
+  if (k === 'anlat') { ER.anlat(A); eirYaz(); return eirAc(); }
+  if (k === 'bastan') return openSheet(EKIP.ayar.ad.beden, '<p>' + eirSoz('ay.basta.sor') + '</p><div class="eir"><div class="opts"><button type="button" class="x" data-df="basla">' + esc(ER.SOZ['ay.basta.sor'].c[0][0]) + '</button><button type="button" class="x">' + esc(ER.SOZ['ay.basta.sor'].c[1][0]) + '</button></div></div>');
+  if (k === 'basla') { ER.bastan(A); eirYaz(); recompute(); return void setTimeout(() => { eirAc(ER.tanisAc(A) || 'tanis.ac'); }, 300); }
+  if (k === 'not') { DFO.ac = DFO.ac === v ? null : v; DFO.duz = null; }
+  else if (k === 'degil') { const d = ER.defterDuzelt(A, v); if (d && d.ac) return eirAc(d.ac); DFO.duz = d; }
+  else if (k === 'cevap') { ER.defterSec(A, DFO.ac, +v); DFO.ac = DFO.duz = null; }
+  else if (k === 'sil') { const i = dfSatir().findIndex(n => n.id === v), r = ER.defterSil(A, v); if (r) DFO.sil.set(v, {...r, i, yeni: 1}); DFO.ac = DFO.duz = null; }
+  else if (k === 'geri') { DFO.sil.get(v)?.geri(); DFO.sil.delete(v); }
+  if (k !== 'not' && k !== 'degil') { eirYaz(); recompute(); } else renderDefter(); scrollTo(0, y);
+});
 function renderAntrenor() {
   if (!A) return; setTimeout(eirTanis, 800);
   havaKoy();
@@ -1273,7 +1299,7 @@ function renderAntrenor() {
     const when = s.done ? '✓ ' + new Date(COACH.dayStart(s.done.t)).toLocaleDateString('tr-TR', {weekday: 'long'}) + ', ' + num(s.done.dist / 1000, 1) + ' km' : (isNow || cd && cd.d === calToday ? 'Bugün' : cd ? calDow[cd.dow] : sk ? 'bu hafta sığmadı' : '') + (cd ? ', ' + String(cd.at).padStart(2, '0') + ':00 civarı' : '');
     const sub = cd ? (isNow && w.cut ? '' : cd.why) : sk ? sk.why : '';
     return '<div class="plan' + (s.done || s.opt || sk ? ' done' : '') + (isNow ? ' now' : '') + '"><div class="ph"><b>' + esc(s.name) + '</b><span>' + esc(when) + '</span></div>' + (s.done ? '' : '<div>' + (isNow && !w.cut || sk ? '' : esc(s.text)) + (nq === i ? temIz(s, WP.ses[i].dose) : '') + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') + (S.ekip && cd && !s.ek ? '<button type="button" class="eirb" data-eirac="plan.olmuyor" data-gun="' + cd.d + '">' + eirSoz('ay.olmuyor') + '</button>' : '') + '</div>') + '</div>';
-  }).join('') + (S.ekip ? COACH.eir.kapaliGunler(A).map(g => '<div class="plan done"><div class="ph"><b>' + calDow[g.w] + '</b></div><p class="sub">' + esc(g.metin) + '</p><button type="button" class="eirb" data-eiris="ac" data-gun="' + g.w + '">' + eirSoz('ay.degistir') + '</button></div>').join('') + (S.dur || S.ara || !A.runs.length ? '' : '<button type="button" class="eirb" data-eirac="ara.sebep">' + eirSoz('ay.ara') + '</button>') : '') + (S.ekip && WP.lim.hard && !WP.lim.wait && WP.lim.bekle.nabiz ? '<p class="sub">' + esc(COACH.N(A, 'hoca', 'gun.sertdur')) + '</p>' : '') + (WP.uzunSinir ? '<p class="sub">' + esc(COACH.N(A, 'hoca', 'hafta.uzunsinir')) + '</p>' : '') + (WP.lim.hard && !WP.lim.wait ? '' : S.ekip ? '<p class="sub">' + esc(WP.lim.hard ? COACH.N(A, 'hoca', 'gun.sertbekle', {gun: new Date(COACH.ldayT(WP.lim.from) + 8 * 36e5).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr'), sebep: WP.lim.wait.replace(/; /g, ' ve ')}) : COACH.N(A, 'hoca', 'gun.sertyok', {sebep: WP.lim.why.join(', ').replace(/, ([^,]*)$/, ' ve $1')})) + '</p>' : '<p class="sub">' + (WP.lim.hard ? 'Sert ve uzun koşu ' + new Date(COACH.ldayT(WP.lim.from) + 8 * 36e5).toLocaleDateString('tr-TR', {weekday: 'long'}) + ' gününe kadar yok, çünkü ' + esc(WP.lim.wait) : 'Şimdilik sert koşu yok, çünkü ' + esc(WP.lim.why.join('; '))) + '.</p>') + (S.ekip && (S.ara || S.dur) ? (S.ara ? '<p class="sub">' + eirSoz('k.ara') + '</p>' : '') : '<p class="sub">Bu haftanın hedefi ' + WP.n + ' koşu, toplam ' + num(WP.targetKm, WP.targetKm % 1 ? 1 : 0) + ' km.' + (!WP.k4 ? ' Bu bir başlangıç önerisi.' : ' Normalde haftada yaklaşık ' + num(WP.k4) + ' km koşuyorsun' + (WP.targetKm > WP.k4 + Math.min(WP.k4 * 0.2, 2.5) + 0.5 ? '; koşular çok kısalmasın diye toplam bunun üstünde.' : '.')) + (WP.doneKm ? ' Bu hafta ' + num(WP.doneKm, 1) + ' km koştun.' : '') + ' Koşu sayısını Ayarlar\'dan değiştirebilirsin.</p>');
+  }).join('') + (S.ekip ? (S.dur || S.ara || !A.runs.length ? '' : '<button type="button" class="eirb" data-eirac="ara.sebep">' + eirSoz('ay.ara') + '</button>') : '') + (S.ekip && WP.lim.hard && !WP.lim.wait && WP.lim.bekle.nabiz ? '<p class="sub">' + esc(COACH.N(A, 'hoca', 'gun.sertdur')) + '</p>' : '') + (WP.uzunSinir ? '<p class="sub">' + esc(COACH.N(A, 'hoca', 'hafta.uzunsinir')) + '</p>' : '') + (WP.lim.hard && !WP.lim.wait ? '' : S.ekip ? '<p class="sub">' + esc(WP.lim.hard ? COACH.N(A, 'hoca', 'gun.sertbekle', {gun: new Date(COACH.ldayT(WP.lim.from) + 8 * 36e5).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr'), sebep: WP.lim.wait.replace(/; /g, ' ve ')}) : COACH.N(A, 'hoca', 'gun.sertyok', {sebep: WP.lim.why.join(', ').replace(/, ([^,]*)$/, ' ve $1')})) + '</p>' : '<p class="sub">' + (WP.lim.hard ? 'Sert ve uzun koşu ' + new Date(COACH.ldayT(WP.lim.from) + 8 * 36e5).toLocaleDateString('tr-TR', {weekday: 'long'}) + ' gününe kadar yok, çünkü ' + esc(WP.lim.wait) : 'Şimdilik sert koşu yok, çünkü ' + esc(WP.lim.why.join('; '))) + '.</p>') + (S.ekip && (S.ara || S.dur) ? (S.ara ? '<p class="sub">' + eirSoz('k.ara') + '</p>' : '') : '<p class="sub">Bu haftanın hedefi ' + WP.n + ' koşu, toplam ' + num(WP.targetKm, WP.targetKm % 1 ? 1 : 0) + ' km.' + (!WP.k4 ? ' Bu bir başlangıç önerisi.' : ' Normalde haftada yaklaşık ' + num(WP.k4) + ' km koşuyorsun' + (WP.targetKm > WP.k4 + Math.min(WP.k4 * 0.2, 2.5) + 0.5 ? '; koşular çok kısalmasın diye toplam bunun üstünde.' : '.')) + (WP.doneKm ? ' Bu hafta ' + num(WP.doneKm, 1) + ' km koştun.' : '') + ' Koşu sayısını Ayarlar\'dan değiştirebilirsin.</p>');
   safe(renderBesin, renderGoal, renderDetr, renderWeek);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük artışı', Gelişim: 'Kolay tempo', VDOT: 'VDOT'}, told = nt.said.map(k => NK[k] || k);
@@ -2595,9 +2621,9 @@ function renderHeader() {
 // Her sekme veri değişince bir kez çizilir (animasyonlar tekrar oynar)
 function render() {
   renderHeader();
-  const id = [...TABS, 'ayarlar'].find(t => !$(t).hidden) || 'karakter';
+  const id = [...TABS, 'ayarlar', 'defter'].find(t => !$(t).hidden) || 'karakter';
   if (shown[id]) return;
-  if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute();
+  if (id === 'defter') return renderDefter(); if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute();
   shown[id] = true;
 }
 

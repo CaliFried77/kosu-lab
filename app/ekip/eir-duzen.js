@@ -62,7 +62,7 @@
   }
   E.NIYET.buara = (X, K) => { const w = K.v.w; X.E.not = X.E.not.filter(n => !(n.konu === 'buara' && n.w === w)); X.E.not.push({ konu: 'buara', w, k: E.grup(K.v.tk || 'easy'), d: X.d, bas: X.d, son: X.d + AY.ikiHafta }); rastYaz(X, 'gun' + w, AY.ikiHafta + 28); return E.kartKoy(X, 'k.buara', { gun: w }); };
   E.NIYET.deneme = (X, K) => {
-    const n = deney(X); if (!n) return null; if (K.den === 0) { delete n.deneme; delete n.eski; return E.kartKoy(X, 'k.deneme.kalsin', {}); }
+    const n = deney(X); if (!n) return null; if (K.den === 0) { delete n.deneme; delete n.eski; n.nSay = K.v.nSay; n.d = X.d; return E.kartKoy(X, 'k.deneme.kalsin', {}); }
     const w = n.eski, y = n.w; X.E.not = X.E.not.filter(m => m !== n); if (K.den === 1) { if (w != null) E.gunAc(X, w); rastYaz(X, 'gun' + w, DZ.sessiz); return E.kartKoy(X, 'k.deneme.geri', {}); }
     const R = w != null && E.kalici(X, w, n.k === 'q' ? 'thr' : n.k), L = R ? R.L.filter(l => l.w !== y) : []; if (!L.length) { if (w != null) E.gunAc(X, w); return E.kartKoy(X, 'k.deneme.geri', {}); }
     E.yerSec(X, n.k === 'q' ? 'thr' : n.k, L[0].w); Object.assign(X.E.not.at(-1), { deneme: X.d, eski: w }); return E.kartKoy(X, 'k.deneme.baska', { yeni: L[0].w });

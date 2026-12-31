@@ -81,10 +81,12 @@
     // seçim yapılmadan kapanan tanışma "Yavaş yavaş" sayılır; ortasında kapanan verilen cevaplarla sürer
     bitir: [(X, K) => { if (!/^tanis\.ac/.test(K.ilk)) return; if (!X.S.eirTan) baslat(X); else if (!K.niyet) { X.S.eirTan.yol = X.S.eirTan.kalan.length ? 'yavas' : X.S.eirTan.yol; X.S.eirTan.sonra = X.d + 2; if (E.NIYET.tanis(X, K)) K.kh = 1; } }],
   });
+  // Boş defterdeki "Birkaç şey anlatayım": hızlı yol, açılış sözü olmadan
+  function anlat(A) { const X = E.ctx(A); baslat(X); X.S.eirTan.yol = 'hizli'; E.basla(X, X.S.goalT ? 'tanis.y2' : 'tanis.1', { yer: 'p' }).ilk = 'tanis.ac'; }
   // Pazar 19:00 bildirimi: haftası değişene; i gün sonrası
   const pazarBildirim = (A, i) => { const X = E.ctx(A), d = X.d + i; if (!degisken(X) || X.S.eirBil === 0 || C.dowOf(d) !== 6 || haftaNot(X, E.pzt(d) + 7) || X.S.dur || X.S.ara) return null; const K = { q: 'pazar', si: E.sozSec({ ...X, E: { ...X.E, soz: { ...X.E.soz } } }, 'pazar', {}), v: {} }; return { sa: T.pazarSa, metin: E.metin(K), si: K.si, d }; };
   // Pencerede "Atla" yerine: "Sonra devam edelim"
   function birak(A) { const X = E.ctx(A), K = X.E.k; if (!K || K.bit) return; K.yol.push([K.q, -1, E.SOZ['ay.sonra'].s[0]]); if (!X.S.eirTan) baslat(X); E.gec(X, K, 'tanis.birak'); }
-  Object.assign(E, { tanisAc, pazarBildirim, tanisBirak: birak, notYaz });
+  Object.assign(E, { tanisAc, pazarBildirim, tanisBirak: birak, anlat, notYaz });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

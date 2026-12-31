@@ -201,6 +201,10 @@ section.in-r{animation:inR .28s cubic-bezier(.2,.8,.2,1)}section.in-l{animation:
 @keyframes ek-dol5{0%{opacity:1}12%{opacity:0}58%{opacity:0}74%{opacity:1}100%{opacity:1}}.oy .ek-dol5{animation:ek-dol5 4s 0.1s ease-in-out both}
 @keyframes ek-dol6{0%{opacity:1}12%{opacity:0}68%{opacity:0}84%{opacity:1}100%{opacity:1}}.oy .ek-dol6{animation:ek-dol6 4s 0.1s ease-in-out both}
 .ek-dur .ekc img{animation-play-state:paused}
+.dft{position:relative;margin-right:calc(14px - var(--yan))}.dft>*{position:absolute}.dft canvas{left:9px;width:60px;pointer-events:none}.dfk{left:-4.2px;width:160px;height:160px;transform:scaleX(-1);pointer-events:none}.dfy{will-change:transform;pointer-events:none}.gunduz .dft canvas,.gunduz .dfy{filter:brightness(.8) saturate(1.25)}.gunduz .dfk{filter:invert(1) hue-rotate(180deg)}
+.dfn{left:92px;right:10px;font-size:16px;line-height:23px;font-weight:430;text-wrap:pretty}.dfn>button:first-child{display:block;width:100%;min-height:0;padding:0;background:none;box-shadow:none;border-radius:4px;font:inherit;color:inherit;text-align:left;white-space:normal}.dfn.ac::before{content:"";position:absolute;inset:-12px -10px -12px -14px;z-index:-1;border-radius:18px;background:var(--cam)}.dfn.ac{z-index:1;padding-bottom:12px}.dfn.sil>p{color:var(--ink-2)}.dfn>p{margin:0}.dfn>.dfs{margin:8px 0 0;font-size:14px;line-height:20.3px;font-weight:400;color:var(--ink-2)}
+.dfb{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.dfb button{min-height:44px;padding:0 13px;font-size:14px}.dfe{left:92px;min-height:44px;padding:0;background:none;box-shadow:none;border-radius:4px;font-size:14px;font-weight:500;color:var(--ink-2)}.dfe::after{content:"";display:inline-block;width:6px;height:6px;margin:0 2px 2px 11px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.dfe[data-g=ust]::after{transform:rotate(225deg);margin-bottom:-2px}.dfa{left:190px;right:10px;margin:0;font-size:14px;line-height:20.3px;color:var(--ink-2)}
+#defter .back{margin:4px 0 0 -8px;color:var(--ink);font-weight:560;gap:8px}#defter h1{font-size:33px;line-height:36px;margin:8px 0 0}#defter h1+p{margin:8px 0 0;line-height:24px;color:color-mix(in srgb,var(--ink) 86%,var(--bg))}.dfbos{width:250px;height:250px;display:block;transform:scaleX(-1);margin:54px 0 0}.gunduz .dfbos{filter:invert(1) hue-rotate(180deg)}#defter>.go{margin-top:18px;height:48px;font-size:16px}.dfson{margin-top:14px;display:grid;gap:10px;justify-items:start}
 .ekb{display:flex;gap:14px;align-items:center;margin:18px 0 8px}.ekb b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}.ekb span{font-size:14px;color:var(--ink-2)}.today .ekp{margin:0 0 14px}.ekz>summary{color:var(--ink-2)}.ekl{margin-top:10px}.ekl .ab p{margin-top:5px}
 .abar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
 .rek>*{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px;padding:15px 0 14px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.rek>:last-child{border:0}.rek b{font-size:16px;font-weight:560;line-height:1.25}.rek b small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}.rek .n{font-size:33px}
@@ -403,6 +407,8 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
     <div class="card" id="detr"><h3 data-ik="ara">Ara verme etkisi</h3><p class="mute">Hesaplanıyor…</p></div>
   </section>
 
+  <section id="defter" hidden></section>
+
   <section id="kosular" hidden>
     <div id="runList"><p class="mute">Koşular yükleniyor…</p></div>
     <div id="runDet" hidden></div>
@@ -576,11 +582,13 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
 <script src="ekip/eir-ara.js"></script>
 <script src="ekip/eir-duzen.js"></script>
 <script src="ekip/eir-tanis.js"></script>
+<script src="ekip/eir-defter.js"></script>
 <script src="coach.js"></script>
 <script src="report.js"></script>
 <script src="data.js"></script>
 <script src="runner.js"></script>
 <script src="hava.js"></script>
+<script src="defter.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

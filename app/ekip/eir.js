@@ -65,7 +65,7 @@
   const SIK = ['az', 'dengeli', 'sik'], sik = X => X.S.eirSik || 'dengeli';
   function olaganIzin(X, s) {
     const L = X.E.soru.filter(y => y.t === 'olagan'), sus = L.slice(-3), se = sik(X), yavas = sus.length === 3 && sus.every(y => y.a == null) && se !== 'az', konu = s.konu || s.q; // üç cevapsızdan sonra seyrelir, cevap gelince döner
-    if ((X.S.eirSus || []).includes(konu) || X.E.soru.some(y => y.d === X.d) || se === 'az' && !['duzen', 'tanis'].includes(s.grup)) return false;
+    if ((X.S.eirSus || []).includes(konu) || X.E.soru.some(y => y.d === X.d) || se === 'az' && !['duzen', 'tanis'].includes(s.grup) || api.silindi && api.silindi(X, s.q)) return false;
     if (L.filter(y => X.d - y.d < 7).length >= AY.sik[yavas ? SIK[SIK.indexOf(se) - 1] : se] || se === 'dengeli' && L.some(y => y.d === X.d - 1)) return false;
     return !L.some(y => (y.kn || y.q) === konu && X.d - y.d < (se === 'az' && s.grup === 'duzen' ? 14 : y.a == null ? 7 : 1));
   }
@@ -97,6 +97,8 @@
     if (o.h) gec(X, K, o.h); else bitti(X, K);
     return gorun(X, K);
   }
+  // Defterde düzeltilen cevap: düğmenin yazdığı yazılır, söz söylenmez
+  function isle(X, q, o, K) { const h = P.sec[q] && P.sec[q](X, o, K), y = typeof h === 'string' ? h : o.h; if (P.gir[y]) P.gir[y](X, K); }
   function atla(A) { const X = ctx(A), K = X.E.k; if (!K) return; K.atla = 1; bitti(X, K); if (!K.yol.length) K.gizli = 1; } // cevap yazılmaz, soru cevapsız sayılır
   // "Bunu bir daha sorma": konu Ayarlar'dan geri açılana kadar gelmez, cevap verilmiş sayılır
   function birdaha(A) { const X = ctx(A), K = X.E.k; if (!K || K.bit || K.tur !== 'olagan') return; const s = X.E.soru.filter(s => s.d === X.d && s.q === K.ilk).at(-1); if (s && s.a == null) s.a = -1; X.S.eirSus = [...new Set([...(X.S.eirSus || []), K.konu])]; K.yol.push([K.q, -1, SOZ['ay.birdaha'].s[0]]); gec(X, K, 'ay.birdaha.tamam'); }
@@ -182,7 +184,7 @@
     X.E.olay = X.E.olay.filter(o => X.d - o.d < (o.gun || 90)).slice(-400); X.E.soru = X.E.soru.filter(s => X.d - s.d < 200).slice(-400);
     return JSON.stringify([X.S.dur, X.S.durSon, X.S.ara, X.E, X.J]) !== eski;
   }
-  const api = { kur: c => { C = c; for (const f of KUR) f(c); return api; }, ekle, ctx, gun, yaz, olay, olaylar, sorular, sorali, not, kosular, sozSec, gece, basla, gec, bitti, goster, simdi, kapandi, kapanis, cevapla, atla, birdaha, sik, degistir, gunluk, agriDizi, agriBekle, donen, etki, hafta, konur, kartKoy, kart, kartSec, gecerli, bakim, SOZ, YER, AY, metin, dugmeler, dolu };
+  const api = { kur: c => { C = c; for (const f of KUR) f(c); return api; }, ekle, ctx, gun, yaz, olay, olaylar, sorular, sorali, not, kosular, sozSec, gece, basla, gec, bitti, goster, simdi, kapandi, kapanis, cevapla, isle, atla, birdaha, sik, degistir, gunluk, agriDizi, agriBekle, donen, etki, hafta, konur, kartKoy, kart, kartSec, gecerli, bakim, SOZ, YER, AY, metin, dugmeler, dolu };
   const KUR = []; api.kurunca = f => KUR.push(f);
   if (typeof module !== 'undefined') module.exports = api; else E0.eir = api;
 })(this);

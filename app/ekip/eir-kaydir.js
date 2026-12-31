@@ -66,7 +66,7 @@
   const NOT = X => X.E.not, kapali = (X, w, d = X.d) => NOT(X).find(n => n.konu === 'gun' && n.deger === 'kapali' && n.w === w && !(n.son && n.son < d));
   const acikSay = (X, w) => [0, 1, 2, 3, 4, 5, 6].filter(i => i !== w && !kapali(X, i)).length;
   const sonKapat = X => NOT(X).some(n => n.konu === 'gun' && n.deger === 'kapali' && !n.kaynak && X.d - n.d < AY.gunKapat);
-  function gunKapat(X, w, ek = {}) { X.E.not = NOT(X).filter(n => !(n.konu === 'gun' && n.w === w) && !(n.konu === 'yer' && n.w === w)); const n = { konu: 'gun', deger: 'kapali', w, d: X.d, bas: X.d, ...ek }; NOT(X).push(n); return n; }
+  function gunKapat(X, w, ek = {}) { X.E.not = NOT(X).filter(n => !(n.konu === 'gun' && n.w === w) && !(n.konu === 'yer' && n.w === w)); const s = olaylar(X, 'neden', 8).filter(o => C.dowOf(o.d) === w).at(-1), n = { konu: 'gun', deger: 'kapali', w, d: X.d, bas: X.d, ...(s && { neden: s.n }), ...ek }; NOT(X).push(n); return n; }
   function gunAc(X, w) { X.E.not = NOT(X).filter(n => !(n.konu === 'gun' && n.w === w)); }
   const yerSec = (X, k, w) => { X.E.not = NOT(X).filter(n => !(n.konu === 'yer' && n.k === grup(k))); NOT(X).push({ konu: 'yer', k: grup(k), w, d: X.d }); };
   // Gelecek haftanın koşusu kapanan günden hangi günlere, öteki koşular yerinden oynamadan geçebilir
@@ -146,7 +146,6 @@
     bak: [X => { const t = X.d; X.E.not = NOT(X).filter(n => !(n.konu === 'gun' && n.son && n.son < t - 28)); }],
   });
   // Plan sayfasındaki kapalı gün satırları; [Değiştir] günü açar
-  const kapaliGunler = A => { const X = E.ctx(A); return [0, 1, 2, 3, 4, 5, 6].filter(w => kapali(X, w)).map(w => ({ w, metin: E.dolu(E.SOZ['def.gun.kapali'].s[1], { gun: w }) })); };
-  Object.assign(E, { kapaliGunler, hesap, uygula, kimlik, kaydirQ, kaydir, birak, bilgiV, yerV, secilir, diziYaz, kapatKart, gunKapat, gunAc, kalici, yerSec, kapali, acikSay, sonKapat, sayi, sayiV, bugunVar, bugunKos, kolayKos, engelli, ekGun, ekKosu, tasindi, NIYET, hg, duzensiz, grup, pzt: d => pzt(d) });
+  Object.assign(E, { hesap, uygula, kimlik, kaydirQ, kaydir, birak, bilgiV, yerV, secilir, diziYaz, kapatKart, gunKapat, gunAc, kalici, yerSec, kapali, acikSay, sonKapat, sayi, sayiV, bugunVar, bugunKos, kolayKos, engelli, ekGun, ekKosu, tasindi, NIYET, hg, duzensiz, grup, pzt: d => pzt(d) });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);
