@@ -7,7 +7,7 @@
   let C = null; // coach.js'in işlevleri; dosya yüklenirken kur() ile gelir
   // soru: [sıra, X => {q, tur, v} | null]; sec[durum](X, düğme): düğmenin yazdığı; gir[durum](X): söz söylenirken yazılan; yon[durum](X): yerine geçen durum;
   // soz[durum](X): söylenebilecek sözlerin sırası; dugme[durum](X, liste): koşullu düğmeler; veri[durum](X): yer tutucular; kart: Kheiron'un kendiliğinden kartları; bitir: konuşma bitince
-  const P = { soru: [], sec: {}, gir: {}, yon: {}, soz: {}, dugme: {}, veri: {}, kart: [], bitir: [], bak: [], etki: [] };
+  const P = { soru: [], sec: {}, gir: {}, yon: {}, soz: {}, dugme: {}, veri: {}, kart: [], bitir: [], bak: [], etki: [], sus: [] };
   const ekle = m => { for (const k in m) Array.isArray(P[k]) ? P[k].push(...m[k]) : Object.assign(P[k], m[k]); P.soru.sort((a, b) => a[0] - b[0]); P.kart.sort((a, b) => a[0] - b[0]); };
   const BOS = () => ({ not: [], olay: [], soz: {}, soru: [], k: null, kart: null });
 
@@ -64,7 +64,8 @@
   // Bugünün sorusu. Aynı anda tek soru durur; gece soru yok (koşu günü sorusu kendi saatine bakar)
   const gece = X => X.h >= AY.gece[0] || X.h < AY.gece[1] || !!C.gecBitti(X.A);
   function aday(X, sart = () => true) {
-    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || s.tur !== 'saglik' && s.tur !== 'hava' && olaylar(X, 'sorma', 7).length || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
+    const sus = P.sus.map(f => f(X)).filter(Boolean); // ara hâli ve cevapsız kalan ara sorusu: yalnız izinli sorular
+    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || sus.some(y => y === 'saglik' ? !['saglik', 'hava'].includes(s.tur) || /^gun\./.test(s.q) : !y.test(s.q)) || s.tur !== 'saglik' && s.tur !== 'hava' && olaylar(X, 'sorma', 7).length || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
     return null;
   }
   // Eir'in satırında şimdi ne var? Sorulan soru kayda geçer; dönen v.yazildi ise app.js ayarları saklar
@@ -145,7 +146,7 @@
   function kart(A) {
     const X = ctx(A), acik = X.E.k && X.E.k.d === X.d && !X.E.k.bit && X.E.k.yol.length; let K = X.E.kart; if (K && K.d !== X.d) K = X.E.kart = null;
     if (acik) return null; // Eir'le konuşma sürüyor
-    for (const [, f] of P.kart) { let s = null; try { s = f(X, K); } catch (e) { hata('eir kart', e); } if (s) { if (!K || K.q !== s.q && !(K.yol || []).some(y => y[0] === s.q)) K = kartKoy(X, s.q, s.v, s); break; } }
+    for (const [, f] of P.kart) { let s = null; try { s = f(X, K); } catch (e) { hata('eir kart', e); } if (s) { if (!K || s.hep && K.q === s.q && K.bit || K.q !== s.q && !(K.yol || []).some(y => y[0] === s.q)) K = kartKoy(X, s.q, s.v, s); break; } }
     if (!K) return null; const L = K.bit ? [] : dugmeler(X, K);
     return { q: K.q, metin: metin(K), sec: L.map(o => ({ y: o.y, n: o.n })), ben: K.yol.map(y => y[2]).at(-1) || null, bit: !!K.bit };
   }

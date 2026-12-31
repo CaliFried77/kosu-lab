@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -144,7 +144,7 @@
         }
         const n=cache.n;
 
-        const cur=wk(lday(at)), goal=k=>A.prefs?.weekGoals?.[k]||A.wkN; let s = (cnt[cur] || 0) >= goal(cur) ? 1 : 0; for (let w = cur - 7; (cnt[w] || 0) >= goal(w); w -= 7) s++;
+        const cur=wk(lday(at)), goal=k=>A.prefs?.weekGoals?.[k]||A.wkN; let s = (cnt[cur] || 0) >= goal(cur) ? 1 : 0; for (let w = cur - 7; (cnt[w] || 0) >= goal(w) || yeni(A) && EIR.araHafta(A, w); w -= 7) if ((cnt[w] || 0) >= goal(w)) s++; // ara haftası sayıyı bozmaz, ilerletmez
         return { n, ok: s >= 4, x: s, lvl: [4, 12, 26].filter(y => s >= y).length };
       }, fmt: x => x + ' hafta', lvTxt: ['4', '12', '26 hafta'] }
   ];
@@ -2189,7 +2189,7 @@
   }
   // Geçen haftanın değerlendirmesi (yalnız yeni haftanın ilk üç günü). Hedef o haftanın kuralıyla yeniden hesaplanır (weekKm geçmiş koşulardan).
   function weekReview(A) {
-    const ws = weekStart(A.now), dIn = lday(A.now) - lday(ws + 36e5 * 4); if (dIn < 0 || dIn > 2) return null;
+    const ws = weekStart(A.now), dIn = lday(A.now) - lday(ws + 36e5 * 4); if (dIn < 0 || dIn > 2 || yeni(A) && (A.prefs.ara || EIR.araHafta(A, lday(ws + 12 * 36e5) - 7))) return null;
     const pw = ws - 7 * DAY, WP0 = weekPlan({ ...A, now: pw + 12 * 36e5, wkN: weekN(A, pw + 12 * 36e5), rec: null }), P = { km: WP0.targetKm }, n = WP0.n; // o haftanın planıyla aynı hedef
     const rs = A.runs.filter(r => dayStart(r.t) >= pw && dayStart(r.t) < ws), km = rs.reduce((a, r) => a + r.dist, 0) / 1000;
     if (!rs.length && !A.runs.some(r => r.t < pw && r.t > pw - 28 * DAY)) return null; // uzun süredir koşu yoksa Ara konusu konuşur
