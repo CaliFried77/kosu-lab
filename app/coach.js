@@ -239,7 +239,9 @@
     // Yarış benzeri eforlar: mesafe ≥ 3 km, koşunun ≥ %75'i, ortalama nabız ≥ %93 LTHR
     const race = bestEfforts(runs, perf, g1 - 365 * DAY, now, (r, d, p) => d >= 3000 && d >= 0.75 * r.dist && p.hr >= 0.93 * lthr && noIv(r))
       .map(e => ({ ...e, v: vdotOf(e) }));
-    const slope = RM.enduranceSlope(race);
+    // Son 120 günde iki farklı mesafe (en az 1,8 kat) varsa yalnız onlar karşılaştırılır: aylar önceki kısa efor, sonradan gelen formla kıyaslanınca dayanıklılığı olduğundan iyi gösterir
+    const yakin = race.filter(e => e.t > g1 - 120 * DAY), yd = yakin.map(e => e.d);
+    const slope = RM.enduranceSlope(yakin.length > 1 && Math.max(...yd) >= 1.8 * Math.min(...yd) ? yakin : race);
     // Yarış tahmini yakın tarihli eforlara daha çok dayanır (Gemini denetimi, 20 Ara: en iyi günün tek eforu tahmini %3–4 hızlı tutuyordu):
     // 2 haftadan eski eforun VDOT'u haftada 0,15 (≈ %0,4 hız) düşülerek seçilir. Statlar ve tempo bölgeleri yetenek olarak en yüksek VDOT'u (V) kullanmaya devam eder.
     const Vp = eff.filter(e => e.d >= 1609 && e.s >= 210).map(e => ({ v: vdotOf(e) - 0.15 * Math.max(0, (g1 - e.t) / (7 * DAY) - 2), e })).reduce((m, x) => x.v > m.v ? x : m, { v: 0, e: null });
