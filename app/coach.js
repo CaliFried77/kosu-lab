@@ -528,9 +528,20 @@
     // Taban son 4 tam haftanın ortancası: tek koşuluk bir hafta ortalamayı çekip hedefi olağan haftanın altına kilitliyordu. Artış payı
     // min(%20, 2,5 km): %10 kuralı sakatlığı azaltmadı (Buist 2008), haftalık oran riskle ilişkisiz çıktı (Frandsen 2025); asıl kapı tek seans (L30).
     const ws = weekStart(A.now), wk = [1, 2, 3, 4].map(i => A.runs.filter(r => dayStart(r.t) >= ws - i * 7 * DAY && dayStart(r.t) < ws - (i - 1) * 7 * DAY).reduce((s, r) => s + r.dist, 0) / 1000).sort((a, b) => a - b), k4 = (wk[1] + wk[2]) / 2;
-    const target = k4 > 0 ? Math.round((k4 + Math.min(k4 * 0.2, 2.5)) * 10) / 10 : 10;
+    const ara = araTaban(A, ws), target = Math.max(k4 > 0 ? Math.round((k4 + Math.min(k4 * 0.2, 2.5)) * 10) / 10 : 0, ara) || 10;
     const goal=goalContext(A);
     return {ws,k4,km:goal?.scale<1 ? Math.floor(target*goal.scale*10)/10||target*goal.scale : target};
+  }
+  // Aradan dönüşte haftanın tabanı. Ortanca, ara haftalarının sıfırlarıyla dolu kalınca hedef iki üç ay tek kısa koşuda takılıyordu: son sekiz haftada
+  // 10 gün ve üstü ara varsa aradan önceki olağan haftanın payı alınır, pay her hafta büyür. min(10, olağan): hiç koşusu olmayana verilen 10 km'nin altına inmez.
+  function araTaban(A, ws) {
+    const d = lday(A.now), D = [...new Set(A.runs.filter(r => r.t <= A.now && !isPart(A, r)).map(r => lday(r.t)))]; if (D.length && d - D.at(-1) >= 10) D.push(d);
+    for (let i = D.length - 1; i > 0 && d - D[i] <= 56; i--) {
+      const g = D[i] - D[i - 1], son = D[i - 1]; if (g < 10) continue; if (g >= 180) return 0; // yarım yıldan sonra eski hafta ölçü değildir
+      const h = [0, 1, 2, 3].map(j => A.runs.reduce((t, r) => t + (lday(r.t) <= son - j * 7 && lday(r.t) > son - (j + 1) * 7 ? r.dist : 0), 0) / 1000).sort((a, b) => a - b), u = (h[1] + h[2]) / 2;
+      return Math.round(Math.max(u * Math.min(1, (g < 15 ? 0.7 : g < 29 ? 0.5 : 0.35) + 0.15 * Math.round((ws - weekStart(ldayT(D[i]))) / (7 * DAY))), Math.min(10, u)) * 10) / 10;
+    }
+    return 0;
   }
   const planN = (A, km = weekKm(A).km) => Math.min(A.wkN, Math.max(1, Math.floor(km / 3))); // haftanın hedef koşu sayısı
   // Seviye (oyun kuralı, bilimsel iddia yok). Dakika başına 1 XP: sert koşmak fazladan kazandırmaz. Primler planın istediği üç alışkanlığa ve rekora:
