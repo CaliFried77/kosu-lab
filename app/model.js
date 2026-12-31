@@ -84,19 +84,24 @@
 
   // ---- yarış tahmini ----
   // Kişisel dayanıklılık eğimi: yarış benzeri eforlarda VDOT ~ ln(mesafe). Sıfır = Daniels'ın varsaydığı ideal.
-  function enduranceSlope(pts) { // pts: [{d, v}]
+  // Dayanıklılık eğimi: ln(mesafe) başına VDOT değişimi. İki üç efordan çıkan ham eğim çok oynak (tek eforun VDOT'u ±1 oynar), bu yüzden çoğu koşucuda beklenen
+  // eğimle (EGIM: Riegel üssü yaklaşık 1,08; Vickers ve Vertosick 2016'da yarı maratona kadar 1,07 tuttu, maratonda yavaş kalındı) birleştirilir: efor çoğaldıkça ve
+  // mesafeler açıldıkça kişinin kendi verisi ağır basar. En yeni efora göre eskiyen eforun payı azalır (form haftada ~0,1 VDOT kayabilir). pts: [{d, v, t}]
+  const EGIM = -1, EGIM_SD = 2;
+  function enduranceSlope(pts) {
     const ds = pts.map(p => p.d); if (pts.length < 2 || Math.max(...ds) / Math.min(...ds) < 1.8) return null;
-    const r = linreg(pts.map(p => Math.log(p.d / 5000)), pts.map(p => p.v));
-    return r ? clamp(r.b, -4, 0) : null;
+    const son = Math.max(...pts.map(p => p.t || 0)), P = pts.map(p => ({ x: Math.log(p.d / 5000), y: p.v, w: 1 / (1 + (0.1 * (p.t ? son - p.t : 0) / 6048e5) ** 2) }));
+    const W = P.reduce((a, p) => a + p.w, 0), mx = P.reduce((a, p) => a + p.w * p.x, 0) / W, my = P.reduce((a, p) => a + p.w * p.y, 0) / W, on = 1 / EGIM_SD ** 2;
+    return clamp((P.reduce((a, p) => a + p.w * (p.x - mx) * (p.y - my), 0) + EGIM * on) / (P.reduce((a, p) => a + p.w * (p.x - mx) ** 2, 0) + on), -4, 0);
   }
-  const predictTime = (V, dV, slope, d) => danielsTime(V + (slope || 0) * Math.log(d / dV), d);
+  const predictTime = (V, dV, slope, d) => danielsTime(V + (slope ?? EGIM) * Math.log(d / dV), d);
 
   // ---- 0–99 stat ölçekleri (ham değer her zaman yanında gösterilir) ----
   const lin = (x, x0, x1) => x == null || !isFinite(x) ? null : Math.round(clamp((x - x0) / (x1 - x0), 0, 1) * 99);
   const SCALE = {
     aero: [20, 70],      // VDOT
     thr: [0.70, 0.95],   // MLSS hızı / vVO2max
-    endLong: [5, 25],    // son 8 haftanın en uzun koşusu, km
+    endLong: [5, 25],    // en uzun koşu, km (8 haftadan sonra payı azalır)
     endSlope: [-4, 0],   // VDOT kaybı / ln(mesafe)
     speed: [2.083, 5.208], // 5K hızı, m/s (40:00 → 16:00)
     econ: [1.8, 4.2],    // nabız aralığının FAIR_X kadarında hız, m/s

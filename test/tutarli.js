@@ -75,7 +75,7 @@ const soz = (x, kim) => x.bl.filter(b => b.ko && b.ko.kim === kim || b.hoca && b
 
   // 4b) yavaşlama, aynı dönemin eforlarından: aylar önceki 2 mil, sonbahardaki 5K ve 10K'nın eğimini düzleştirmez
   { const E = (g, dist, vd) => { const v = dist / RM.danielsTime(vd, dist); return { r: { id: 'e' + g, t: SON - g * DAY, dist, time: dist / v, v, name: 'Run', sport: 'Run' }, p: { hr: 186, mx: 196, v: 3, be: { [{ 3219: 'Fastest2Mile', 5000: 'Fastest5k', 10000: 'Fastest10k' }[dist]]: dist / v } } }; }, L = [E(270, 3219, 40), E(80, 5000, 41.3), E(70, 10000, 39.6)], S = { max: 200, lthr: 187 };
-    const egim = l => C.analyze({ runs: l.map(x => x.r).sort((a, b) => b.t - a.t), perf: Object.fromEntries(l.map(x => [x.r.id, x.p])), dec: {}, lt: {} }, S, SON + DAY).slope; chk('eski kısa efor eğimi değiştirmez', Math.abs(egim(L) - egim(L.slice(1))) < 1e-9 && egim(L) < -2, egim(L) + ' ' + egim(L.slice(1))); }
+    const egim = l => C.analyze({ runs: l.map(x => x.r).sort((a, b) => b.t - a.t), perf: Object.fromEntries(l.map(x => [x.r.id, x.p])), dec: {}, lt: {} }, S, SON + DAY).slope; chk('eski kısa efor eğimi değiştirmez', Math.abs(egim(L) - egim(L.slice(1))) < 0.4 && egim(L) < -1.3, egim(L) + ' ' + egim(L.slice(1))); }
 
   // 5) bölge satırları: sınırlar hrZones'un sınırları, yalnız maksimumu aşan kısım yazılmaz
   chk('bölge satırları var', !!RM.zoneRows); if (RM.zoneRows) for (const [lt, mx] of [[187, 200], [170, 195], [150, 155], [188, null]]) { const z = RM.zoneRows(lt, mx), h = RM.hrZones(lt); chk('bölge satırları ' + lt + '/' + mx, z.every((q, i) => q.lo === h[i].lo && (!i || !mx || q.lo <= mx)) && (!mx || z.at(-1).hi == null || z.at(-1).hi <= mx), JSON.stringify(z)); }

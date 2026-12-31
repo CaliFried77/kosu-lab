@@ -57,9 +57,9 @@
   // koşucunun VDOT'u, eşik temposu ve ona bağlı antrenman tempoları tek günde yavaşlıyor, yeni eforlar da yavaş tempolardan geldiği için geri gelmiyordu.
   // eff: her mesafenin bu payla en iyi eforu (s ve t gerçek değerler, g payı düşülmüş VDOT)
   const EFOR_GUN = 120, ESKI = 0.15, guncelV = (e, at, gun = EFOR_GUN) => vdotOf(e) - ESKI * Math.max(0, (at - e.t) / DAY - gun) / 7;
-  const eforTum = (runs, perf, at) => runs.filter(r => r.t >= at - 365 * DAY && r.t <= at && perf[r.id]).flatMap(r => Object.entries(perf[r.id].be || {}).filter(([k, s]) => RM.DIST[k] && s > 0).map(([k, s]) => ({ k, d: RM.DIST[k], s, t: r.t, id: r.id })));
-  function guc(runs, perf, at) {
-    const tum = eforTum(runs, perf, at), en = {}; for (const x of tum) { const e = { ...x, g: guncelV(x, at) }; if (!en[e.k] || e.g > en[e.k].g) en[e.k] = e; }
+  const eforTum = (runs, perf, at, filter) => runs.filter(r => r.t >= at - 365 * DAY && r.t <= at && perf[r.id]).flatMap(r => Object.entries(perf[r.id].be || {}).filter(([k, s]) => RM.DIST[k] && s > 0 && (!filter || filter(r, RM.DIST[k], perf[r.id]))).map(([k, s]) => ({ k, d: RM.DIST[k], s, t: r.t, id: r.id })));
+  function guc(runs, perf, at, filter) {
+    const tum = eforTum(runs, perf, at, filter), en = {}; for (const x of tum) { const e = { ...x, g: guncelV(x, at) }; if (!en[e.k] || e.g > en[e.k].g) en[e.k] = e; }
     const eff = Object.values(en).sort((a, b) => a.d - b.d), V = eff.filter(e => e.d >= 1609 && e.s >= 210).reduce((m, e) => e.g > m.v ? { v: e.g, e } : m, { v: 0, e: null });
     return { eff, V, tum };
   }
@@ -255,11 +255,8 @@
     }
 
     // Yarış benzeri eforlar: mesafe ≥ 3 km, koşunun ≥ %75'i, ortalama nabız ≥ %93 LTHR
-    const race = bestEfforts(runs, perf, g1 - 365 * DAY, now, (r, d, p) => d >= 3000 && d >= 0.75 * r.dist && p.hr >= 0.93 * lthr && noIv(r))
-      .map(e => ({ ...e, v: vdotOf(e) }));
-    // Son 120 günde iki farklı mesafe (en az 1,8 kat) varsa yalnız onlar karşılaştırılır: aylar önceki kısa efor, sonradan gelen formla kıyaslanınca dayanıklılığı olduğundan iyi gösterir
-    const yakin = race.filter(e => e.t > g1 - 120 * DAY), yd = yakin.map(e => e.d);
-    const slope = RM.enduranceSlope(yakin.length > 1 && Math.max(...yd) >= 1.8 * Math.min(...yd) ? yakin : race);
+    const race = guc(runs, perf, g1, (r, d, p) => d >= 3000 && d >= 0.75 * r.dist && p.hr >= 0.93 * lthr && noIv(r)).eff.map(e => ({ ...e, v: vdotOf(e) }));
+    const slope = RM.enduranceSlope(race);
     // Yarış tahmini yakın tarihli eforlara daha çok dayanır (Gemini denetimi, 20 Ara: en iyi günün tek eforu tahmini %3–4 hızlı tutuyordu):
     // 2 haftadan eski eforun VDOT'u haftada 0,15 (≈ %0,4 hız) düşülerek seçilir. Statlar ve tempo bölgeleri yetenek olarak en yüksek VDOT'u (V) kullanmaya devam eder.
     const Vp = tum.filter(e => e.d >= 1609 && e.s >= 210).map(e => ({ v: guncelV(e, g1, 14), e })).reduce((m, x) => x.v > m.v ? x : m, { v: 0, e: null });
@@ -296,11 +293,13 @@
     const s5 = eff.filter(e => ['Fastest5k', 'Fastest3k', 'Fastest2Mile'].includes(e.k)).map(e => ({ ...e, t5: e.k === 'Fastest5k' && e.g === vdotOf(e) ? e.s : RM.danielsTime(e.g, 5000) })).sort((a, b) => a.t5 - b.t5)[0];
     const z2 = RM.hrZones(lthr)[1], vEasy = vAtHr({ reg, regT, Tref, validation }, z2.lo), // kolay aralığın yavaş ucu (easyZone.vLo ile aynı sayı)
       hrFair = rest + RM.FAIR_X * (hrmax - rest), vFair = vAtHr({ reg, regT, Tref, validation }, hrFair); // Verimlilik statının puanı da harfi de bu hızdan (fairEf)
-    const endParts = [RM.lin(longest, ...RM.SCALE.endLong), slope != null ? RM.lin(slope, ...RM.SCALE.endSlope) : null].filter(x => x != null);
+    // En uzun koşu 8 hafta tam sayılır, sonraki 8 haftada payı sıfıra iner: 57. günde puan koşu yapılmadan 16 düşüyordu
+    const uz = runs.filter(r => r.t > g1 - 2 * WIN.recent * DAY).map(r => ({ r, km: r.dist / 1000 * Math.min(1, 2 - (g1 - r.t) / DAY / WIN.recent) })).reduce((m, x) => x.km > m.km ? x : m, { r: null, km: 0 });
+    const endParts = [RM.lin(uz.km, ...RM.SCALE.endLong), slope != null ? RM.lin(slope, ...RM.SCALE.endSlope) : null].filter(x => x != null);
     const stats = [
       { key: 'aero', name: 'Aerobik motor', score: V.v ? RM.lin(V.v, ...RM.SCALE.aero) : null, raw: V.v ? 'VDOT ' + num1(V.v) : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
       { key: 'thr', name: 'Eşik', score: mlss && vV && !zorsuz ? RM.lin(mlss / vV, ...RM.SCALE.thr) : null, raw: mlss && vV && !zorsuz ? 'eşik hızın, VO2max hızının ' + pcP(mlss / vV) : '–', how: 'Laktat eşiği hızının VO2max hızına oranı' },
-      { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: 'son ' + WIN.recent / 7 + ' haftada en uzun koşun ' + num1(longest) + ' km' + (slope == null ? '' : -slope * Math.LN2 < 0.05 ? '; mesafe uzayınca VDOT\'un düşmüyor' : '; mesafe iki katına çıkınca VDOT\'un ' + num1(-slope * Math.LN2) + ' düşüyor'), how: 'Son 8 haftanın en uzun koşusu ve mesafe uzadıkça VDOT kaybın' },
+      { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: (uz.r && uz.r.t <= g1 - WIN.recent * DAY ? Math.round((g1 - uz.r.t) / DAY / 7) + ' hafta önceki en uzun koşun ' + num1(uz.r.dist / 1000) + ' km, payı azalıyor' : 'son ' + WIN.recent / 7 + ' haftada en uzun koşun ' + num1(longest) + ' km') + (slope == null ? '' : -slope * Math.LN2 < 0.05 ? '; mesafe uzayınca VDOT\'un düşmüyor' : '; mesafe iki katına çıkınca VDOT\'un ' + num1(-slope * Math.LN2) + ' düşüyor'), how: 'En uzun koşun (8 haftadan sonra payı azalır) ve mesafe uzadıkça VDOT kaybın' },
       { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? 'en iyi 5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? s5.t5 === s5.s ? '' : ' (4 aydan eski ' + fmtT(s5.s) + ' eforundan)' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'En hızlı 5K\'n (ya da 3K eforundan eşdeğeri); ' + effWin + ' günden eski eforun payı her hafta azalır' },
       { key: 'eco', name: 'Verimlilik', score: vFair ? RM.lin(vFair, ...RM.SCALE.econ) : null, raw: vFair ? Math.round(hrFair) + ' nabızda ' + fmtPace(1000 / vFair) + '/km' : '–', how: 'Nabız aralığının %75\'inde (Karvonen) koşabildiğin hız, kişisel modelden' },
       { key: 'fit', name: 'Kondisyon', score: RM.lin(L.ctl, ...RM.SCALE.fit), raw: 'son 6 haftanın günlük ortalama yükü ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (TRIMP, eşikte 1 saat = 100)' }
@@ -2228,7 +2227,7 @@
     }
     if (s.key === 'end') {
       const lg = X => X.runs.filter(r => r.t > X.now - WIN.recent * DAY && r.t <= X.now).sort((a, b) => b.dist - a.dist)[0], l0 = lg(A30), l1 = lg(A);
-      if (!up && l0 && (!l1 || l1.dist < l0.dist * 0.95) && l0.t < A.now - WIN.recent * DAY && l0.t > A.now - (WIN.recent + 10) * DAY) { const o = Y({ k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(l0.t) + ' tarihli ' + km(l0.dist) + ' km\'lik koşun artık hesaba girmiyor, çünkü yalnız son ' + WIN.recent / 7 + ' haftanın en uzun koşusu sayılıyor' + (l1 ? '; şimdi en uzunu ' + km(l1.dist) + ' km.' : '.'), why: 'Yani dayanıklılığın bir günde azalmadı; eski bir koşu hesaptan çıktı.', act: 'Puan, uzun koşuların yeniden uzadıkça geri gelir; acele etme, plan uzun koşuyu adım adım uzatıyor.' }, 'uzun.eski', { tarih: dd(l0.t), km: km(l0.dist), w: WIN.recent / 7, km1: l1 ? km(l1.dist) : '' }); return l1 ? o : { ...o, obs: o.obs.replace(/ Şimdi en uzunun .*? km\./, '') }; }
+      if (!up && l0 && (!l1 || l1.dist < l0.dist * 0.95) && l0.t < A.now - WIN.recent * DAY && l0.t > A.now - 2 * WIN.recent * DAY) { const o = Y({ k: 'Stat', s: 0.5, tone: 'info', conf: 0.9, obs: H + dd(l0.t) + ' tarihli ' + km(l0.dist) + ' km\'lik koşunun payı azalıyor, çünkü en uzun koşu ' + WIN.recent / 7 + ' hafta tam sayılıyor' + (l1 ? '; şimdi en uzunu ' + km(l1.dist) + ' km.' : '.'), why: 'Yani puan, dayanıklılığın birden azaldığı için değil, o koşu eskidiği için iniyor.', act: 'Puan, uzun koşuların yeniden uzadıkça geri gelir; acele etme, plan uzun koşuyu adım adım uzatıyor.' }, 'uzun.eski', { tarih: dd(l0.t), km: km(l0.dist), w: WIN.recent / 7, km1: l1 ? km(l1.dist) : '' }); return l1 ? o : { ...o, obs: o.obs.replace(/ Şimdi en uzunun .*? km\./, '') }; }
       if (up && l1 && l1.t > A30.now && l1.t > A.now - 10 * DAY && (!l0 || l1.dist > l0.dist)) return Y({ k: 'Stat', s: 0.55, tone: 'good', conf: 0.9, obs: H + dd(l1.t) + ' günü ' + km(l1.dist) + ' km koştun; son ' + WIN.recent / 7 + ' haftanın en uzunu bu.', why: 'Uzun koşu dayanıklılığın temeli: kas lifleri ve enerji depoları uzun sürede uyum yapar.', act: null }, 'uzun.yeni', { tarih: dd(l1.t), km: km(l1.dist), w: WIN.recent / 7 });
       return null;
     }
