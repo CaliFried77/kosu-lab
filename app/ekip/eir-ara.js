@@ -3,7 +3,7 @@
 (function (root) {
   const E = root.EKIP ? root.EKIP.eir : require('./eir.js'), { say: SAY } = root.EKIP ? root.EKIP.eirEk : require('./eir-ek.js'), { AY, gun, yaz, olay, olaylar, sorular, sorali, kosular } = E, HR = 36e5; let C = null;
   E.kurunca(c => { C = c; });
-  const sonK = X => { const r = kosular(X.A).at(-1); return r ? C.lday(r.t) : null; };
+  const sonK = X => { const L = C.sozlu(X.A).runs.filter(r => r.t <= X.A.now); return L.length ? Math.max(...L.map(r => C.lday(r.t))) : null; }; // "koştum" denen koşu da sayılır
   function basla(X, neden, ek = {}) { if (X.S.dur) return; X.S.ara = { d: X.d, at: X.A.now, neden, ...ek }; olay(X, 'ara', { neden, gun: 400 }); }
   // Son 28 günün en yeni hastalık ya da ağrı kaydı, "geçti" denmediyse
   function acikHal(X) { let h = null, a = null; for (let i = 28; i >= 0; i--) { const g = gun(X, X.d - i); if (g.ill || g.belirsiz === 'hasta') h = g.ill === 'no' ? null : X.d - i; if (g.pain != null || g.belirsiz === 'agri') a = +g.pain > 0 || g.belirsiz === 'agri' ? X.d - i : null; } return h == null && a == null ? null : (a ?? -1) >= (h ?? -1) ? 'agri' : 'hasta'; }
@@ -29,7 +29,7 @@
 
   // Cevapsız 14 gün: son koşudan ve hiç cevaplanmayan ara sorusundan, ya da ateşli hastalık ve artan ağrıdan bu yana
   function sessiz(X) {
-    if (X.S.ara || X.S.dur) return; const k = sonK(X), ses = Math.max(k ?? -1, ...X.E.soru.filter(s => s.a != null).map(s => s.d)), J = X.J; let h = null; for (let i = AY.sessiz + 7; i >= AY.sessiz; i--) { const g = J['day' + (X.d - i)] || {}; if (g.ill === 'down' || g.belirsiz === 'hasta') h = ['hasta', X.d - i]; else if (+g.pain >= 2 || g.belirsiz === 'agri') h = ['agri', X.d - i]; }
+    if (X.S.ara || X.S.dur) return; const k = sonK(X), ses = Math.max(k ?? -1, ...X.E.soru.filter(s => s.a >= 0).map(s => s.d)), J = X.J; let h = null; for (let i = AY.sessiz + 7; i >= AY.sessiz; i--) { const g = J['day' + (X.d - i)] || {}; if (g.ill === 'down' || g.belirsiz === 'hasta') h = ['hasta', X.d - i]; else if (+g.pain >= 2 || g.belirsiz === 'agri') h = ['agri', X.d - i]; }
     if (h && ses <= h[1] && ![...Array(X.d - h[1]).keys()].some(i => { const g = J['day' + (h[1] + 1 + i)] || {}; return g.ill || g.pain != null || g.belirsiz; })) return basla(X, h[0], { sessiz: 1 });
     if (k != null && X.d - k >= Math.max(AY.sessiz, 1.5 * (C.aralik(X.A) || 0)) && cevapsiz(X) && ses < X.E.soru.filter(s => /^ara\.sor/.test(s.q)).at(-1).d) basla(X, acikHal(X) || 'mola', { sessiz: 1 });
   }

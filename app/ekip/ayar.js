@@ -52,6 +52,7 @@
       sormaSa: 2, enGec: 21.5, sohbet: 2, kesGun: 3, hepCikan: [8, 7], // koşu saatinden iki saat sonra, geç koşana en geç 21:30'da; haftada iki sohbet; üç koşu günü ses yoksa bildirim kesilir; son 8 koşu gününün 7'sinde koşan yalnız hatırlatılır
       kucuk: { nabiz: 2, zayif: 0.75, uyku: 0.75, yuk: 1.3, kosu: 4 }, // üşenince bakılan küçük işaret: iki sabah en az 2 atım ve 1 SS güçlü, 0,75 SS zayıf; iki gece en az 45 dakika az; haftalık yük 1,3 kat; son koşu 4 atım
       ara: { sor: 7, bos: 2, sik: 14, seyrek: 42, tekrar: 7, don: [14, 28, 56] }, // karar 9: 7 gün ve olağan aralığın 1,5 katı koşu yok, iki plan günü boş; 14 günde bir, iki kez hayır denince 42 günde bir; dönüş sorusu
+      sik: { az: 1, dengeli: 2, sik: 4 }, // Ayarlar'daki sıklık: haftada en çok bu kadar olağan soru
       tavan: 4, // haftada koşu ve sağlık dışında en çok bu kadar soru
       kayitSa: 36, seyrek: [5, 3], fazla: [0.4, 2], uydum: 0.08, ucuncu: [28, 3], // koşudan sonra: kayıt kaç saat beklenir; beş rahat koşudan sonra iki kerede bir, üç cevapsızdan sonra yalnız uzun ve sert; yazılandan fazla (pay ve km); başkasına uyunca hız farkı; aynı sebep kaç günde kaç kez
       tarama: [14, 7], // ağrı taraması; geçmiş sakatlığı olana 7 günde bir

@@ -8,7 +8,7 @@
   // Planda koşu olan geçmiş günler (A.adv): koştu mu, soruya cevap verdi mi. En yenisi sonda
   function gunler(X, n = 28) {
     const M = new Map(); for (const a of X.A.adv || []) { const k = C.lday(a.d + 12 * HR); if (k < X.d && k >= X.d - n) M.set(k, !['rest', 'done'].includes(a.kind)); }
-    return [...M].filter(([k, v]) => v && !C.eir.tasindi(X.A, k)).sort((a, b) => a[0] - b[0]).map(([k]) => ({ k, kostu: C.sozlu(X.A).runs.some(r => r.t <= X.A.now && C.lday(r.t) === k), cevap: X.E.soru.some(s => s.a != null && (s.d === k || s.d === k + 1)) }));
+    return [...M].filter(([k, v]) => v && !C.eir.tasindi(X.A, k)).sort((a, b) => a[0] - b[0]).map(([k]) => ({ k, kostu: C.sozlu(X.A).runs.some(r => r.t <= X.A.now && C.lday(r.t) === k), cevap: X.E.soru.some(s => s.a >= 0 && (s.d === k || s.d === k + 1)) }));
   }
   // Üç koşu günü ne koşu ne cevap: bildirim kesilir; bir cevap ya da iki koşu yeniden açar
   function kesik(X) { let n = 0, k = false, ac = 0; for (const g of gunler(X)) { if (g.cevap) { n = 0; k = false; } else if (g.kostu) { if (k) { if (++ac >= 2) { k = false; n = 0; } } else n = 0; } else if (++n >= AY.kesGun) { k = true; ac = 0; } } return k; }

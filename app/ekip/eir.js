@@ -56,16 +56,24 @@
   // yer: 's' Eir'in satırı, 'p' penceresi. tur: 'saglik' | 'kosu' | 'gun' | 'neden' | 'olagan' | 'dugme' (koşucunun kendi açtığı)
   function basla(X, q, { yer = 's', tur = 'dugme', v = {}, kal, konu, si } = {}) {
     const K = X.E.k = { d: X.d, yer, tur, ilk: q, konu: konu || q, v, yol: [], t: X.A.now, once: once(X), ...(kal && { kal: 1 }) };
-    if (tur !== 'dugme' && !kal) X.E.soru.push({ d: X.d, q, t: tur, ...(v.kosu && { r: v.kosu }) });
-    gec(X, K, q); if (si != null && K.q === q && dolu(SOZ[q].s[si], K.v) != null) K.si = si; return K; // si: bildirimde görünen söz, pencerede de aynısı
+    if (tur !== 'dugme' && !kal) X.E.soru.push({ d: X.d, q, t: tur, ...(konu && { kn: konu }), ...(v.kosu && { r: v.kosu }) });
+    gec(X, K, q); if (si != null && K.q === q && dolu(SOZ[q].s[si], K.v) != null) K.si = si; if (tur === 'olagan' && K.bit) X.E.soru.at(-1).a = -1; return K; // düğmesiz söz cevapsız sayılmaz. si: bildirimde görünen söz, pencerede de aynısı
   }
   // Haftalık tavan: koşu, ağrı ve hastalık soruları dışında bütün sorular; cevapsızlar da sayılır
   const TAVAN = ['gun', 'neden', 'olagan'], hafta7 = X => X.E.soru.filter(s => X.d - s.d < 7 && TAVAN.includes(s.t)).length;
+  // Olağan sorular (düzen, tanışma, sert gün, bacak, hafta, uyku, tanıma) Ayarlar'daki sıklığa uyar: az | dengeli | sik
+  const SIK = ['az', 'dengeli', 'sik'], sik = X => X.S.eirSik || 'dengeli';
+  function olaganIzin(X, s) {
+    const L = X.E.soru.filter(y => y.t === 'olagan'), sus = L.slice(-3), se = sik(X), yavas = sus.length === 3 && sus.every(y => y.a == null) && se !== 'az', konu = s.konu || s.q; // üç cevapsızdan sonra seyrelir, cevap gelince döner
+    if ((X.S.eirSus || []).includes(konu) || X.E.soru.some(y => y.d === X.d) || se === 'az' && !['duzen', 'tanis'].includes(s.grup)) return false;
+    if (L.filter(y => X.d - y.d < 7).length >= AY.sik[yavas ? SIK[SIK.indexOf(se) - 1] : se] || se === 'dengeli' && L.some(y => y.d === X.d - 1)) return false;
+    return !L.some(y => (y.kn || y.q) === konu && X.d - y.d < (se === 'az' && s.grup === 'duzen' ? 14 : y.a == null ? 7 : 1));
+  }
   // Bugünün sorusu. Aynı anda tek soru durur; gece soru yok (koşu günü sorusu kendi saatine bakar)
   const gece = X => X.h >= AY.gece[0] || X.h < AY.gece[1] || !!C.gecBitti(X.A);
   function aday(X, sart = () => true) {
     const sus = P.sus.map(f => f(X)).filter(Boolean); // ara hâli ve cevapsız kalan ara sorusu: yalnız izinli sorular
-    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || sus.some(y => y === 'saglik' ? !['saglik', 'hava'].includes(s.tur) || /^gun\./.test(s.q) : !y.test(s.q)) || s.tur !== 'saglik' && s.tur !== 'hava' && olaylar(X, 'sorma', 7).length || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
+    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || sus.some(y => y === 'saglik' ? !['saglik', 'hava'].includes(s.tur) || /^gun\./.test(s.q) : !y.test(s.q)) || s.tur !== 'saglik' && s.tur !== 'hava' && olaylar(X, 'sorma', 7).length || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan || s.tur === 'olagan' && !olaganIzin(X, s)) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
     return null;
   }
   // Eir'in satırında şimdi ne var? Sorulan soru kayda geçer; dönen v.yazildi ise app.js ayarları saklar
@@ -79,7 +87,7 @@
     return { ...gorun(X, K), yeni };
   }
   const gorun = (X, K) => { const L = K.bit ? [] : dugmeler(X, K); return { q: K.q, ilk: K.ilk, yer: K.yer, tur: K.tur, metin: metin(K), sec: L.map(o => ({ y: o.y, n: o.n, ...(o.on != null && { on: o.on }) })), ben: K.yol.map(y => y[2]).at(-1) || null, adim: K.yol.length, bit: !!K.bit, baska: K.yer === 'p' && !X.S.dur && !X.S.ara && !/^durum\./.test(K.q) && !L.some(o => o.h === 'durum.liste') && ['gun', 'neden'].includes(K.tur),
-    atla: !K.bit && !K.kal && !!L.length, degistir: !!K.yol.length && !!K.once, birdaha: !K.bit && K.tur === 'olagan' }; };
+    atla: !K.bit && !K.kal && !!L.length, degistir: !!K.yol.length && !!K.once, birdaha: !K.bit && !K.yol.length && K.tur === 'olagan' }; };
   // Düğmeye basıldı. q: ekrandaki durum; ekran eskiyse hiçbir şey yazılmaz
   function cevapla(A, q, n) {
     const X = ctx(A), K = X.E.k; if (!K || K.d !== X.d || K.bit || K.q !== q) return null; const o = dugmeler(X, K).find(o => o.n === n); if (!o) return null;
@@ -90,6 +98,8 @@
     return gorun(X, K);
   }
   function atla(A) { const X = ctx(A), K = X.E.k; if (!K) return; K.atla = 1; bitti(X, K); if (!K.yol.length) K.gizli = 1; } // cevap yazılmaz, soru cevapsız sayılır
+  // "Bunu bir daha sorma": konu Ayarlar'dan geri açılana kadar gelmez, cevap verilmiş sayılır
+  function birdaha(A) { const X = ctx(A), K = X.E.k; if (!K || K.bit || K.tur !== 'olagan') return; const s = X.E.soru.filter(s => s.d === X.d && s.q === K.ilk).at(-1); if (s && s.a == null) s.a = -1; X.S.eirSus = [...new Set([...(X.S.eirSus || []), K.konu])]; K.yol.push([K.q, -1, SOZ['ay.birdaha'].s[0]]); gec(X, K, 'ay.birdaha.tamam'); }
   function degistir(A) { const X = ctx(A), K = X.E.k; if (!K || !K.once || K.d !== X.d) return; const { ilk, yer, tur, v, once: o, p, konu } = K; geriAl(X, o); X.E.k = null; const s = X.E.soru.filter(s => s.d === X.d && s.q === ilk).at(-1); if (s) delete s.a; const y = X.E.k = { d: X.d, yer, tur, ilk, konu, v, yol: [], t: A.now, once: o, p }; gec(X, y, ilk); }
 
   const simdi = A => { const X = ctx(A); return X.E.k ? gorun(X, X.E.k) : { q: null, metin: '', sec: [] }; };
@@ -160,7 +170,7 @@
     const obj = x => x && typeof x === 'object' && !Array.isArray(x), say = Number.isFinite, dizi = (L, f) => Array.isArray(L) && L.every(f), yok = x => x == null;
     const e = S.eir, konus = K => yok(K) || obj(K) && say(K.d) && !!SOZ[K.q] && SOZ[K.q].s[K.si] != null && obj(K.v) && dizi(K.yol, y => Array.isArray(y) && !!SOZ[y[0]]);
     return (yok(e) || obj(e) && dizi(e.not || [], n => obj(n) && typeof n.konu === 'string' && say(n.d)) && dizi(e.olay || [], o => obj(o) && typeof o.ne === 'string' && say(o.d)) && dizi(e.soru || [], s => obj(s) && typeof s.q === 'string' && say(s.d)) && (yok(e.soz) || obj(e.soz) && Object.values(e.soz).every(say)) && konus(e.k) && konus(e.kart)) &&
-      (yok(S.dur) || obj(S.dur) && say(S.dur.d) && DURUM.includes(S.dur.ne)) && (yok(S.durSon) || obj(S.durSon) && say(S.durSon.d) && say(S.durSon.kalan)) && (yok(S.ara) || obj(S.ara) && say(S.ara.d)) && (yok(S.yol) || dizi(S.yol, say)) && (yok(S.eirSus) || dizi(S.eirSus, x => typeof x === 'string')) && (yok(S.eirTan) || obj(S.eirTan) && say(S.eirTan.d)) && (yok(S.eirSaat) || say(S.eirSaat)) && ['eirBil', 'eirHava'].every(k => yok(S[k]) || [0, 1].includes(S[k])) && (yok(S.eirSik) || ['az', 'dengeli', 'sik'].includes(S.eirSik)) &&
+      (yok(S.dur) || obj(S.dur) && say(S.dur.d) && DURUM.includes(S.dur.ne)) && (yok(S.durSon) || obj(S.durSon) && say(S.durSon.d) && say(S.durSon.kalan)) && (yok(S.ara) || obj(S.ara) && say(S.ara.d)) && (yok(S.yol) || dizi(S.yol, say)) && (yok(S.eirSus) || dizi(S.eirSus, x => typeof x === 'string')) && (yok(S.eirTan) || obj(S.eirTan) && say(S.eirTan.d)) && (yok(S.eirSaat) || say(S.eirSaat)) && (yok(S.eirSik) || SIK.includes(S.eirSik)) && ['eirBil', 'eirHava'].every(k => yok(S[k]) || [0, 1].includes(S[k])) && (yok(S.eirSik) || ['az', 'dengeli', 'sik'].includes(S.eirSik)) &&
       Object.values(S.journal || {}).every(q => !obj(q) || (yok(q.belirsiz) || ['hasta', 'agri', 'belki'].includes(q.belirsiz)) && (yok(q.painYer) || YER.includes(q.painYer)) && (yok(q.painGece) || [0, 1].includes(+q.painGece)));
   }
   const DURUM = ['belirti', 'dinlenirken', 'nefes', 'doktor', 'artan'], YER = ['ayak', 'kaval', 'diz', 'kalca', 'baska'];
@@ -172,7 +182,7 @@
     X.E.olay = X.E.olay.filter(o => X.d - o.d < (o.gun || 90)).slice(-400); X.E.soru = X.E.soru.filter(s => X.d - s.d < 200).slice(-400);
     return JSON.stringify([X.S.dur, X.S.durSon, X.S.ara, X.E, X.J]) !== eski;
   }
-  const api = { kur: c => { C = c; for (const f of KUR) f(c); return api; }, ekle, ctx, gun, yaz, olay, olaylar, sorular, sorali, not, kosular, sozSec, gece, basla, gec, bitti, goster, simdi, kapandi, kapanis, cevapla, atla, degistir, gunluk, agriDizi, agriBekle, donen, etki, hafta, konur, kartKoy, kart, kartSec, gecerli, bakim, SOZ, YER, AY, metin, dugmeler, dolu };
+  const api = { kur: c => { C = c; for (const f of KUR) f(c); return api; }, ekle, ctx, gun, yaz, olay, olaylar, sorular, sorali, not, kosular, sozSec, gece, basla, gec, bitti, goster, simdi, kapandi, kapanis, cevapla, atla, birdaha, sik, degistir, gunluk, agriDizi, agriBekle, donen, etki, hafta, konur, kartKoy, kart, kartSec, gecerli, bakim, SOZ, YER, AY, metin, dugmeler, dolu };
   const KUR = []; api.kurunca = f => KUR.push(f);
   if (typeof module !== 'undefined') module.exports = api; else E0.eir = api;
 })(this);

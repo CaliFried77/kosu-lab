@@ -1184,7 +1184,7 @@ async function ekKiyas() {
 const X0 = () => document.visibilityState === 'visible' && !$('antrenor').hidden && !$('eirP'); // Kheiron'un kartı ekranda mı
 const eirYaz = () => LS.set('kl.set', S);
 const eirDugme = (v, ad) => (v.ben ? '<p class="me">' + esc(v.ben) + (v.degistir && ad === 'data-eir' ? '<button type="button" data-eir="degistir">' + eirSoz('ay.degistir') + '</button>' : '') + '</p>' : '') + (v.sec.length ? '<div class="opts" role="group">' + v.sec.map(o => '<button type="button" ' + ad + '="' + o.n + '" data-q="' + esc(v.q) + '"' + (o.on != null ? ' aria-pressed="' + !!o.on + '"' : '') + '>' + esc(o.y) + '</button>').join('') + '</div>' : '') +
-  (ad === 'data-eir' && v.atla ? '<div class="eira">' + (v.baska ? '<button type="button" data-eir="baska">' + eirBaska() + '</button>' : '') + '<button type="button" data-eir="atla">' + eirSoz('ay.atla') + '</button></div>' : '');
+  (ad === 'data-eir' && v.atla ? '<div class="eira">' + (v.baska ? '<button type="button" data-eir="baska">' + eirBaska() + '</button>' : '') + (v.birdaha ? '<button type="button" data-eir="birdaha">' + eirSoz('ay.birdaha') + '</button>' : '') + '<button type="button" data-eir="atla">' + eirSoz('ay.atla') + '</button></div>' : '');
 const eirBaska = () => esc(COACH.eir.SOZ['gun.neden'].c.at(-1)[0]); // "Başka bir şey var"
 const eirSoz = k => esc(COACH.eir.SOZ[k].s[0]);
 let EIRV = null; // bu çizimde Eir'in satırında görünen
@@ -1205,7 +1205,7 @@ document.addEventListener('click', e => {
   if (b.dataset.eirac) return eirAc(b.dataset.eirac, b.dataset.gun ? {v: {hg: +b.dataset.gun}} : {});
   // Kheiron'a doğrudan söylenenler: "Bugün koşabilirim", kapalı günü yeniden açmak
   if (b.dataset.eiris) { if (b.dataset.eiris === 'bugun') COACH.eir.bugunKos(A); else COACH.eir.gunAc(COACH.eir.ctx(A), +b.dataset.gun); eirYaz(); recompute(); return scrollTo(0, b.dataset.eiris === 'bugun' ? 0 : y); }
-  if (b.dataset.kart != null) COACH.eir.kartSec(A, b.dataset.q, +b.dataset.kart); else if (n === 'atla') COACH.eir.atla(A); else if (n === 'degistir') COACH.eir.degistir(A); else if (n === 'baska') return eirAc('durum.liste'); else COACH.eir.cevapla(A, b.dataset.q, +n);
+  if (b.dataset.kart != null) COACH.eir.kartSec(A, b.dataset.q, +b.dataset.kart); else if (n === 'atla') COACH.eir.atla(A); else if (n === 'degistir') COACH.eir.degistir(A); else if (n === 'birdaha') { COACH.eir.birdaha(A); eirAy(); } else if (n === 'baska') return eirAc('durum.liste'); else COACH.eir.cevapla(A, b.dataset.q, +n);
   eirYaz(); kartKur(); if (!b.closest('#eirP') && n != null && COACH.eir.simdi(A).yer === 'p' && n !== 'atla') return eirAc(); // koşu günü sorusu satırda başlar, pencerede sürer
   if (b.closest('#eirP')) return n === 'atla' ? b.closest('.sheet').querySelector('.x').click() : eirCiz();
   recompute(); scrollTo(0, y);
@@ -2482,7 +2482,11 @@ for (const [id, k] of [['sRest', 'rest'], ['sMax', 'max'], ['sLthr', 'lthr'], ['
 $('sEkK').addEventListener('click', ekKiyas);
 const ekA = () => { for (const b of $('sEk').children) b.setAttribute('aria-pressed', b.dataset.k === (S.ekip || '')); }; ekA();
 // Eir'in iki bildirim ayarı: koşu günü sorusu ve hava haberi
-const eirAy = () => { const B = $('sEirB'); if (B) B.innerHTML = S.ekip ? [['eirBil', 'ay.bildirim'], ['eirHava', 'ay.hava']].map(([k, q]) => '<label class="eirk"><input type="checkbox" data-eirk="' + k + '"' + (S[k] === 0 ? '' : ' checked') + '><span>' + eirSoz(q) + '</span></label>').join('') : ''; }; eirAy();
+// ve ne sıklıkta soracağı; "Bunu bir daha sorma" denen konular dokununca geri açılır
+const eirAy = () => { const E = COACH.eir, Q = $('sEirQ'), k = S.eirSik || 'dengeli'; if (Q) { Q.hidden = !S.ekip; Q.innerHTML = S.ekip ? '<p class="sub">' + eirSoz('ay.ac') + '</p><b class="eirh">' + eirSoz('ay.baslik') + '</b>' + [['az', 'Az', 'ay.az'], ['dengeli', 'Dengeli', 'ay.denge'], ['sik', 'Sık', 'ay.sik']].map(([v, ad, q]) => '<label class="eirk"><input type="radio" name="eirSik" data-eirsik="' + v + '"' + (v === k ? ' checked' : '') + '><span><b>' + ad + '</b><br>' + eirSoz(q) + '</span></label>').join('') + '<p class="sub">' + eirSoz('ay.not') + '</p>' + (S.eirSus && S.eirSus.length ? '<b class="eirh">' + eirSoz('ay.sormadiklarim') + '</b><div class="btns">' + S.eirSus.map(q => '<button type="button" class="ghost" data-eirsus="' + esc(q) + '">' + esc(E.SOZ[q]?.b || q) + '</button>').join('') + '</div>' : '') : ''; }
+  const B = $('sEirB'); if (B) B.innerHTML = S.ekip ? [['eirBil', 'ay.bildirim'], ['eirHava', 'ay.hava']].map(([k, q]) => '<label class="eirk"><input type="checkbox" data-eirk="' + k + '"' + (S[k] === 0 ? '' : ' checked') + '><span>' + eirSoz(q) + '</span></label>').join('') : ''; }; eirAy();
+$('sEirQ')?.addEventListener('change', e => { const v = e.target.dataset.eirsik; if (v) { S.eirSik = v; eirYaz(); } });
+$('sEirQ')?.addEventListener('click', e => { const b = e.target.closest('[data-eirsus]'); if (b) { S.eirSus = S.eirSus.filter(q => q !== b.dataset.eirsus); if (!S.eirSus.length) delete S.eirSus; eirYaz(); eirAy(); } });
 $('sEirB')?.addEventListener('change', e => { const k = e.target.dataset.eirk; if (!k) return; if (e.target.checked) delete S[k]; else S[k] = 0; LS.set('kl.set', S); notify(); });
 $('sEk').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === (S.ekip || '')) return; S.ekip = b.dataset.k; LS.set('kl.set', S); ekA(); eirAy(); recompute(); });
 const cins = () => { for (const b of $('sSex').children) b.setAttribute('aria-pressed', b.dataset.k === (S.female || '')); }; cins();
