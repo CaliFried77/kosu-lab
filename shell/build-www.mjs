@@ -2,7 +2,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 const SRC = process.env.KOSU_SRC || '../app', OUT = 'www';
 fs.rmSync(OUT, {recursive: true, force: true}); fs.mkdirSync(OUT, {recursive: true});
-for (const f of ['app.js', 'model.js', 'coach.js', 'data.js', 'runner.js', 'hava.js', 'report.js']) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
+for (const f of ['app.js', 'model.js', 'coach.js', 'data.js', 'runner.js', 'hava.js', 'report.js', 'defter.js']) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
 fs.cpSync(path.join(SRC, 'ekip'), OUT + '/ekip', {recursive: true}); // antrenör ekibi
 fs.cpSync(path.join(SRC, 'pdf'), OUT + '/pdf', {recursive: true}); // rapor: jsPDF ve Türkçe harfli alt kümelenmiş yazı tipleri, ilk raporda yüklenir
 // yazı tipi, sahne fotoğrafları ve madalyalar pakete girer; hareketli sahne (mp4) girmez, app.js bir kez indirip saklar
@@ -15,5 +15,6 @@ fs.writeFileSync(OUT + '/update.js', fs.readFileSync('update.js', 'utf8').replac
 html = html.replace('<script src="model.js">', '<script src="update.js"></script>\n<script src="model.js">');
 if (!html.includes('update.js')) throw new Error('update.js eklenemedi');
 fs.writeFileSync(OUT + '/index.html', html);
+for (const [, f] of html.matchAll(/<script src="([^":]+)"/g)) if (!fs.existsSync(path.join(OUT, f))) throw new Error('Sayfanın istediği dosya pakette yok: ' + f);
 fs.writeFileSync(OUT + '/VERSION', VER);
 console.log('www hazır:', fs.readdirSync(OUT).join(', '));
