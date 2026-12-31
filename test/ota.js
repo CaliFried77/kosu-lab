@@ -10,7 +10,7 @@ const src = fs.readFileSync(SHELL + '/update.js', 'utf8');
 chk('update.js açık anahtar taşıyor', /const PUB = '[A-Za-z0-9+/=]{80,}'/.test(src));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-'));
 fs.writeFileSync(dir + '/update.js', src.replace('__VER__', '2026.0101.0000').replace(/const PUB = '[^']+'/, "const PUB = '" + pub + "'"));
-fs.writeFileSync(dir + '/index.html', '<!DOCTYPE html><meta charset="utf-8"><p id="stravaReset"></p><script>window.__dl = []; window.Capacitor = { Plugins: { CapacitorUpdater: { notifyAppReady() {}, download: async o => { __dl.push(o); return { id: "b1" }; }, next: async () => {}, set: async () => {} }, App: { addListener() {} } } };</script><script src="update.js"></script>');
+fs.writeFileSync(dir + '/index.html', '<!DOCTYPE html><meta charset="utf-8"><p id="surum"></p><script>window.__dl = []; window.Capacitor = { Plugins: { CapacitorUpdater: { notifyAppReady() {}, download: async o => { __dl.push(o); return { id: "b1" }; }, next: async () => {}, set: async () => {} }, App: { addListener() {} } } };</script><script src="update.js"></script>');
 (async () => {
   const br = await chromium.launch();
   const V = { version: '2026.1217.2000', file: 'bundle-2026.1217.2000.zip', sha256: 'ab'.repeat(32) };

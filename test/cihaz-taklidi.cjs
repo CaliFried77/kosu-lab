@@ -11,7 +11,7 @@ const sent=[],channels=[],medals=[],cancelled=[];
 let perm='granted',asked=0;
 const LN={checkPermissions:async()=>({display:perm}),requestPermissions:async()=>{asked++;return {display:'denied'}},createChannel:async c=>channels.push(c),schedule:async x=>sent.push(x.notifications),cancel:async p=>cancelled.push(p)};
 const Capacitor={Plugins:{LocalNotifications:LN,Ovr:{set:async x=>medals.push({...x})}}};
-const env=vm.createContext({Date:Clock,st,S,A,CL:{g:'C'},LV:{L:47,into:124},lvlM:()=>[25,'d'],COACH:C,DAY,dataD:()=>st,window:{Capacitor},Capacitor,NATIVE:true,AUTH:{c:{id:'1',secret:'s',access:'a',refresh:'r',exp:9}},LS:{get:(k,d)=>cache[k]??d,set:(k,v)=>cache[k]=v},$:()=>null,console});
+const env=vm.createContext({Date:Clock,st,S,A,CL:{g:'C'},LV:{L:47,into:124},lvlM:()=>[25,'d'],COACH:C,DAY,dataD:()=>st,window:{Capacitor},Capacitor,NATIVE:true,bagli:()=>true,AUTH:{c:{id:'1',secret:'s',access:'a',refresh:'r',exp:9}},LS:{get:(k,d)=>cache[k]??d,set:(k,v)=>cache[k]=v},$:()=>null,console});
 vm.runInContext(section('function ovrP()', 'async function medalState()')+section('const NOTIF_IDS =','if (NATIVE && Capacitor.Plugins.LocalNotifications)'),env);
 (async()=>{
  const plan=C.pings(A,{hm:'19:00'});await env.notify(); const batch=sent[0];
@@ -24,7 +24,7 @@ vm.runInContext(section('function ovrP()', 'async function medalState()')+sectio
  S.notif='auto';perm='prompt';asked=0;await env.notify();await env.notify();assert.equal(asked,1);assert.equal(sent.length,2);
  console.log('3. Kapatma; izin yalnız bir kez kendiliğinden sorulur');
  const kosu=[];Capacitor.Plugins.Kosu={set:async x=>kosu.push(x)};Capacitor.isPluginAvailable=()=>true;perm='granted';await env.notify();
- assert(kosu[0].on&&kosu[0].refresh==='r'&&kosu[0].after===Math.floor(runs[0].t/1000)&&JSON.parse(kosu[0].say).t.easy.length===2&&JSON.parse(kosu[0].say).pings.length===sent.at(-1).length);
+ assert(kosu[0].on&&kosu[0].refresh==='r'&&kosu[0].after===Math.floor(runs[0].t/1000)+300&&JSON.parse(kosu[0].say).t.easy.length===2&&JSON.parse(kosu[0].say).pings.length===sent.at(-1).length);
  S.notif='';await env.notify();assert(!kosu[1].on);S.notif='auto';
  console.log('4. Arka plan koşu habercisine anahtar, son koşu ve cümleler gitti; kapatınca durdu');
  const w={ovr:Math.round(A.ovr),derece:'C',seviye:47,metal:'d',xp:124/C.XP.level},bekle=()=>new Promise(r=>setImmediate(r));
