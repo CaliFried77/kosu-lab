@@ -317,11 +317,13 @@ function openSheet(title, html, onClose) {
   const el = document.createElement('div'); el.className = 'sheet';
   el.innerHTML = '<div role="dialog" aria-modal="true" tabindex="-1" aria-label="' + esc(title) + '"><h3>' + LAT(esc(title)) + '</h3>' + html + '<button type="button" class="x">Tamam</button></div>';
   const from = document.activeElement;
-  const close = () => { if (el.classList.contains('out')) return; removeEventListener('popstate', close); if (history.state && history.state.sheet) history.back(); el.classList.add('out'); setTimeout(() => el.remove(), reduce ? 0 : 230); if (from && from.isConnected) from.focus({preventScroll: true}); if (onClose) onClose(); }; el.addEventListener('click', e => { if (e.target === el || e.target.closest('.x')) close(); });
+  const close = () => { if (el.classList.contains('out')) return; removeEventListener('popstate', close); if (history.state && history.state.sheet) history.back(); el.classList.add('out'); kilit(); setTimeout(() => el.remove(), reduce ? 0 : 230); if (from && from.isConnected) from.focus({preventScroll: true}); if (onClose) onClose(); }; el.addEventListener('click', e => { if (e.target === el || e.target.closest('.x')) close(); });
   el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   history.pushState({sheet: 1}, ''); addEventListener('popstate', close); // telefonun geri tuşu sayfayı değil pencereyi kapatır
-  document.body.appendChild(el); el.firstChild.focus({preventScroll: true});
+  document.body.appendChild(el); kilit(); el.firstChild.focus({preventScroll: true});
 }
+// pencere açıkken alttaki sayfa kaymaz
+const kilit = () => document.documentElement.classList.toggle('kilit', !!document.querySelector('.sheet:not(.out)'));
 document.addEventListener('click', e => { const b = e.target.closest('.info, .ekt, .ekx [data-info]'); if (b) { e.preventDefault(); e.stopPropagation(); if (b.dataset.info === 'ek-beden') location.hash = 'defter'; else sheet(b.dataset.info); } }, true);
 for (const h of document.querySelectorAll('[data-k-info]')) h.insertAdjacentHTML('beforeend', ' ' + inf(h.dataset.kInfo));
 

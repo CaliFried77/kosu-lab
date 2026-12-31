@@ -115,8 +115,8 @@ label{display:grid;gap:7px;font-size:14px;line-height:1.35;color:var(--mute)}lab
 .info{min-height:0;width:19px;height:19px;padding:0;border-radius:50%;background:transparent;color:var(--mute);font:500 12px/1 var(--txt);display:inline-grid;place-items:center;vertical-align:2px;flex:none;position:relative;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink-2) 45%,transparent);letter-spacing:0}
 /* 11.2 küçük düğmelerin dokunma alanı görünüşü değiştirmeden 44 px */
 .info::after{content:"";position:absolute;inset:-13px}
-.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;background:rgba(3,6,10,.62);animation:fadeIn .25s}.sheet.out{animation:fadeOut .23s forwards}.sheet.out>div{animation:down .23s cubic-bezier(.4,0,.6,1) forwards}
-.sheet>div{position:relative;width:100%;max-width:520px;margin:0 auto;background:var(--surface);border-radius:28px 28px 0 0;box-shadow:inset 0 1px var(--cam-i);padding:34px 24px calc(22px + env(safe-area-inset-bottom));max-height:82vh;overflow:auto;animation:up .28s cubic-bezier(.2,.8,.2,1);outline:0}
+.kilit{overflow:hidden}.sheet{touch-action:none;position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;background:rgba(3,6,10,.62);animation:fadeIn .25s}.sheet.out{animation:fadeOut .23s forwards}.sheet.out>div{animation:down .23s cubic-bezier(.4,0,.6,1) forwards}
+.sheet>div{position:relative;width:100%;max-width:520px;margin:0 auto;background:var(--surface);border-radius:28px 28px 0 0;box-shadow:inset 0 1px var(--cam-i);padding:34px 24px calc(22px + env(safe-area-inset-bottom));max-height:82vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;animation:up .28s cubic-bezier(.2,.8,.2,1);outline:0}
 .sheet>div::before{content:"";position:absolute;top:10px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:var(--rule)}
 .sheet .glh{margin:22px 0 4px;font-size:14px;font-weight:500;letter-spacing:0;color:var(--ink-2)}.sheet .glh:first-of-type{margin-top:8px}.sheet .glv{font-size:20px;font-weight:540}
 .sheet .f{font-size:14px;line-height:1.55;color:var(--ink-2);margin:4px 0;white-space:pre-wrap}
