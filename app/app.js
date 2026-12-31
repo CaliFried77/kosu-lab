@@ -111,7 +111,7 @@ const nur = (x, y, r, id = 'nur', q = 1.7) => '<circle cx="' + f1(x) + '" cy="' 
 // Kural: her hareket yalnız ilk göründüğünde ya da gösterdiği değişince oynar, sekmeye her dönüşte değil. "Hareketi azalt" açıksa hiç oynamaz.
 const YAY = 'cubic-bezier(.3,1.35,.5,1)', GORU = {}; // GORU: çizimin id'si → en son oynatılan hâli
 function say(el, a, b, yaz, d = 900) { // a'dan b'ye sayar
-  const t0 = performance.now(), step = t => { if (!el.isConnected) return; const k = Math.max(0, Math.min(1, (t - t0) / d)), e = 1 - (1 - k) ** 3; yaz(k < 1 ? a + (b - a) * e : b); if (k < 1) requestAnimationFrame(step); };
+  let t0; const step = t => { t0 ??= t; if (!el.isConnected) return; const k = Math.min(1, (t - t0) / d), e = 1 - (1 - k) ** 3; yaz(k < 1 ? a + (b - a) * e : b); if (k < 1) requestAnimationFrame(step); };
   yaz(a); requestAnimationFrame(step);
 }
 function countUp(el, to, dec = 0) {
@@ -119,19 +119,21 @@ function countUp(el, to, dec = 0) {
   const a = el._son; el._son = to; if (reduce || a === to) { el.textContent = num(to, dec); return; }
   say(el, a || 0, to, v => el.textContent = num(v, dec));
 }
-const bars = root => { const L = [...root.querySelectorAll('[data-w]')], imza = L.map(i => i.dataset.w).join(); if (reduce || root._bar === imza) { for (const i of L) { i.style.transition = 'none'; i.style.width = i.dataset.w + '%'; } return; } root._bar = imza; requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of L) i.style.width = i.dataset.w + '%'; })); };
+const BEKLE = new Set; // arkada hazırlanan sayfanın çubukları, sayfa açılınca dolar
+const bars = root => { if (!reduce && root.closest('[hidden]')) return BEKLE.add(root); const L = [...root.querySelectorAll('[data-w]')], imza = L.map(i => i.dataset.w).join(); if (reduce || root._bar === imza) { for (const i of L) { i.style.transition = 'none'; i.style.width = i.dataset.w + '%'; } return; } root._bar = imza; for (const i of L) i.style.transition = ''; requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of L) i.style.width = i.dataset.w + '%'; })); };
 // Sayfanın büyük sayıları: "42,3", "1:52:10" ya da "5:31" yazısını kendi biçiminde sıfırdan sayar. Ekranda değilse görününce başlar
 const SAYILI = '.ozet .n, #rOut > .big, #runDet .fade > .vitals .n', gorunce = reduce ? null : new IntersectionObserver(L => { for (const e of L) if (e.isIntersecting) { gorunce.unobserve(e.target); e.target._gor?.(); e.target._gor = null; } });
 function sayilar(kok, ad) {
   if (reduce) return; const H = innerHeight;
   [...kok.querySelectorAll(SAYILI)].forEach((el, i) => {
-    const n = [...el.childNodes].find(x => x.nodeType === 3 && /\d/.test(x.data)), m = n && /^(\D*)(\d[\d.,:]*)(.*)$/s.exec(n.data), key = ad + i; if (!m || !el.offsetParent || GORU[key] === el.textContent) return;
+    const n = [...el.childNodes].find(x => x.nodeType === 3 && /\d/.test(x.data)), m = n && /^(\D*)(\d[\d.,:]*)(.*)$/s.exec(n.data), key = ad + i; if (!m || GORU[key] === el.textContent || !el.offsetParent) return;
     const sure = m[2].includes(':'), pr = m[2].split(':').map(Number), dec = (m[2].split(',')[1] || '').length, son = sure ? pr.reduce((t, x) => t * 60 + x, 0) : +m[2].replace(/\./g, '').replace(',', '.'), tam = n.data; if (!(son > 0)) return;
     const yaz = v => { if (v === son) { n.data = tam; el.style.minWidth = ''; return; } n.data = m[1] + (sure ? pr.map((_, k) => { const b = 60 ** (pr.length - 1 - k), x = Math.floor(v / b) % (k ? 60 : 1e9); return k ? String(x).padStart(2, '0') : x; }).join(':') : num(v, dec)) + m[3]; };
     const git = () => { GORU[key] = el.textContent; el.style.minWidth = el.offsetWidth + 'px'; say(el, 0, son, yaz); }, y = el.getBoundingClientRect();
     if (y.top < H && y.bottom > 0) git(); else { el._gor = git; gorunce.observe(el); }
   });
 }
+const canli = (kok, ad) => { for (const x of BEKLE) if (!x.isConnected) BEKLE.delete(x); else if (kok.contains(x) && !x.closest('[hidden]')) { BEKLE.delete(x); bars(x); } sayilar(kok, ad); };
 // Satırlar sırayla gelir; ekrana sığan ilk on ikisi yeter
 const sirala = L => { if (!reduce) [...L].slice(0, 12).forEach((x, i) => x.animate([{opacity: 0, transform: 'translateY(14px)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: i * 38, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards'})); };
 document.addEventListener('toggle', e => { const d = e.target; if (d.open && !d._sira && d.matches?.('#rdRep .more')) { d._sira = 1; sirala(d.querySelectorAll('.ins')); } }, true);
@@ -179,7 +181,7 @@ function anShow(id) {
   if (!$(id)) id = 'anModel';
   for (const d of document.querySelectorAll('.anp')) d.hidden = d.id !== id;
   for (const b of document.querySelectorAll('#anSeg button')) b.setAttribute('aria-pressed', b.dataset.p === id);
-  LS.set('kl.an', id); sayilar($(id), id);
+  LS.set('kl.an', id); canli($(id), id);
 }
 $('anSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { anShow(b.dataset.p); scrollTo(0, 0); } });
 anShow(LS.get('kl.an', 'anModel'));
@@ -2388,6 +2390,7 @@ function thumb(id) {
 }
 const LGRP = {easy: ['rec', 'easy'], long: ['long', 'ltempo'], hard: ['tempo', 'thr', 'prog', 'race', 'int']};
 let listN = 40, listF = '';
+const listeGel = () => { const L = $('runList'); if (L.hidden || GORU.liste === L._imza) return; GORU.liste = L._imza; sirala(L.querySelectorAll('.run')); };
 function renderKosular() {
   if (!A) return;
   const all = st.runs.map(r => { const d = new Date(COACH.dayStart(r.t)); return {r, y: d.getFullYear(), m: d.getMonth()}; }).filter(x => !listF || LGRP[listF].includes(kindOf(x.r).k));
@@ -2403,7 +2406,7 @@ function renderKosular() {
     h += '<a class="run" style="--k:' + KCOL[c.k] + '" href="#kosu/' + esc(r.id) + '"><div class="dt"><b>' + d.getDate() + '</b><span>' + esc(d.toLocaleDateString('tr-TR', {weekday: 'short'})) + '</span></div><div><div class="rh">' + chip(A.part?.[r.id] ? {k: c.k, name: 'Ek kayıt'} : c) + '<span>' + esc(d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})) + '</span></div><div class="rm"><b>' + num(r.dist / 1000, 2) + ' km</b><b>' + F(r.time / r.dist * 1000) + '<small>/km</small></b></div><div class="rs2">' + fmtT(r.time) + (hr ? ' · nabız ' + Math.round(hr) : '') + '</div></div>' + thumb(r.id) + '</a>';
   }
   if (all.length > listN) h += '<button type="button" class="more" id="more">Daha fazla göster (' + (all.length - listN) + ' koşu daha)</button>';
-  $('runList').innerHTML = h; const imza = listF + ' ' + all[0]?.r.id; if (GORU.liste !== imza) { GORU.liste = imza; sirala($('runList').querySelectorAll('.run')); }
+  $('runList').innerHTML = h; $('runList')._imza = listF + ' ' + all[0]?.r.id; if (!$('kosular').hidden) listeGel();
   const mb = $('more'); if (mb) mb.onclick = () => { listN += 60; renderKosular(); };
   $('listSeg').onclick = e => { const b = e.target.closest('button'); if (b) { listF = b.dataset.k; listN = 40; renderKosular(); } };
   // yıl çubuğunda bir aya dokununca o aya iner; ay henüz listede değilse önce liste uzar
@@ -2740,11 +2743,20 @@ function renderHeader() {
 function render() {
   renderHeader();
   const id = [...TABS, 'ayarlar', 'defter'].find(t => !$(t).hidden) || 'karakter';
-  if (shown[id]) return;
-  if (id === 'defter') return DFO.ilk || !DEFTER.suruyor() ? renderDefter() : undefined; // arkada süren eşitleme açılışı yarıda kesmesin
-  COACH.toplu(() => { if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute(); });
-  if (id !== 'karakter') sayilar($(id), id);
-  shown[id] = true;
+  if (!shown[id]) {
+    if (id === 'defter') return DFO.ilk || !DEFTER.suruyor() ? renderDefter() : undefined; // arkada süren eşitleme açılışı yarıda kesmesin
+    yapSayfa(id); shown[id] = true;
+  }
+  if (id === 'kosular') listeGel(); if (id !== 'karakter') canli($(id), id); onHazirla();
+}
+const yapSayfa = id => COACH.toplu(() => { if (id === 'ayarlar') safe(renderInv); else if (id === 'karakter') renderKarakter(); else if (id === 'antrenor') renderAntrenor(); else if (id === 'analiz') renderAnaliz(); else if (id === 'kosular') renderKosular(); else renderRoute(); });
+// Koşular ve Analiz, telefon boştayken arkada hazırlanır: sekmeye basınca bekletmez. Dokunma ve kaydırma sürerken başlamaz
+let onT = 0, sonDok = 0; for (const e of ['pointerdown', 'touchmove', 'scroll']) addEventListener(e, () => { sonDok = Date.now(); }, {passive: true});
+function onHazirla() {
+  clearTimeout(onT); onT = setTimeout(() => {
+    const id = A && !document.hidden && ['kosular', 'analiz'].find(t => !shown[t] && $(t).hidden); if (!id) return;
+    (window.requestIdleCallback || (f => f()))(() => { if (shown[id] || !$(id).hidden) return; if (Date.now() - sonDok < 700) return onHazirla(); try { yapSayfa(id); shown[id] = true; } catch (e) { return console.warn('arkada hazırlanamadı', id, e); } onHazirla(); });
+  }, 1200);
 }
 
 /* ---------- APK: Strava OAuth (kişisel API uygulaması), uygulamaya dönünce senkron ---------- */
