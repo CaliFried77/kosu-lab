@@ -18,14 +18,14 @@
     engel: (X, n) => ({ vakit: ['def.erteleten', 0, {}], usen: ['def.erteleten', 1, {}], pek: ['def.erteleten', 2, {}] })[n.deger],
     sakat: (X, n) => ({ gecti: ['def.sakat', 0, {}], suruyor: ['def.sakat', 1, {}] })[n.deger],
     zor: (X, n) => ({ tempo: ['def.tur.zor', 0, {}, n.son > X.d], buyuk: ['def.tur.zor', 1, {}, n.son > X.d] })[n.deger],
-    egilim: (X, n) => ({ hizli: ['def.egilim', 0, {}], uzun: ['def.egilim', 1, {}] })[n.deger],
+    egilim: () => ['def.egilim', 0, {}], uzuyor: () => ['def.egilim', 1, {}],
     kaydir: () => ['def.kaydir', 0, {}], iyigelen: (X, n) => ({ bos: ['def.iyigelen', 0, {}], uyku: ['def.iyigelen', 1, {}] })[n.deger], biri: (X, n) => ['def.biri', 0, { gun: n.w }],
     kuvvet: (X, n) => n.deger === 'duzenli' ? ['def.kuvvet', 0, {}] : null, kotu: (X, n) => ({ rahat: ['def.kotu', 0, {}], neden: ['def.kotu', 1, {}] })[n.deger], saatsiz: () => ['def.saatsiz', 0, {}], hafta: (X, n) => n.deger === 'degisken' ? ['def.hafta', 0, {}] : null,
   };
-  const PLAN = ['gun', 'yer', 'gunsec', 'sev', 'sakat', 'zor', 'egilim', 'kaydir', 'biri', 'hafta'], GORDU = ['saat', 'egilim', 'kaydir', 'yer']; // GORDU: koşulardan görülüp koşucunun doğruladığı
+  const PLAN = ['gun', 'yer', 'gunsec', 'sev', 'sakat', 'zor', 'egilim', 'kaydir', 'biri', 'hafta'], GORDU = ['saat', 'egilim', 'uzuyor', 'kaydir', 'yer']; // GORDU: koşulardan görülüp koşucunun doğruladığı
   // "Artık değil" hangi soruyu getirir; o sorunun düğmesi aynı işi yapar. Silinen konu da bu soruyla on iki hafta sorulmaz
-  const SOR = { istek: 'tanis.1', hafta: 'tanis.2.hiz', engel: 'tanis.3', sev: 'tanis.4', sakat: 'tanis.5', gunsec: 'tani.gun', hava: 'tani.hava', biri: 'tani.biri', kuvvet: 'tani.kuvvet', kotu: 'tani.kotu', zor: 'duzen.tur.neden', egilim: 'duzen.egilim', kaydir: 'duzen.kaydir' };
-  const EK = { istek: 'tanis.y1', hafta: 'tanis.y2', engel: 'tanis.y3', sev: 'tanis.y4', sakat: 'tanis.y5', saat: 'duzen.saat', iyigelen: 'tani.iyigelen', zor: 'duzen.tur', egilim: 'duzen.egilim.uzun' };
+  const SOR = { istek: 'tanis.1', hafta: 'tanis.2.hiz', engel: 'tanis.3', sev: 'tanis.4', sakat: 'tanis.5', gunsec: 'tani.gun', hava: 'tani.hava', biri: 'tani.biri', kuvvet: 'tani.kuvvet', kotu: 'tani.kotu', zor: 'duzen.tur.neden', egilim: 'duzen.egilim', uzuyor: 'duzen.egilim.uzun', kaydir: 'duzen.kaydir' };
+  const EK = { istek: 'tanis.y1', hafta: 'tanis.y2', engel: 'tanis.y3', sev: 'tanis.y4', sakat: 'tanis.y5', saat: 'duzen.saat', iyigelen: 'tani.iyigelen', zor: 'duzen.tur' };
   const silindi = (X, q) => olaylar(X, 'sil', DF.silGun).some(o => o.k && (SOR[o.k] === q || EK[o.k] === q));
   // Yağmurlu saatte koşulacak günlerden kaçında çıktı: [çıktığı, fırsat]
   function yagmurda(X) { const k = son(X, 365).filter(r => r.wx && r.wx.precip >= 0.5).length, v = X.E.olay.filter(o => o.ne === 'neden' && o.n === 'hava').length; return k + v >= DF.firsat ? [k, k + v] : null; }
@@ -43,8 +43,8 @@
   const satir = (A, id) => defter(A).find(n => n.id === id), notu = (X, id) => X.E.not.find(n => SATIR[n.konu] && n.konu + (n.konu === 'gun' ? n.w : n.konu === 'yer' ? n.k : '') === id);
   const dokun = (A, id) => { const s = satir(A, id); return s && s.sor ? dolu(SOZ[s.sor].s[0], { tarihte: tarihte(s.d) }) : null; };
   // "Artık değil": {metin, sec: [[yazı, sıra]]}; birkaç adımlı soru Eir'in penceresinde açılır: {ac: soru}
-  const ADIMLI = ['biri', 'zor', 'kaydir', 'egilim'];
-  function duzelt(A, id) { const X = E.ctx(A), n = notu(X, id); if (!n) return null; if (n.konu === 'gun') return { metin: dolu(SOZ['def.degisti'].s[0], { gun: n.w }), sec: [['Uyuyor', 0], ['Uymuyor', 1]] }; const q = SOR[n.konu]; return ADIMLI.includes(n.konu) ? { ac: n.konu === 'egilim' && n.deger === 'uzun' ? 'duzen.egilim.uzun' : q } : q ? { metin: SOZ['def.degisti'].s[1], sec: SOZ[q].c.map(([y], i) => [y, i]) } : null; }
+  const ADIMLI = ['biri', 'zor', 'kaydir', 'egilim', 'uzuyor'];
+  function duzelt(A, id) { const X = E.ctx(A), n = notu(X, id); if (!n) return null; if (n.konu === 'gun') return { metin: dolu(SOZ['def.degisti'].s[0], { gun: n.w }), sec: [['Uyuyor', 0], ['Uymuyor', 1]] }; const q = SOR[n.konu]; return ADIMLI.includes(n.konu) ? { ac: q } : q ? { metin: SOZ['def.degisti'].s[1], sec: SOZ[q].c.map(([y], i) => [y, i]) } : null; }
   function duzeltSec(A, id, i) {
     const X = E.ctx(A), n = notu(X, id); if (!n) return; if (n.konu === 'gun') { if (i === 0) E.gunAc(X, n.w); else n.d = X.d; return; }
     X.E.not = X.E.not.filter(m => m !== n); const q = SOR[n.konu], K = { ilk: q, q, v: {}, yol: [], ayar: 1 }, o = { n: i, h: SOZ[q].c[i][1] }; E.isle(X, q, o, K); // yeni cevap eskisinin yerine yazılır

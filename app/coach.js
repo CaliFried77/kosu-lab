@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -478,6 +478,7 @@
   // Bir koşunun nabzını yorgunluk dışında yükselten açık sebep: aradan sonraki ilk iki koşu, olağandan yokuşlu yol, sıcak hava
   function etkenOf(A, r) {
     const G = EKA.gelisim, i = A.runs.indexOf(r), ara = [i, i - 1].some(j => j > 0 && calDays(A.runs[j].t, A.runs[j - 1].t) >= G.ara && calDays(r.t, A.runs[j].t) < G.ara), egim = x => x.elev / (x.dist / 1000), E = (A.pool || []).filter(x => Number.isFinite(x.elev)).map(egim), T = r.wx?.temperature;
+    const sz = yeni(A) && { tired: 'yorgundun', full: 'tok karnına koşmuştun', food: 'az yemiştin' }[A.prefs?.journal?.['run' + r.id]?.reason]; if (sz) return sz; // koşucunun söylediği sebep
     return ara ? 'aradan yeni dönmüştün' : Number.isFinite(r.elev) && E.length >= G.n && egim(r) - median(E) > G.yokus ? 'yol her zamankinden yokuşluydu' : !A.regT && T >= G.sicak && !(T - A.Tref <= 5) ? 'hava sıcaktı' : null;
   }
   function ekipGirdi(A, R = A && A.rec) {
@@ -586,7 +587,8 @@
     // yarışa 5–3 hafta kala ve azaltmada kalite, en zayıf stat yerine yarışa özgü (5K'da 5K temposu, daha uzunda eşik)
     const G = goalContext(A); if (G && ['Yarışa hazırlık', 'Azaltma'].includes(G.phase)) return { k: G.d === 5000 ? 'spd' : 'thr', weak: null };
     const ws = A.stats.filter(s => ['thr', 'aero', 'spd'].includes(s.key) && s.score != null).sort((a, b) => a.score - b.score), weak = ws[Math.floor(weekStart(A.now) / (7 * DAY)) % Math.min(2, ws.length || 1)];
-    const k = weak ? { thr: 'thr', aero: 'int', spd: 'spd' }[weak.key] : 'thr'; // interval VDOT temposu, 5K temposu tahmin ister; yoksa eşik
+    const sv = yeni(A) && { hizli: ['aero', 'spd'], uzun: ['thr'] }[EIR.etki(A).sev], sevdigi = sv && ws.slice(0, 2).find(s => sv.includes(s.key)); // en zayıf ikiden sevdiği
+    const k = sevdigi ? { thr: 'thr', aero: 'int', spd: 'spd' }[sevdigi.key] : weak ? { thr: 'thr', aero: 'int', spd: 'spd' }[weak.key] : 'thr'; // interval VDOT temposu, 5K temposu tahmin ister; yoksa eşik
     return { k: k === 'int' && !A.V.v || k === 'spd' && !A.pred(5000) ? 'thr' : k, weak };
   }
   const isInt = (A, c, r) => c.k === 'int' || c.brk || RM.mixed(A.dec?.[r.id]?.k); // tekrarlı koşuda ortalama nabız, ortalama tempoya göre beklenenle kıyaslanmaz
@@ -833,7 +835,7 @@
     const shortLong = li >= 0 && !deload && (qi >= 0 && kms[li] < kms[qi] || dists.length >= 3 && kms[li] < median(dists));
     const z = RM.hrZones(A.lthr), EZ = easyZone(A), tp = A.mlss ? fmtPace(1000 / A.mlss) + '/km, ' : '', p5 = A.pred(5000) ? ' (' + fmtPace(A.pred(5000) / 5) + '/km)' : '', pz = A.V.v ? RM.paceZones(A.V.v) : null;
     const T = {
-      easy: k => num1(k) + ' km kolay, nabız ' + easyLo(A) + '–' + easyHi(A) + (EZ ? ' (yaklaşık ' + fmtPace(1000 / EZ.vHi) + '–' + fmtPace(1000 / EZ.vLo) + '/km)' : '') + '.',
+      easy: k => num1(k) + ' km kolay, nabız ' + easyLo(A) + '–' + easyHi(A) + (EZ && !(yeni(A) && EIR.etki(A).kolayNabiz) ? ' (yaklaşık ' + fmtPace(1000 / EZ.vHi) + '–' + fmtPace(1000 / EZ.vLo) + '/km)' : '') + '.',
       thr: k => { const n = RM.clamp(Math.round((k - 3.5) / 1.6), 1, 3); return num1(k) + ' km: 15 dk ısınma, ' + (n > 1 ? n + ' × ' : '') + '8 dk eşik temposu (' + tp + 'nabız ' + z[3].lo + '–' + z[4].lo + ')' + (n > 1 ? ', aralarda 2 dk yavaş koşu' : '') + ', kalanı kolay.'; },
       int: k => num1(k) + ' km: 15 dk ısınma, ' + RM.clamp(Math.round(k - 4), 3, 6) + ' × 3 dk' + (pz ? ' (' + fmtPace(1000 / pz[3].slow) + '/km)' : ' VO2max temposunda') + ', aralarda 2 dk yavaş koşu, kalanı kolay.',
       long: k => num1(k) + ' km uzun koşu, nabız ' + easyHi(A) + ' altında.',
@@ -2911,7 +2913,7 @@
       : [18, 18, 18, 18, 18, 18, 18];
     // saati değişen: son 4 koşunun 3'ü ortancadan 2 saat ve daha çok ayrıysa bu dördünün ortancası (yoksa yeni saate altı haftada yetişiyor)
     if (yeni(A) && hasHabit) { const S4 = allHrs.slice(-4), m = median(allHrs); if (S4.length === 4 && S4.filter(h => Math.abs(h - m) >= 2).length >= 3) hour.fill(Math.round(median(S4)) % 24); }
-    if (EY && EY.saatHep != null) hour.fill(EY.saatHep);
+    if (EY && EY.saatHep != null) hour.fill(EY.saatHep); if (EY && EY.kolayGun) for (const w of EY.kolayGun) if (dows[w]) dows[w] = Math.max(...dows) + 1;
     const longDow = TER.long != null ? TER.long : hasHabit ? topDow(longCnt, longLast, longTot) : 6;
     const hardDow = TER.q != null ? TER.q : hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2;
     const habit = { dows, hour, longDow, hardDow, n: hRuns.length };

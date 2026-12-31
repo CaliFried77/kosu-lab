@@ -76,7 +76,7 @@
     }],
     sec: { 'k.kendi': (X, o) => { if (o.n) { const y = olaylar(X, 'kendi', 28).at(-1); if (y) { X.E.not = y.once; olay(X, 'kendi.geri', { w: y.w }); delete y.once; } } }, 'deneme.bitti': (X, o, K) => { K.den = o.n; K.niyet = { ne: 'deneme' }; }, 'eski.bilgi': (X, o, K) => { const n = E.not(X, 'saat'); if (o.n) rastYaz(X, 'saat', DZ.sessiz); else if (n) { n.sa = K.v.sa; n.d = X.d; } } },
     gir: {
-      'duzen.geccer': (X, K) => { K.niyet = { ne: 'buara' }; }, 'duzen.rastlanti': (X, K) => rastYaz(X, K.ilk === 'duzen.uc' ? 'uc' : 'gun' + K.v.w, DZ.sessiz), 'duzen.uc.ara': X => rastYaz(X, 'uc', DZ.ucAra),
+      'duzen.geccer': (X, K) => { K.niyet = { ne: 'buara' }; }, 'duzen.rastlanti': (X, K) => rastYaz(X, { 'duzen.uc': 'uc', 'duzen.egilim': 'egilim' }[K.ilk] || 'gun' + K.v.w, DZ.sessiz), 'duzen.uc.ara': X => rastYaz(X, 'uc', DZ.ucAra),
       'duzen.ac.evet': (X, K) => E.gunAc(X, K.v.w), 'duzen.ac.hayir': (X, K) => rastYaz(X, 'ac' + K.v.w, DZ.ac[0]), 'duzen.bosgun.dolu': (X, K) => { E.gunKapat(X, K.v.w, { kaynak: 'bos' }); },
     },
     bak: [X => { X.E.not = X.E.not.filter(n => !(n.konu === 'rast' && n.bit <= X.d) && !(n.konu === 'buara' && n.son < X.d)); const k = olaylar(X, 'kendi').at(-1); if (k && k.once && X.d - k.d >= 28) delete k.once; }],

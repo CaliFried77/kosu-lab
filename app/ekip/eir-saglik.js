@@ -66,7 +66,7 @@
   E.ekle({
     soru: [
       [1, durSoru], [2, X => X.S.dur ? null : kosuGuven(X)], [3, X => X.S.dur || X.S.ara ? null : hastaSoru(X)], [4, X => X.S.dur && X.S.dur.ne !== 'artan' || X.S.ara ? null : agriSoru(X)],
-      [6, X => X.S.dur || X.S.ara ? null : agirSoru(X)], [20, X => X.S.dur || X.S.ara ? null : taramaSoru(X)],
+      [6, X => X.S.dur || X.S.ara ? null : agirSoru(X)], [13.15, X => X.S.dur || X.S.ara ? null : taramaSoru(X)],
     ],
     // ---- Düğmenin yazdığı ----
     sec: {
@@ -84,7 +84,7 @@
       'hasta.ilkkosu': (X, o) => { olay(X, 'ilkkosu'); if (o.n) dur(X, 'belirti'); },
       'dur.sor': (X, o) => { if (X.S.dur) X.S.dur.sor = X.d; }, 'dur.sor.izin': (X, o) => { if (X.S.dur) X.S.dur.sor = X.d; },
       'k.dur': (X, o) => { if (!o.n) durBitti(X); }, 'k.agri.artan': X => durBitti(X),
-      'duzen.tur.nefes': (X, o) => { if (o.n) dur(X, 'nefes'); },
+      'duzen.tur.nefes': (X, o, K) => { if (o.n) dur(X, 'nefes'); else K.niyet = { ne: 'tur' }; },
     },
     gir: {
       'neden.hasta': X => { if (!gun(X).ill || gun(X).ill === 'no') yaz(X, { belirsiz: 'hasta', ill: null }); }, 'neden.agri': X => { if (!(+gun(X).pain > 0)) yaz(X, { belirsiz: 'agri', pain: null }); }, 'nabiz.hasta': X => { if (!gun(X).ill) yaz(X, { belirsiz: 'belki' }); }, 'nabiz.belli': X => yaz(X, { belirsiz: 'belki' }),

@@ -3,7 +3,7 @@ process.env.TZ = 'Europe/Istanbul';
 const path = require('path'), SRC = process.env.KOSU_SRC || path.join(__dirname, '../app'); global.RM = require(SRC + '/model.js'); const C = require(SRC + '/coach.js');
 const DAY = 864e5, H = 36e5, BAS = Date.parse('2026-06-01T00:00:00+03:00'), HIZ = { easy: 2.55, rec: 2.45, long: 2.5, thr: 3.15, int: 3.2, spd: 3.2 }, W = { 2: '..q...l', 3: 'e.q...l', 4: 'e.qe..l', 5: 'eeqe..l' };
 function kosucu(o = {}) {
-  const n = o.n || 4, w = o.w || W[n], KM = o.km || { e: 4.6, q: 6.1, l: 10 }, h0 = o.saat ?? 19, runs = [], perf = {}, S = { rest: 54, max: 198, lthr: 176, wkN: n, journal: {}, ...(o.eski ? {} : { ekip: 1, ...(!o.tan && { eirTan: { d: C.lday(BAS) - 60 }, eirSus: ['duzen.bosgun'] }) }), ...o.S }, cm = {};
+  const n = o.n || 4, w = o.w || W[n], KM = o.km || { e: 4.6, q: 6.1, l: 10 }, h0 = o.saat ?? 19, runs = [], perf = {}, S = { rest: 54, max: 198, lthr: 176, wkN: n, journal: {}, ...(o.eski ? {} : { ekip: 1, ...(!o.tan && { eirTan: { d: C.lday(BAS) - 60 }, eirSus: ['duzen.bosgun', 'hafta'] }) }), ...(o.tr && { eir: { soru: [{ d: C.lday(BAS) - 1, q: 'tarama', t: 'saglik', a: 0 }] } }), ...o.S }, cm = {};
   const ekle = (t, k, km) => { const v = HIZ[k] || HIZ.easy, id = 'r' + t, r = { id, t, dist: km * 1000, time: km * 1000 / v, v, name: 'Run', sport: 'Run' }; runs.push(r); runs.sort((a, b) => a.t - b.t); perf[id] = { hr: 176 * (['easy', 'rec', 'long'].includes(k) || !HIZ[k] ? 0.84 : 0.98), mx: 190, be: {} }; return r; };
   for (let i = -112; i < 0; i++) { const k = w[((i % 7) + 7) % 7]; if (k !== '.') ekle(BAS + i * DAY + h0 * H, { e: 'easy', q: 'thr', l: 'long' }[k], KM[k]); }
   if (!o.eski) S.journal['run' + runs.at(-1).id] = { effort: '3' }; // geçmişin son koşusunun zorluğu yazılmış: ilk gün o sorulmasın

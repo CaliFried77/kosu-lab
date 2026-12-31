@@ -54,7 +54,7 @@
       ara: { sor: 7, bos: 2, sik: 14, seyrek: 42, tekrar: 7, don: [14, 28, 56] }, // karar 9: 7 gün ve olağan aralığın 1,5 katı koşu yok, iki plan günü boş; 14 günde bir, iki kez hayır denince 42 günde bir; dönüş sorusu
       gunluk: { saat: 14, nabizDun: 0.75 }, // saatini değiştireni on dört gün yeniden öğrenir
       ertesi: { gecSa: 21, dk: 20, gun: 120, kosu: 8, enAz: 2, hakli: 1.28, gerekyok: 0.5, ozetGun: 84 }, // isteksiz koşu en az sekiz benzer istekli koşuyla karşılaştırılır; sınırlar standart sapma cinsinden
-      tur: { gun: 28, hafif: 14, kisa: 0.75, enAz: 15, hafifPay: 0.85, yineleme: 84 }, // dört haftalık değişiklik, hafif dönem iki hafta
+      tur: { gun: 28, hafif: 14, kisa: 0.75, enAz: 15, hafifPay: 0.85, yineleme: 84, uzunPay: 0.7, son: 5, kac: 3, plansiz: 4 }, // dört haftalık değişiklik, hafif dönem iki hafta
       defter: { not: 20, silGun: 84, firsat: 5, agri: 3, usen: 5 }, // en çok yirmi not; silinen konu on iki hafta sorulmaz; hava sözü beş fırsattan, üşenme sözü beş karşılaştırmadan sonra
       tanis: { aralik: 3, pazarSa: 19 }, // yavaş yolda üç günde bir soru; haftası değişene pazar 19:00
       duzen: { gun: 120, son: 4, kac: 3, oteki: 3, sessiz: 84, ucAra: 21, ac: [28, 2], bosKosu: 20 }, buaraDk: 20, // aynı güne konan son 4 koşunun 3'ü olmadıysa sorulur, 12 hafta geçerli; kapalı günde 28 günde 2 koşu; en az 20 koşuda hiç koşulmayan gün

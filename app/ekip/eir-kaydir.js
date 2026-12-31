@@ -146,6 +146,6 @@
     bak: [X => { const t = X.d; X.E.not = NOT(X).filter(n => !(n.konu === 'gun' && n.son && n.son < t - 28)); }],
   });
   // Plan sayfasındaki kapalı gün satırları; [Değiştir] günü açar
-  Object.assign(E, { hesap, uygula, kimlik, kaydirQ, kaydir, birak, bilgiV, yerV, secilir, diziYaz, kapatKart, gunKapat, gunAc, kalici, yerSec, kapali, acikSay, sonKapat, sayi, sayiV, bugunVar, bugunKos, kolayKos, engelli, ekGun, ekKosu, tasindi, NIYET, hg, duzensiz, grup, pzt: d => pzt(d) });
+  Object.assign(E, { hesap, uygula, kimlik, kaydirQ, kaydir, birak, bilgiV, yerV, secilir, diziYaz, kapatKart, gunKapat, gunAc, kalici, yerSec, kapali, acikSay, sonKapat, sayi, sayiYaz, sayiV, bugunVar, bugunKos, kolayKos, engelli, ekGun, ekKosu, tasindi, NIYET, hg, duzensiz, grup, pzt: d => pzt(d) });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);

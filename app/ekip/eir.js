@@ -73,7 +73,7 @@
   const gece = X => X.h >= AY.gece[0] || X.h < AY.gece[1] || !!C.gecBitti(X.A);
   function aday(X, sart = () => true) {
     const sus = P.sus.map(f => f(X)).filter(Boolean); // ara hâli ve cevapsız kalan ara sorusu: yalnız izinli sorular
-    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || sus.some(y => y === 'saglik' ? !['saglik', 'hava'].includes(s.tur) || /^gun\./.test(s.q) : !y.test(s.q)) || s.tur !== 'saglik' && s.tur !== 'hava' && olaylar(X, 'sorma', 7).length || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan || s.tur === 'olagan' && !olaganIzin(X, s)) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
+    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || sus.some(y => y === 'saglik' ? !['saglik', 'hava'].includes(s.tur) || /^gun\./.test(s.q) : !y.test(s.q)) || X.S.dur && s.tur !== 'saglik' || s.tur !== 'saglik' && s.tur !== 'hava' && olaylar(X, 'sorma', 7).length || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan || s.tur === 'olagan' && !olaganIzin(X, s)) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
     return null;
   }
   // Eir'in satırında şimdi ne var? Sorulan soru kayda geçer; dönen v.yazildi ise app.js ayarları saklar
