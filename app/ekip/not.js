@@ -154,8 +154,6 @@
       'sik.gun': ['Koşularının {pi} {gun} günlerine denk geliyor. Oturmuş bir günün var, Kheiron takvimi kurarken alıştığın günlere bakıyor.', 'Koşularının {pi} {gun} günlerinde. Omuz da alışkanlık sever, aynı günlerde koşmak yükü taşımayı kolaylaştırır.', '{Gun} senin günün olmuş, koşularının {pi} orada. Haftanın direği gibi duruyor.', 'Takvimine baktım, koşularının {pi} {gun} gününe düşüyor. Yerleşmiş bir düzeni bozmaya gerek yok.'],
       'ara.not.uzun': ['!{d} gündür koşmadın, olur böyle şeyler. İlk koşuda yarım saat yeter. Kheiron\'dan bu hafta sert koşu koymamasını istedim.'],
       'ara.not.kisa': ['!{d} gün ara vermişsin. Kheiron\'dan ilk koşunu kolay tutmasını istedim, düzenin birkaç koşuda yerine gelir.'],
-      'ara.evre.1': ['Bir iki günlük ara seni yalnız dinlendirir.'],
-      'ara.evre.2': ['Kanının sıvı kısmı ilk günlerde azalmaya başlar, aynı tempoda nabzın biraz yüksek çıkabilir. Birkaç koşuda yerine gelir.'],
       'ara.evre.3': ['Aynı tempo için kalbin biraz daha hızlı atar. İlk koşuda tempoya değil nabzına uy, gerisi gelir.'],
       'ara.evre.4': ['Bu uzunlukta dayanıklılık da biraz geriler. Çok çalışmış sporcularda dört haftadan kısa arada VO2max kaybı yüzde 4 ile 14 arası ölçülmüş. Temelin duruyor, üstüne yeniden koyarız.'],
       'ara.evre.5': ['Uzun bir ara oldu ama sıfırdan başlamıyorsun. Önce koşu sayısı yerine oturur, mesafe sonra gelir, hız en son.'],
