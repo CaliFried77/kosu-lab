@@ -12,7 +12,7 @@
   // hoca puanı = önem × güven × ilgi × kişisel etki. ilgi yalnız uyku ve gecede: sert günde tam, kolay günde az önemli. Haftalık bakışta 1.
   function puanla(g, ilgi) {
     const X = AY.sira.flatMap(k => EKIP[k](g)).map(r => ({ ...r })), kotuVar = k => X.some(r => r.kim === k && r.yon < 0 && r.sinyal !== 'donus'); // aradan dönen yorgun değildir
-    for (const r of X) r.hoca = r1(clamp(r.onem * r.guven * (['uyku', 'gece'].includes(r.kim) ? ilgi * kisisel(g, r) : 1), 0, 10));
+    for (const r of X) r.hoca = r1(clamp(r.onem * r.guven * (['uyku', 'gece'].includes(r.kim) ? ilgi * kisisel(g, r) : 1) * (r.kim === 'uyku' && r.sinyal === 'gece' && g.uyku.pay || 1), 0, 10));
     // yük çok artmışken ya da nabız ağırlaşmışken yükselen HRV iyi haber değildir (Le Meur 2013)
     if (kotuVar('yuk') || kotuVar('gelisim')) for (const r of X) if (r.kim === 'gece' && r.yon > 0) r.hoca = 0;
     const iyi = X.filter(r => r.yon > 0 && r.onem >= AY.yumusat.enAz && ['gece', 'gelisim'].includes(r.kim)).sort((a, b) => b.hoca - a.hoca)[0] || null, indirim = iyi ? Math.min(AY.yumusat.enCok, AY.yumusat.pay * iyi.hoca) : 0;
@@ -43,7 +43,7 @@
     const ham = topla(gun, 'hoca'), hamAdim = adimOf(ham.net, ham.kok);
     let adim = Math.max(adimOf(T.net, T.kok), Math.min(1, hamAdim)), net = T.net; // iyi haber uyarıyı hafifletir ama silmez: en az nabza göre
     // öneri gün içinde küçük oynamalarla değişmez. Ağrı, hastalık ya da 'dinleneceğim' varken verilen karar tutulmaz (sabit: null), geri alınınca gün yeniden hesaplanır. Uyarı kalmadıysa tutacak bir şey de yoktur
-    if (g.once && !fren && ham.konusan.length && Math.abs(net - g.once.net) < AY.gunPay) { adim = g.once.adim; net = g.once.net; }
+    if (g.once && !(g.uyku && g.uyku.pay) && !fren && ham.konusan.length && Math.abs(net - g.once.net) < AY.gunPay) { adim = g.once.adim; net = g.once.net; }
     const sabit = fren ? null : adim;
     if (fren) adim = fren.fren === 'dinlen' ? 4 : Math.max(adim, 3);
     const sebep = (fren && !ham.konusan.includes(fren) ? [fren, ...ham.konusan.filter(r => r.kim !== fren.kim)] : ham.konusan).slice(0, 2);

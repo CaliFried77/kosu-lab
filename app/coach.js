@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -485,6 +485,7 @@
     g.uyku = u ? { h: u.h ?? null, avg7: u.avg7 ?? null, avg60: u.avg60 ?? null, son5: u.series.slice(-5).map(x => x.v) } : null;
     g.gece = v && v.base != null || h && h.base != null ? { hrv: v && v.base != null ? { bugun: v.today, z: v.z ?? null, low7: !!v.low7, drop: v.drop, both: !!v.both, iyi: v.st7 === 1 || !!v.rise, now: v.now, base: v.base, r7: v.r7 ?? null, n7: v.n7 ?? null } : null,
       nabiz: h && h.base != null ? { up: !!h.up, d: h.d, thr1: h.thr1, trend: h.trend || 0, d7: h.d7 ?? null, thr7: h.thr7, taze: h.fresh, tahminsiz: !!(h.live && h.live.est == null) } : null, sebep: R.cause ? R.cause.k : null } : v || h ? { kalan: Math.max(1, Math.min(v ? HRV_MIN + 7 - v.n : 99, h ? 18 - h.n : 99)) } : null;
+    if (A && yeni(A)) { const s = EIR.saatYeni(A), p = EIR.uykuPay(A); if (s && g.gece) g.gece = { kalan: s }; if (p < 1 && g.uyku) g.uyku.pay = p; } // koşucunun sözü ölçümden önce gelir
     g.saat = !!R; // son üç günde saatten bir şey geldi
     g.etki = P ? { uyku: P.sleep, hrv: P.hrv, nabiz: P.rhr } : {};
     if (!A || !A.L) return g;
@@ -542,7 +543,7 @@
     // Taban son 4 tam haftanın ortancası: tek koşuluk bir hafta ortalamayı çekip hedefi olağan haftanın altına kilitliyordu. Artış payı
     // min(%20, 2,5 km): %10 kuralı sakatlığı azaltmadı (Buist 2008), haftalık oran riskle ilişkisiz çıktı (Frandsen 2025); asıl kapı tek seans (L30).
     const ws = weekStart(A.now), wk = [1, 2, 3, 4].map(i => A.runs.filter(r => dayStart(r.t) >= ws - i * 7 * DAY && dayStart(r.t) < ws - (i - 1) * 7 * DAY).reduce((s, r) => s + r.dist, 0) / 1000).sort((a, b) => a - b), k4 = (wk[1] + wk[2]) / 2;
-    const ara = araTaban(A, ws), target = Math.max(k4 > 0 ? Math.round((k4 + Math.min(k4 * 0.2, 2.5)) * 10) / 10 : 0, ara) || 10;
+    const ara = araTaban(A, ws), t0 = Math.max(k4 > 0 ? Math.round((k4 + Math.min(k4 * 0.2, 2.5)) * 10) / 10 : 0, ara) || 10, son = yeni(A) && EIR.etki(A).artmaz ? Math.max(k4, A.runs.reduce((s, r) => s + (dayStart(r.t) >= ws - 7 * DAY && dayStart(r.t) < ws ? r.dist : 0), 0) / 1000) : 0, target = son ? Math.min(t0, Math.round(son * 10) / 10) : t0; // yoğun haftada km artmaz
     const goal=goalContext(A);
     return {ws,k4,km:goal?.scale<1 ? Math.floor(target*goal.scale*10)/10||target*goal.scale : target};
   }
