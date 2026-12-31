@@ -1784,7 +1784,7 @@
   const READY = [[5000, '5K', 25, 8], [10000, '10K', 35, 12], [21097.5, 'Yarı maraton', 45, 18], [42195, 'Maraton', 65, 30]];
   function readiness(A) {
     const wk = A.runs.filter(r => r.t > A.now - WIN.readyWk * DAY).reduce((s, r) => s + r.dist, 0) / (WIN.readyWk / 7 * 1000);
-    const ls = A.runs.filter(r => r.t > A.now - WIN.ready * DAY).map(r => r.dist / 1000).sort((a, b) => b - a).slice(0, 3), lg = ls.length ? mean(ls) : 0;
+    const ls = A.runs.filter(r => r.t > A.now - WIN.ready * DAY && !isPart(A, r)).map(r => session(A, r).dist / 1000).sort((a, b) => b - a).slice(0, 3), lg = ls.reduce((a, b) => a + b, 0) / 3; // üçten az koşu varsa eksik olan 0 sayılır: tek uzun koşu hazır göstermesin
     return { wk, lg, rows: READY.map(([d, n, W, L]) => { const a = Math.min(1, wk / W), b = Math.min(1, lg / L); return { d, n, W, L, a, b, p: (2 * a + b) / 3 }; }) };
   }
 

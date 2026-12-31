@@ -17,6 +17,9 @@ near(K.aero.q.p, 30, 6, 'FRIEND yüzdeliği (araştırma: ~30)');
 ok(K.prev.end && K.prev.end.g === 'E', 'geçen yıl Dayanıklılık E olmalı: ' + (K.prev.end && K.prev.end.g));
 near(K.prev.p, 50.3, 0.2, 'geçen yıl genel'); ok(K.prev.g === 'C', 'geçen yıl genel C');
 const W = C.classes(A, { by: '2003', female: '1' }); ok(W.p > K.p + 4, 'aynı süreler kadında daha yüksek yaş derecesi vermeli');
+// yaş grubu sınırında (29 → 30) yüzdelik sıçramaz; tek uzun koşu yarışa hazır göstermez
+for (let y = 21; y < 40; y++) ok(Math.abs(RM.friendPct(43, y).p - RM.friendPct(43, y - 1).p) < 3, 'FRIEND yüzdeliği ' + y + ' yaşında sıçrıyor');
+{ const T = Date.parse('2026-12-20T09:00:00+03:00'), r = { id: 'u', t: T - 5 * 864e5, dist: 18000, time: 6500, v: 18000 / 6500, name: 'Run', sport: 'Run' }, R = C.readiness(C.analyze({ runs: [r], perf: {}, dec: {}, lt: {} }, {}, T)); ok(Math.abs(R.lg - 6) < 1e-9, 'tek uzun koşu üç koşu sayılıyor: ' + R.lg); }
 const O = C.classes(A, { by: '1966' }); ok(O.p > K.p && O.aero && O.aero.q === null, '60 yaşta yaş derecesi yükselmeli; FRIEND satırı olmayan yaşta harf yok');
 // Bant sınırları
 ok(['S+', 'S', 'A', 'B', 'C', 'D', 'E', 'F'].join() === [95, 85, 75, 65, 55, 45, 35, 10].map(RM.gradeOf).join(), 'bant harfleri');

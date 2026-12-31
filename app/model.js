@@ -415,7 +415,8 @@
     for (let i = 1; i < 5; i++) if (v <= row[i]) return { p: FP[i - 1] + (v - row[i - 1]) / (row[i] - row[i - 1]) * (FP[i] - FP[i - 1]) };
   }
   const FBANDS = [[90, 'S'], [75, 'A'], [50, 'B'], [25, 'C'], [10, 'D'], [-1, 'E']], friendGrade = q => !q ? null : FBANDS.find(b => q.p >= b[0])[1];
-  const friendRow = (age, female) => FRIEND[female ? 'F' : 'M'][Math.floor(age / 10) * 10]; // FP yüzdeliklerinin VO2max'ı: D, C, B, A, S'nin başladığı yer
+  // Grupların ortası 25 ve 35 yaştır, arası orantıyla: grup sınırında (29 → 30) harf bir yılbaşında bir basamak atlıyordu
+  const friendRow = (age, female) => { if (!(age >= 20 && age < 40)) return undefined; const T = FRIEND[female ? 'F' : 'M'], w = clamp((age - 25) / 10, 0, 1); return T[20].map((x, i) => x + w * (T[30][i] - x)); }; // FP yüzdeliklerinin VO2max'ı: D, C, B, A, S'nin başladığı yer
   // Verimlilik derecesinin ölçütü: yaş ve cinsiyetine göre dünya düzeyindeki koşucunun, nabız aralığının FAIR_X kadarını kullanırken hızı (m/s).
   // VO2max'ı WMA 10K standart süresinden (Daniels). Nabız payı → oksijen payı: %HRR = 1,5 + 1,03 × %VO2R (Swain 1998, koşu bandı, 50 kişi, r 0,99); dinlenirken VO2 3,5.
   // %75: birinci laktat eşiğinin ortalama yeri (165 amatör koşucuda aralığın %73 ± 6,5'i, Nuuttila 2025) ve çoğu koşunun geçtiği nabız.
