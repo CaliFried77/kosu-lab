@@ -105,7 +105,7 @@
   function degistir(A) { const X = ctx(A), K = X.E.k; if (!K || !K.once || K.d !== X.d) return; const { ilk, yer, tur, v, once: o, p, konu } = K; geriAl(X, o); X.E.k = null; const s = X.E.soru.filter(s => s.d === X.d && s.q === ilk).at(-1); if (s) delete s.a; const y = X.E.k = { d: X.d, yer, tur, ilk, konu, v, yol: [], t: A.now, once: o, p }; gec(X, y, ilk); }
 
   const simdi = A => { const X = ctx(A); return X.E.k ? gorun(X, X.E.k) : { q: null, metin: '', sec: [] }; };
-  const kapandi = A => { const X = ctx(A), K = X.E.k; if (K && !K.bit) { if (K.yol.length) K.yarim = 1; else K.gizli = 1; bitti(X, K); } }; // pencere kapandı: söylenen kadarı geçerlidir
+  const kapandi = A => { const X = ctx(A), K = X.E.k; if (api.sorKapandi(X)) return; if (K && !K.bit) { if (K.yol.length) K.yarim = 1; else K.gizli = 1; bitti(X, K); } }; // pencere kapandı: söylenen kadarı geçerlidir
   const kapanis = A => { const E = ctx(A).E, K = E.k; return SOZ[K && K.bit && K.kh ? 'ay.karar' : 'ay.kapat'].s[0]; };
 
   // ---- Günlük kaydının planın okuduğu hâli. Yalnız sıkılaştırır: susmak "geçti" değildir, yarıda kalan cevap tedbirli tarafa yazılır ----

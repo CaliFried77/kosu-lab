@@ -21,7 +21,7 @@
   // Cevabın karşılığı: üç günü geçen hastalık, iki haftayı geçen ve üçüncü kez dönen ağrı kendi sözünü alır
   const hastaGun = X => { let n = 0; while (n < 30 && gun(X, X.d - n).ill === 'down') n++; return n; };
   const uzunYa = (X, K) => { const a = agri(X); if (!a || topal(X)) return null; return E.donen(E.agriDizi(X.J, X.d)) >= AY.donen[1] && !olaylar(X, 'soyle.donen', AY.donen[0]).length ? 'agri.donen' : a.son - a.bas + 1 > AY.uzunAgri && !olaylar(X, 'soyle.uzun', 7).length ? 'agri.uzun' : null; };
-  const son = X => topal(X) ? 'neden.agri.topal' : 'neden.agri.son';
+  const son = X => X.E.k && X.E.k.yol.some(y => y[0] === 'sor.agri') ? E.sorSon(X) : topal(X) ? 'neden.agri.topal' : 'neden.agri.son';
 
   // ---- Ne zaman sorulur ----
   const kac = (X, ad, k0) => sorular(X, ad).filter(s => s.d > k0).length;
@@ -112,6 +112,6 @@
       [8, (X, K) => { if (K || X.S.dur) return null; const J = E.gunluk(X.A, X.J), b = +gun({ J, d: X.d }).pain >= 2 ? null : E.agriBekle(X.A, J, C.BEKLE); const q = b && (b.donen ? 'k.agri.donen' : b.uzun ? 'k.agri.uzun' : null); if (!q || olaylar(X, 'kart.' + q, 7).length) return null; olay(X, 'kart.' + q); return { q }; }],
     ],
   });
-  Object.assign(E, { dur, durBitti, agri, hastaSonrasi });
+  Object.assign(E, { dur, durBitti, agri, eksik, hastaSonrasi });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);
