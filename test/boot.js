@@ -114,7 +114,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
   { const d = k => new Date(Date.now() - k * 864e5).toLocaleDateString('sv-SE'), well = { at: Date.now(), days: [3, 2, 1].map(k => ({ d: d(k), rhr: 52 + k, sl: 7 })) };
     const dir = bundle(false), p = await chromium.launch().then(x => x.newPage()), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.route(/^https?:/, r => r.abort());
-    await p.addInitScript(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', localStorage.getItem('kl.icu.w') || JSON.stringify(w)); }, [store, well]);
+    await p.addInitScript(([st, w]) => { localStorage.setItem('kl.v2', JSON.stringify(st)); localStorage.setItem('kl.icu.w', JSON.stringify(location.search === '?gece200' ? { at: Date.now(), days: Array.from({ length: 201 }, (_, i) => 200 - i).map(k => ({ d: new Date(Date.now() - k * 864e5).toLocaleDateString('sv-SE'), rhr: 52 + k % 3, sl: 6 + k % 5 * 0.5 })) } : w)); }, [store, well]); // hangi kaydın yazılacağını adres söyler: sayfa yenilenince tarayıcı bazen depoyu boş gösteriyor, önceki sayfanın yazdığına güvenilmez
     await p.goto('file://' + dir + '/index.html#analiz'); await p.waitForTimeout(1500);
     await p.evaluate(() => document.querySelector('#anSeg [data-p=anTop]').click()); await p.waitForTimeout(500);
     const r = await p.evaluate(() => ({ rhr: !!document.querySelector('#chRhr polyline, #chRhr circle'), kg: document.getElementById('wellSec') && !document.getElementById('wellSec').hidden }));
@@ -125,8 +125,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
       sv.dispatchEvent(new PointerEvent('pointerdown', { clientX: b.left + 5, clientY: b.top + 5 })); // sekiz hafta önceki pazartesi; 8 saatlik geceler dolunay (daire), gerisi path
       return { bos: q('#anUyku .empty'), ay: q('#wReg .aylar path'), borc: !document.getElementById('chDebt').hasAttribute('hidden') && q('#chDebt path') > 1, nabiz: q('#wDose .rng i'), dok: document.getElementById('ayTxt').textContent, metin: document.getElementById('anUyku').textContent }; });
     const az = await uyku(); chk('Uyku: üç gecede eksik gece sayısı yazar, borç grafiği gizli', /3\/21/.test(az.metin) && !az.borc && !az.nabiz && !errs.length, JSON.stringify(az) + errs.join());
-    await p.evaluate(() => { const days = []; for (let k = 200; k >= 0; k--) days.push({ d: new Date(Date.now() - k * 864e5).toLocaleDateString('sv-SE'), rhr: 52 + k % 3, sl: 6 + k % 5 * 0.5 }); localStorage.setItem('kl.icu.w', JSON.stringify({ at: Date.now(), days })); });
-    await p.reload(); await p.waitForTimeout(1500); const cok = await uyku();
+    await p.goto('file://' + dir + '/index.html?gece200#analiz'); await p.waitForTimeout(1500); const cok = await uyku();
     chk('Uyku: iki yüz gecede bütün kartlar çizilir', cok.ay > 40 && cok.borc && cok.nabiz > 1 && / uyku\.$/.test(cok.dok) && !errs.length, JSON.stringify({ ...cok, metin: '' }) + errs.join());
     chk('Uyku: metinde bozuk değer yok', !/NaN|undefined|null|±0,0/.test(az.metin + cok.metin));
     await p.context().browser().close(); }
@@ -139,7 +138,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
       return r.abort(); });
     await p.addInitScript(st => { window.__L = {}; localStorage.setItem('kl.icu', JSON.stringify({ id: '0', key: 'x' }));
       window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener: (e, f) => { (window.__L[e] ||= []).push(f); } }, Browser: { open(o) { window.__open = o.url; }, close: async () => {} } } };
-      st = { ...st, perf: {} }; localStorage.setItem('kl.v2', JSON.stringify(st)); if (!sessionStorage.noAuth) localStorage.setItem('kl.strava', JSON.stringify({ id: '1', secret: 'x'.repeat(30), refresh: 'r', exp: 0 })); }, store);
+      st = { ...st, perf: {} }; localStorage.setItem('kl.v2', JSON.stringify(st)); if (location.search === '?baglisiz') localStorage.removeItem('kl.strava'); else localStorage.setItem('kl.strava', JSON.stringify({ id: '1', secret: 'x'.repeat(30), refresh: 'r', exp: 0 })); }, store);
     await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(4000);
     const L = await p.evaluate(() => Object.fromEntries(Object.entries(window.__L).map(([k, v]) => [k, v.length])));
     console.log({ apk: n, dinleyici: L, hatalar: errs });
@@ -156,7 +155,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
       chk('gün içi dinlenik nabız birikiyor', v(g1) === '[59]' && v(g2) === '[59]' && v(g3) === '[59,54]' && g3.rhr === 54, [v(g1), v(g2), v(g3)].join());
       kota = true; icu = 51; await p.evaluate(() => document.getElementById('refresh').click()); await p.waitForTimeout(3000); const g4 = await gi(); kota = false; chk('Strava hata verse de dinlenik nabız yenilenir', g4.rhr === 51, JSON.stringify(g4)); }
     // Strava bağlı değilken Yenile boot()'u yeniden çağırır: dinleyici çoğalmamalı
-    await p.evaluate(() => { sessionStorage.noAuth = 1; localStorage.removeItem('kl.strava'); }); await p.reload(); await p.waitForTimeout(800);
+    await p.goto('file://' + dir + '/index.html?baglisiz'); await p.waitForTimeout(800); // adresten: yukarıdaki uyku hazırlığıyla aynı sebep
     await p.evaluate(() => { document.getElementById('refresh').click(); document.getElementById('refresh').click(); }); await p.waitForTimeout(300);
     const L2 = await p.evaluate(() => window.__L.appUrlOpen.length); chk('1.8 Yenile dinleyiciyi çoğaltmıyor', L2 === 1, L2);
     // 6 OAuth state: yetki isteği rastgele state taşır; dönüşte eşleşmeyen ya da hiç başlatılmamış istek kod değişimine gitmez
