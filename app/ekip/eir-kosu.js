@@ -28,7 +28,7 @@
     return { r, k, cd, km: kms, p, c, on, uz, efor: J.some(x => +x.effort), yazdi: J.some(x => x.reason), brk: !!A.dec?.[r.id]?.brk, ilk: !on.length, aradan: ara > 7 && !(C.aralik(A) && ara <= C.aralik(A) * 1.5), sert: SERT.includes(p && p.k) && C.isQ(c) || C.isDoneQ(c, A), uzun: C.isL(c) || p && p.k === 'long' && kms >= 0.8 * p.km, dunGece: cd === 1 && gec };
   }
   function kosuSoru(X) {
-    const b = bilgi(X); if (!b || b.efor || b.brk || b.yazdi || sorular(X, /^(kosu\.|dur\.kosu|hasta\.ilkkosu|yarim\.)/, 1).length) return null; const v = { kosu: b.k }, on = q => ({ q, tur: 'kosu', v });
+    const b = bilgi(X); if (!b || b.efor || b.brk || b.yazdi || X.E.soru.some(s => s.q === 'yaris.bitti' && s.r === b.k) || sorular(X, /^(kosu\.|dur\.kosu|hasta\.ilkkosu|yarim\.)/, 1).length) return null; const v = { kosu: b.k }, on = q => ({ q, tur: 'kosu', v });
     if (olaylar(X, 'ondk').some(o => o.d === b.k)) return sorali(X, 'kosu.ondk') > b.cd ? on('kosu.ondk') : null;
     if (b.p && b.p.km && !b.p.min && b.km < b.p.km / 2 && !tam(X.A, b.r) && !sorular(X, 'kosu.yarim', 3).length) return on('kosu.yarim');
     if (sorular(X, 'kosu.yarim', 3).some(s => s.r === b.k && s.a != null)) return null;

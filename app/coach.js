@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim', '-tani', '-sor', '-haber'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim', '-tani', '-sor', '-haber', '-ufak'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -188,8 +188,9 @@
     // nabız–hız modeline, bölgeye ve türe girmesin diye ortalama nabız (dh) ve hız (dv) temizlenir. Antrenman yükü (TRIMP) gerçek nabızla kalır.
     const dec = D.dec || {}, cl = id => { const q = dec[id]; return q && (Math.abs(q.dh) >= 0.05 || Math.abs(q.dv) >= 0.002) ? q : null; };
     const g1 = dayStart(now) + DAY - 1; // geriye bakan pencereler antrenman gününün sonuna göre: saat ilerledikçe koşu pencereden düşüp gün içinde öneriyi değiştirmesin (27 Ara 2026)
-    const runs = D.runs.filter(r => r.t <= now && !r.incomplete && r.src !== 'icu').sort((a, b) => a.t - b.t).map(r => { const q = cl(r.id); return q && q.dv ? { ...r, v: r.v + q.dv, v0: r.v } : r; });
-    const perf = Object.assign({}, D.perf); for (const id in dec) { const q = cl(id), p = perf[id]; if (q && p && p.hr && q.dh) perf[id] = { ...p, hr: p.hr + q.dh, hr0: q.lo ? p.hr + q.dh : p.hr, ...(q.lo ? { hrBad: p.hr } : {}) }; } // hr0: gerçekte atan nabız; bant koptuysa kayıt (hrBad) gerçek değildir
+    const J0 = yeni({ prefs: S }) && S.journal, bant = J0 ? new Set(D.runs.filter(r => +(J0['run' + r.id] || {}).bant).map(r => r.id)) : new Set(); // bantta koşulan: hız bandın sayısıdır, sanal koşu gibi modele ve en iyi eforlara girmez; süresi, nabzı ve yükü sayılır
+    const runs = D.runs.filter(r => r.t <= now && !r.incomplete && r.src !== 'icu').sort((a, b) => a.t - b.t).map(r => { const q = cl(r.id); return q && q.dv ? { ...r, v: r.v + q.dv, v0: r.v } : r; }).map(r => bant.has(r.id) ? { ...r, sport: 'VirtualRun' } : r);
+    const perf = Object.assign({}, D.perf); for (const id in dec) { const q = cl(id), p = perf[id]; if (q && p && p.hr && q.dh) perf[id] = { ...p, hr: p.hr + q.dh, hr0: q.lo ? p.hr + q.dh : p.hr, ...(q.lo ? { hrBad: p.hr } : {}) }; } for (const id of bant) if (perf[id]) perf[id] = { ...perf[id], be: {} }; // hr0: gerçekte atan nabız; bant koptuysa kayıt (hrBad) gerçek değildir
     // İnterval koşusu nabız–hız ilişkisi kuran hiçbir hesaba girmez: aralarda tempo düşükken nabız hâlâ yüksektir, ortalaması modeli yanıltır (Kerem, 23 Ara). Yükü ve en iyi eforları sayılır. Yarım kalan tempo da öyle: ortalamasında yürüyüş var.
     const noIv = r => !RM.mixed(dec[r.id]?.k), withHr = runs.filter(r => perf[r.id] && perf[r.id].hr && r.time >= 900 && r.v > 1.5 && noIv(r));
     const male = !S.female;
@@ -2793,7 +2794,8 @@
     if (HB) { add(9, 19, 'msg', ...iki(HB(9, 'sessiz', {}, 0))); add(16, 19, 'msg', ...iki(HB(16, 'sessiz', {}, 1))); }
     if (!HB) add(9, 19, 'msg', 'Bir haftadan fazladır haberleşmedik', nm + 'nasılsın? Dönüş için 20–25 dakikalık rahat bir koşu yeter. Uygulamayı aç, planı bugüne göre kurayım.');
     if (!HB) add(16, 19, 'msg', 'İki haftayı geçti', 'Geçen zamanı telafi etmeye çalışma. İlk koşu kısa ve kolay olsun, gerisini birlikte kurarız.');
-    return out.map(x => ({ ...x, body: x.body[0].toLocaleUpperCase('tr') + x.body.slice(1) })).sort((a, b) => a.at - b.at);
+    const kay = HB ? EIR.saatKay(A) * HR : 0; // başka saat diliminde: bildirim oranın saatine göre
+    return out.map(x => ({ ...x, at: x.at - kay, body: x.body[0].toLocaleUpperCase('tr') + x.body.slice(1) })).filter(x => !kay || x.at > A.now + 5 * 6e4).sort((a, b) => a.at - b.at);
   }
   // Önümüzdeki 7 günün önerileri, öneri kaydı (kl.cm.adv) biçiminde: uygulama o gün hiç açılmadıysa sporcunun bildirimde ve planda gördüğü budur
   function upcoming(A) {

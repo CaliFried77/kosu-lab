@@ -53,6 +53,7 @@
       kucuk: { nabiz: 2, zayif: 0.75, uyku: 0.75, yuk: 1.3, kosu: 4 }, // üşenince bakılan küçük işaret: iki sabah en az 2 atım ve 1 SS güçlü, 0,75 SS zayıf; iki gece en az 45 dakika az; haftalık yük 1,3 kat; son koşu 4 atım
       ara: { sor: 7, bos: 2, sik: 14, seyrek: 42, tekrar: 7, don: [14, 28, 56] }, // karar 9: 7 gün ve olağan aralığın 1,5 katı koşu yok, iki plan günü boş; 14 günde bir, iki kez hayır denince 42 günde bir; dönüş sorusu
       haber: { hafta: [1, 2], ayni: 4, donem: 28, alisma: [5, 3], mevsim: 90, sicakUzun: 0.8, once: 3 }, // hava haberi: haftada en çok bir haber, iki dikkat; aynı hava dört gün arayla; 14 günde benzer sıcakta (3 °C) beş koşu alışkındır; koşudan üç saat önce bildirilir
+      ufak: { saat: 3, saatGun: 5, ayakkabi: 5, bant: 3 }, // saat farkı üç saat ve üstü, sert koşu en çok beş gün bekler; ayakkabısı yazılı beş koşudan sonra yenisi sorulur; bant üç kez aynı cevaptan sonra sorulmaz
       sor: 6, // Eir'e sor penceresinde en çok soru, "Aradığım soru yok" hariç
       tani: { once: 14, gun: 182, kotu: 3 }, // tanışmadan iki hafta sonra başlar, yirmi altı hafta geri gelmez
       gunluk: { saat: 14, nabizDun: 0.75 }, // saatini değiştireni on dört gün yeniden öğrenir
