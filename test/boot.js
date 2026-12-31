@@ -189,15 +189,19 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
   // Kalıcı ayna: APK'da her kayıttan sonra uygulama klasörüne (Filesystem DATA) tam yedek; WebView verisi silinince açılışta oradan geri yüklenir
   { const dir = bundle(false), br = await chromium.launch(), errs = [];
     const mk = async (seed, file) => { const p = await (await br.newContext()).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route(/^https?:/, r => r.abort());
-      await p.addInitScript(([st, file]) => { window.__FS = file ? { 'kau-ayna.json': file } : {};
+      await p.addInitScript(([st, file]) => { window.__FS = file ? { 'kau-ayna.json': file } : {}; window.__DOC = {}; window.__KILIT = null;
         window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorUpdater: { notifyAppReady: async () => {} }, App: { addListener() {} }, Browser: { open() {}, close: async () => {} },
-          Filesystem: { writeFile: async o => { if (o.directory !== 'DATA' && o.directory !== 'CACHE') throw new Error('dizin ' + o.directory); window.__FS[o.path] = o.data; return { uri: 'file://' + o.path }; },
-            readFile: async o => { if (!(o.path in window.__FS)) throw new Error('File does not exist'); return { data: window.__FS[o.path] }; } } } };
+          Filesystem: { writeFile: async o => { if (o.directory === 'DOCUMENTS') { if (o.path === window.__KILIT || !o.recursive) throw new Error('EACCES'); window.__DOC[o.path] = o.data; return { uri: 'file://' + o.path }; } if (o.directory !== 'DATA' && o.directory !== 'CACHE') throw new Error('dizin ' + o.directory); window.__FS[o.path] = o.data; return { uri: 'file://' + o.path }; },
+            readFile: async o => { if (!(o.path in window.__FS)) throw new Error('File does not exist'); return { data: window.__FS[o.path] }; }, deleteFile: async o => { delete window.__DOC[o.path]; } } } };
         if (st) localStorage.setItem('kl.v2', JSON.stringify(st)); }, [seed, file]);
       await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(1500); return p; };
     const p1 = await mk(store, null); await p1.waitForTimeout(5000);
     const f = await p1.evaluate(() => window.__FS['kau-ayna.json'] || null), J = f && JSON.parse(f);
     chk('ayna: kayıttan sonra uygulama klasörüne tam yedek yazıldı, anahtarlar hariç', J && J.st.runs.length === store.runs.length && !('kl.strava' in J.ls), J ? J.st.runs.length : 'yok');
+    const by = await p1.evaluate(async () => { const n = () => Object.keys(window.__DOC), ilk = n()[0], ay = JSON.parse(localStorage.getItem('kl.ayna')); const metin = document.getElementById('dbState').textContent, ayni = window.__DOC[ilk] === window.__FS['kau-ayna.json'];
+      localStorage.setItem('kl.ayna', JSON.stringify({ ...ay, ad: ['a', 'b', 'c'] })); for (const k of ['a', 'b', 'c']) window.__DOC[k] = 'x'; delete window.__DOC[ilk]; window.__KILIT = ilk; DATA.DB.onSave(); await new Promise(r => setTimeout(r, 5000)); return { ilk, ayni, metin, son: n(), kayit: JSON.parse(localStorage.getItem('kl.ayna')) }; });
+    chk('belgeler: aynı yedek Documents/K.A.U klasöründe', /^K\.A\.U\/kau-yedek-\d{4}-\d\d\.json$/.test(by.ilk) && by.ayni && /uygulamayı silsen de/.test(by.metin), by.ilk + ' ' + by.metin);
+    chk('belgeler: yazılamayan ad yerine yenisi, son 3 dosya durur', by.son.length === 3 && !by.son.includes('a') && by.kayit.ad.length === 3 && by.kayit.ad[2].startsWith(by.ilk.slice(0, -5) + '-') && !by.kayit.dErr, JSON.stringify(by.son));
     const p2 = await mk(null, f); await p2.waitForTimeout(1500);
     const r2 = await p2.evaluate(() => [document.getElementById('banner').textContent, document.getElementById('dbState').textContent]);
     console.log({ ayna: r2, hatalar: errs });

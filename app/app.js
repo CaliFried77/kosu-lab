@@ -851,7 +851,7 @@ async function dbState() {
   let t = 'Telefonda ' + st.runs.length + ' koşu (' + nH + ' tanesi nabızlı), ' + Object.values(PS.p).filter(Boolean).length + ' rota çizgisi ve ' + nW + ' günün sağlık kaydı var';
   try { const E = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (E && E.usage != null) t += '; toplam ' + num(E.usage / 1048576, 1) + ' MB'; } catch (e) {} t += '.';
   const ay = LS.get('kl.ayna', null);
-  if (FS()) t += ay && ay.at ? ' Son otomatik yedek: ' + dshort(ay.at) + ' ' + new Date(ay.at).toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'}) + '. Telefon bu veriyi silerse açılışta yedekten geri yüklenir. Uygulamayı silmeden önce yedeği dışa aktar.' + (ay.err ? ' Son yedek yazılamadı: ' + ay.err + '.' : '') : ' Otomatik yedek ilk kayıttan sonra yazılacak.';
+  if (FS()) t += ay && ay.at ? ' Son otomatik yedek: ' + dshort(ay.at) + ' ' + new Date(ay.at).toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'}) + '. Telefon bu veriyi silerse açılışta yedekten geri yüklenir. ' + (ay.ad && ay.ad.length && !ay.dErr ? 'Bir kopyası da telefonunun Documents (Belgeler) › K.A.U klasöründe duruyor ve uygulamayı silsen de orada kalır. Geri yüklemek için aşağıdaki İçe aktar düğmesiyle o dosyayı seç.' : 'Uygulamayı silmeden önce yedeği dışa aktar.') + (ay.err ? ' Son yedek yazılamadı: ' + ay.err + '.' : '') : ' Otomatik yedek ilk kayıttan sonra yazılacak.';
   else try { if (navigator.storage && navigator.storage.persisted && !await navigator.storage.persisted()) t += ' Telefonda yer çok azalırsa sistem bu veriyi silebilir; ara sıra yedeği dışa aktar.'; } catch (e) {}
   if (!DATA.DB.ok) t += ' Telefonun geniş kayıt alanı açılamadı; veriler şimdilik 5 MB\'lık küçük bir alanda duruyor.';
   if (DATA.DB.err) t += ' Son kayıt başarısız: ' + DATA.DB.err + '.';
@@ -860,13 +860,23 @@ async function dbState() {
 // Kalıcı ayna (yalnız APK 1.9+, Filesystem eklentisi): her kayıttan birkaç sn sonra tam yedek uygulamanın kendi klasörüne (Directory.Data).
 // WebView verisi (IndexedDB, localStorage) silinirse açılışta buradan geri yüklenir. Bu klasör yalnız uygulama kaldırılınca ya da "verileri temizle" ile gider.
 // shortcut: dosya doğrudan üzerine yazılır (geçici dosya + yeniden adlandırma yok); yazarken uygulama kapanırsa ayna bozulabilir ama IndexedDB'deki asıl kayıt yerinde kalır.
+// Aynı yedek herkese açık Documents/K.A.U klasörüne de yazılır: uygulama kaldırılınca silinmez. Ayda bir dosya, son 3 ay durur.
 const AYNA = 'kau-ayna.json', FS = () => NATIVE && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Filesystem;
 let aynaT = 0;
 DATA.DB.onSave = () => { if (!FS()) return; clearTimeout(aynaT); aynaT = setTimeout(aynaYaz, 4000); };
 async function aynaYaz() {
-  try { const txt = JSON.stringify(DATA.backup(st, PS, HC.d)); await FS().writeFile({path: AYNA, data: txt, directory: 'DATA', encoding: 'utf8'}); LS.set('kl.ayna', {at: Date.now(), n: st.runs.length, mb: txt.length / 1048576}); }
+  try { const txt = JSON.stringify(DATA.backup(st, PS, HC.d)); await FS().writeFile({path: AYNA, data: txt, directory: 'DATA', encoding: 'utf8'}); LS.set('kl.ayna', {at: Date.now(), n: st.runs.length, mb: txt.length / 1048576, ...await belgeYaz(txt, LS.get('kl.ayna', {}))}); }
   catch (e) { LS.set('kl.ayna', {...LS.get('kl.ayna', {}), err: (e && e.message) || String(e)}); }
   dbState();
+}
+async function belgeYaz(txt, {ad = [], ek = ''}) { // ad: yazdığımız dosyalar, eskiden yeniye
+  const yaz = async e => { const path = 'K.A.U/kau-yedek-' + new Date().toLocaleDateString('sv-SE').slice(0, 7) + e + '.json'; await FS().writeFile({path, data: txt, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true}); return path; };
+  if (!st.runs.length && !(HC.d && HC.d.days && HC.d.days.length)) return {ad, ek}; // boş kayıt eski yedeğin yerine geçmesin
+  let p; try { p = await yaz(ek); } catch (e) { // uygulama yeniden kurulduysa Android eski dosyaya yazdırmaz: yeni adla dene
+    const yeni = '-' + Date.now().toString(36); try { p = await yaz(yeni); ek = yeni; } catch (e2) { return {ad, ek, dErr: (e2 && e2.message) || String(e2)}; } }
+  ad = [...ad.filter(x => x !== p), p];
+  while (ad.length > 3) await FS().deleteFile({path: ad.shift(), directory: 'DOCUMENTS'}).catch(() => {});
+  return {ad, ek};
 }
 // açılışta telefonda hiç koşu yoksa (veri silinmiş) aynadan birleştirerek geri yükle; dönen: geri gelen koşu sayısı
 async function aynaOku() {
@@ -938,7 +948,7 @@ $('bkFile').addEventListener('change', async e => {
 /* ---------- Intervals.icu (yalnız APK): Huawei Health → (Huawei'nin resmi bağlantısı) → Intervals.icu → burası ---------- */
 // Günlük wellness kaydı tümüyle gelir (API alan seçtirmiyor) ama yalnız 5 alan saklanır: dinlenik nabız, HRV, uyku süresi, uyku puanı,
 // uykuda ortalama nabız. Koşular ayrı okunur (sync, DATA.intervalsSource); Intervals'ın kendi yük/fitness alanları ve kilo, adım vb. atılır.
-// İlk bağlantıda ve günde bir 365 gün (Huawei bir yıl geçmiş aktarır), arada son 14 gün okunup birleştirilir. Hangi alanların
+// Bağlanınca bütün geçmiş, günde bir 365 gün, arada son 14 gün okunup birleştirilir. v: 4 = bütün geçmiş bir kez okundu. Hangi alanların
 // geldiği yalnız sayı olarak tutulur (Ayarlar > Gelen veri), değerleri tutulmaz.
 // Bugünün dinlenik nabzı gün bitene kadar değişir: okunan ara değerler o günün kaydında gi: [[saat, atım], …] olarak birikir; COACH.wellness bunlardan
 // değerin günün hangi saatinde ne kadar eksik kaldığını öğrenir.
@@ -954,8 +964,10 @@ async function hcSync(ask) {
   if (!NATIVE || HC.busy || !ICU.key) { if (ask) hcMsg('API anahtarını gir.'); return; } HC.busy = true;
   try {
     const ymd = t => new Date(t).toLocaleDateString('sv-SE'), id = (ICU.id || '0').replace(/^i/i, '') === '0' ? '0' : 'i' + String(ICU.id).replace(/^i/i, '');
-    const full = ask || !HC.d || !HC.d.full || HC.d.v < 3 || Date.now() - HC.d.full > DAY, from = Date.now() - (full ? 365 : 14) * DAY;
-    const r = await fetch('https://intervals.icu/api/v1/athlete/' + id + '/wellness?oldest=' + ymd(from) + '&newest=' + ymd(Date.now()), {headers: {Authorization: 'Basic ' + btoa('API_KEY:' + ICU.key), Accept: 'application/json'}});
+    const full = ask || !HC.d || !HC.d.full || HC.d.v < 3 || Date.now() - HC.d.full > DAY;
+    const oku = from => fetch('https://intervals.icu/api/v1/athlete/' + id + '/wellness?oldest=' + from + '&newest=' + ymd(Date.now()), {headers: {Authorization: 'Basic ' + btoa('API_KEY:' + ICU.key), Accept: 'application/json'}});
+    let hepsi = full && (ask || !HC.d || !(HC.d.v >= 4)), r = await oku(hepsi ? '2000-01-01' : ymd(Date.now() - (full ? 365 : 14) * DAY));
+    if (hepsi && !r.ok && ![401, 403, 429].includes(r.status)) { hepsi = false; r = await oku(ymd(Date.now() - 365 * DAY)); } // uzun aralık reddedilirse son bir yıl yine gelsin
     if (r.status === 401 || r.status === 403) { hcMsg('Intervals.icu bu anahtarı kabul etmedi. Developer Settings sayfasındaki API key ile sporcu kimliğini yeniden kontrol et.'); return; }
     if (!r.ok) { hcMsg('Intervals.icu yanıt vermedi (' + r.status + ').'); return; }
     const rows = (await r.json()) || [], has = v => v != null && v !== 0 && v !== false && v !== '' && !(Array.isArray(v) && !v.length);
@@ -968,7 +980,7 @@ async function hcSync(ask) {
       if (o.d === td && o.rhr) { const u = Date.parse(x.updated), t = u <= Date.now() && ymd(u) === td ? u : Date.now(), h = Math.round((t - bas) / 36e4) / 10, l = q.gi && q.gi[q.gi.length - 1]; if (ymd(COACH.dayStart(t)) === td && (!l || l[1] !== o.rhr || h - l[0] >= 1)) q.gi = [...(q.gi || []), [h, o.rhr]]; } }
     const inv = full ? {} : HC.d.inv || {};
     if (full) for (const x of rows) for (const k in x) if (k !== 'id' && k !== 'updated' && has(x[k])) inv[k] = (inv[k] || 0) + 1;
-    HC.d = {owner:profileKey,v: 3, at: Date.now(), full: full ? Date.now() : HC.d.full, inv, n: full ? rows.length : HC.d.n, days: [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1)};
+    HC.d = {owner:profileKey,v: hepsi ? 4 : HC.d && HC.d.v || 3, at: Date.now(), full: full ? Date.now() : HC.d.full, inv, n: full ? rows.length : HC.d.n, days: [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1)};
     DATA.put('well', HC.d);
     hcMsg(hcText());
     if (ask || JSON.stringify(HC.d.days) !== old) recompute();
@@ -2827,7 +2839,7 @@ const AUTH = {
 const ICUS = () => (ICUS.k === ICU.key + '|' + ICU.id ? ICUS.s : (ICUS.k = ICU.key + '|' + ICU.id, ICUS.s = DATA.intervalsSource(ICU)));
 function setupScreen(msg, kim = 'icu') {
   const c = AUTH.c, hata = k => msg && k === kim ? '<p class="err">' + esc(msg) + '</p>' : '', bol = (k, ad, alt, ic) => '<details class="more"' + (k === kim ? ' open' : '') + '><summary>' + ad + '</summary><div class="mc"><div class="setup"><p>' + alt + '</p>' + hata(k) + ic + '</div></div></details>';
-  $('banner').innerHTML = '<div class="setup"><h2>' + (bagli() ? 'Hesabını bağla' : 'Koşuların nereden gelsin?') + '</h2><p>Birini bağlaman yeter. Ötekini sonra Ayarlar › Bağlantılar bölümünden ekleyebilirsin.</p>' + (INFO ? '<p>' + esc(INFO) + ' Anahtarlar yedeğe girmediği için bağlantıyı yeniden kur.</p>' : '') +
+  $('banner').innerHTML = '<div class="setup"><h2>' + (bagli() ? 'Hesabını bağla' : 'Koşuların nereden gelsin?') + '</h2><p>Birini bağlaman yeter. Ötekini sonra Ayarlar › Bağlantılar bölümünden ekleyebilirsin.' + (st.runs.length ? '' : ' Elinde eski bir yedek varsa Ayarlar › Veri ve yedek bölümünden geri yükleyebilirsin.') + '</p>' + (INFO ? '<p>' + esc(INFO) + ' Anahtarlar yedeğe girmediği için bağlantıyı yeniden kur.</p>' : '') +
     bol('icu', 'Intervals.icu (ücretsiz)', '<a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> sitesinde hesap aç ve Settings sayfasında saatinin markasını bağla. Sonra aynı sayfanın altındaki Developer Settings bölümünde yazan API key’i buraya yapıştır. Koşuların, uykun ve dinlenik nabzın birlikte gelir.',
       '<label>API key<input id="kKey" type="password" autocomplete="off"></label><button type="button" class="go" id="kGo">Intervals.icu ile bağlan</button><p id="kMsg" role="status"></p>') +
     bol('strava', 'Strava (ücretli üyelik gerekir)', '<a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> sayfasındaki Client ID ve Client Secret\'ı gir. Authorization Callback Domain orada <b>localhost</b> olmalı.',
