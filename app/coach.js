@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir', '-hava', '-durum', '-aksam', '-usen', '-ara', '-duzen', '-tanis', '-defter', '-ertesi', '-tur', '-gunluk', '-egilim', '-tani'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -838,7 +838,7 @@
       easy: k => num1(k) + ' km kolay, nabız ' + easyLo(A) + '–' + easyHi(A) + (EZ && !(yeni(A) && EIR.etki(A).kolayNabiz) ? ' (yaklaşık ' + fmtPace(1000 / EZ.vHi) + '–' + fmtPace(1000 / EZ.vLo) + '/km)' : '') + '.',
       thr: k => { const n = RM.clamp(Math.round((k - 3.5) / 1.6), 1, 3); return num1(k) + ' km: 15 dk ısınma, ' + (n > 1 ? n + ' × ' : '') + '8 dk eşik temposu (' + tp + 'nabız ' + z[3].lo + '–' + z[4].lo + ')' + (n > 1 ? ', aralarda 2 dk yavaş koşu' : '') + ', kalanı kolay.'; },
       int: k => num1(k) + ' km: 15 dk ısınma, ' + RM.clamp(Math.round(k - 4), 3, 6) + ' × 3 dk' + (pz ? ' (' + fmtPace(1000 / pz[3].slow) + '/km)' : ' VO2max temposunda') + ', aralarda 2 dk yavaş koşu, kalanı kolay.',
-      long: k => num1(k) + ' km uzun koşu, nabız ' + easyHi(A) + ' altında.',
+      long: k => (yeni(A) && minutes && EIR.etki(A).sure ? Math.round(k * minutes / 5) * 5 + ' dakika' : num1(k) + ' km') + ' uzun koşu, nabız ' + easyHi(A) + ' altında.',
       spd: k => num1(k) + ' km: 15 dk ısınma, ' + RM.clamp(Math.round(k - 4), 2, 5) + ' × 1 km 5K temposunda' + p5 + ', aralarda 2 dk yavaş koşu.',
       rec: k => num1(k) + ' km toparlanma, nabız ' + z[0].hi + ' altında.' };
     const NM = { easy: 'Kolay', thr: 'Eşik', int: 'VO2max interval', long: 'Uzun', spd: '5K temposu', rec: 'Toparlanma' };
@@ -2549,6 +2549,7 @@
   // (Blagrove ve ark. 2018). Yalnız sağlıklı dinlenme gününde, sert ya da uzun koşunun ertesinde ve öncesinde değil, haftada en çok 2 kez, art arda değil.
   const STR_TXT = ' İstersen 20 dk kuvvet çalış: 3 tur 10 çömelme, her bacağa 8 geri adım hamle, 15 parmak ucunda yükselme ve 30 sn plank.';
   function strengthOk(A, out, x) {
+    if (yeni(A) && EIR.etki(A).kuvvetYok) return false; // zaten çalışan ya da öneri istemeyen
     if (out.kind !== 'rest' || out.health || yeni(A) && (x.check || {}).state === 'stop' || out.type === 'Yarış günü' || (x.goal && x.goal.left <= 2) || out.rec || x.ill || x.postIll || x.pain >= 2 || x.carry || (A.rec && A.rec.level >= 2) || out.ekip || A.L.tsb < -25) return false;
     const k = lday(A.now), ws = weekStart(A.now), adv = A.adv || [];
     if (adv.some(a => lday(a.d + 12 * 36e5) === k - 1 && /kuvvet çalış/.test(a.text || '')) || adv.filter(a => a.d >= ws && lday(a.d + 12 * 36e5) < k && /kuvvet çalış/.test(a.text || '')).length >= 2) return false;
@@ -2776,11 +2777,11 @@
         // koşu günü sorusu: geç koşana hatırlatmanın yerine, ötekilere koşu saatinden sonra; sonraki günlerde de kurulur çünkü uygulama açılmayabilir
         const EB = HB && o.eir && EIR.gunBildirim(A, i, x, x.s, say), eb = (an, y) => { const at = dayStart(ldayT(d0 + i)) + an * HR; if (at > A.now + 5 * 6e4) out.push({ at, k: 'run', title: EKA.ad.beden, body: y.metin, eir: { q: y.q, si: y.si, d: d0 + i, sor: y.sor ? 1 : 0 } }); };
         if (EB && EB.sus) { seen = true; return; } if (EB && EB.q && EB.sor !== undefined && !EB.yerine) eb(EB.an, EB); if (EB && EB.yerine) { eb(Math.max(8, EB.an), EB); seen = true; return; }
-        const cut = i === 0 && w0.cut, k = cut ? 'easy' : x.s.k, h = x.at < 4 ? x.at + 24 : x.at, dawn = hm == null && h - 2 < 8;
+        const cut = i === 0 && w0.cut, k = cut ? 'easy' : x.s.k, h = x.at < 4 ? x.at + 24 : x.at, HT = HB && hm == null ? EIR.etki(A).hatirlat : null, on = HT === 1 ? 1 : HT === 'sabah' ? Math.max(1, h - 9) : 2, dawn = hm == null && h - on < 8; if (HT === 'yok') { seen = true; return; } // hatırlatma istemeyen; koşu günü sorusu ve öteki mesajlar kalır
         const when = dawn ? 'Yarın sabah' : hm > h ? 'Bugün' : h >= 21 ? 'Bu gece' : h >= 17 ? 'Bu akşam' : h < 11 ? 'Bu sabah' : 'Bugün', km = num1(x.s.km);
         const body = cut ? w0.text : CAL_Q.includes(k) ? x.s.say || x.s.text : HB ? HB(i, 'kosu', { hi, hiyi: acc(hi) }, k === 'long' ? (d0 + i) % 2 : 2 + (d0 + i) % 3) : k === 'long' ? pick(['Başta kendini tut, nabız ' + hi + ' altında kalsın. Yanına su al.', 'Baştan sona aynı rahatlıkta; nabız ' + acc(hi) + ' geçerse yavaşla. Çıkmadan iki üç saat önce hafif bir şey ye.'], seed(i)) :
           pick(['Acelemiz yok, nabız ' + hi + ' altında kalsın.', 'Konuşabiliyorsan tempo doğru. Nabız ' + acc(hi) + ' geçerse yavaşla.', 'Bugün hız aramıyoruz; nabız ' + hi + ' altında, rahat rahat.'], seed(i));
-        (EB && EB.sonra ? (i, h, k, t, b) => out.push({ at: dayStart(ldayT(d0 + i)) + EB.an * HR, k, title: t, body: b }) : add)(dawn ? i - 1 : i, dawn ? 20 : h - 2, dawn ? 'msg' : 'run', when + ' ' + (CAL_Q.includes(k) || cut ? '' : km + ' km ') + SH[k] + ' var', body + (seen && HB ? ' ' + HB(i, 'islenmedi') : seen ? ' Son koşunu plana daha işlemedim; koştuysan uygulamayı aç, güncelleyeyim.' : ''));
+        (EB && EB.sonra ? (i, h, k, t, b) => out.push({ at: dayStart(ldayT(d0 + i)) + EB.an * HR, k, title: t, body: b }) : add)(dawn ? i - 1 : i, dawn ? 20 : h - on, dawn ? 'msg' : 'run', when + ' ' + (CAL_Q.includes(k) || cut ? '' : km + ' km ') + SH[k] + ' var', body + (seen && HB ? ' ' + HB(i, 'islenmedi') : seen ? ' Son koşunu plana daha işlemedim; koştuysan uygulamayı aç, güncelleyeyim.' : ''));
         seen = true; return;
       }
       const prev = i && rows[i - 1].s, mon = i && x.dow === 0;
@@ -2913,9 +2914,9 @@
       : [18, 18, 18, 18, 18, 18, 18];
     // saati değişen: son 4 koşunun 3'ü ortancadan 2 saat ve daha çok ayrıysa bu dördünün ortancası (yoksa yeni saate altı haftada yetişiyor)
     if (yeni(A) && hasHabit) { const S4 = allHrs.slice(-4), m = median(allHrs); if (S4.length === 4 && S4.filter(h => Math.abs(h - m) >= 2).length >= 3) hour.fill(Math.round(median(S4)) % 24); }
-    if (EY && EY.saatHep != null) hour.fill(EY.saatHep); if (EY && EY.kolayGun) for (const w of EY.kolayGun) if (dows[w]) dows[w] = Math.max(...dows) + 1;
-    const longDow = TER.long != null ? TER.long : hasHabit ? topDow(longCnt, longLast, longTot) : 6;
-    const hardDow = TER.q != null ? TER.q : hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2;
+    if (EY && EY.saatHep != null) hour.fill(EY.saatHep); if (EY && EY.kolayGun) for (const w of EY.kolayGun) if (dows[w]) dows[w] = Math.max(...dows) + 1; if (EY && EY.biri != null) dows[EY.biri] = Math.max(...dows) + 2;
+    const longDow0 = TER.long != null ? TER.long : hasHabit ? topDow(longCnt, longLast, longTot) : 6, longDow = EY && EY.gunsec === 'son' && TER.long == null && !(longDow0 > 4) ? (dows[5] > dows[6] ? 5 : 6) : longDow0; // hafta sonu rahat koşan
+    const hardDow0 = TER.q != null ? TER.q : hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2, hardDow = EY && EY.gunsec === 'ici' && TER.q == null && hardDow0 > 4 ? [1, 2, 3, 4, 0].reduce((a, w) => dows[w] > dows[a] ? w : a) : hardDow0;
     const habit = { dows, hour, longDow, hardDow, n: hRuns.length };
 
     // 2. Hava tahmini eşleşmesi (her günün alışık saatine en yakın dilim)
@@ -2964,7 +2965,7 @@
       } else if (hasHabit) {
         c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
       }
-      if (HARD.includes(k)) c += calWxCost(wxByDow[w]);
+      if (HARD.includes(k)) c += calWxCost(wxByDow[w]) + (EY && EIR.sevmez(EY.hava, wxByDow[w]) ? 2 : 0);
       return c;
     };
 

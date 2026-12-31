@@ -2,7 +2,7 @@
 // Dönen günler en az zararlıdan başlar; b: neyi değiştirdiği, derece: 'bedava' | 'kucuk' | 'boz'. Karar burada verilmez.
 (function (root) {
   const E0 = root.EKIP, { hata } = E0 ? E0.ortak : require('./ortak.js'), HR = 36e5, SERT = ['thr', 'int', 'spd'], HARD = [...SERT, 'long'];
-  const AGIR = ['sayi', 'yabanci', 'uzunara', 'eksilir'], pzt = (C, d) => d - C.dowOf(d);
+  const AGIR = ['sayi', 'yabanci', 'uzunara', 'eksilir', 'biri'], pzt = (C, d) => d - C.dowOf(d);
   const dizi = cal => Object.fromEntries(cal.days.filter(x => x.si != null).map(x => [x.si, x.d]));
   // Bu hafta m'deki günlerde koşulmuş sayılınca gelecek hafta
   function sonraki(C, A, P, m, mon) {
@@ -22,6 +22,7 @@
     function bak(m, d) {
       const b = [], N = sonraki(C, A, P, m, mon), a1 = aralar(m, N), oteki = Object.keys(m).filter(i => +i !== si && m[i] !== ref[i]);
       if (Object.keys(m).length < ilkSira) b.push('sayi'); if (oteki.some(i => !dows[C.dowOf(m[i])] && dows[C.dowOf(ref[i])])) b.push('yabanci'); if (d != null && !dows[C.dowOf(d)] && cal.habit.n >= 6) b.push('sor');
+      if (EY.biri != null && oteki.some(i => C.dowOf(ref[i]) === EY.biri)) b.push('biri'); // biriyle koşulan gün yerinden oynamaz
       if (a1 > sinir && a1 > a0) b.push('uzunara'); if (yan(m) > yan(ref)) b.push('artarda');
       if (N.n < refN.n) b.push('eksilir'); else if (refN.sert != null && (N.sert ?? 1e9) > refN.sert || refN.uzun != null && (N.uzun ?? 1e9) > refN.uzun) b.push('kayar'); if (oteki.length) b.push('oteki');
       return { d, m, b, ara: a1, oteki: oteki.map(Number) };

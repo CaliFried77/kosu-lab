@@ -23,6 +23,8 @@
   const once = E.yazim;
   function yazim(A, s) {
     const d = C.lday(A.now), n = turNot(A.prefs, d)[0]; if (n && s.dose) { const w = Math.floor((E.pzt(d) - E.pzt(n.bas)) / 7), c = s.dose.count; if (n.deger === 'cesit') bicim(s, baska(s.k, c, w)); else if (n.deger === 'nefes') bicim(s, { n: c, ...KISA[s.k] }); else if (n.deger === 'buyuk') bicim(s, { n: Math.min(c, 1 + w), t: BIRIM[s.k][0], s: BIRIM[s.k][1] }); }
+    const x = E.etki(A); if (s.dose && !n && x.cesit) { const w = Math.floor(E.pzt(d) / 7); if (w % 2) bicim(s, baska(s.k, s.dose.count, w >> 1)); } // yeni tür seven: iki haftada bir başka biçim
+    if (s.dose && x.temposuz && s.k === 'thr') { const at = t => t.replace(/ \((\d+:\d\d\/km), /, ' (').replace(/ \d+:\d\d\/km ile/, ''); s.text = at(s.text); s.say = at(s.say); } // eşikte nabız kalır, tempo çıkar
     once(A, s);
   }
 

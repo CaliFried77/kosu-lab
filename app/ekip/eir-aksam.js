@@ -101,7 +101,7 @@
   function gunBildirim(A, i, x, s, say) {
     const X = E.ctx(A); if (X.S.eirBil === 0 || kesik(X) || s.ek) return null; if (!i && (engel(X) || A.now >= basHr(X) + 22 * HR)) return sonra(X) ? { an: sonra(X).sa, sonra: 1 } : olaylar(X, 'cikacak', 1).length || sorular(X, SOHBET, 1).some(q => q.a != null) ? { sus: 1 } : null;
     const h = geceye(x.at), z = zaman(h), v = sozV({ at: x.at, km: s.km, k: s.k }), gececi = z.mod === 'once', dolu = say.n + sayHafta(X, i) >= AY.sohbet || gececi && hepCikar(X);
-    if (dolu) { const q = gececi ? 'gun.hatirlat' : 'gun.hatirlat.gunduz'; return { an: h - 2, q, ...onSoz(X, q, v, i), yerine: 1 }; } if (!gececi && gecKayit(X)) return null;
+    if (dolu) { const q = gececi ? 'gun.hatirlat' : 'gun.hatirlat.gunduz'; const HT = (X.S.notif ?? 'auto') === 'auto' ? E.etki(A).hatirlat : null; return HT === 'yok' ? { sus: 1 } : { an: HT === 1 ? h - 1 : HT === 'sabah' ? h - 9 : h - 2, q, ...onSoz(X, q, v, i), yerine: 1 }; } if (!gececi && gecKayit(X)) return null;
     const q = gececi ? onceQ(s.k) : 'gun.gecti'; say.n++; return { an: z.an, q, ...onSoz(X, q, v, i), yerine: gececi ? 1 : 0, sor: 1 };
   }
   const EYLEM = q => E.SOZ[q].c.map(([y], n) => ({ id: String(n), title: y }));

@@ -1184,6 +1184,7 @@ async function ekKiyas() {
 const X0 = () => document.visibilityState === 'visible' && !$('antrenor').hidden && !$('eirP'); // Kheiron'un kartı ekranda mı
 const eirYaz = () => LS.set('kl.set', S);
 const eirDugme = (v, ad) => (v.ben ? '<p class="me">' + esc(v.ben) + (v.degistir && ad === 'data-eir' ? '<button type="button" data-eir="degistir">' + eirSoz('ay.degistir') + '</button>' : '') + '</p>' : '') + (v.sec.length ? '<div class="opts" role="group">' + v.sec.map(o => '<button type="button" ' + ad + '="' + o.n + '" data-q="' + esc(v.q) + '"' + (o.on != null ? ' aria-pressed="' + !!o.on + '"' : '') + '>' + esc(o.y) + '</button>').join('') + '</div>' : '') +
+  (v.q === 'tani.yaris.evet' ? '<a class="btn" href="#ayarlar">Ayarlar\'ı aç</a>' : '') +
   (ad === 'data-eir' && v.atla ? '<div class="eira">' + (v.baska ? '<button type="button" data-eir="baska">' + eirBaska() + '</button>' : '') + (v.birdaha ? '<button type="button" data-eir="birdaha">' + eirSoz('ay.birdaha') + '</button>' : '') + (/^tanis\.(\d|y2)/.test(v.q) && /^tanis\.ac/.test(v.ilk) ? '<button type="button" data-eir="sonra">' + eirSoz('ay.sonra') : '<button type="button" data-eir="atla">' + eirSoz('ay.atla')) + '</button></div>' : '');
 const eirBaska = () => esc(COACH.eir.SOZ['gun.neden'].c.at(-1)[0]); // "Başka bir şey var"
 const eirSoz = k => esc(COACH.eir.SOZ[k].s[0]);
@@ -2544,7 +2545,7 @@ async function reminderChannel(plugin){
     return {channelId:id};
  }
 const pingOf = (x, id, ch) => ({...ch, id, title: x.title, body: x.body, largeBody: x.body, isExactNotification: false, smallIcon: 'ic_stat_kosu', iconColor: '#F2B056', ...(x.eir && x.eir.q !== 'pazar' && {actionTypeId: EIR_TIP[/hatirlat/.test(x.eir.q) ? 2 : /gecti/.test(x.eir.q) ? 1 : 0]}), extra: {tab: 'antrenor', k: x.k, ...(x.eir && {eir: x.eir})}});
-if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value;
+if ($('sNotif')) { $('sNotif').value = notifAt(); $('sNotif').addEventListener('change', async () => { S.notif = $('sNotif').value; if (S.eir && S.eir.not) S.eir.not = S.eir.not.filter(n => n.konu !== 'hatirlat'); // buradaki seçim Eir'e söylenenin yerine geçer
   const plugin=NATIVE&&Capacitor.Plugins.LocalNotifications;
   if(S.notif&&plugin?.requestPermissions)try{
     if((await plugin.requestPermissions()).display!=='granted')banner('Bildirim izni kapalı. Android ayarlarından izin verebilirsin.');

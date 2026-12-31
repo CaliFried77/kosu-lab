@@ -66,6 +66,8 @@
     },
   });
   E.NIYET.hava = havaKart;
-  Object.assign(E, { havaVar: var_, havaBak: bak, havaBugun: bugun, havaKotu: kotu, iyiSaat, saatYaz, kisaSay, derece, saatYazi: iki });
+  // Koşucunun sevmediğini söylediği hava; w takvimin hava dilimi
+  const sevmez = (ne, w) => { if (!ne || !w) return false; const f = Number.isFinite(w.feel) ? w.feel : w.temp; return ne === 'yagmur' ? w.rain >= 40 : ne === 'ruzgar' ? w.kmh >= 20 : ne === 'soguk' ? f <= 3 : ne === 'sicak' ? f >= 24 : false; };
+  Object.assign(E, { sevmez, havaVar: var_, havaBak: bak, havaBugun: bugun, havaKotu: kotu, iyiSaat, saatYaz, kisaSay, derece, saatYazi: iki });
   if (typeof module !== 'undefined') module.exports = E;
 })(this);
