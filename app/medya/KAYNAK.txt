@@ -3,3 +3,4 @@ Görsel dosyalar
   *-kos Karakter ekranı, *-an Antrenör ekranı. mp4'ler pakete girmez; uygulama bir kez GitHub'dan indirip telefonda saklar. Çizim değişirse dosya adındaki sayı büyütülmeli (app.js vAd), yoksa eskisi oynar.
 - kosucu-er.bin, kosucu-ka.bin: "Koşu biçimin" figürünün erkek ve kadın gövdesi (runner.js çizer). Beden, saç ve ayakkabı MakeHuman'ın CC0 modellerinden (makehumancommunity.org), tişört, dize kadar şort ve tayt bu uygulama için dikildi (Blender kumaş benzetimi). Videodaki koşucular ve antrenör de aynı kaynaktan.
 - mona.woff2, mona-ext.woff2: Mona Sans (GitHub), npm @fontsource-variable/mona-sans 5.3.1, SIL Open Font License 1.1 (OFL.txt).
+- y-*.webp: beslenme kartının yiyecekleri. Kerem'in Gemini ile yaptırdığı üç tebeşir çiziminden kesildi (30 Aralık 2026), koyu ve açık tema için ayrı ayrı uyarlandı.

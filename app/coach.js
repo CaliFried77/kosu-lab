@@ -2,7 +2,7 @@
 (function (root) {
   const RM = root.RM || require('./model.js');
   // Antrenör ekibi (app/ekip). Anahtar: ayarlardaki ekip (A.prefs.ekip); kapalıyken bu dosya eskisi gibi karar verir
-  const HOCA = root.EKIP ? root.EKIP.hoca : require('./ekip/hoca.js'), EKA = root.EKIP ? root.EKIP.ayar : require('./ekip/ayar.js'), yeni = A => !!(A && A.prefs && A.prefs.ekip);
+  const HOCA = root.EKIP ? root.EKIP.hoca : require('./ekip/hoca.js'), EKA = root.EKIP ? root.EKIP.ayar : require('./ekip/ayar.js'), BESIN = root.EKIP ? root.EKIP.besin : require('./ekip/besin.js'), yeni = A => !!(A && A.prefs && A.prefs.ekip);
   // Ekip dilindeki notlar (ekip/not.js): söz, güne göre sırayla. i: o durumun kaçıncı sözü (sırası anlam taşıyanlarda)
   const EKG = root.EKIP ? root.EKIP.gelisim : require('./ekip/gelisim.js');
   const NOT = root.EKIP ? root.EKIP.not : require('./ekip/not.js'), { saat: SA, sayi: SY } = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js'), gunde = (A, n) => lday(A ? A.now : Date.now()) % n, N = (A, kim, k, d, i) => NOT.soyle(lday(A.now), kim, k, d, i), BIR = (...a) => a.filter(Boolean).join(' ');
@@ -709,6 +709,19 @@
     const h = HOCA.hocaSozu(K, K.g, K); K.metin = h.metin; K.konu = h.konu; K.satir = HOCA.satirlar(K.raporlar, K.g, K.kosu, K); K.kayit = HOCA.kayit(K, K.g, K.satir, h, K.karar);
     return K;
   }
+  // Beslenme kartının girdisi (ekip/besin.js gunTuru): bugün Bugün kartının söylediği koşu, yarın takvimin koyduğu koşu, dün koşulan. Dünkü öneri okunmaz.
+  function besinGun(A, now = A.now) { // now: kart açıkken saat ilerlemiş olabilir
+    const w = decisionCore(A), x = contextOf(A), today = lday(A.now), J = A.prefs?.journal || {}, tur = k => CAL_Q.includes(k) ? 'sert' : k === 'long' ? 'uzun' : k ? 'kolay' : null;
+    const gun = k => A.runs.filter(r => r.t <= A.now && lday(r.t) === k), kosulan = k => { const C = gun(k).filter(r => !isPart(A, r)).map(r => ({ r, ...classify(r, A) })); return !C.length ? null : C.some(c => isDoneQ(c, A) || hedefKos(A, c.r)) ? 'sert' : C.some(isL) ? 'uzun' : C.every(c => ['easy', 'rec'].includes(c.k)) ? 'kolay' : 'baska'; };
+    const cal = calendar(A, weekPlan(A)), d0 = cal.days[0], bitti = kosulan(today), T = cal.days[1] ? null : snapAt(A, dayStart(A.now) + DAY + 5 * 36e5), d1 = cal.days[1] || calendar(T, weekPlan(T)).days[0]; // pazar günü yarın yeni haftanın planındadır
+    const saatOf = (t, k) => (t - (k * DAY - 3 * 36e5)) / 36e5, bitis = r => r.t + r.time * 1e3, gec = (k, zor) => gun(k).some(r => saatOf(bitis(r), k) >= BESIN.GECE && (!zor || (c => isDoneQ(c, A) || isL(c) || hedefKos(A, r))({ r, ...classify(r, A) }))); // k gününün gece yarısından saat: 00:30 → 24,5
+    const simdi = gun(today - 1).some(r => now - bitis(r) < 2 * 36e5); // 04:00'ü aşan koşudan yeni dönen için gece sürer
+    const left = goalContext(A)?.left, e = kgEvent(A), a = kgAns(A, 'dn'), az = gun(today).some(r => J['run' + r.id]?.reason === 'food');
+    return { gece: simdi || lday(now) === today && saatOf(now, today) >= BESIN.GECE, bittiGec: simdi || gec(today), dunGec: gec(today - 1, true), beden: x.ill || x.illCarry || x.postIll ? 'hasta' : e && e.f === 'dn' && e.fast && !(a && !kgReal(a.v)) || kgWhy(A) ? 'kilo' : az ? 'az' : null, bitti, // isteyerek hızlı kilo veren de "yeterince ye" görür
+      bugun: bitti ? null : left === 0 ? 'sert' : ['rest', 'done'].includes(w.kind) ? null : tur(w.kind), saat: left === 0 || !d0 || d0.si == null ? null : d0.at,
+      yarin: left === 1 ? 'sert' : d1 && d1.si != null ? tur(d1.k) : null, yarinSaat: left === 1 ? 9 : d1 ? d1.at : null, dun: (y => y === 'sert' || y === 'uzun' ? y : null)(kosulan(today - 1)), bos: !bitti && w.kind === 'rest' && left !== 0, yaris: left === 0 || left === 1 }; // yarış saati bilinmiyor; uygulama her yerde 09:00 sayar
+  }
+  const besin = (A, now) => yeni(A) && A.runs.length ? BESIN.besin(besinGun(A, now), lday(A.now), A.bes || []) : null;
   const ekip = A => yeni(A) ? { ad: EKA.ad.hoca, is: EKA.is.hoca, ...ekipSoz(weekPlan(A)) } : null;
   // Çizimlerin hâli (app/ekip/durum.js): {hoca, uyku, gece, yuk, beden, gelisim} → 1, 2, … Kararı etkilemez.
   function ekipDurum(A) {
@@ -3113,6 +3126,6 @@
     return o;
   }
 
-  const api = { N, gunde, istedi, suredeDe, krun, brkSay, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { N, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
