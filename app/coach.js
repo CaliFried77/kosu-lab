@@ -406,9 +406,15 @@
   const usualGap = A => { const rs = A.recent.filter(r => !isPart(A, r)), g = rs.slice(1).map((r, i) => calDays(r.t, rs[i].t)).filter(x => x > 0); if (g.length < 3) return null; g.sort((a, b) => a - b); return g[Math.ceil(0.75 * (g.length - 1))]; }; // üst çeyrek: pazartesi + cumartesi koşana 5 günlük ara da olağan
   // Plazma hacmi kaybı belirgin ancak 10–14 günlük tam arada (Coyle 1986 2–4 hafta ölçtü; Gemini literatür denetimi, 20 Ara): uyarı en az 10 gün
   const gapAlert = A => Math.max(10, (usualGap(A) || 0) + 2);
+  // ana kaydın kimliği → o antrenmanın kayıtları. Aynı koşu dizisi için bir kez kurulur: her koşuda bütün diziyi taramak Bugün sayfasını donduruyordu
+  const PARCA = new WeakMap();
+  function parcalar(A, id) {
+    let x = PARCA.get(A.runs); if (!x || x.part !== A.part || x.n !== A.runs.length) { PARCA.set(A.runs, x = { part: A.part, n: A.runs.length, g: new Map() }); const koy = (k, r) => x.g.has(k) ? x.g.get(k).push(r) : x.g.set(k, [r]); for (const r of A.runs) { koy(r.id, r); const p = A.part && A.part[r.id]; if (p && p !== r.id) koy(p, r); } }
+    return (x.g.get(id) || []).slice();
+  }
   // antrenmanın bütünü: parçalar, toplam mesafe ve süre, süreyle ağırlıklı ortalama nabız
   function session(A, r) {
-    const m = mainOf(A, r), rs = A.runs.filter(x => x.id === m.id || A.part && A.part[x.id] === m.id), hs = rs.filter(x => A.perf[x.id] && A.perf[x.id].hr), ht = hs.reduce((a, x) => a + x.time, 0);
+    const m = mainOf(A, r), rs = parcalar(A, m.id), hs = rs.filter(x => A.perf[x.id] && A.perf[x.id].hr), ht = hs.reduce((a, x) => a + x.time, 0);
     return { main: m, runs: rs, dist: rs.reduce((a, x) => a + x.dist, 0), time: rs.reduce((a, x) => a + x.time, 0), hr: ht ? hs.reduce((a, x) => a + A.perf[x.id].hr * x.time, 0) / ht : null };
   }
   const HARD = ['thr', 'int', 'spd', 'long'], SLEEP_LOW = 6; // SLEEP_LOW: kısa uyku eşiği (saat), her kartta aynı
@@ -544,15 +550,17 @@
   function weekKm(A) {
     // Taban son 4 tam haftanın ortancası: tek koşuluk bir hafta ortalamayı çekip hedefi olağan haftanın altına kilitliyordu. Artış payı
     // min(%20, 2,5 km): %10 kuralı sakatlığı azaltmadı (Buist 2008), haftalık oran riskle ilişkisiz çıktı (Frandsen 2025); asıl kapı tek seans (L30).
-    const ws = weekStart(A.now), wk = [1, 2, 3, 4].map(i => A.runs.filter(r => dayStart(r.t) >= ws - i * 7 * DAY && dayStart(r.t) < ws - (i - 1) * 7 * DAY).reduce((s, r) => s + r.dist, 0) / 1000).sort((a, b) => a - b), k4 = (wk[1] + wk[2]) / 2;
-    const ara = araTaban(A, ws), t0 = Math.max(k4 > 0 ? Math.round((k4 + Math.min(k4 * 0.2, 2.5)) * 10) / 10 : 0, ara) || 10, son = yeni(A) && EIR.etki(A).artmaz ? Math.max(k4, A.runs.reduce((s, r) => s + (dayStart(r.t) >= ws - 7 * DAY && dayStart(r.t) < ws ? r.dist : 0), 0) / 1000) : 0, target = son ? Math.min(t0, Math.round(son * 10) / 10) : t0; // yoğun haftada km artmaz
+    const ws = weekStart(A.now), hm = [0, 0, 0, 0]; for (const r of A.runs) { if (r.t < ws - 28 * DAY || r.t > ws + 3 * DAY) continue; const d = dayStart(r.t); if (d >= ws - 28 * DAY && d < ws) hm[Math.ceil((ws - d) / (7 * DAY)) - 1] += r.dist; }
+    const wk = hm.map(m => m / 1000).sort((a, b) => a - b), k4 = (wk[1] + wk[2]) / 2;
+    const ara = araTaban(A, ws), t0 = Math.max(k4 > 0 ? Math.round((k4 + Math.min(k4 * 0.2, 2.5)) * 10) / 10 : 0, ara) || 10, son = yeni(A) && (A.prefs.eir?.olay || []).some(o => o.ne === 'yogun') && EIR.etki(A).artmaz ? Math.max(k4, A.runs.reduce((s, r) => s + (dayStart(r.t) >= ws - 7 * DAY && dayStart(r.t) < ws ? r.dist : 0), 0) / 1000) : 0, target = son ? Math.min(t0, Math.round(son * 10) / 10) : t0; // yoğun haftada km artmaz
     const goal=goalContext(A);
     return {ws,k4,km:goal?.scale<1 ? Math.floor(target*goal.scale*10)/10||target*goal.scale : target};
   }
   // Aradan dönüşte haftanın tabanı. Ortanca, ara haftalarının sıfırlarıyla dolu kalınca hedef iki üç ay tek kısa koşuda takılıyordu: son sekiz haftada
   // 10 gün ve üstü ara varsa aradan önceki olağan haftanın payı alınır, pay her hafta büyür. min(10, olağan): hiç koşusu olmayana verilen 10 km'nin altına inmez.
   function araTaban(A, ws) {
-    const d = lday(A.now), D = [...new Set(A.runs.filter(r => r.t <= A.now && !isPart(A, r)).map(r => lday(r.t)))]; if (D.length && d - D.at(-1) >= 10) D.push(d);
+    const d = lday(A.now), D = []; for (let i = A.runs.length - 1; i >= 0; i--) { const r = A.runs[i]; if (r.t > A.now || isPart(A, r)) continue; const k = lday(r.t); if (k !== D[0]) D.unshift(k); if (d - k > 56) break; } // sondan geriye: sekiz haftadan öncesine bakılmaz
+    if (D.length && d - D.at(-1) >= 10) D.push(d);
     for (let i = D.length - 1; i > 0 && d - D[i] <= 56; i--) {
       const g = D[i] - D[i - 1], son = D[i - 1]; if (g < 10) continue; if (g >= 180) return 0; // yarım yıldan sonra eski hafta ölçü değildir
       const h = [0, 1, 2, 3].map(j => A.runs.reduce((t, r) => t + (lday(r.t) <= son - j * 7 && lday(r.t) > son - (j + 1) * 7 ? r.dist : 0), 0) / 1000).sort((a, b) => a - b), u = (h[1] + h[2]) / 2;
@@ -582,6 +590,11 @@
       return { r, min, b, xp: x, sum: xp };
     });
     return { xp, L: Math.floor(xp / XP.level) + 1, into: xp % XP.level, rows, week: wk[weekStart(A.now)] || { n: 0, b: '', goal: planN(A) } };
+  }
+  // Koşu sayısı tamamlanan hafta (levels'taki 'w' priminin sayısı)
+  function tamHafta(A) {
+    const wk = new Map(); for (const r of A.runs) if (!isPart(A, r)) { const ws = weekStart(r.t); wk.set(ws, (wk.get(ws) || 0) + 1); }
+    let n = 0; for (const [ws, k] of wk) { const at = ws + 12 * 36e5; if (k >= planN({ ...A, now: at, wkN: weekN(A, at) })) n++; } return n;
   }
   // Kalite türü: en zayıf iki kalite statı haftadan haftaya dönüşümlü (Bugün kartı ve plan aynı türü söyler)
   function qualKind(A) {
@@ -657,7 +670,7 @@
     const dun = kos.filter(x => x.k === today - 1), dunC = dun.length ? { r: dun.at(-1).r, ...classify(dun.at(-1).r, A) } : null, dunZor = !!dunC && (isDoneQ(dunC, A) || isL(dunC)), son = kos.at(-1), km = (a, b) => kos.filter(x => x.k > today - a && x.k <= today - b).reduce((t, x) => t + x.km, 0);
     const gunAd = k => today - k === 0 ? 'bugünkü' : today - k === 1 ? 'dünkü' : today - k < 7 ? CAL_DOW[dowOf(k)] + ' günkü' : 'son';
     // Kheiron: takvim ve plan
-    { const Q = o.hoca, tam = levels(A).rows.filter(x => x.b.includes('w')).length;
+    { const Q = o.hoca, tam = tamHafta(A);
       if (!hedef) Q.hedefsiz = {}; if (tam >= 4) Q.tamHafta = { n: tam };
       if (!s) { if (haftada >= 2 && haftada <= 5) Q.bosSayi = { k: 7 - haftada }; if (dow !== 1 || acik > 0) Q['gun' + dow] = {}; } }
     // uyku
@@ -698,7 +711,7 @@
       if (b30 > 15 && Math.abs(a30 / b30 - 1) <= 0.15) Y.otuz = { a: say(a30), b: say(b30) };
       if (k14.length >= 3) { Y.sure = { s: SA(k14.reduce((t, x) => t + x.dk, 0) / 60) }; Y.ortalama = { o: r1(k14.reduce((t, x) => t + x.km, 0) / k14.length) }; if (k14.every(x => !kos.some(y => y.k === x.k - 1))) Y.arkaArkaya = {}; }
       if (son && today - son.k >= 2 && today - son.k <= 3) Y.ara = { g: today - son.k };
-      const ws = weekStart(A.now); let z = 0; while (z < 52 && new Set(rs.filter(r => r.t >= ws - (z + 1) * 7 * DAY && r.t < ws - z * 7 * DAY).map(r => lday(r.t))).size >= 2) z++; if (z >= 4) Y.zincir = { n: z };
+      const ws = weekStart(A.now); const hg = []; for (const r of rs) if (r.t < ws) (hg[Math.ceil((ws - r.t) / (7 * DAY)) - 1] ||= new Set()).add(lday(r.t)); let z = 0; while (z < 52 && hg[z]?.size >= 2) z++; if (z >= 4) Y.zincir = { n: z };
       if (son && today - son.k <= 3 && son.k !== today && kos.filter(x => x.k > today - 60).length >= 8 && kos[0].k <= today - 60 && son.km > Math.max(...kos.slice(0, -1).filter(x => x.k > today - 60).map(x => x.km))) Y.enUzun = { gun: gunAd(son.k), km: r1(son.km) };
       if (s && s.km && !(g.yuk && g.yuk.sicrama)) { const t = km(14, 0) + s.km, L = load14(A); if (!(L.max < Infinity) || t <= L.max) Y.bugunle = { km: r1(s.km), t: say(t) }; }
       if (yarin && yarin.k === 'long' && yarin.km) Y.yarinUzun = { km: r1(yarin.km) };
@@ -725,7 +738,7 @@
       const C = cadence(A); if (C.now && C.prev && Math.abs(C.now - C.prev) < 2) Z.adim = { c: say(C.now) };
       const T5 = A.pred(5000); if (T5 && A.V.v) Z.tahmin = { t: fmtT(T5) };
       const uz = kos.reduce((m, x) => x.km > m.km ? x : m, kos[0]); if (kos.length >= 20 && today - uz.k >= 21) Z.enUzunKosu = { km: r1(uz.km), tarih: new Date(uz.r.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) };
-      const ayK = {}; for (const x of kos) { const q = new Date(x.r.t).toLocaleDateString('sv-SE').slice(0, 7); ayK[q] = (ayK[q] || 0) + x.km; } const AY = Object.entries(ayK).sort((x, y) => y[1] - x[1])[0];
+      const ayK = {}; for (const x of kos) { const t = new Date(x.r.t), q = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); ayK[q] = (ayK[q] || 0) + x.km; } const AY = Object.entries(ayK).sort((x, y) => y[1] - x[1])[0];
       if (Object.keys(ayK).length >= 4 && AY[0] !== new Date(A.now).toLocaleDateString('sv-SE').slice(0, 7)) Z.enCokAy = { ay: new Date(AY[0] + '-02T12:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }), km: say(AY[1]) };
       if (s && CAL_Q.includes(s.k)) Z.bugunSert = { ad }; if (!s) Z.bosGun = {};
     }
@@ -762,7 +775,7 @@
     const durum = root.EKIP ? root.EKIP.durum : require('./ekip/durum.js'), g = ekipGirdi(A), now = weekStart(A.now), rs = A.runs.filter(r => !isPart(A, r)), H = hrTrend(A), dakika = [];
     for (let w = rs.length ? weekStart(rs[0].t) : now, i = 0; w < now; w = weekStart(w + 7.5 * DAY), i++) dakika[i] = rs.filter(r => weekStart(r.t) === w).reduce((s, r) => s + r.time / 60, 0); // yalnız tamamlanan haftalar
     const nb = H ? H.rows.map(r => r.hr[H.main]).filter(x => x != null) : [];
-    return durum({ uyku: g.uyku, raporlar: HOCA.karar(g, null).raporlar, dakika, tamam: levels(A).rows.filter(x => x.b.includes('w')).length, kosu: rs.length, dusus: nb.length ? Math.max(...nb.map(x => nb[0] - x)) : 0 });
+    return durum({ uyku: g.uyku, raporlar: HOCA.karar(g, null).raporlar, dakika, tamam: tamHafta(A), kosu: rs.length, dusus: nb.length ? Math.max(...nb.map(x => nb[0] - x)) : 0 });
   }
   // Sessiz deneme: geçmiş günlerde eski ve yeni karar yan yana. D, S: analyze girdileri; H: saat verisi. Her gün sabah 08:00'deki bilgiyle, koşudan önce.
   // Üreteç: app.js günleri parça parça ister ki ekran donmasın.
