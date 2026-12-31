@@ -570,6 +570,9 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
       <p class="sub" id="dbState"></p>
       <div class="btns"><button type="button" class="go" id="bkOut">Yedeği dışa aktar</button><button type="button" id="bkIn" class="ghost">İçe aktar</button><input type="file" id="bkFile" accept="application/json,.json" hidden></div>
       <p class="sub" id="bkState">Yedek tek bir dosyadır; içinde koşuların, rotaların, sağlık kayıtların ve ayarların bulunur. Strava ve Intervals.icu anahtarların girmez. İçe aktarınca dosyadakiler telefondakilere eklenir, hiçbir kayıt silinmez.</p>
+      <details class="more" id="hwKart"><summary>Huawei Health'ten eski kayıtlar</summary><div class="mc"><p class="sub">Intervals.icu, Huawei saatlerin yalnız son bir yılını alır. Daha eski uyku, dinlenik nabız ve kilo kayıtlarını Huawei'den isteyip buraya ekleyebilirsin.</p>
+        <ol class="sub" style="padding-left:20px"><li>Huawei Health'te hesabına gir, Gizlilik merkezi bölümünü aç ve verilerinin kopyasını iste. Listeden sağlık verilerini seç.</li><li>Dosya için bir şifre belirle ve bir yere yaz.</li><li>Kopya birkaç saat ile yedi gün arasında hazır olur, e-posta gelir. Dosyayı telefonuna indir.</li><li>Dosyalarım uygulamasında indirdiğin ZIP dosyasını şifrenle aç.</li><li>Aşağıdaki düğmeye bas ve adı "health detail data" ya da "sample sequence data" ile başlayan bütün JSON dosyalarını seç.</li></ol>
+        <div class="btns"><button type="button" id="hwIn" class="ghost">Huawei dosyalarını seç</button><input type="file" id="hwFile" accept="application/json,.json" multiple hidden></div><p class="sub" id="hwState" role="status">Telefonunda zaten olan günler değişmez. Dosyalar telefonundan dışarı çıkmaz.</p></div></details>
       <details class="more"><summary>Sorun giderme</summary><div class="mc"><p class="sub">Bazı koşularında nabız görünmüyorsa eksik kayıtlar yeniden istenir. Var olanlara dokunulmaz.</p><div class="btns"><button type="button" id="perfRetry" class="ghost">Eksik nabız kayıtlarını iste</button></div><p class="sub" style="margin-top:14px">Harita bozuk görünüyorsa indirilen altlığı sil, kendisi yeniden iner. Koşularına dokunulmaz.</p><div class="btns"><button id="forgetBase" type="button" class="ghost">İndirilen haritayı sil</button></div><p id="mapState" class="sub"></p></div></details>
       <p class="sub">Harita: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları, ODbL</a>. Hava tahmini: Open-Meteo.</p><div id="surum"></div>
     </div></details>
@@ -643,6 +646,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
 <script src="runner.js"></script>
 <script src="hava.js"></script>
 <script src="defter.js"></script>
+<script src="huawei.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
