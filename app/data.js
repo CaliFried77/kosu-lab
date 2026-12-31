@@ -113,13 +113,15 @@
         return get(recent ? 'https://api.open-meteo.com/v1/forecast?' + q + '&forecast_days=1&past_days=' + Math.min(92, Math.ceil((Date.now() - Date.parse(d0)) / DAY) + 1) : 'https://archive-api.open-meteo.com/v1/archive?' + q + '&start_date=' + d0 + '&end_date=' + d1).then(j => j.hourly); },
       // 24 saat saatlik, sonra 3 saatte bir (kaba) dilim; saatler cihazın yerel saati
       wxForecast: async key => {
-        const [la, lo] = key.split(','), h = (await get('https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=auto&forecast_days=3')).hourly;
+        const [la, lo] = key.split(','), yer = 'latitude=' + la + '&longitude=' + lo, h = (await get('https://api.open-meteo.com/v1/forecast?' + yer + '&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&wind_speed_unit=kmh&timezone=auto&forecast_days=3&past_days=1')).hourly;
+        const q = (await get('https://air-quality-api.open-meteo.com/v1/air-quality?' + yer + '&hourly=european_aqi&timezone=auto&forecast_days=3').catch(() => null))?.hourly, aqi = new Map((q?.time || []).map((t, i) => [t, q.european_aqi[i]])); // hava kirliliği ayrı servisten; gelmezse yalnız o bilgi eksik kalır
         const now = Date.now(), out = [];
         h.time.forEach((ts, i) => {
           const t = new Date(ts).getTime(), ahead = (t - now) / 36e5; if (ahead < -1 || ahead > 60) return;
           if(![h.wind_direction_10m[i],h.wind_speed_10m[i],h.temperature_2m[i]].every(Number.isFinite))return;
           const coarse = ahead > 24; if (coarse && new Date(t).getHours() % 3) return;
-          out.push({ t, lab: new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), day: new Date(t).toLocaleDateString('tr-TR', { weekday: 'short' }), dir: h.wind_direction_10m[i], kmh: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], temp: h.temperature_2m[i], feel: h.apparent_temperature?.[i] ?? h.temperature_2m[i], rain: h.precipitation_probability?.[i] ?? null, phrase: WMO(h.weather_code[i]), code: h.weather_code[i], coarse });
+          out.push({ t, lab: new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), day: new Date(t).toLocaleDateString('tr-TR', { weekday: 'short' }), dir: h.wind_direction_10m[i], kmh: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], temp: h.temperature_2m[i], feel: h.apparent_temperature?.[i] ?? h.temperature_2m[i], rain: h.precipitation_probability?.[i] ?? null, phrase: WMO(h.weather_code[i]), code: h.weather_code[i], coarse,
+            mm: h.precipitation?.[i] ?? null, kar: h.snowfall?.[i] ?? null, gunduz: h.is_day?.[i] ?? null, nem: h.relative_humidity_2m?.[i] ?? null, aqi: aqi.get(ts) ?? null, p12: h.precipitation ? h.precipitation.slice(Math.max(0, i - 11), i + 1).reduce((a, b) => a + (b || 0), 0) : null }); // p12: önceki 12 saatin yağışı (mm)
         });
         return out.filter(s => s.t > now - 36e5);
       }
@@ -403,6 +405,7 @@
       if(k==='kl.set'){
         if(parsed.weekGoals!=null&&(!obj(parsed.weekGoals)||Object.values(parsed.weekGoals).some(x=>!Number.isInteger(x)||x<1||x>5)))throw Error('Hafta hedefi geçersiz');
         if(parsed.journal!=null&&(!obj(parsed.journal)||Object.values(parsed.journal).some(q=>!obj(q)||q.effort!=null&&!(+q.effort>=1&&+q.effort<=10)||q.minutes!=null&&!(+q.minutes>=1&&+q.minutes<=240))))throw Error('Efor kaydı geçersiz');
+        if(!(root.EKIP?root.EKIP.eir:require('./ekip/eir.js')).gecerli(parsed))throw Error('Eir\'in kaydı geçersiz');
       }
     }
     return {runs:ids.size, days:b.well?.days.length||0, owner:remote, unknown:!!((owner||remote)&&!(owner&&remote))};

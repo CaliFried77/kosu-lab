@@ -79,7 +79,7 @@ public class KosuJobTest {
         assertNull("görülen koşu", ping("2026-12-23T20:00:00", at("2026-12-23T19:00:00"), act("Run", "2026-12-23T19:00:00", 5, 150, 1800)).title);
     }
 
-    ServerSocket srv; final List<String> reqs = new ArrayList<>(); String acts = "[]"; int code = 200;
+    ServerSocket srv; final List<String> reqs = new ArrayList<>(); String acts = "[]", hava = "{}"; int code = 200;
     Context c; NotificationManager nm;
 
     @Before
@@ -87,7 +87,7 @@ public class KosuJobTest {
         c = RuntimeEnvironment.getApplication(); nm = c.getSystemService(NotificationManager.class);
         srv = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
         new Thread(() -> { while (!srv.isClosed()) try (Socket x = srv.accept()) { serve(x); } catch (Exception e) { if (!srv.isClosed()) throw new RuntimeException(e); } }).start();
-        KosuJob.api = "http://127.0.0.1:" + srv.getLocalPort();
+        KosuJob.api = KosuJob.meteo = "http://127.0.0.1:" + srv.getLocalPort();
     }
 
     void serve(Socket x) throws Exception {
@@ -99,7 +99,7 @@ public class KosuJobTest {
         }
         char[] b = new char[len]; for (int n = 0; n < len; ) n += r.read(b, n, len - n);
         reqs.add(first.replace(" HTTP/1.1", "") + " " + auth + " " + new String(b));
-        byte[] o = (first.contains("/oauth/token") ? "{\"access_token\":\"A2\",\"refresh_token\":\"R2\",\"expires_at\":" + (System.currentTimeMillis() / 1000 + 21600) + "}" : acts).getBytes(StandardCharsets.UTF_8);
+        byte[] o = (first.contains("/oauth/token") ? "{\"access_token\":\"A2\",\"refresh_token\":\"R2\",\"expires_at\":" + (System.currentTimeMillis() / 1000 + 21600) + "}" : first.contains("/v1/forecast") ? hava : acts).getBytes(StandardCharsets.UTF_8);
         x.getOutputStream().write(("HTTP/1.1 " + code + " x\r\nConnection: close\r\nContent-Length: " + o.length + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         x.getOutputStream().write(o); x.getOutputStream().flush();
     }
@@ -152,6 +152,47 @@ public class KosuJobTest {
         KosuJob.prefs(c).edit().putBoolean("on", true).commit(); code = 429;
         try { KosuJob.check(c); fail(); } catch (java.io.IOException e) { assertEquals("Strava 429", e.getMessage()); }
         assertEquals(0, KosuJob.prefs(c).getLong("seen", 0));
+    }
+
+    /** Koşu günü: üç saat önce ve bir saat önce bakılır; kötüleşince bildirim yenilenir, düzelince silinir; günde en çok iki istek. */
+    @Test
+    public void kosudanOnceHava() throws Exception {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Istanbul"));
+        long HR = 3600000L, gun = java.time.LocalDate.now().plusDays(1).atTime(4, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), at = gun + 14 * HR; // koşu 18:00'de
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        Runnable alarm = () -> { for (int id : new int[] { 100, 101 }) am.set(AlarmManager.RTC, id == 100 ? at - 2 * HR : at + 2 * HR, PendingIntent.getBroadcast(c, id, new Intent(c, com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher.class), PendingIntent.FLAG_MUTABLE)); };
+        alarm.run();
+        JSONObject h = new JSONObject("{\"yer\":\"40.65,29.27\",\"k\":\"\",\"once\":[100],\"hep\":[100,101],\"t\":{\"yagmur2\":[\"Eir\",\"Sağanak\"],\"sicak3\":[\"Eir\",\"Hissedilen {derece}\"]}}").put("at", at).put("bit", at + HR).put("gun", gun);
+        JSONObject say = new JSONObject(SAY).put("hava", new JSONArray().put(h));
+        KosuJob.prefs(c).edit().clear().putBoolean("on", true).putString("access", "A1").putLong("exp", at).putLong("after", gun / 1000 - 9999).putString("say", say.toString()).commit();
+        double[] sag = { 18, 4, 65 };
+
+        KosuJob.hava(c, at - 5 * HR); assertEquals("erken, istek yok", 0, reqs.size());
+        hava = new JSONObject().put("hourly", HavaPingTest.saatler(gun - 4 * HR, 24, sag)).toString();
+        KosuJob.hava(c, at - 3 * HR);
+        assertEquals(1, reqs.size()); assertTrue(reqs.get(0), reqs.get(0).startsWith("GET /v1/forecast?latitude=40.65&longitude=29.27&") && reqs.get(0).contains(" null "));
+        assertEquals("Sağanak", String.valueOf(sh(nm).getNotification(KosuJob.HAVA).extras.getCharSequence(Notification.EXTRA_BIG_TEXT)));
+        assertEquals("hatırlatma kalktı, akşam sorusu duruyor", 1, sh(am).getScheduledAlarms().size()); assertEquals(at + 2 * HR, sh(am).getScheduledAlarms().get(0).getTriggerAtMs());
+        KosuJob.hava(c, at - 2 * HR - HR / 2); assertEquals("aynı sırada ikinci istek yok", 1, reqs.size());
+
+        hava = new JSONObject().put("hourly", HavaPingTest.saatler(gun - 4 * HR, 24, new double[] { 18, 1, 36.4 })).toString();
+        KosuJob.hava(c, at - HR); assertEquals(2, reqs.size());
+        assertEquals("tehlikeye geçti, bildirim yenilendi", "Hissedilen 36 derece", String.valueOf(sh(nm).getNotification(KosuJob.HAVA).extras.getCharSequence(Notification.EXTRA_BIG_TEXT))); assertEquals(1, sh(nm).size());
+        assertEquals("tehlikede akşam sorusu da yok", 0, sh(am).getScheduledAlarms().size());
+        KosuJob.hava(c, at - HR / 2); assertEquals("günde en çok iki istek", 2, reqs.size());
+
+        // kötü tahminle kurulmuştu, düzeldi: hava bildirimi gider, olağan hatırlatma gelir
+        nm.cancelAll(); alarm.run(); h.put("k", "yagmur2").put("iyi", new JSONArray().put("Bu akşam 5 km kolay koşu var").put("Rahat koş."));
+        KosuJob.prefs(c).edit().remove("havaBak").remove("havaK").putString("say", say.toString()).commit();
+        hava = new JSONObject().put("hourly", HavaPingTest.saatler(gun - 4 * HR, 24)).toString(); KosuJob.hava(c, at - 3 * HR);
+        assertEquals("Bu akşam 5 km kolay koşu var", sh(nm).getNotification(KosuJob.HAVA).extras.getString(Notification.EXTRA_TITLE)); assertEquals(1, sh(am).getScheduledAlarms().size());
+
+        // internet yok: eski bildirim kalır; koştuysa ve kapalıysa bakılmaz
+        KosuJob.prefs(c).edit().remove("havaBak").remove("havaK").commit(); alarm.run(); code = 500;
+        try { KosuJob.hava(c, at - 3 * HR); fail(); } catch (java.io.IOException e) { assertEquals("Hava 500", e.getMessage()); }
+        assertEquals(2, sh(am).getScheduledAlarms().size()); int n = reqs.size(); code = 200;
+        KosuJob.prefs(c).edit().remove("havaBak").putLong("seen", gun / 1000 + 60).commit(); KosuJob.hava(c, at - 3 * HR); assertEquals("koştu", n, reqs.size());
+        KosuJob.prefs(c).edit().putLong("seen", 0).putBoolean("on", false).commit(); KosuJob.hava(c, at - 3 * HR); assertEquals("kapalı", n, reqs.size());
     }
 
     @Test

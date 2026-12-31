@@ -1,0 +1,46 @@
+// Eir 2b: hava kademeleri, tehlikede koşunun kayması, "hava kötü" diyene öneri, yol, aşı, kan, zor gün, soru istememek
+const { C, kosucu, chk, bitir, SRC } = require('./eir-kosucu.cjs'), E = C.eir, HV = require(SRC + '/ekip/hava-kademe.js'), HR = 36e5, SERT = ['thr', 'int', 'spd', 'long'];
+const IYI = { temp: 14, feel: 14, rain: 5, mm: 0, kar: 0, code: 1, kmh: 8, gust: 14, gunduz: 1, nem: 50, aqi: 25, p12: 0 };
+{ // her sınırın bir altı ve bir üstü
+  const k = (o, t) => { const s = { ...IYI, ...o, t: 0 }; const r = HV.kademe([s], 0, HR); return t ? r.hepsi[t] || 0 : r.k; };
+  for (const [o, t, n] of [[{ rain: 60, mm: 2.6 }, 'yagmur', 1], [{ rain: 60, mm: 2.5 }, 'yagmur', 0], [{ rain: 59, mm: 2.6 }, 'yagmur', 0], [{ rain: 70, mm: 7.7 }, 'yagmur', 2], [{ rain: 70, mm: 7.6 }, 'yagmur', 1], [{ rain: 60, code: 63 }, 'yagmur', 1], [{ code: 65 }, 'yagmur', 2], [{ code: 82 }, 'yagmur', 2],
+    [{ code: 95 }, 'firtina', 3], [{ code: 94 }, 'firtina', 0], ...[56, 57, 66, 67].map(c => [{ code: c }, 'donanyagmur', 3]), [{ code: 71 }, 'kar', 1], [{ code: 73 }, 'kar', 2], [{ code: 86 }, 'kar', 2], [{ temp: 0, feel: -2, p12: 0.2 }, 'buz', 2], [{ temp: 0, feel: -2, p12: 0 }, 'buz', 0], [{ temp: 1, feel: 0, p12: 3 }, 'buz', 0],
+    [{ temp: -5, feel: -10 }, 'soguk', 1], [{ temp: -5, feel: -9.9 }, 'soguk', 0], [{ temp: -19.9, feel: -26.9 }, 'soguk', 1], [{ temp: -20, feel: -21 }, 'soguk', 3], [{ temp: -15, feel: -27 }, 'soguk', 3], [{ feel: 27.9 }, 'sicak', 0], [{ feel: 28 }, 'sicak', 2], [{ feel: 34.9 }, 'sicak', 2], [{ feel: 35 }, 'sicak', 3],
+    [{ gust: 49 }, 'ruzgar', 0], [{ gust: 50 }, 'ruzgar', 2], [{ kmh: 61, gust: 80 }, 'ruzgar', 2], [{ kmh: 62 }, 'ruzgar', 3], [{ aqi: 60 }, 'kirli', 0], [{ aqi: 61 }, 'kirli', 1], [{ aqi: 81 }, 'kirli', 2], [{ aqi: 100 }, 'kirli', 2], [{ aqi: 101 }, 'kirli', 3], [{ code: 45, gunduz: 0 }, 'sis', 1], [{ code: 45 }, 'sis', 0]]) chk('kademe ' + t + ' ' + JSON.stringify(o), k(o, t) === n, k(o, t));
+  chk('eksik veri', HV.kademe([{ ...IYI, mm: null, t: 0 }], 0, HR) === null && HV.kademe([], 0, HR) === null); const S = [-2, -1, 0, 1, 2, 3].map(i => ({ ...IYI, t: i * HR, code: i === -1 ? 95 : 1 })); chk('fırtına bir saat önce', HV.kademe(S, 0, HR).k === 3 && HV.kademe(S, HR, 2 * HR).k === 0);
+}
+// g gününden 60 saatlik tahmin; f(gün farkı, saat) → değişiklik
+const hava = (x, g, f, ek) => { x.cm.wxFc = Array.from({ length: 60 }, (_, i) => { const t = x.an(g, 0) + i * HR, h = i % 24; return { ...IYI, gunduz: h > 6 && h < 20 ? 1 : 0, ...f(Math.floor(i / 24), h), t }; }); x.cm.wxAt = x.an(g, 8); x.cm.wxYakin = true; Object.assign(x.cm, ek); };
+const gun0 = x => { for (let g = 0; g < 7; g++) if (x.plan(g, 9).cal.days[0].si != null) return g; };
+const pen = (x, g, q, dug, s = 17) => { const a = x.A(g, s), X = E.ctx(a); E.basla(X, q, { yer: 'p', tur: 'gun' }); for (const y of dug || []) { const o = E.dugmeler(X, X.E.k).find(o => o.y === y); if (!o) throw Error('düğme yok ' + y + JSON.stringify(E.dugmeler(X, X.E.k))); E.cevapla(a, X.E.k.q, o.n); } return X.E.k; };
+{ // tehlike: aynı gün güvenli saat, yoksa başka gün; koşması hiç önerilmez
+  for (const [code, q] of [[95, 'hava.firtina'], [66, 'hava.donanyagmur']]) {
+    const x = kosucu({ n: 3 }), g = gun0(x), p0 = x.plan(g, 9).cal.days[0]; hava(x, g, (d, h) => d === 0 ? { code } : {}); const v = x.ac(g, 9), k = x.kart(g, 9); chk('haber ' + code, v.q === q, v.v); chk('kart ' + code, /^k\.(hava\.tehlike\.(gun|yok)|hickosmadi)$/.test(k.q), k.v);
+    const p = x.plan(g, 9); chk('bugün koşu yok ' + code, p.kind === 'rest', p.kind); chk('"yine de" yok', !k.v.sec.some(s => /[Yy]ine de|çıkarım|çıkıyorum/.test(s.y)), k.v.sec);
+    const y = kosucu({ n: 3 }); hava(y, g, (d, h) => d === 0 ? { code } : {}, { wxAt: y.an(g, 9) - 13 * HR }); chk('eski tahmin', y.ac(g, 9).q !== q && y.plan(g, 9).cal.days[0].si != null); hava(y, g, (d, h) => d === 0 ? { code } : {}, { wxYakin: false }); chk('başka şehir', y.ac(g, 9).q !== q);
+  }
+  const x = kosucu({ n: 3 }), g = gun0(x); for (let i = 1; i < 9; i++) x.ekle(x.an(-7 * i + g, 12), 'easy', 3); hava(x, g, (d, h) => d === 0 && h >= 16 ? { code: 95 } : {}); x.S.journal['run' + x.runs.at(-1).id] = { effort: '3' }; x.ac(g, 9); const k = x.kart(g, 9); chk('güvenli saat', k.q === 'k.hava.tehlike.saat' && /1[1-3]:00/.test(k.v.metin), k.v); chk('takvim saati', x.plan(g, 9).cal.days[0].at < 15, x.plan(g, 9).cal.days[0].at); const z = x.kart(g, 9, 'Bugün olmaz'); chk('bugün olmaz', /^k\.(hava|tekgun|hickos|pazar)/.test(z.q), z.v); chk('gün kaydı', x.plan(g, 9).kind === 'rest');
+}
+{ // "hava kötü": bozmuyorsa kayar, bozuyorsa bir kez öneri; tehlike, buz, sağanakta öneri yok
+  let on = 0, kay = 0, yok = 0; for (const n of [2, 3, 4]) for (let g = 0; g < 7; g++) for (const [o, ad] of [[{ rain: 80, mm: 3 }, 'yagmur'], [{ feel: 30, temp: 30 }, 'sicak'], [{ gust: 55 }, 'ruzgar'], [{ code: 65, rain: 90, mm: 9 }, null], [{ temp: -1, feel: -3, p12: 2 }, null]]) {
+    const x = kosucu({ n }); if (x.plan(g, 9).cal.days[0].si == null) continue; hava(x, g, d => d === 0 ? o : {}); const K = pen(x, g, 'neden.hava.liste'), k = x.kart(g, 17); if (/oner/.test(k.q)) { on++; chk('öneri türü', k.q === 'k.hava.oner.' + ad && K.q === 'neden.hava.bozuk', [k.q, ad, K.q]); chk('plan bugün durur', x.plan(g, 17).kind !== 'rest'); chk('ertesi gün düşer', E.etki(x.A(g + 1, 9)).olay.length > 0);
+      const z = x.kart(g, 17, 'Bugün çıkarım'); chk('çıkar', z.q === 'k.hava.cikar' && x.plan(g, 17).kind !== 'rest', z.v); } else if (k.q === 'k.hava.yok') { yok++; chk('önerilmeyen', !ad, ad); } else { kay++; chk('kaydı', ['neden.hava', 'neden.hava.liste'].includes(K.q) && x.plan(g, 17).kind === 'rest', [K.q, k.q]); }
+    chk('kaçan sayılmaz', !x.S.eir.olay.some(o => o.ne === 'neden' && !['hava'].includes(o.n)));
+  } chk('üç yol da görüldü', on && kay && yok, [on, kay, yok]);
+}
+{ // aşı: üç gün yalnız kolay; kan: bugün koşu yok, iki hafta tempo yok
+  for (const n of [3, 4, 5]) for (let g = 0; g < 6; g++) { const x = kosucu({ n }); pen(x, g, 'asi', ['Yok']); for (const d of [0, 1, 2]) { const p = x.plan(g + d, 9); chk('aşıda sert yok', !SERT.includes(p.kind) && !p.cal.days.some(c => c.k && SERT.includes(c.k) && c.d < x.gun(g) + 3), [n, g, d, p.kind]); } const k = x.kart(g, 17); if (k.v) chk('aşı kartı', /^k\.(asi|engel\.sigmaz|haftaya)$/.test(k.q) && !/[{}]/.test(k.v.metin), k.v); }
+  const x = kosucu({ n: 3 }), g = gun0(x); pen(x, g, 'kan'); chk('kan günü boş', x.plan(g, 17).kind === 'rest' && x.kart(g, 17).q === 'k.kan'); chk('iki hafta', E.etki(x.A(g + 13)).zorlukla === 1 && !E.etki(x.A(g + 14)).zorlukla);
+  const s = { k: 'int', dose: {}, text: '6 km: 10 dk rahat ısınma, 3 × 3 dk VO2max temposu (4:20/km), aralarda 2 dk çok yavaş koşu, sonra 8 dk soğuma.', say: 'Önce 10 dakika rahat ısın. Sonra 4:20/km ile 3 kez 3 dakika koş, aralarda 2 dakika çok yavaşla. 8 dakika soğumayla bitir.' }; E.yazim(x.A(g), s); chk('tempo çıkar', !/\d:\d\d|tempo/.test(s.text + s.say) && /iki üç sözcük/.test(s.text) && /Sonra 3 kez/.test(s.say), s);
+  const t = { k: 'thr', dose: {}, text: '6 km: 10 dk rahat ısınma, 2 × 8 dk eşik temposu (4:50/km, nabız 168–175), aralarda', say: 'Sonra 4:50/km ile 2 kez 8 dakika koş (nabız 168–175)' }; E.yazim(x.A(g), t); chk('eşikte nabız kalır', /2 × 8 dk \(nabız 168–175\)/.test(t.text) && /Sonra 2 kez/.test(t.say), t);
+}
+{ // yol: sert koşu yok, en çok 30 dakika; gün seçince o günlere koşu konmaz
+  const x = kosucu({ n: 4 }); pen(x, 0, 'yol', ['Bir haftaya']); chk('yol kartı', x.kart(0, 17).q === 'k.yol'); for (let g = 0; g < 7; g++) { const p = x.plan(g, 9); chk('yolda sert yok', !SERT.includes(p.kind), p.kind); if (p.kind !== 'rest') chk('30 dakika', p.c.cap <= 30 || +(/(\d+) dk/.exec(p.c.text) || [])[1] <= 30, p.c.text); }
+  chk('dönünce düzen', x.plan(7, 9).sert > 0); const y = kosucu({ n: 3 }), K = pen(y, 0, 'yol', ['Daha çıkmadım', 'Çarşamba', 'Perşembe', 'Cuma', 'Perşembe', 'Tamam']); chk('gün seçimi', K.q === 'yol.kisa' && JSON.stringify(y.S.yol) === JSON.stringify([y.gun(2), y.gun(4)]), y.S.yol); chk('o günler boş', !y.plan(0, 9).cal.days.some(d => d.si != null && y.S.yol.includes(d.d)));
+  const z = kosucu({ n: 3 }); pen(z, 0, 'yol', ['Daha uzun', 'Fırsat buldukça koşarım']); chk('14 gün sonra sorar', z.ac(13, 9).q !== 'yol.dondu' && z.ac(14, 9).q === 'yol.dondu', z.ac(14, 9).v); z.ac(14, 9, 'Döndüm'); chk('döndü', !z.S.yol && !E.etki(z.A(14, 9)).yolda.size && !z.S.eir.not.length);
+}
+{ // zor gün: koşu sessizce kayar, Kheiron konuşmaz; dört kezden sonra bir kez öneri. Soru istememek sağlığı susturmaz
+  const x = kosucu({ n: 3 }), g = gun0(x); pen(x, g, 'zorgun'); chk('Kheiron susar', !x.kart(g, 17).v, x.kart(g, 17).v); chk('koşu kaydı', x.plan(g, 17).kind === 'rest'); for (const d of [2, 4, 6]) E.ctx(x.A(d)).E.olay.push({ ne: 'zorgun', d: x.gun(d) }); chk('zor dönem', x.ac(7, 9).q === 'zorgun.uzun', x.ac(7, 9).v); chk('bir kez', x.ac(9, 9).q !== 'zorgun.uzun');
+  const y = kosucu(); pen(y, 0, 'sorma'); y.ekle(y.an(0, 18), 'thr', 6); chk('koşu sorusu susar', !y.ac(0, 19).v || y.ac(0, 19).v.tur === 'saglik' || !/^kosu/.test(y.ac(0, 19).q || ''), y.ac(0, 19).v); y.gunlukYaz(1, { pain: '2', painYer: 'diz', painGece: 0 }); chk('ağrı susmaz', /^agri/.test(y.ac(2, 9).q || ''), y.ac(2, 9).v);
+}
+chk('yedek', E.gecerli(kosucu().S)); bitir('eir-2b');

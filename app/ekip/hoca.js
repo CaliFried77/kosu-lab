@@ -12,7 +12,7 @@
   // hoca puanı = önem × güven × ilgi × kişisel etki. ilgi yalnız uyku ve gecede: sert günde tam, kolay günde az önemli. Haftalık bakışta 1.
   function puanla(g, ilgi) {
     const X = AY.sira.flatMap(k => EKIP[k](g)).map(r => ({ ...r })), kotuVar = k => X.some(r => r.kim === k && r.yon < 0 && r.sinyal !== 'donus'); // aradan dönen yorgun değildir
-    for (const r of X) r.hoca = r1(clamp(r.onem * r.guven * (['uyku', 'gece'].includes(r.kim) ? ilgi * kisisel(g, r) : 1), 0, 10));
+    for (const r of X) r.hoca = r1(clamp(r.onem * r.guven * (['uyku', 'gece'].includes(r.kim) ? ilgi * kisisel(g, r) : 1) * (r.kim === 'uyku' && r.sinyal === 'gece' && g.uyku.pay || 1), 0, 10));
     // yük çok artmışken ya da nabız ağırlaşmışken yükselen HRV iyi haber değildir (Le Meur 2013)
     if (kotuVar('yuk') || kotuVar('gelisim')) for (const r of X) if (r.kim === 'gece' && r.yon > 0) r.hoca = 0;
     const iyi = X.filter(r => r.yon > 0 && r.onem >= AY.yumusat.enAz && ['gece', 'gelisim'].includes(r.kim)).sort((a, b) => b.hoca - a.hoca)[0] || null, indirim = iyi ? Math.min(AY.yumusat.enCok, AY.yumusat.pay * iyi.hoca) : 0;
@@ -43,7 +43,7 @@
     const ham = topla(gun, 'hoca'), hamAdim = adimOf(ham.net, ham.kok);
     let adim = Math.max(adimOf(T.net, T.kok), Math.min(1, hamAdim)), net = T.net; // iyi haber uyarıyı hafifletir ama silmez: en az nabza göre
     // öneri gün içinde küçük oynamalarla değişmez. Ağrı, hastalık ya da 'dinleneceğim' varken verilen karar tutulmaz (sabit: null), geri alınınca gün yeniden hesaplanır. Uyarı kalmadıysa tutacak bir şey de yoktur
-    if (g.once && !fren && ham.konusan.length && Math.abs(net - g.once.net) < AY.gunPay) { adim = g.once.adim; net = g.once.net; }
+    if (g.once && !(g.uyku && g.uyku.pay) && !fren && ham.konusan.length && Math.abs(net - g.once.net) < AY.gunPay) { adim = g.once.adim; net = g.once.net; }
     const sabit = fren ? null : adim;
     if (fren) adim = fren.fren === 'dinlen' ? 4 : Math.max(adim, 3);
     const sebep = (fren && !ham.konusan.includes(fren) ? [fren, ...ham.konusan.filter(r => r.kim !== fren.kim)] : ham.konusan).slice(0, 2);
@@ -81,7 +81,7 @@
     const dun = (g.gecmis || []).find(q => q.k === g.gun - 1), L = K.sebep, ilkSebep = L.length ? L[0].kim + '.' + L[0].sinyal : null;
     let n = 0; while (ilkSebep && (g.gecmis || []).some(q => q.k === g.gun - 1 - n && q.r === ilkSebep)) n++; // aynı sebep kaç gündür sürüyor
     const D = { ...d, ...(n ? SOZ.suren(L[0].kim, n) : L.length ? { neden: SOZ.neden(L), olay: SOZ.olay(L) } : { neden: null, olay: null }) };
-    const bag = karar === 'donus' && K.raporlar.some(r => r.sinyal === 'donus' && /^sik/.test(r.bag)) ? 'sik' : TEKRAR.includes(karar) && (g.gecmis || []).some(q => q.h === karar && q.k < g.gun && q.k >= g.gun - (['hafta', 'donus'].includes(karar) ? 5 : 1)) ? (karar === 'donus' && K.raporlar.some(r => r.kim === 'yuk' && r.sinyal === 'donus' && !r.bag) ? 'bekle' : 'tekrar') /* bekle: aradan sonra daha hiç koşmadı, 'bir koşu daha' denmez */ : ['plan', 'bos'].includes(karar) && dun && dun.n && dun.n[0] >= 2 && !K.raporlar.some(r => r.yon < 0) ? 'donus' : ozel(K, g, karar), out = [SOZ.sec('hoca', karar, bag === 'ilk' && karar === 'dinlen' && L.length && L[0].kim === 'beden' ? { hasta: 'saglik', topal: 'saglik', hastaSordu: 'sordu', dur: 'istedi' }[L[0].sinyal] || bag : bag, D, g, kosu)];
+    const bag = karar === 'donus' && K.raporlar.some(r => r.sinyal === 'donus' && /^sik/.test(r.bag)) ? 'sik' : TEKRAR.includes(karar) && (g.gecmis || []).some(q => q.h === karar && q.k < g.gun && q.k >= g.gun - (['hafta', 'donus'].includes(karar) ? 5 : 1)) ? (karar === 'donus' && K.raporlar.some(r => r.kim === 'yuk' && r.sinyal === 'donus' && !r.bag) ? 'bekle' : 'tekrar') /* bekle: aradan sonra daha hiç koşmadı, 'bir koşu daha' denmez */ : ['plan', 'bos'].includes(karar) && dun && dun.n && dun.n[0] >= 2 && (karar === 'plan' || ['dinlen', 'ertele'].includes(dun.h) /* 'dün seni durdurmuştum' yalnız koşu kalktıysa doğrudur */) && !K.raporlar.some(r => r.yon < 0) ? 'donus' : ozel(K, g, karar), out = [SOZ.sec('hoca', karar, bag === 'ilk' && karar === 'dinlen' && L.length && L[0].kim === 'beden' ? { hasta: 'saglik', topal: 'saglik', hastaSordu: 'sordu', dur: 'istedi' }[L[0].sinyal] || bag : bag, D, g, kosu)];
     const dunVar = on => !!dun && dun.a.some(x => x.startsWith('hoca:' + on));
     // bir alt antrenörün adı yalnız kararı o değiştirdiyse geçer, üst üste iki gün geçmez; yanına bakış eklenmez
     if (K.hafifleten && !dunVar('hafifletti')) out.push(SOZ.sec('hoca', 'hafifletti', 'ilk', { kim: AY.ad[K.hafifleten], iyi: K.hafifleten === 'gelisim' ? 'formunun iyi olduğunu' : 'iyi toparlandığını', yoksa: [, , 'koşuyu kısaltacaktım', 'koşuyu başka güne alacaktım', 'bugün dinlen diyecektim'][K.hamAdim] }, g, kosu));
