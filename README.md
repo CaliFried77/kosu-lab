@@ -1,44 +1,85 @@
-# K.A.U · Koşu analiz uygulaması (eski adıyla Koşu Lab)
+<p align="center"><img src="docs/simge.png" width="112" alt="K.A.U simgesi: tebeşirle çizilmiş altıgen madalya"></p>
 
-Strava verinden çalışan, kişisel bir koşu antrenörü. Android uygulaması, Türkçe.
+<h1 align="center">K.A.U</h1>
 
-![Karakter: dayanıklılık, dengeli ve güç tipi koşucu](docs/karakter.png)
+<p align="center"><b>Koşu Analiz Uygulaması.</b> Strava koşularını okuyan, seni tanıdıkça planını sana göre kuran kişisel koşu antrenörü.<br>Android, Türkçe, açık kaynak.</p>
 
-K.A.U bütün koşularını okur ve sana özel bir model kurar. Genel formüller yerine senin nabız–hız ilişkini, eşiğini ve dayanıklılığını kendi verinden hesaplar. Bunları bir oyun karakteri kartı gibi gösterir. Yapay zekâ kullanmaz: antrenör notları kurallardan ve senin sayılarından üretilir.
+<p align="center"><a href="https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk"><b>Uygulamayı indir (APK 1.16)</b></a> · <a href="#kurulum">Kurulum</a> · <a href="#hesaplar-ve-kaynaklar">Hesaplar ve kaynaklar</a></p>
+
+<p align="center">
+  <a href="docs/karakter.webp"><img src="docs/karakter.webp" width="24%" alt="Karakter ekranı, gece: altı statın altıgeni, genel puan ve seviye"></a>
+  <a href="docs/antrenor.webp"><img src="docs/antrenor.webp" width="24%" alt="Antrenör ekranı: bugünün koşusu"></a>
+  <a href="docs/ekip.webp"><img src="docs/ekip.webp" width="24%" alt="Antrenör ekibi: Kheiron kararı söylüyor, Eir soru soruyor"></a>
+  <a href="docs/toparlanma.webp"><img src="docs/toparlanma.webp" width="24%" alt="Toparlanma: HRV grafiği"></a>
+</p>
+
+K.A.U bütün koşularını okur ve hangi hızda nabzının kaç olduğunu, eşiğini ve dayanıklılığını senin verinden öğrenir. Sonucu bir oyun karakterinin kartı gibi gösterir, her gün de ne koşacağını söyler. Antrenörün sözlerini yapay zekâ yazmaz; hepsi kurallardan ve senin sayılarından çıkar.
 
 ## Neler var?
 
-- **Karakter:** Altı stat (aerobik motor, eşik, dayanıklılık, sürat, verimlilik, kondisyon), seviye ve koşucu sınıfı. Koşan figürün görünüşü antrenmanından değişir: kas yapısı lif eğiliminden, adım hızı gerçek kadansından, duruşu yorgunluğundan gelir.
-- **Antrenör:** Günün antrenmanı, kısa bir antrenör notu, haftalık plan, ara verme etkisi ve hedef yarış planı. Bir önceki tavsiyeye uyup uymadığını da hatırlar.
-- **Koşular:** Her koşu için harita, kilometre bölümleri, nabız bölgeleri ve aynı rotadaki koşularla karşılaştırma.
-- **Hava durumu:** Rüzgârın rotana etkisi ve koşu için en uygun saat.
-- **Analiz:** Modelin ne kadar doğru olduğu kendi verinle sınanır: nabız tahmini hatası, eşik nabzının üç yöntemle karşılaştırması, yarış tahminlerinin geri testi.
-- **Bildirim:** Antrenör koşudan önce planı, koşun Strava'ya düşünce yorumunu, ertesi gün de sorusunu telefonuna gönderir. Dinlenme günlerinde susar.
-- **Ana ekran widget'ları:** Tebeşirle çizili üç widget: ortasında genel puanın yazan kurdeleli madalya, koşu derecen ve seviyen. Değerler değişince kendiliğinden güncellenir, renkleri uygulamanın görünümüne uyar (Ayarlar (sağ üstteki dişli) > "Ana ekran widget'ları").
-- **Toparlanma (isteğe bağlı):** Saatinin gece ölçtüğü uyku, dinlenik nabız ve (varsa) HRV Intervals.icu'dan okunur; koşular yine Strava'dan gelir. Sabah nabzının 7 günlük eğilimi, uyku borcun ve düzenin, koşunun bitiş saatinin uykuna etkisi, kendi verinden toparlanma süren (sert koşudan sonra sabah nabzın kaç gün yüksek kalıyor) ve uykunun/sabah nabzının koşu nabzına etkisi güven aralığıyla hesaplanır. Toparlanma eksikse günün sert antrenmanı kolaya çevrilir.
+**Karakter.** Altı stat, genel puan, koşu derecesi (F'den S'ye), seviye ve koşucu sınıfı. Doğum yılını yazınca derecen, yaşına göre dünya düzeyiyle karşılaştırılarak bulunur.
 
-Her sayının yanındaki (?) işareti, o sayının nasıl hesaplandığını ve kaynağını açar.
+**Antrenör.** Bugünün koşusu, haftanın planı, hedef yarış ve ara verdiysen dönüş yolu. Plan uykuna, yorgunluğuna ve söylediklerine göre değişir.
+
+**Antrenör ekibi.** Ayarlar'dan "Yeni ekip" seçilince beş antrenör ayrı ayrı bakar, kararı Kheiron verir:
+
+| Antrenör | Neye bakar? |
+|---|---|
+| Kheiron | Hepsini dinler, bugünkü koşuya karar verir |
+| Hypnos | Uykuna |
+| Maat | Gece nabzına ve HRV'ne |
+| Atlas | Ne kadar koştuğuna ve bacaklarının buna alışıp alışmadığına |
+| Eir | Senin söylediklerine: ağrı, yorgunluk, hastalık, keyif |
+| Atalanta | Aynı hızda nabzının düşüp düşmediğine |
+
+Eir sana kısa sorular sorar ve öğrendiklerini defterine yazar. Yanlış bir şey görürsen dokunup düzeltirsin. Aynı düzende o günün koşusuna göre ne yiyebileceğini anlatan bir beslenme kartı da açılır.
+
+**Koşular.** Her koşunun haritası, kilometreleri, nabız bölgeleri ve antrenör yorumu. İntervalde tekrarları ve araları kendisi bulur, benzer koşularınla karşılaştırır.
+
+**Hava.** Rüzgârın rotana etkisi ve koşmak için en uygun saat.
+
+**Analiz.** Model, antrenman yükü, gelişim, toparlanma ve uyku. Modelin tahminleri senin geçmiş koşularınla sınanır, ne kadar yanıldığı da yazar.
+
+**Telefonunda.** Koşudan önce plan, koşudan sonra yorum bildirimi; ana ekran için üç widget; bir antrenöre gösterebileceğin PDF raporu; gece ve gündüz görünümü.
+
+<p align="center">
+  <a href="docs/gunduz.webp"><img src="docs/gunduz.webp" width="24%" alt="Karakter ekranı, gündüz"></a>
+  <a href="docs/hafta.webp"><img src="docs/hafta.webp" width="24%" alt="Bu haftanın planı"></a>
+  <a href="docs/kosu.webp"><img src="docs/kosu.webp" width="24%" alt="Bir koşunun sayfası ve antrenör yorumu"></a>
+  <a href="docs/yuk.webp"><img src="docs/yuk.webp" width="24%" alt="Antrenman yükü ve form"></a>
+</p>
+
+<p align="center"><sub>Görüntülerdeki koşucu ve bütün sayılar uydurmadır.</sub></p>
 
 ## Kurulum
 
-1. [**kosu-lab.apk** dosyasını indir](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk) (sürüm 1.16) ve telefonda aç. Android "bilinmeyen kaynaklardan yükleme" izni isteyebilir.
-2. Strava'ya bağlanmak için kendi (ücretsiz) Strava API uygulamanı oluştur. Bir kez yapılır:
+Android 8 ya da üstü gerekir.
+
+1. **[kosu-lab.apk](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk)** dosyasını telefonuna indir ve aç. Android, bilinmeyen kaynaklardan yükleme izni isteyebilir.
+2. **Strava'yı bağla.** Bunun için kendi Strava API uygulamanı bir kez oluşturman gerekir. Strava, 2026'dan beri bunu yalnız ücretli aboneliği olan hesaplara açıyor ([Strava'nın açıklaması](https://developers.strava.com/docs/getting-started/)).
    - [strava.com/settings/api](https://www.strava.com/settings/api) sayfasında bir uygulama oluştur. Ad ve web sitesi alanlarına istediğini yazabilirsin.
    - **Authorization Callback Domain** alanına `localhost` yaz.
-   - Sayfadaki **Client ID** ve **Client Secret** değerlerini uygulamanın ilk açılış ekranına gir.
+   - Sayfadaki **Client ID** ve **Client Secret** değerlerini K.A.U'nun ilk açılış ekranına gir.
+3. **Uyku ve dinlenik nabzı bağla (istersen).** Ücretsiz bir [Intervals.icu](https://intervals.icu) hesabı aç ve saatinin uygulamasını oraya bağla ([Huawei için anlatım](https://www.intervals.icu/integrations/huawei/)). Sonra Intervals.icu'da Settings › Developer Settings sayfasındaki API key'i K.A.U'da Ayarlar › "Huawei verisi" bölümüne yapıştır. Huawei gece HRV'sini göndermez; istersen sabahları kendin yazarsın.
 
-3. (İsteğe bağlı) Uyku ve dinlenik nabız için ücretsiz bir [Intervals.icu](https://intervals.icu) hesabı aç ve Huawei Health'e bağla ([rehber](https://www.intervals.icu/integrations/huawei/)). Sonra intervals.icu → Settings → Developer Settings'teki sporcu kimliğini ve API key'i uygulamada Ayarlar (sağ üstteki dişli) > "Huawei verisi" bölümüne gir. Garmin, Polar, Oura gibi Intervals.icu'ya bağlanan başka saatler de aynı yoldan çalışır.
-
-Her kullanıcı kendi Strava uygulamasını kullandığı için verin yalnız senin telefonunla Strava arasında kalır. Uygulamanın sunucusu yoktur.
-
-Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni sürüm hazır · yenile" düğmesi çıkar. Yeniden kurulum yalnızca yeni bir telefon izni ya da yerel özellik gerektiğinde gerekir.
+Güncellemeler uygulamanın içinden gelir. Yeni APK kurmak yalnız telefona ait bir özellik değişince gerekir.
 
 ## Gizlilik
 
-- Koşu verilerin, Strava anahtarların ve ayarların yalnızca telefonunda saklanır.
-- Uygulama yalnızca şu adreslere bağlanır: Strava (koşuların), Intervals.icu (isteğe bağlı, uyku ve dinlenik nabız), Open-Meteo (hava durumu), OpenStreetMap ve CARTO (harita) ve bu depo (güncellemeler, açılıştaki hareketli sahne).
+K.A.U'nun sunucusu yoktur. Koşuların, sağlık kayıtların, anahtarların ve ayarların telefonunda durur. Uygulama yalnız şu adreslere bağlanır:
+
+- **Strava:** koşuların
+- **Intervals.icu:** bağladıysan uykun ve dinlenik nabzın
+- **Open-Meteo:** hava tahmini ve hava kalitesi
+- **OpenStreetMap (Overpass sunucuları):** harita
+- **GitHub (bu depo):** güncellemeler ve ana ekrandaki hareketli sahne
 
 ## Hesaplar ve kaynaklar
+
+Uygulamada sayıların yanındaki (?) işareti, o sayının nasıl bulunduğunu açar.
+
+<details>
+<summary><b>Bütün yöntemler ve dayandıkları araştırmalar</b></summary>
 
 | Ne | Nasıl |
 |---|---|
@@ -56,17 +97,20 @@ Güncellemeler uygulama içinden gelir: yeni sürüm hazır olunca ekranda "Yeni
 | Yük çeşitliliği | Foster (1998) monotonluk ve zorlanma |
 | Rüzgâr | Pugh (1971) hava direnci, logaritmik rüzgâr profili |
 
+</details>
+
 **Sınırlar:** En iyi eforlar çoğunlukla antrenman koşularından gelir. Bir yarış ya da test koşusu değerleri keskinleştirir. "Lif eğilimi" bir biyopsi değildir; antrenman yoğunluğundan çıkarılan bir eğilimdir. Uygulama tıbbi bir araç değildir.
 
 ## Geliştirme
 
-- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `data.js` Strava / Open-Meteo bağlantısı, `app.js` arayüz, `runner.js` koşan figür.
+- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `data.js` Strava / Open-Meteo bağlantısı, `app.js` arayüz, `runner.js` koşan figür, `ekip/` antrenör ekibi ve Eir'in soruları.
 - `shell/`: Capacitor Android kabuğu. Derlemek için Node, JDK 21 ve Android SDK gerekir:
   ```
   cd shell && npm ci && KOSU_SRC=../app npm run apk
   ```
   Kendi imza anahtarınla imzalamak için `shell/android/keystore.properties` dosyası oluştur. Bu dosya ve anahtar depoda yoktur.
-- `test/`: Fizyolojisi bilinen sentetik koşucularla model testleri (`synth`, `profile`, `detr`, `well`, `events`, `trend`) ve uygulamanın açılış/bağlantı testi (`boot`, Playwright gerekir; yoksa atlanır). Her değişiklikten sonra hepsi geçmeli; tek komutla:
+- `sahne/`: ana ekrandaki koşu ve antrenör sahnesinin Blender kaynağı.
+- `test/`: Fizyolojisi bilinen uydurma koşucularla model testleri, antrenör testleri ve tarayıcıda açılan ekran testleri (bunlar için Playwright gerekir). Her değişiklikten sonra hepsi geçmeli; tek komutla:
   ```
   node test/all.js
   ```
