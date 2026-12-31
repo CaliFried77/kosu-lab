@@ -59,7 +59,7 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     chk('gizli grafik SVG yer kaplamıyor', hs === 0, hs);
     // 5.1 Antrenör: bugün, sonra kartlar (sırayla); Form ve diğerleri Analiz › Yük'te
     const ac = await p.evaluate(() => [...document.querySelectorAll('#antrenor > .card,#antrenor > .today')].map(c => c.id || c.querySelector('h3').textContent.trim()));
-    chk('5.1 Antrenör: önce bugün, sonra kartlar sırayla', ac.join() === 'today,note,Bu hafta,lastRun,rec,Hedef yarış,Gözlemler,detr', ac.join());
+    chk('5.1 Antrenör: önce bugün, sonra kartlar sırayla', ac.join() === 'today,note,besin,Bu hafta,lastRun,rec,Hedef yarış,Gözlemler,detr', ac.join());
     await p.evaluate(() => { location.hash = '#analiz'; }); await p.waitForTimeout(600);
     await p.evaluate(() => document.querySelector('#anSeg [data-p=anYuk]').click()); await p.waitForTimeout(600);
     const an = await p.evaluate(() => ['anModel', 'anYuk', 'anGel', 'anTop', 'anUyku'].map(id => document.getElementById(id).hidden).concat(document.getElementById('gauge').closest('.anp').id, document.getElementById('chLoad').getBoundingClientRect().width > 0, localStorage.getItem('kl.an')));

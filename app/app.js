@@ -390,7 +390,7 @@ function gunIsle(sl = ((HC.d && HC.d.days || []).find(x => x.d === bugunYmd()) |
 function gunBak() { if (A && COACH.lday(A.now) !== COACH.lday(Date.now())) recompute(); } // uygulama arka planda açık kalmışken gün değişti: ekrandaki "bugün" eskimesin
 // Dinlenik nabız gün içinde değişir: açılışta, uygulamaya her dönüşte, Yenile'de ve açıkken 15 dakikada bir okunur; Strava'nın sırasını, kotasını ve hatasını beklemez
 setInterval(() => { if (!document.hidden) { gunIsle(); gunBak(); hcSync(); sync(); wxFresh(); } }, 15 * 60e3);
-document.addEventListener('visibilitychange', () => { gunIsle(); if (document.hidden) return; gunBak(); if (src) hcSync(); if (NOTE && NOTE.slot !== noteSlot() && A) { NOTE = null; shown.antrenor = false; render(); } if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
+document.addEventListener('visibilitychange', () => { gunIsle(); if (document.hidden) return; gunBak(); if (A) safe(renderBesin); if (src) hcSync(); if (NOTE && NOTE.slot !== noteSlot() && A) { NOTE = null; shown.antrenor = false; render(); } if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
 $('refresh').addEventListener('click', () => { if (!src) return boot(); hcSync(); sync(true); loadWx(); ensureBase(); });
 
 // 5.6 Ayarlar'daki otomatik değerler tek biçimde: kutu boşsa içinde soluk 'otomatik X', altında hesaplarda hangisinin, nereden kullanıldığı
@@ -413,7 +413,7 @@ function recompute() {
   if (st.wxh) for (const r of st.runs) if ((!r.wx || r.wx.src) && st.wxh[r.id] && kNearWeather(r,st.wxh[r.id][5])) { const [ws, wd, T, pr, p12] = st.wxh[r.id]; r.wx = {wind_speed: ws, wind_direction: RM.COMPASS_EN[Math.round(wd / 22.5) % 16], temperature: T, precip: pr, rain12: p12, src: 'Open-Meteo'}; } // pr: koşu saatlerinde yağış, p12: önceki 12 saat (mm)
   const D = dataD();
   REC = COACH.recovery(HC.d); S.restAuto = REC && REC.rest || null;
-  A = COACH.analyze(D, S); A.fu = LS.get('kl.cm', {}).fu || []; A.adv = LS.get('kl.cm', {}).adv || []; A.ekg = LS.get('kl.cm', {}).ekg || []; REC = A.rec = COACH.wellness(HC.d, A); A.kg = kgTrend(HC.d && HC.d.days)?.W; /* limits ve kilo sorusu okur */ A.wxFc = WX.slots; kRecord(); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); FE = COACH.fairEf(A); BT = null; // A.fu: açık takip maddeleri, bugünkü öneri hatırlatır
+  A = COACH.analyze(D, S); A.fu = LS.get('kl.cm', {}).fu || []; A.adv = LS.get('kl.cm', {}).adv || []; A.ekg = LS.get('kl.cm', {}).ekg || []; A.bes = LS.get('kl.cm', {}).bes || []; REC = A.rec = COACH.wellness(HC.d, A); A.kg = kgTrend(HC.d && HC.d.days)?.W; /* limits ve kilo sorusu okur */ A.wxFc = WX.slots; kRecord(); A30 = COACH.analyze(D, S, Date.now() - 30 * DAY); A90 = COACH.analyze(D, S, Date.now() - 90 * DAY); CL = COACH.classes(A, S); FE = COACH.fairEf(A); BT = null; // A.fu: açık takip maddeleri, bugünkü öneri hatırlatır
   const X = LS.get('kl.xp', {}); LV = COACH.levels(A, X.led); LS.set('kl.xp', {...X, led: Object.fromEntries(LV.rows.filter(x => A.perf[x.r.id]).map(x => [x.r.id, x.b]))});
   PROF = COACH.profile(A, st.dec || {}); PROF30 = COACH.profile(A30, st.dec || {}); NOTE = null;
   autoFields();
@@ -1190,6 +1190,14 @@ function ekSatir() {
   const on = K.satir.filter(r => r.acik).sort((a, b) => b.puan - a.puan), az = K.satir.filter(r => !r.acik && r.kim !== 'beden');
   return (on.length ? '<div class="ekl">' + on.map(sat).join('') + '</div>' : '') + '<div class="ek5">' + az.map(r => '<button type="button" data-eks="' + r.kim + '" aria-expanded="false" aria-label="' + esc(r.ad) + ' yorumu">' + ekImg(r.kim, 52, ekDurum()[r.kim]) + '<span>' + esc(r.ad) + '</span></button>').join('') + '</div><p class="ekx" hidden></p>';
 }
+// Beslenme kartı: dengeli günde tek satırdır, dokununca açılır. Her yiyeceğin iki resmi var; hangisinin görüneceğini yalnız .bsy kuralı seçer (index.html)
+function renderBesin() {
+  const box = $('besin'), K = S.ekip && COACH.besin(A, Date.now()), B = EKIP.besin; box.hidden = !K; if (!K) { box.innerHTML = ''; return; }
+  const m = LS.get('kl.cm', {}); A.bes = m.bes = B.isle(m.bes || [], COACH.lday(A.now), K.key); LS.set('kl.cm', m); // söylenen söz 45 gün yinelenmesin; kart gece yeniden çizilince de yazılır
+  const acik = !!box.querySelector('details[open]:not(.closing)'), ic = '<div class="bsc' + (K.yemek.length < 4 ? ' az' : '') + '" role="img" aria-label="Çizimde ' + esc(B.oku(K.yemek)) + ' var">' + B.dizi(K.yemek).map(([k, en, oran]) => '<i class="bsy" style="width:' + en + '%;aspect-ratio:' + oran + ';--k:url(medya/y-' + k + '-koyu.webp);--a:url(medya/y-' + k + '-acik.webp)"></i>').join('') + '</div>' +
+    '<div class="cn ekn bsn"><span class="ekr">' + ekImg(B.KIM, 44, ekDurum()[B.KIM]) + '</span><div class="eka"><b>' + esc(EKIP.ayar.ad[B.KIM]) + '</b><small>' + esc(B.IS) + '</small><p class="lead">' + esc(K.metin) + '</p></div></div>', bas = '<h3 data-ik="besin">' + esc(K.baslik) + '</h3>';
+  box.innerHTML = K.acik ? bas + ic : '<details class="bsd"' + (acik ? ' open' : '') + '><summary>' + bas + '</summary><div class="mc">' + ic + '</div></details>';
+}
 function renderAntrenor() {
   if (!A) return;
   A.wxFc = WX.slots; // takvim (Bugün kartı ve plan) hava tahminini buradan okur
@@ -1223,7 +1231,7 @@ function renderAntrenor() {
     const sub = cd ? (isNow && w.cut ? '' : cd.why) : sk ? sk.why : '';
     return '<div class="plan' + (s.done || s.opt || sk ? ' done' : '') + (isNow ? ' now' : '') + '"><div class="ph"><b>' + esc(s.name) + '</b><span>' + esc(when) + '</span></div>' + (s.done ? '' : '<div>' + (isNow && !w.cut || sk ? '' : esc(s.text)) + (nq === i ? temIz(s, WP.ses[i].dose) : '') + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') + '</div>') + '</div>';
   }).join('') + (S.ekip && WP.lim.hard && !WP.lim.wait && WP.lim.bekle.nabiz ? '<p class="sub">' + esc(COACH.N(A, 'hoca', 'gun.sertdur')) + '</p>' : '') + (WP.uzunSinir ? '<p class="sub">' + esc(COACH.N(A, 'hoca', 'hafta.uzunsinir')) + '</p>' : '') + (WP.lim.hard && !WP.lim.wait ? '' : S.ekip ? '<p class="sub">' + esc(WP.lim.hard ? COACH.N(A, 'hoca', 'gun.sertbekle', {gun: new Date(COACH.ldayT(WP.lim.from) + 8 * 36e5).toLocaleDateString('tr-TR', {weekday: 'long'}).toLocaleLowerCase('tr'), sebep: WP.lim.wait.replace(/; /g, ' ve ')}) : COACH.N(A, 'hoca', 'gun.sertyok', {sebep: WP.lim.why.join(', ').replace(/, ([^,]*)$/, ' ve $1')})) + '</p>' : '<p class="sub">' + (WP.lim.hard ? 'Sert ve uzun koşu ' + new Date(COACH.ldayT(WP.lim.from) + 8 * 36e5).toLocaleDateString('tr-TR', {weekday: 'long'}) + ' gününe kadar yok, çünkü ' + esc(WP.lim.wait) : 'Şimdilik sert koşu yok, çünkü ' + esc(WP.lim.why.join('; '))) + '.</p>') + '<p class="sub">Bu haftanın hedefi ' + WP.n + ' koşu, toplam ' + num(WP.targetKm, WP.targetKm % 1 ? 1 : 0) + ' km.' + (!WP.k4 ? ' Bu bir başlangıç önerisi.' : ' Normalde haftada yaklaşık ' + num(WP.k4) + ' km koşuyorsun' + (WP.targetKm > WP.k4 + Math.min(WP.k4 * 0.2, 2.5) + 0.5 ? '; koşular çok kısalmasın diye toplam bunun üstünde.' : '.')) + (WP.doneKm ? ' Bu hafta ' + num(WP.doneKm, 1) + ' km koştun.' : '') + ' Koşu sayısını Ayarlar\'dan değiştirebilirsin.</p>';
-  safe(renderGoal, renderDetr, renderWeek);
+  safe(renderBesin, renderGoal, renderDetr, renderWeek);
   // gözlemler: önem sırasına göre ilk 4, kalanlar açılır listede; antrenörün notunun bugün anlattığı konular tekrar edilmez
   const NK = {Yük: 'Yük artışı', Gelişim: 'Kolay tempo', VDOT: 'VDOT'}, told = nt.said.map(k => NK[k] || k);
   const ins = COACH.insights(A, A30).filter(i => !told.includes(i.k)), row = i => '<div class="ins"><b>' + (S.ekip && i.kim ? esc(EKIP.ayar.ad[i.kim]) + ' · ' : '') + esc(INSAD[i.k] || i.k) + '</b><p>' + esc(i.t) + '</p></div>';
