@@ -831,7 +831,9 @@
     for (const c of wr) {
       // sert ve uzun koşu ikisi de boştaysa koşu, planlanan km'si kendine daha yakın olan oturumu kapatır (12 km'lik interval seansı mesafesinden "uzun" sayılıp uzun koşuyu yemesin)
       const free = ses.filter(s => !s.done), fL = free.find(s => s.k === 'long'), fQ = free.find(s => Qs.includes(s.k)), d = session(A, c.r).dist / 1000;
-      const want = isDoneQ(c, A) && fQ && (!isL(c) || !fL || Math.abs(d - fQ.km) < Math.abs(d - fL.km)) ? fQ : isL(c) ? fL : isDoneQ(c, A) ? fQ : free.find(s => s.k === 'easy' || s.k === 'rec');
+      // yazıldığı kadar koşulan kısa uzun koşu "kolay" sınıfına düşse de uzun oturumu kapatır; kapatmazsa aynı hafta yeniden isteniyordu
+      const kisaL = c => fL && !isDoneQ(c, A) && d >= 0.9 * fL.km && !free.some(s => ['easy', 'rec'].includes(s.k) && Math.abs(d - s.km) < Math.abs(d - fL.km));
+      const want = isDoneQ(c, A) && fQ && (!isL(c) || !fL || Math.abs(d - fQ.km) < Math.abs(d - fL.km)) ? fQ : isL(c) || kisaL(c) ? fL : isDoneQ(c, A) ? fQ : free.find(s => s.k === 'easy' || s.k === 'rec');
       // kısa bir kolay/toparlanma koşusu uzun koşunun yerine geçmez (uzun oturumun %80'ine varmadıysa plan dışı koşu sayılır)
       const s1 = want || free.find(s => s.k !== 'long') || free.find(s => s.k !== 'long' || session(A, c.r).dist / 1000 >= 0.8 * s.km); if (s1) s1.done = c.r;
     }
