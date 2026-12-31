@@ -64,6 +64,8 @@
   const FRIEL = [['Z1 Toparlanma', 0, 0.85], ['Z2 Aerobik', 0.85, EASY_MAX], ['Z3 Tempo', EASY_MAX, 0.95], ['Z4 Eşik altı', 0.95, 1.0], ['Z5a Eşik üstü', 1.0, 1.03], ['Z5b Aerobik kapasite', 1.03, 1.07], ['Z5c Anaerobik', 1.07, 1.25]];
   // tam sayı nabız bölgeye ancak sınırın altındaysa girer: lo = sınırdan büyük ya da eşit ilk tam sayı, hi = üst sınırın altındaki son tam sayı
   const hrZones = lthr => FRIEL.map(([n, lo, hi]) => ({ name: n, lo: Math.ceil(lthr * lo - 1e-9), hi: Math.ceil(lthr * hi - 1e-9) - 1 }));
+  // Bölge tabloları (Analiz, rapor): maksimum nabzın üstünde başlayan bölge yazılmaz, son bölge maksimumda biter. Bölge hesabı değişmez. pay: Friel'in yüzdeleri
+  const zoneRows = (lthr, max) => { const z = hrZones(lthr), g = z.filter((x, i) => !i || x.lo <= max); return g.map((x, i) => { const son = i === z.length - 1, hi = son ? null : Math.min(x.hi, max || Infinity), q = FRIEL[i]; return { name: x.name, lo: x.lo, hi, say: !i ? '< ' + z[1].lo : hi == null ? x.lo + '+' : x.lo + '–' + hi, pay: !i ? '< %' + Math.round(q[2] * 100) : son ? '%' + Math.round(q[1] * 100) + '+' : '%' + Math.round(q[1] * 100) + '–' + (Math.round(q[2] * 100) - 1) }; }); };
   const DANIELS = [['Kolay (E)', 0.59, 0.74], ['Maraton (M)', 0.75, 0.84], ['Eşik (T)', 0.83, 0.88], ['İnterval (I)', 0.95, 1.0], ['Tekrar (R)', 1.05, 1.10]];
   const paceZones = V => DANIELS.map(([n, lo, hi]) => ({ name: n, slow: vAtVO2(V * lo), fast: vAtVO2(V * hi) }));
 
@@ -417,6 +419,6 @@
     const V = vdot(DIST[k], T.oc[k] / T.f[k][Math.round(age) - 5]); return vAtVO2(3.5 + (FAIR_X - 0.015) / 1.03 * (V - 3.5));
   }
 
-  const api = { broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
+  const api = { broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);

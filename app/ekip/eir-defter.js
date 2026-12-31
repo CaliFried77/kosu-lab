@@ -4,7 +4,9 @@
   const E = root.EKIP ? root.EKIP.eir : require('./eir.js'), { say } = root.EKIP ? root.EKIP.eirEk : require('./eir-ek.js'), { AY, SOZ, olay, olaylar, kosular, dolu } = E, SERT = ['thr', 'int', 'spd'], DF = AY.defter; let C = null;
   E.kurunca(c => { C = c; });
   const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], TA = ['ta', 'ta', 'ta', 'da', 'ta', 'da', 'da', 'ta', 'de', 'de', 'da', 'ta'];
-  const ayi = d => new Date(C.ldayT(d) + 12 * 36e5).getMonth(), tarihte = d => new Date(C.ldayT(d) + 12 * 36e5).getDate() + ' ' + AYLAR[ayi(d)] + "'" + TA[ayi(d)], HAVA = { yagmur: 'yağmuru', soguk: 'soğuğu', ruzgar: 'rüzgârı', sicak: 'sıcağı' };
+  const ayi = d => new Date(C.ldayT(d) + 12 * 36e5).getMonth(), yili = d => new Date(C.ldayT(d) + 12 * 36e5).getFullYear(),
+    // on aydan eski kayıtta yıl da yazılır: "29 Aralık'ta" bir yıl sonra yanlış anlaşılır
+    tarihte = (d, bugun) => new Date(C.ldayT(d) + 12 * 36e5).getDate() + ' ' + AYLAR[ayi(d)] + (bugun - d > 300 ? ' ' + yili(d) + ' günü' : "'" + TA[ayi(d)]), ayinda = (d, bugun) => (bugun - d > 300 ? yili(d) + ' ' : '') + AYLAR[ayi(d)] + ' ayında', HAVA = { yagmur: 'yağmuru', soguk: 'soğuğu', ruzgar: 'rüzgârı', sicak: 'sıcağı' };
   const takvim = X => X.dtk = X.dtk || (() => { try { const P = C.weekPlan(X.A); return C.calendar(X.A, P).days.filter(y => y.si != null); } catch (e) { return []; } })(), varMi = (X, f) => takvim(X).some(f), son = (X, g) => kosular(X.A).filter(r => X.d - C.lday(r.t) < g);
   // konu: (X, not) => [söz, sırası, bilgi, sonuç cümlesi hâlâ doğru mu] | null. Etki kalktıysa nottan son cümle çıkar
   const SATIR = {
@@ -35,14 +37,14 @@
     const X = E.ctx(A), L = [], koy = (id, y, o) => { const t = y && cumle(...y); if (t) L.push({ id, metin: t, ...o }); };
     for (const n of [...X.E.not].reverse()) { const f = SATIR[n.konu]; if (!f || n.konu === 'saatsiz' && L.some(y => y.id === 'saatsiz')) continue; const gordu = GORDU.includes(n.konu) || n.konu === 'hava' && n.deger === 'hic'; koy(n.konu + (n.konu === 'gun' ? n.w : n.konu === 'yer' ? n.k : ''), f(X, n), { d: n.d, plan: PLAN.includes(n.konu), deg: n.konu === 'gun' || !!SOR[n.konu], sor: n.kaynak === 'kendi' ? null : gordu ? 'def.dokun.gordu' : 'def.dokun.soyledi' }); }
     const gizli = k => olaylar(X, 'sil', DF.silGun).some(o => o.k === k), O = E.agriDizi(X.J, X.d).filter(o => o.son < X.d - 7).at(-1), g = O ? [...Array(O.son - O.bas + 1).keys()].filter(i => +(X.J['day' + (O.bas + i)] || {}).pain > 0).length : 0;
-    if (g >= DF.agri && !gizli('agri')) koy('agri', ['def.agri.tarih', 0, { ay: AYLAR[ayi(O.bas)], n: g }], { d: O.son, sor: 'def.dokun.soyledi' });
+    if (g >= DF.agri && !gizli('agri')) koy('agri', ['def.agri.tarih', 0, { ay: ayinda(O.bas, X.d), n: g }], { d: O.son, sor: 'def.dokun.soyledi' });
     const u = E.usenOzet(X); if (u && u.s !== 'yari' && !gizli('usen')) koy('usen', u.s === 'gerekyok' ? ['def.usen', 0, { n: say(u.n), kSay: u.y }] : ['def.usen', 1, {}], { d: olaylar(X, 'usenson').at(-1).d, sor: 'def.dokun.gordu' });
     const y = X.S.goalT && C.goalContext(A), hf = y ? Math.floor(y.left / 7) : 0; if (hf >= 1 && X.S.goalD) koy('yaris', ['def.yaris', 0, { yaris: { 5000: '5 km yarışı', 10000: '10 km yarışı', 21097: 'yarı maraton', 42195: 'maraton' }[Math.round(+X.S.goalD)] || 'yarış', n: hf }], { d: 0, sor: null, sabit: 1 }); // hedef Ayarlar'dadır, buradan silinmez
     const G = E.gordukleri(A).filter(([k]) => k !== 'yagmur' || !L.some(n => n.id === 'hava')).map(([k, q, i, v, plan]) => ({ id: 'g.' + k, metin: cumle(q, i, v), d: -1, sor: 'def.dokun.kayit', plan: !!plan })).filter(n => n.metin);
     return [...L.sort((a, b) => b.d - a.d).slice(0, DF.not), ...G]; // söyledikleri önce, kayıtlardan görülenler sonra
   }
   const satir = (A, id) => defter(A).find(n => n.id === id), notu = (X, id) => X.E.not.find(n => SATIR[n.konu] && n.konu + (n.konu === 'gun' ? n.w : n.konu === 'yer' ? n.k : '') === id);
-  const dokun = (A, id) => { const s = satir(A, id); return s && s.sor ? dolu(SOZ[s.sor].s[0], { tarihte: tarihte(s.d) }) : null; };
+  const dokun = (A, id) => { const s = satir(A, id); return s && s.sor ? dolu(SOZ[s.sor].s[0], { tarihte: tarihte(s.d, C.lday(A.now)) }) : null; };
   // "Artık değil": {metin, sec: [[yazı, sıra]]}; birkaç adımlı soru Eir'in penceresinde açılır: {ac: soru}
   const ADIMLI = ['biri', 'zor', 'kaydir', 'egilim', 'uzuyor'];
   function duzelt(A, id) { const X = E.ctx(A), n = notu(X, id); if (!n) return null; if (n.konu === 'gun') return { metin: dolu(SOZ['def.degisti'].s[0], { gun: n.w }), sec: [['Uyuyor', 0], ['Uymuyor', 1]] }; const q = SOR[n.konu]; return ADIMLI.includes(n.konu) ? { ac: q } : q ? { metin: SOZ['def.degisti'].s[1], sec: SOZ[q].c.map(([y], i) => [y, i]) } : null; }

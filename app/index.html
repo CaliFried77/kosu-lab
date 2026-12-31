@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080D13">
 <title>K.A.U</title>
-<meta name="claude:search" content="Strava koşu geçmişinden VDOT, laktat eşiği, nabız bölgeleri ve antrenman yükünü bilimsel yöntemlerle hesaplayan kişisel koşu antrenörü uygulaması. Oyunlardaki karakter ekranı gibi altıgen stat radarı, seviye ve gelişim göstergeleri, günlük antrenman önerisi, her koşunun harita, tempo ve nabız grafikleri ile ayrıntılı incelemesi ve rota üzerinde otomatik rüzgâr analizi sunar. Gece kıyı yolunda koşan üç boyutlu figür, ışık izi grafikler ve metal madalyalarla koyu, sinematik mobil arayüz.">
+<meta name="claude:search" content="Koşu geçmişinden VDOT, laktat eşiği, nabız bölgeleri ve antrenman yükünü bilimsel yöntemlerle hesaplayan kişisel koşu antrenörü uygulaması. Oyunlardaki karakter ekranı gibi altıgen stat radarı, seviye ve gelişim göstergeleri, günlük antrenman önerisi, her koşunun harita, tempo ve nabız grafikleri ile ayrıntılı incelemesi ve rota üzerinde otomatik rüzgâr analizi sunar. Gece kıyı yolunda koşan üç boyutlu figür, ışık izi grafikler ve metal madalyalarla koyu, sinematik mobil arayüz.">
 <link rel="preload" href="medya/mona.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Tasarım dili: "Gece Yolu". Işık anlatır: puanlar ve bugün sokak lambası sarısı, ölçümler deniz mavisi iz, sert koşu kor, kolay koşu serin.
@@ -391,10 +391,10 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
       <svg class="radar" id="radar" viewBox="0 0 390 860" role="img" aria-label="Altı stat takımyıldızı"></svg>
       <div class="genel"><div class="n" id="ovr" role="img" aria-label="Genel puan">––</div><div><h1 class="title" id="title">Koşucu</h1><div class="lvl"><span id="lvlH"></span><div><div class="row"><span id="lvl">Seviye hesaplanıyor</span><span data-k-info="lvl"></span></div><div class="zb izb" id="xp" role="img"><i></i></div></div></div></div></div>
     </div>
-    <div class="card"><h3 data-ik="stat" data-k-info="ovr">Statlar</h3><p class="sub">Çizgiler her statın son 12 ayını, oklar son 30 gündeki değişimini gösterir. Yukarıdaki altıgende noktalı çizgi 30 gün önceki hâlin. Bir stata dokununca yıllık grafiği ve derecelerinin tablosu açılır.</p><div id="stats"><p class="mute">Strava verin işleniyor…</p></div></div>
+    <div class="card"><h3 data-ik="stat" data-k-info="ovr">Statlar</h3><p class="sub">Çizgiler her statın son 12 ayını, oklar son 30 gündeki değişimini gösterir. Yukarıdaki altıgende noktalı çizgi 30 gün önceki hâlin. Bir stata dokununca yıllık grafiği ve derecelerinin tablosu açılır.</p><div id="stats"><p class="mute">Koşuların işleniyor…</p></div></div>
     <div class="card"><h3 data-ik="sinir">Sınırların</h3><div class="vitals" id="vitals" style="margin-top:20px"></div></div>
-    <div class="card"><div id="cls"><p class="mute">Strava verin işleniyor…</p></div></div>
-    <div class="card"><h3 data-ik="yetenek" data-k-info="abil">Yetenekler</h3><div id="abil"><p class="mute">Strava verin işleniyor…</p></div></div>
+    <div class="card"><div id="cls"><p class="mute">Koşuların işleniyor…</p></div></div>
+    <div class="card"><h3 data-ik="yetenek" data-k-info="abil">Yetenekler</h3><div id="abil"><p class="mute">Koşuların işleniyor…</p></div></div>
     <div class="card char"><h3 data-ik="kosu">Koşu biçimin</h3><p class="sub" id="runLook"></p><canvas id="runner" role="img" aria-label="Koşu profiline göre çizilen koşucu figürü"></canvas><div class="seg" id="figSeg" role="group" aria-label="Figür hangi koşuyla koşsun"><button type="button" data-k="avg">Ortalama</button><button type="button" data-k="last">Son koşu</button></div><p class="sub" style="margin-top:12px">Koşucuya dokununca ağır çekimde koşar.</p>
       <div class="traits" id="traits"></div>
       <div class="avgk">Son 12 haftanın ortalaması</div><p class="sub" id="clsWhy"></p>
