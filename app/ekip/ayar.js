@@ -47,6 +47,8 @@
       uzunAgri: 14, donen: [28, 3, 7], // karar 12 ve 15: 14 günü geçen ağrı; 28 günde 3 kez dönen ağrıda 7 ağrısız gün
       agriAra: [3, 7], // ağrı sorusu: ilk üç gün her sabah, sonra 3 günde bir, 14. günden sonra haftada bir
       durSor: 7, izinSor: 14, durDk: 20, // durdurmada 7 günde bir, doktor ara verdiyse 14 günde bir; dönüşte 20 dakika
+      tavan: 4, // haftada koşu ve sağlık dışında en çok bu kadar soru
+      kayitSa: 36, seyrek: [5, 3], fazla: [0.4, 2], uydum: 0.08, ucuncu: [28, 3], // koşudan sonra: kayıt kaç saat beklenir; beş rahat koşudan sonra iki kerede bir, üç cevapsızdan sonra yalnız uzun ve sert; yazılandan fazla (pay ve km); başkasına uyunca hız farkı; aynı sebep kaç günde kaç kez
       tarama: [14, 7], // ağrı taraması; geçmiş sakatlığı olana 7 günde bir
     },
   };

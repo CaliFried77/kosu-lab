@@ -55,13 +55,15 @@
   // yer: 's' Eir'in satırı, 'p' penceresi. tur: 'saglik' | 'kosu' | 'gun' | 'neden' | 'olagan' | 'dugme' (koşucunun kendi açtığı)
   function basla(X, q, { yer = 's', tur = 'dugme', v = {}, kal, konu } = {}) {
     const K = X.E.k = { d: X.d, yer, tur, ilk: q, konu: konu || q, v, yol: [], t: X.A.now, once: once(X), ...(kal && { kal: 1 }) };
-    if (tur !== 'dugme' && !kal) X.E.soru.push({ d: X.d, q, t: tur });
+    if (tur !== 'dugme' && !kal) X.E.soru.push({ d: X.d, q, t: tur, ...(v.kosu && { r: v.kosu }) });
     return gec(X, K, q);
   }
+  // Haftalık tavan: koşu, ağrı ve hastalık soruları dışında bütün sorular; cevapsızlar da sayılır
+  const TAVAN = ['gun', 'neden', 'olagan'], hafta7 = X => X.E.soru.filter(s => X.d - s.d < 7 && TAVAN.includes(s.t)).length;
   // Bugünün sorusu. Aynı anda tek soru durur; gece soru yok (koşu günü sorusu kendi saatine bakar)
   const gece = X => X.h >= AY.gece[0] || X.h < AY.gece[1] || !!C.gecBitti(X.A);
   function aday(X, sart = () => true) {
-    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
+    for (const [p, f] of P.soru) { let s = null; try { s = f(X); } catch (e) { hata('eir soru ' + p, e); } if (!s || TAVAN.includes(s.tur) && hafta7(X) >= AY.tavan) continue; s.p = p; if ((s.gece || !gece(X)) && sart(s)) return s; }
     return null;
   }
   // Eir'in satırında şimdi ne var? Sorulan soru kayda geçer; dönen v.yazildi ise app.js ayarları saklar

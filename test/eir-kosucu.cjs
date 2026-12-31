@@ -6,6 +6,7 @@ function kosucu(o = {}) {
   const n = o.n || 4, w = o.w || W[n], KM = o.km || { e: 4.6, q: 6.1, l: 10 }, h0 = o.saat ?? 19, runs = [], perf = {}, S = { rest: 54, max: 198, lthr: 176, wkN: n, journal: {}, ...(o.eski ? {} : { ekip: 1 }), ...o.S }, cm = {};
   const ekle = (t, k, km) => { const v = HIZ[k] || HIZ.easy, id = 'r' + t, r = { id, t, dist: km * 1000, time: km * 1000 / v, v, name: 'Run', sport: 'Run' }; runs.push(r); runs.sort((a, b) => a.t - b.t); perf[id] = { hr: 176 * (['easy', 'rec', 'long'].includes(k) || !HIZ[k] ? 0.84 : 0.98), mx: 190, be: {} }; return r; };
   for (let i = -112; i < 0; i++) { const k = w[((i % 7) + 7) % 7]; if (k !== '.') ekle(BAS + i * DAY + h0 * H, { e: 'easy', q: 'thr', l: 'long' }[k], KM[k]); }
+  if (!o.eski) S.journal['run' + runs.at(-1).id] = { effort: '3' }; // geçmişin son koşusunun zorluğu yazılmış: ilk gün o sorulmasın
   const an = (g, s) => BAS + g * DAY + s * H;
   const A = (g, s = 8) => { const t = an(g, s), a = C.analyze({ runs: runs.filter(r => r.t < t), perf, lt: {}, dec: {} }, S, t); Object.assign(a, { adv: [], ekg: [], kg: null, rec: null, ...cm }); return a; };
   // Eir'in satırındaki soruyu açar, düğmelere sırayla basar (yazısıyla ya da sırasıyla). Dönen: son görünüm ve o anki A
