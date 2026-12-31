@@ -945,6 +945,25 @@ $('bkFile').addEventListener('change', async e => {
     buildRoutes(); if (st.runs.length) recompute(); dbState();
   } catch (err) { $('bkState').textContent = 'İçe aktarılamadı. ' + (err instanceof SyntaxError ? 'Seçtiğin dosya bir K.A.U yedeği değil.' : /\.$/.test(err.message) ? err.message : 'Yedek dosyası bozuk görünüyor (' + (err.message || err) + ').'); } // noktayla biten hata zaten kullanıcıya yazılmış cümledir
 });
+// Huawei'nin verdiği dosyalardan eski günler (huawei.js); eklemeden önce ne bulunduğu gösterilir
+$('hwIn').addEventListener('click', () => $('hwFile').click());
+$('hwFile').addEventListener('change', async e => {
+  const F = [...(e.target.files || [])], msg = t => { $('hwState').textContent = t; }, btn = $('hwIn'); e.target.value = ''; if (!F.length) return;
+  btn.disabled = true;
+  try {
+    if (F.some(f => /\.zip$/i.test(f.name))) throw Error('Bu bir ZIP dosyası. Önce Dosyalarım uygulamasında şifrenle aç, sonra içindeki JSON dosyalarını seç.');
+    const T = HUAWEI.yeni(); for (const [i, f] of F.entries()) { msg('Okunuyor: ' + (i + 1) + '. dosya, toplam ' + F.length); await HUAWEI.oku(T, HUAWEI.dosyaParca(f)); }
+    const AD = {rhr: 'dinlenik nabız', sl: 'uyku süresi', ss: 'uyku puanı', shr: 'uykudaki nabız', hrv: 'HRV', kg: 'kilo'}, bak = () => HUAWEI.birlestir(HC.d && HC.d.days || [], T, bugunYmd());
+    let R = bak(); const yok = R.yok.length ? ' Telefondaki günlerle uyuşmadığı ya da karşılaştırılamadığı için alınmayanlar: ' + R.yok.map(k => AD[k]).join(', ') + '.' : '', tar = d => new Date(d + 'T12:00').toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'});
+    if (!R.gun) return msg((T.kayit ? 'Dosyalarda telefonunda olmayan bir gün bulunamadı.' : 'Bu dosyalarda uyku, dinlenik nabız ya da kilo kaydı bulunamadı. Klasördeki öteki JSON dosyalarını da dene.') + yok);
+    if (!await sor('Eski kayıtları ekle', R.gun + ' güne kayıt eklenecek. İlk gün ' + tar(R.ilk) + ', son gün ' + tar(R.son) + '. ' + Object.entries(R.n).map(([k, v]) => AD[k][0].toLocaleUpperCase('tr') + AD[k].slice(1) + ': ' + v + ' gün').join(', ') + '.' + yok + ' Eklensin mi?', 'Ekle')) return msg('Hiçbir şey eklenmedi.');
+    if (!DATA.DB.ok) throw Error('Telefonun kayıt alanı açılamadı, bu yüzden hiçbir şey değiştirilmedi.');
+    await DATA.put('beforeImport', DATA.backup(st, PS, HC.d)); if (DATA.DB.err) throw Error('Telefondaki kayıtların önce kopyası alınamadı, bu yüzden hiçbir şey değiştirilmedi.');
+    R = bak(); HC.d = {v: 3, at: 0, ...HC.d, days: R.days}; await DATA.put('well', HC.d); // soru açıkken gelen kayıtlar kaybolmasın diye yeniden birleştirilir
+    if (st.runs.length) recompute(); dbState(); msg(DATA.DB.err ? 'Okundu ama kaydedilemedi: ' + DATA.DB.err : R.gun + ' güne kayıt eklendi.' + yok);
+  } catch (err) { msg('Eklenemedi. ' + (/\.$/.test(err.message) ? err.message : 'Dosya okunamadı (' + (err.message || err) + ').')); }
+  finally { btn.disabled = false; }
+});
 /* ---------- Intervals.icu (yalnız APK): Huawei Health → (Huawei'nin resmi bağlantısı) → Intervals.icu → burası ---------- */
 // Günlük wellness kaydı tümüyle gelir (API alan seçtirmiyor) ama yalnız 5 alan saklanır: dinlenik nabız, HRV, uyku süresi, uyku puanı,
 // uykuda ortalama nabız. Koşular ayrı okunur (sync, DATA.intervalsSource); Intervals'ın kendi yük/fitness alanları ve kilo, adım vb. atılır.
