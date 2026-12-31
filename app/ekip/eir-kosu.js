@@ -6,7 +6,7 @@
   // d gününün koşusu: {k tür, km, sa olağan saat}; o gün koşu yoksa null. Geçmiş gün planın kaydından (A.adv), bugün takvimden okunur
   function planGun(X, d) {
     const A = X.A, a = C.advOn(A.adv, C.dayStart(C.ldayT(d)) + 23.9 * HR), hb = () => C.calendar(A).habit.hour[C.dowOf(d)];
-    if (d === X.d && !(a && a.kind === 'done')) { const P = C.weekPlan(A), y = C.calendar(A, P).days[0]; if (y && y.d === d && y.si != null) return { k: y.k, km: P.ses[y.si].km, sa: y.at ? +y.at.slice(0, 2) : hb(), si: y.si }; if (!a) return null; }
+    if (d > X.d || d === X.d && !(a && a.kind === 'done')) { const P = C.weekPlan(A), y = C.calendar(A, P).days.find(y => y.d === d && y.si != null); if (y) return { k: y.k, km: P.ses[y.si].km, sa: y.at, si: y.si }; if (!a || d > X.d) return null; }
     return a && !['rest', 'done'].includes(a.kind) ? { k: a.kind, km: a.km || Math.round((a.min || 30) / 6 * 10) / 10, sa: hb(), min: a.min || null } : null;
   }
   // ---- Söylenen ama kaydı gelmeyen koşu ----

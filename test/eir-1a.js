@@ -4,7 +4,7 @@ const SERT = ['thr', 'int', 'spd', 'long'];
 // ---- sözler: her cümle dolar, her düğmenin gittiği durum var ----
 const D = require(SRC + '/ekip/eir-ek.js').doldur; for (const k in E.SOZ) for (const [, h] of [...(E.SOZ[k].c || []), ...(E.SOZ[k].ek || [])]) chk('düğme hedefi: ' + k, h == null || !!E.SOZ[h], h);
 // söz sırası: hepsi bitmeden yineleme yok, art arda aynı söz yok
-{ const X = kosucu(); const a = X.A(0), G = []; for (let i = 0; i < 20; i++) { E.basla(E.ctx(a), 'kosu.iyi'); G.push(E.ctx(a).E.k.si); } for (let i = 0; i + 7 <= 14; i += 7) chk('tur içinde yineleme', new Set(G.slice(i, i + 7)).size === 7, G); chk('art arda aynı söz', G.every((x, i) => !i || x !== G[i - 1]), G); }
+{ const X = kosucu(); const a = X.A(0), G = []; for (let i = 0; i < 20; i++) { E.basla(E.ctx(a), 'k.cikiyor'); G.push(E.ctx(a).E.k.si); } for (let i = 0; i + 5 <= 20; i += 5) chk('tur içinde yineleme', new Set(G.slice(i, i + 5)).size === 5, G); chk('art arda aynı söz', G.every((x, i) => !i || x !== G[i - 1]), G); }
 // ---- hastalık: cevap o günün sert koşusunu hemen kaldırır ----
 { const X = kosucu(); let g = 0; while (!SERT.includes(X.plan(g).kind)) { const p = X.plan(g); if (p.km) X.ekle(X.an(g, 19), 'easy', p.km); g++; }
   const a = X.A(g), Y = E.ctx(a); E.basla(Y, 'neden.hasta'); chk('ayrıntı yokken tedbir', X.plan(g).kind === 'rest'); E.cevapla(a, 'neden.hasta', 1); chk('ateş: bugün koşu yok', X.plan(g).kind === 'rest' && Y.E.k.q === 'neden.ates');

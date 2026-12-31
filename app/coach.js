@@ -13,7 +13,7 @@
   const gecBitti = A => { const r = yeni(A) && A.runs.at(-1); if (!r) return 0; const son = r.t + r.time * 1e3; return son < dayStart(r.t) + EKA.gecSaat * 36e5 ? 0 : lday(r.t) === lday(A.now) ? 1 : A.now - son < 2 * 36e5 ? 2 : 0; };
   const ORTAK = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js');
   // Eir'in soruları (ekip/eir*.js): yazdıkları planı yalnız burada, etki() ile değiştirir
-  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
+  const EIR = root.EKIP ? root.EKIP.eir : ['', '-saglik', '-kosu', '-kaydir'].map(x => require('./ekip/eir' + x + '.js'))[0], eirNe = A => yeni(A) ? EIR.etki(A) : null, eirKayit = (A, J = A.prefs?.journal || {}) => yeni(A) ? EIR.gunluk(A, J) : J;
   const DAY = 864e5;
   const T = r => r.t; // ms
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -411,12 +411,16 @@
     return { main: m, runs: rs, dist: rs.reduce((a, x) => a + x.dist, 0), time: rs.reduce((a, x) => a + x.time, 0), hr: ht ? hs.reduce((a, x) => a + A.perf[x.id].hr * x.time, 0) / ht : null };
   }
   const HARD = ['thr', 'int', 'spd', 'long'], SLEEP_LOW = 6; // SLEEP_LOW: kısa uyku eşiği (saat), her kartta aynı
-  // "Koştum, kaydı gelmedi" denen koşu yalnız haftanın planında koşulmuş sayılır; puan, VDOT, rekor ve nabız asıl kayıtları (A) okur
+  // L'deki koşular ({id, d, k, km, t, e}) kayıtlıymış gibi bir A: yalnız hafta hesabı için, puan ve nabız asıl kayıtları okur
+  function ekli(A, L, tam = () => 0) {
+    const v = median(A.recent.filter(r => r.v > 0).map(r => r.v)) || 2.6, J = { ...A.prefs.journal }, dec = { ...A.dec }, ek = L.map(o => { const id = 'soz' + o.d; if (o.e) J['run' + id] = { effort: o.e, chat: 1 }; dec[id] = { ...(!['easy', 'rec'].includes(o.k) && { k: o.k === 'long' ? 'long' : 'int' }) }; return { id, t: o.t, dist: o.km * 1000, time: o.km * 1000 / v, v, sport: 'Run', name: 'Run', soz: 1 }; });
+    const runs = [...A.runs.map(r => { const km = tam(r); return km ? { ...r, dist: km * 1000, time: km * 1000 / r.v } : r; }), ...ek].sort((a, b) => a.t - b.t);
+    return { ...A, soz: 1, runs, recent: runs.filter(r => A.recent.some(q => q.id === r.id) || r.soz && r.t > A.now - WIN.recent * DAY), dec, prefs: { ...A.prefs, journal: J } };
+  }
+  // "Koştum, kaydı gelmedi" denen koşu haftanın planında koşulmuş sayılır
   function sozlu(A) {
     if (!yeni(A) || A.soz) return A; const K = EIR.sozlu(A); if (!K.length && !A.runs.some(r => EIR.tam(A, r))) return A;
-    const v = median(A.recent.filter(r => r.v > 0).map(r => r.v)) || 2.6, J = { ...A.prefs.journal }, dec = { ...A.dec }, ek = K.map(o => { const id = 'soz' + o.d; if (o.e) J['run' + id] = { effort: o.e, chat: 1 }; dec[id] = { ...(o.k !== 'easy' && { k: o.k === 'long' ? 'long' : 'int' }) }; return { id, t: Math.min(A.now, o.t), dist: o.km * 1000, time: o.km * 1000 / v, v, sport: 'Run', name: 'Run', soz: 1 }; });
-    const runs = [...A.runs.map(r => { const km = EIR.tam(A, r); return km ? { ...r, dist: km * 1000, time: km * 1000 / r.v } : r; }), ...ek].sort((a, b) => a.t - b.t);
-    return { ...A, soz: 1, runs, recent: runs.filter(r => A.recent.some(q => q.id === r.id) || r.soz && r.t > A.now - WIN.recent * DAY), dec, prefs: { ...A.prefs, journal: J } };
+    return ekli(A, K.map(o => ({ ...o, t: Math.min(A.now, o.t) })), r => EIR.tam(A, r));
   }
   // Bugünün kısıtları (tek kaynak): form, yük oranı, toparlanma, kişisel toparlanma süresi ve uzun aradan dönüş. hard: kalite/uzun koşuya izin var mı.
   // Yük sıçraması: son 14 günün km'si, ondan önceki altı haftada (14–56 gün önce) kayan herhangi bir 14 günün en yükseğinden hem %30 hem 5 km fazla.
@@ -838,7 +842,7 @@
     const ks = kinds.map(k => k === 'long' && shortLong ? 'easy' : k);
     const ses = ks.map((k, i) => ({ k, name: NM[k], km: kms[i], text: T[k](kms[i]), done: null, opt: false }));
     // bu hafta koşulanlar oturumları sırayla kapatır: uzun → uzun, kalite → kalite, diğeri → ilk boş kolay/toparlanma (yoksa ilk boş)
-    const wAll = A.runs.filter(r => dayStart(r.t) >= ws && r.t <= A.now), wr = wAll.filter(r => !isPart(A, r)).map(r => ({ r, ...classify(r, A) })), Qs = ['thr', 'int', 'spd'];
+    const ekD = yeni(A) ? EIR.ekGun(A) : [], wAll = A.runs.filter(r => dayStart(r.t) >= ws && r.t <= A.now && !ekD.includes(lday(r.t))), wr = wAll.filter(r => !isPart(A, r)).map(r => ({ r, ...classify(r, A) })), Qs = ['thr', 'int', 'spd'];
     for (const c of wr) {
       // sert ve uzun koşu ikisi de boştaysa koşu, planlanan km'si kendine daha yakın olan oturumu kapatır (12 km'lik interval seansı mesafesinden "uzun" sayılıp uzun koşuyu yemesin)
       const free = ses.filter(s => !s.done), fL = free.find(s => s.k === 'long'), fQ = free.find(s => Qs.includes(s.k)), d = session(A, c.r).dist / 1000;
@@ -881,6 +885,7 @@
     // kalan uzun koşu kısaldıysa ilk dağıtımdaki ölçütle yeniden adlandır (ChatGPT incelemesi 2, 19 Ara)
     for (const s of R) if (s.k === 'long' && !s.opt && (!deload || s.km < 0.8 * (pk.get(s) || 0)) && (ses.some(q => Qs.includes(q.k) && q.km > s.km) || dists.length >= 3 && s.km < median(dists))) Object.assign(s, { k: 'easy', name: NM.easy, text: T.easy(s.km) });
     for(const s of R) if(!s.opt)fitSession(A,s,minutes);
+    if (yeni(A)) EIR.ekKosu(A, ses, k => k === 'long' || k === 'easy' || k === 'rec' ? { name: NM[k], text: T[k] } : { name: NM[k], text: T[k], sonra: s => fitSession(A, s, minutes) }); // geçen haftadan pazartesi ya da salıya alınan koşu: haftanın sayısına ve km'sine girmez
     if (taper) for (const s of R) if (s.dose && s.dose.count > 3) fitSession(A, s, minutes, 3); // yarış öncesi en çok 3 tekrar
     return { ...(cik && { cik }), targetKm: kmT, usual: A.recent.length ? median(A.recent.map(r => session(A, r).time / 60)) : null, minutes:minutes, n: n - cik, km: Math.round(kmT)||kmT, k4, ws, doneKm, lim: LM, q: Q, ses, L30, deload, taper, ...(uzunKm < Infinity && { uzunKm, uzunSinir: uzunSinir && ses.some(s => s.k === 'long' && !s.done) }) };
   }
@@ -2528,7 +2533,7 @@
   // Üst üste kaçırılan günlerde yalnız ilkinde söylenir.
   function missed(A) {
     A = sozlu(A);
-    const k = lday(A.now) - 1, miss = k => { const a = (A.adv || []).filter(x => lday(x.d + 12 * 36e5) === k).at(-1); return a && !['rest', 'done'].includes(a.kind) && !A.runs.some(r => lday(r.t) === k) ? a : null; };
+    const k = lday(A.now) - 1, miss = k => { const a = (A.adv || []).filter(x => lday(x.d + 12 * 36e5) === k).at(-1); return a && !['rest', 'done'].includes(a.kind) && !A.runs.some(r => lday(r.t) === k) && !(yeni(A) && EIR.tasindi(A, k)) ? a : null; };
     const a = miss(k); return a && !miss(k - 1) ? a : null;
   }
   function missedTxt(A, s) {
@@ -2570,7 +2575,7 @@
     const K=plan.ekip;
     const day=cal.days[0], nx=cal.days.slice(1).find(d=>d.si!=null), nxt=nx?' '+calSay(cal,nx.d):'';
     const rest=(why,text)=>({kind:'rest',type:'Dinlenme günü',text:(yeni(A) ? text||nxt.trim()||'Bugün koşu yok.' : text||pick(['Bugün koşu yok.','Bugün dinlen.','Bugün bacakların dinlensin.'],seed+'r')+nxt),why});
-    if(yeni(A)&&EIR.etki(A).yok)return {...rest('','Bugün koşu yok.'),health:true}; // sağlık durdurması ve ara: sözü Kheiron'un kartında
+    const EY=eirNe(A);if(EY&&EY.yok)return {...rest('','Bugün koşu yok.'),health:true}; // sağlık durdurması ve ara: sözü Kheiron'un kartında
     if(x.check.state==='stop')return rest(x.reason);
     if(x.ill==='down')return {...rest('Ateş, öksürük ya da kas ağrısı gibi boyun altı belirtilerle koşmak iyileşmeyi uzatır ve nadir de olsa kalp kası iltihabı riskini artırır. Spor hekimlerinin “boyun kontrolü” kuralı: belirti boyun altındaysa antrenman yok.','Bugün koşu yok, tam dinlen. Ateş düşüp belirtiler geçince kısa ve kolay koşularla döneriz.'),health:true};
     if(x.pain>=3)return {...rest('Topallatan ya da yük vermeyi zorlaştıran ağrıyla koşmak küçük bir zorlanmayı sakatlığa çevirebilir.'+(x.doc||' İki üç günde geçmezse bir hekime ya da fizyoterapiste görün.'),'Bugün koşu yok. Ağrıyan yere yük bindirmeyen bir hareket (yüzme, bisiklet) ağrı yapmıyorsa olur.'),health:true};
@@ -2580,6 +2585,7 @@
     if(x.goal?.left===0)return {...rest('Yarışa ek bir antrenman koymadım. Yeni ayakkabı, yeni yiyecek ya da yeni tempo denemenin günü değil; alıştığın gibi yap.','Bugün yarış günü. 10–15 dk çok yavaş koşuyla ısın, sonunda 3–4 kez 20 saniyelik hızlanma yap. İlk kilometreyi hedef temponun birkaç saniye yavaşında aç, son üçte birde hızlan.'),type:'Yarış günü'};
     // HRV ani düşüşü + dinlenik nabız yükselmesi: toparlanamama ya da başlayan hastalık (Hirten 2021; Mishra 2020)
     if(R&&R.hrv&&R.hrv.drop&&R.hrv.both)return {...rest((R.hrv.drop==='two'?'HRV\'n son iki gecedir normalinin belirgin altında':'HRV\'n bu sabah normalinin çok altında')+' ('+r0(R.hrv.now)+' ms, normalde '+r0(R.hrv.base)+') ve dinlenik nabzın yükseldi. Bu ikili toparlanamadığını, bazen de başlayan bir hastalığı gösterir (Hirten 2021; Mishra 2020). Bir gün dinlenmek bir şey kaybettirmez; hastayken antrenman iyileşmeyi uzatır.','Bugün koşu yok. Hafif yürüyüş olur; halsizlik, ateş ya da boğaz ağrısı varsa tamamen dinlen.'),type:'Dinlen',rec:true};
+    if(EY&&EY.kolay&&!preview)return {kind:'easy',type:'Kolay koşu',text:'En fazla '+EY.kolay+' dakika rahat koş, nabzın '+easyHi(A)+' altında kalsın. Süreyi doldurmak zorunda değilsin.',ses:-1,cut:true,cap:EY.kolay,min:EY.kolay,why:''}; // Kheiron'un kartında seçilen kısa koşu
     if(x.limit && x.limit<10)return rest((yeni(A) ? 'Bugün yalnız '+x.limit+' dakikan var. Koşuyu buna sıkıştırmayalım, bir gün dinlen.' : 'Ayırabildiğin süre '+x.limit+' dakika. Plandaki seansı sıkıştırmayalım.'));
     const open=cal.days.filter(d=>d.si!=null), hardY=st.cd===1&&st.hard;
     // takvimin boş gününde süre yazan sporcu koşmak istiyor demektir: sıradaki kolay oturum (yoksa ilk oturum) kısa ve rahat bugüne gelir
@@ -2866,6 +2872,7 @@
 
     const HF = yeni(A) && ((k, d, i) => N(A, 'hoca', 'hafta.' + k, d, i)); // ekip açıkken gerekçeler Kheiron'un dilinde
     // 1. Alışkanlık (son 84 gün, parça olmayan koşular)
+    const EY = eirNe(A), TER = EY && EY.tercih || {}; // Eir'in defterinden: kapalı günler, başka güne alınan koşu, alışığın yerine seçilen gün
     const hRuns = runs.filter(r => r.t <= now && r.t > dayStart(now) + DAY - 1 - 84 * DAY && !isPart(A, r));
     const dows = [0, 0, 0, 0, 0, 0, 0], hrsByDow = Array.from({ length: 7 }, () => []), allHrs = [];
     const longCnt = [0, 0, 0, 0, 0, 0, 0], longLast = [-1, -1, -1, -1, -1, -1, -1];
@@ -2895,8 +2902,8 @@
     const hour = hasHabit
       ? hrsByDow.map(a => a.length >= 2 ? Math.round(median(a)) % 24 : allMed)
       : [18, 18, 18, 18, 18, 18, 18];
-    const longDow = hasHabit ? topDow(longCnt, longLast, longTot) : 6;
-    const hardDow = hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2;
+    const longDow = TER.long != null ? TER.long : hasHabit ? topDow(longCnt, longLast, longTot) : 6;
+    const hardDow = TER.q != null ? TER.q : hasHabit ? topDow(hardCnt, hardLast, hardTot) : 2;
     const habit = { dows, hour, longDow, hardDow, n: hRuns.length };
 
     // 2. Hava tahmini eşleşmesi (her günün alışık saatine en yakın dilim)
@@ -2940,6 +2947,8 @@
       } else if (CAL_Q.includes(k)) {
         if (hardDow != null) c += Math.abs(w - hardDow) * 2;
         else if (hasHabit) c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
+      } else if (TER.easy === w) {
+        c -= 1;
       } else if (hasHabit) {
         c += dows[w] === 0 ? 1 : maxDow ? 0.5 * (1 - dows[w] / maxDow) : 0;
       }
@@ -2947,7 +2956,7 @@
       return c;
     };
 
-    const G = goalContext(A), raceD = G ? lday(G.t) : null, EY = eirNe(A);
+    const G = goalContext(A), raceD = G ? lday(G.t) : null;
     const canPlace = (k, w, cur) => {
       const d = monD + w;
       // yarış günü koşu yok, son 2 gün ve yarıştan sonra (o hafta) sert seans yok, yarıştan sonraki 2 gün koşu yok
@@ -2955,6 +2964,7 @@
       if (wp.lim?.bekle?.yaris?.hedef && d - wp.lim.bekle.yaris.gun <= 2) return false; // yarıştan önce söylenen 'iki gün koşu yok' yarıştan sonra da sürer
       if (wp.lim && wp.lim.bos === d) return false; // ekip bugün dinlen dedi
       if (EY && !EIR.konur(EY, d, w, todo[cur.length])) return false; // durdurma, kapalı gün, başka güne alınan koşu
+      if (opt.bos && opt.bos.includes(d) || opt.kapali && opt.kapali.includes(w) || opt.zor && opt.zor.si === todo[cur.length].si && opt.zor.d !== d) return false; // erteleme hesabı (ekip/ertele.js): bu koşu şu güne konsa
       const q = CAL_Q.includes(k), l = k === 'long';
       if ((q || l) && wp.lim && wp.lim.from != null && d < wp.lim.from) return false; // yük normale dönene kadar bekler (limits)
       // haftada 4 ve altı koşanda sert ya da uzun koşunun ertesi koşu yok (Bugün kartı da o gün dinlenme der)
@@ -3160,6 +3170,6 @@
   const api = { eir: EIR, N, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   // from ve sonrasında planın ilk koşusu: {yeni: haftanın günü, yarin}
   const ilkGun = (A, from) => { const t = lday(A.now), S1 = snapAt(A, ldayT(t + 7 - dowOf(t)) + 8 * 36e5), x = [A, S1].flatMap(X => calendar(X, weekPlan(X)).days).find(x => x.si != null && x.d >= from); return x ? { yeni: x.dow, yarin: x.d === t + 1 } : {}; };
-  EIR.kur({ ...api, isPart, dowOf, gecBitti, snapAt, ilkGun, isDoneQ, isL, goalContext, hourOf, etkenOf, aralik, advOn, missed, isQ, sozlu, HARD, CAL_Q, BEKLE: EKA.bekle });
+  EIR.kur({ ...api, isPart, dowOf, gecBitti, snapAt, ilkGun, isDoneQ, isL, goalContext, hourOf, etkenOf, aralik, advOn, missed, isQ, sozlu, ekli, HARD, CAL_Q, BEKLE: EKA.bekle });
   if (typeof module !== 'undefined') module.exports = api; else root.COACH = api;
 })(this);
