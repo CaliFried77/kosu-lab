@@ -253,14 +253,14 @@ const GLOSS = {
   gap: ['Ara', 'Son koşundan bu yana geçen gün. Son koşu seçiliyken o koşudan önce verdiğin ara. Birkaç günlük ara dinlendirir; uzadıkça önce kan plazması azalır, iki haftadan sonra VO2max düşmeye başlar. Ara 4 günü geçince karakterin rengi yavaş yavaş solar.', 'solma = (gün sayısı − 3) ÷ 25, en çok %70'],
   note: ['Antrenörün notu', 'Yapay zekâ kullanılmaz. Uygulama verinden 20 kadar konu çıkarır: son koşu, ara, yoğunluk, sıklık, yük, gelişim, nabız kayması, rekor, hedef, uyku, dinlenik nabız ve ötekiler. Her konu önemine ve ne kadar emin olunduğuna göre puanlanır; en önemli ikisi bir antrenörün konuşacağı sırayla (ne gördü, neden, ne yapmalı) cümleye dökülür. Son günlerde konuşulan konular geri plana düşer. Verilen tavsiyeye uyup uymadığın ertesi gün konuşulur. Notta anlatılan konu aşağıdaki gözlemlerde tekrarlanmaz. Emin olunmayan konularda antrenör "bence" ya da "galiba" der.', ''],
   abil: ['Yetenekler', 'Koşularında düzenli gösterdiğin özellikler: yokuşta iyi olmak, sıcağa dayanmak, sonu hızlı bitirmek gibi. Yetenek dağıtılmaz, verinden ortaya çıkar. Bir yeteneğe bakılması için ona uygun en az 10 koşun olmalı. Kartta en yüksek seviyeli 3 yeteneğin durur; hepsi Yetenek kitabındadır. Kitaptaki Kurallar bölümü her sınırın nereden geldiğini yazar: bilimsel bir makaleden, antrenörlükte yaygın bir kuraldan, kendi geçmişinden ya da oyun tasarımından.', 'Yetenek, son 10 uygun koşunun en az 7\'sinde sınır geçilince ya da art arda yeterince koşuda geçilince açılır.'],
-  cls: ['Koşu derecesi', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, senin yaşın ve cinsiyetin için o mesafedeki dünya düzeyi süreyle karşılaştırılır. Yüzde 100, dünyanın en iyisi demektir. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'dedir. Sürat, 1 mil ya da 5K sürenden; Dayanıklılık, yarı maraton sürenden (yoksa 15K–20K, o da yoksa 10K) gelir. Aerobik motor, VDOT\'unu aynı yaştaki insanların laboratuvar ölçümleriyle karşılaştırır; VDOT ölçüm değil tahmin olduğu için yaklaşıktır.', 'yaş derecesi = yaşına, cinsiyetine ve mesafeye göre dünya düzeyi süre ÷ senin süren × 100\nTablolar: WMA yaş derecesi, yolda koşulan mesafeler (Alan Jones 2025). %60, %70, %80 ve %90 WMA\'nın resmi basamaklarıdır (yerel, bölgesel, ulusal ve dünya klasmanı). C, D, E ve F aynı 10 puanlık adımla aşağı uzatılmıştır.\nAerobik motor: FRIEND laboratuvar tablosu (Kaminsky 2015).'],
-  ovr: ['Genel puan', 'Altı statının ortalaması. Aerobik motor, eşik, sürat ve verimlilik, dünyanın en iyi koşucularına ne kadar yakın olduğunu gösterir: 50 puan, onların yarı hızında koştuğun anlamına gelir. Dayanıklılık ve kondisyona ne kadar koştuğun da girer. Böylece yeni başlayan da ilk günden puan alır, çok iyi bir koşucu da hangi yanının geride kaldığını görür.', 'genel puan = altı statın toplamı ÷ 6\nPuanın ölçeği herkes için aynıdır, yaşa ve cinsiyete göre değişmez. Harfler ikisini de hesaba katar; yalnız Kondisyonun harfi doğrudan puanından gelir.'],
+  cls: ['Yaşına göre derecen', 'Son 12 ayın en iyi 5K, 10K ve yarı maraton sürelerin, senin yaşın ve cinsiyetin için o mesafedeki dünya düzeyi süreyle karşılaştırılır. Yüzde 100, dünyanın en iyisi demektir. Büyük yarışları bitiren ortalama erkek %40–50 arasında, yani D\'dedir. Sürat, 1 mil ya da 5K sürenden; Dayanıklılık, yarı maraton sürenden (yoksa 15K–20K, o da yoksa 10K) gelir. Aerobik motor, VDOT\'unu aynı yaştaki insanların laboratuvar ölçümleriyle karşılaştırır; VDOT ölçüm değil tahmin olduğu için yaklaşıktır.', 'yaş derecesi = yaşına, cinsiyetine ve mesafeye göre dünya düzeyi süre ÷ senin süren × 100\nTablolar: WMA yaş derecesi, yolda koşulan mesafeler (Alan Jones 2025). %60, %70, %80 ve %90 WMA\'nın resmi basamaklarıdır (yerel, bölgesel, ulusal ve dünya klasmanı). C, D, E ve F aynı 10 puanlık adımla aşağı uzatılmıştır.\nAerobik motor: FRIEND laboratuvar tablosu (Kaminsky 2015).'],
+  ovr: ['Genel puan', 'Altı statının ortalaması. Aerobik motor, eşik, sürat ve verimlilik, dünyanın en iyi koşucularına ne kadar yakın olduğunu gösterir: 50 puan, onların yarı hızında koştuğun anlamına gelir. Dayanıklılık ve kondisyona ne kadar koştuğun da girer. Böylece yeni başlayan da ilk günden puan alır, çok iyi bir koşucu da hangi yanının geride kaldığını görür.', 'genel puan = altı statın toplamı ÷ 6\nPuanlar ve harfler herkes için aynıdır, yaşa ve cinsiyete göre değişmez.\nHarf puandan gelir: E 30, D 40, C 50, B 60, A 70, S 80, S+ 90 puanda başlar. 30\'un altı F\'dir. Bu basamaklar oyun kuralıdır.'],
   lvl: ['Seviye', ''], // penceresi lvlSheet'te
   aero: ['Aerobik motor', 'Vücudunun oksijeni koşuya çevirme gücü. VO2max\'ın koşudaki karşılığı olan VDOT ile ölçülür ve 1 milden uzun en iyi eforundan hesaplanır (Daniels). Dört aydan eski eforun payı her hafta biraz azalır.', 'puan = dünya düzeyi 10K süresi ÷ VDOT\'unun verdiği 10K süresi × 100'],
   thr: ['Eşik', 'Uzun süre taşıyabildiğin en hızlı tempo, burada tam bir saatlik tempo olarak ölçülür. Kısa eforların iyiyken mesafe uzayınca çok yavaşlıyorsan bu puan süratinin altında kalır. Yarış hızında iki farklı mesafen yoksa çoğu koşucudaki yavaşlama kabul edilir ve puan süratine yakın çıkar.', 'puan = bir saat taşıyabileceğin hız ÷ dünya düzeyi × 100'],
   end: ['Dayanıklılık', 'İki şeyin ortalaması: en uzun koşun ve maraton gibi çok uzun bir mesafede hızını ne kadar koruyabileceğin. En uzun koşu 8 hafta tam sayılır, sonraki 8 haftada payı yavaş yavaş biter. İkincisi yarış hızında koştuğun eforlardan hesaplanır. Böyle eforun azken çoğu koşucuda beklenen değere yakın tutulur, sen koştukça kendi değerine yaklaşır.', 'uzun koşu puanı = √(en uzun koşun ÷ 35 km) × 100\nKarekök yüzünden ilk kilometreler çok, sonrakiler az kazandırır; bu bir oyun kuralıdır.\nmaraton puanı = dünya düzeyi maraton süresi ÷ eforlarından hesaplanan süren × 100'],
   spd: ['Sürat', 'En hızlı 5K\'n. 3K ya da 2 mil eforun daha iyi bir 5K süresine denk geliyorsa o kullanılır (Daniels tablosu). Dört aydan eski eforun payı her hafta biraz azalır.', 'puan = dünya düzeyi 5K süresi ÷ senin 5K süren × 100'],
-  eco: ['Verimlilik', 'Aynı zorlukta koşarken ne kadar hızlısın? Büyük kalp az atar, küçük kalp çok atar; ikisi de aynı işi yapabilir. Bu yüzden atım saymak yerine nabız aralığının ne kadarını kullandığına bakılır (Karvonen yöntemi): dinlenik nabzınla maksimum nabzın arasının dörtte üçündeki hızın kişisel nabız modelinden okunur. Böylece hem kendi geçmişinle hem başkalarıyla karşılaştırılabilir.', 'nabız = dinlenik nabız + 0,75 × (maksimum nabız − dinlenik nabız)\nhız = (nabız − a) ÷ b   (modelde nabız = a + b × hız)\nPuan: hızın ÷ dünya düzeyindeki koşucunun aynı nabız payındaki hızı × 100.\nDerece: hızın ÷ dünya düzeyindeki koşucunun aynı zorluktaki hızı × 100\nDünya düzeyi: yaşın için WMA 10K süresinin VDOT karşılığı (Daniels). Nabız payı oksijen payına koşu bandı ölçümüyle çevrilir (Swain 1998, 50 kişi).\nDörtte üç, birinci eşiğin ortalama yerine yakındır: 165 amatör koşucuda %73 (Nuuttila 2025).\nEşik nabzı antrenman bölgelerin için kullanılır, burada kullanılmaz: aralıktaki yeri kişiden kişiye değişir ve uygulama onu zaten temponla birlikte hesaplar.\nUzun koşularda nabız kendiliğinden yükseldiği için sonuç gerçeğinden biraz düşük çıkabilir.'],
+  eco: ['Verimlilik', 'Aynı zorlukta koşarken ne kadar hızlısın? Büyük kalp az atar, küçük kalp çok atar; ikisi de aynı işi yapabilir. Bu yüzden atım saymak yerine nabız aralığının ne kadarını kullandığına bakılır (Karvonen yöntemi): dinlenik nabzınla maksimum nabzın arasının dörtte üçündeki hızın kişisel nabız modelinden okunur. Böylece hem kendi geçmişinle hem başkalarıyla karşılaştırılabilir.', 'nabız = dinlenik nabız + 0,75 × (maksimum nabız − dinlenik nabız)\nhız = (nabız − a) ÷ b   (modelde nabız = a + b × hız)\nPuan: hızın ÷ dünya düzeyindeki koşucunun aynı nabız payındaki hızı × 100\nDünya düzeyi: 28 yaşındaki erkek için WMA 10K süresinin VDOT karşılığı (Daniels). Nabız payı oksijen payına koşu bandı ölçümüyle çevrilir (Swain 1998, 50 kişi).\nDörtte üç, birinci eşiğin ortalama yerine yakındır: 165 amatör koşucuda %73 (Nuuttila 2025).\nEşik nabzı antrenman bölgelerin için kullanılır, burada kullanılmaz: aralıktaki yeri kişiden kişiye değişir ve uygulama onu zaten temponla birlikte hesaplar.\nUzun koşularda nabız kendiliğinden yükseldiği için sonuç gerçeğinden biraz düşük çıkabilir.'],
   fit: ['Kondisyon', 'Son altı haftada düzenli olarak ne kadar antrenman yaptığın. Düzenli koştukça yükselir, ara verince yavaşça düşer. Antrenman programlarında adı CTL\'dir (Coggan).', 'kondisyon = günlük antrenman yükünün 42 günlük üstel ortalaması\nantrenman yükü: eşik nabzında 1 saat koşmak 100 sayılır\npuan = √(kondisyon ÷ 120) × 100\n120, dünya düzeyinde bir maratoncunun yaklaşık yüküdür. Karekök yüzünden ilk haftalar çok, sonrakiler az kazandırır; bu bir oyun kuralıdır.'],
   vdot: ['VO2max (VDOT)', 'Koşu gücünün tek sayıyla özeti. Bir eforun mesafesi ve süresinden, Jack Daniels\'ın formülüyle hesaplanan VO2max karşılığıdır (kilogram başına dakikada mililitre oksijen). Laboratuvarda ölçülen VO2max\'tan biraz farklı çıkabilir, çünkü koşu ekonomini de içerir.', 'VO2 = −4,60 + 0,182258·v + 0,000104·v²   (v: dakikada metre)\n%VO2max = 0,8 + 0,1894·e^(−0,0128·t) + 0,2990·e^(−0,1933·t)   (t: dakika)\nVDOT = VO2 ÷ %VO2max'],
   tpace: ['Eşik temposu', 'Uzun süre taşıyabildiğin en hızlı tempo. Bundan hızlısında laktat kanda birikmeye başlar ve kısa sürede yavaşlamak zorunda kalırsın. İyi antrenmanlı koşucular bu tempoyu yaklaşık bir saat tutabilir.', 'eşik hızı = VDOT\'unun %88\'ine denk gelen hız'],
@@ -350,20 +350,19 @@ function renkSheet() {
     '<p class="sub">Haritanın su, park ve yol renkleri yalnız haritadadır.</p></div>');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-renk]')) renkSheet(); });
-// Stat penceresindeki "Derecen": basamaklar ve her harfin altında o derecenin istediği tempo (Aerobik motorda VDOT). Kondisyonun harfi yaşa ve cinsiyete bakmaz, doğrudan puanındandır.
+// Harfler (statlar ve genel puan) puandan gelir, yaşa ve cinsiyete bakmaz. Stat penceresindeki "Derecen": basamaklar ve her harfin altında o derecenin istediği değer
+const harfBas = (p, alt) => { const B = RM.BANDS.slice().reverse(), g = RM.gradeOf(p), i = B.findIndex(b => b[1] === g), lo = Math.max(0, B[i][0]), hi = i + 1 < B.length ? B[i + 1][0] : 100;
+  return basamak(i + Math.min(.99, (p - lo) / (hi - lo)), B.map(([l, h], j) => ({b: h, s: j ? alt(l) : '', cls: 'hx-' + RAR(h)})), 'Derecen ' + g + (B[i + 1] ? '. ' + B[i + 1][1] + ' için ' + (hi - p) + ' puan daha gerekiyor' : '')); };
 function gradeSec(k) {
-  const h = '<h4 class="glh">Derecen</h4>', sub = t => '<p class="sub">' + t + '</p>', W = 'Yüzde 100, senin yaşında dünya düzeyi demek.';
-  if (!A || !['spd', 'end', 'aero', 'eco', 'thr', 'fit'].includes(k)) return '';
-  if (!CL && k !== 'fit') return h + sub('Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'da doğum yılını gir.');
-  const fs = k === 'fit' && A.stats.find(s => s.key === k).score, c = k === 'fit' ? {p: fs, g: RM.gradeOf(fs)} : k === 'eco' ? FE : k === 'aero' ? CL.aero && CL.aero.q && {...CL.aero, p: CL.aero.q.p} : CL[k]; if (!c || !c.g) return '';
-  const vo = k === 'aero' && RM.friendRow(new Date(A.now).getFullYear() - CL.by, CL.female), B = (vo ? RM.FBANDS : RM.BANDS).slice().reverse(),
-    need = (lo, i) => vo ? num(vo[i - 1], 1) : k === 'fit' ? num(RM.UST.ctl * (lo / 100) ** 2) : F(1000 / (k === 'eco' || k === 'thr' ? c.std * lo / 100 : c.d / c.s / c.p * lo)), i = B.findIndex(b => b[1] === c.g), lo = Math.max(0, B[i][0]), hi = i + 1 < B.length ? B[i + 1][0] : 100;
-  return h + '<p class="glv">' + (vo || k === 'eco' || k === 'thr' ? 'yaklaşık ' : '') + c.g + (vo || k === 'fit' ? '' : ' · %' + num(c.p, 1)) + '</p>' + basamak(i + Math.min(.99, (c.p - lo) / (hi - lo)), B.map(([l, g], j) => ({b: g, s: j ? need(l, j) : '', cls: 'hx-' + RAR(g)})), 'Derecen ' + c.g + (B[i + 1] ? '. ' + B[i + 1][1] + ' için ' + (vo ? 'VDOT ' : k === 'fit' ? 'günlük ortalama yük ' : 'kilometrede ') + need(hi, i + 1) + ' gerekir' : '')) +
-    sub(vo ? 'Harflerin altında, yaşıtların arasında o derecenin başladığı VDOT yazıyor. Sonuç yaklaşıktır, çünkü VDOT laboratuvar ölçümü değil tahmindir.'
-      : k === 'eco' ? 'Harflerin altında, nabzın ' + Math.round(c.hr) + ' iken o derecenin başladığı tempo yazıyor. ' + W + ' Sonuç yaklaşıktır: maksimum nabzın 5 atım yanlışsa 2–3 puan oynar.'
-      : k === 'thr' ? 'Harflerin altında, bir saat taşıdığında o dereceyi veren tempo yazıyor. ' + W + ' Sonuç yaklaşıktır, çünkü ölçüm değil, en iyi eforlarından bulunan bir tahmindir.'
-      : k === 'fit' ? 'Harflerin altında, o derecenin başladığı günlük ortalama yük yazıyor. Bu harf ne kadar iyi koştuğunu değil, son altı haftada ne kadar antrenman yaptığını gösterir. Puanından gelir, yaşına ve cinsiyetine bakmaz. Basamakları bilimsel bir tablo değil, oyun kuralıdır.'
-      : 'Son 12 ayın en iyi koşusundan: ' + esc(c.n) + ', ' + fmtT(c.s) + '. Harflerin altında, aynı mesafede o derecenin başladığı tempo yazıyor. ' + W);
+  const s = A && A.stats.find(s => s.key === k), W = RM.STD; if (!s || s.score == null) return '';
+  const [alt, t] = {
+    aero: [l => num(RM.vdot(10000, W.t10 * 100 / l), 1), 'o derecenin başladığı VDOT yazıyor.'],
+    thr: [l => F(1000 / (W.vHour * l / 100)), 'bir saat taşıdığında o dereceyi veren tempo yazıyor.'],
+    end: [l => l, 'o derecenin başladığı puan yazıyor. Bu stat uzun koşunla maraton düzeyinin ortalaması olduğu için tek bir mesafe ya da tempo yazılamaz.'],
+    spd: [l => fmtT(W.t5 * 100 / l), 'o derecenin başladığı 5K süresi yazıyor.'],
+    eco: [l => F(1000 / (W.vFair * l / 100)), 'nabzın ' + Math.round(A.hrFair) + ' iken o dereceyi veren tempo yazıyor. Maksimum nabzın 5 atım yanlışsa puanın 2–3 oynar.'],
+    fit: [l => num(RM.UST.ctl * (l / 100) ** 2), 'o derecenin başladığı günlük ortalama yük yazıyor. Bu harf ne kadar iyi koştuğunu değil, son altı haftada ne kadar antrenman yaptığını gösterir.']}[k];
+  return '<h4 class="glh">Derecen</h4><p class="glv">' + RM.gradeOf(s.score) + '</p>' + harfBas(s.score, alt) + '<p class="sub">Harflerin altında, ' + t + ' Basamaklar herkes için aynıdır.</p>';
 }
 function sheet(k) { if (k.startsWith('ek-')) return ekSheet(k.slice(3)); if (k === 'renk') return renkSheet(); if (k === 'lvl') return lvlSheet(); const g = k === 'split' && S.ekip ? [GLOSS.split[0], GLOSS.split[1].replace(/Dayanıklılık sporcuları [^.]*\(Seiler\)\./, 'Üst düzey dayanıklılık sporcuları antrenmanlarının yaklaşık beşte dördünü kolay yapar (Seiler 2010). Onlar haftada 10 ile 13 kez çalışıyor, haftada üç dört koşan biri için bu oran kesin bir hedef değildir.'), ...GLOSS.split.slice(2)] : GLOSS[k]; if (!g) return; const v = glVal(k), hs = A && A.stats.some(s => s.key === k) ? statHist()(k) : [], src = glSrc(g[1] + ' ' + (g[2] || ''));
   openSheet(g[0], '<h4 class="glh">Ne ölçer</h4>' + g[1].split(/\n+/).map(s => '<p>' + esc(s) + '</p>').join('') + (v ? '<h4 class="glh">Sende şu an</h4><p class="glv">' + esc(v) + '</p>' : '') + gradeSec(k) + (hs.length > 2 ? '<h4 class="glh">Son 12 ay</h4><svg class="ch" id="chStat"></svg>' : '') + (g[2] ? '<h4 class="glh">Hesap</h4>' + g[2].split(/\n+/).map(s => '<p class="' + (/^[^.:]{1,24} = /.test(s) ? 'frm' : 'f') + '">' + esc(s) + '</p>').join('') : '') + (src.length ? '<h4 class="glh">Kaynak</h4><p class="sub">' + esc(src.join(' · ')) + '</p>' : ''));
@@ -565,7 +564,7 @@ function renderKarakter() {
   countUp($('ovr'), A.ovr);
   const sc = A.stats.filter(s => s.score != null).sort((a, b) => b.score - a.score);
   if (sc.length) $('title').textContent = PROF ? PROF.cls.name + (/^(Dengeli|Dizel)$/.test(PROF.cls.name) ? ' koşucu' : '') : TITLES[sc[0].key];
-  safe(renderCls, renderAbil, renderChar);
+  safe(renderDer, renderAbil, renderChar);
   const km = A.runs.reduce((s, r) => s + r.dist, 0) / 1000, pr = LV.into / COACH.XP.level * 100;
   $('lvlH').innerHTML = lvlB(LV.L, 38);
   $('lvl').textContent = 'Seviye ' + (LV.L + 1) + dat(LV.L + 1) + ' ' + lvlLeft() + ' koşu';
@@ -573,7 +572,6 @@ function renderKarakter() {
   radar();
   $('vitals').innerHTML = [[A.V.v ? num(A.V.v, 1) : '–', 'VDOT', 'vdot', '', 'zirve'], [A.mlss ? F(1000 / A.mlss) : '–', 'Eşik temposu', 'tpace', '/km', 'hiz'], [Math.round(A.lthr), 'Eşik nabzı', 'lthr', '', 'kalp'], [Math.round(A.hrmax), 'Maks. nabız', 'hrmax', '', 'kalp']].map(([v, l, k, u, ik]) => '<div><div class="n">' + esc(v) + (u ? '<small>' + u + '</small>' : '') + '</div><span data-ik="' + ik + '">' + l + inf(k) + '</span></div>').join('');
   $('statSay').textContent = COACH.statSay(A) || '';
-  $('puanHarf').innerHTML ||= puanHarf();
   $('stats').innerHTML = A.stats.map((s, i) => {
     const p = A30 && A30.stats[i].score, d = s.score != null && p != null ? s.score - p : null;
     const m = statMark(s.key), mk = m && m.g ? '<span class="cl">' + rarB(m.g, 21) + '</span>' : ''; // 3 aylık ok yalnız altıgende: satırda iki ayrı dönemin oku birbiriyle çelişiyordu
@@ -624,13 +622,9 @@ function sparks() {
     el.innerHTML = iz(egri(p.map((q, i) => [X(i), Y(q.y)])), 'url(#izS)', 1.5, 'k') + nur(X(p.length - 1), Y(ys[ys.length - 1]), 11);
   }
 }
-// 7.3 Altıgen işaretleri: Sürat, Dayanıklılık, Aerobik motor (≈), Eşik (≈) ve Verimlilik (≈) yaşa göre, Kondisyon puanından harf alır; Kondisyon (ve derecesi çıkmayan Verimlilik) 3 ay önceki hâline göre ok
+// 7.3 Altıgen işaretleri: her statın harfi puanından; Kondisyonda bir de 3 ay önceki hâline göre ok
 function statMark(k) {
-  if (k === 'spd' || k === 'end') return CL && CL[k] ? {g: CL[k].g} : null;
-  if (k === 'aero') return CL && CL.aero && CL.aero.g ? {g: '≈' + CL.aero.g} : null;
-  if (k === 'thr') return CL && CL.thr ? {g: '≈' + CL.thr.g} : null;
-  if (k === 'eco' && FE && FE.g) return {g: '≈' + FE.g};
-  const i = A.stats.findIndex(s => s.key === k), a = A.stats[i].score, b = A90 ? A90.stats[i].score : null, g = k === 'fit' ? RM.gradeOf(a) : null; if (a == null || b == null) return g ? {g} : A90 && {d:null,a:'veri yok',c:''};
+  const i = A.stats.findIndex(s => s.key === k), a = A.stats[i].score, b = k === 'fit' && A90 ? A90.stats[i].score : null, g = RM.gradeOf(a); if (a == null || b == null) return g && {g};
   const d = a - b; return {g, d, a: d > 0 ? '▲' : d < 0 ? '▼' : '•', c: d > 0 ? 'up' : d < 0 ? 'down' : ''};
 }
 const dat = n => ['', '\'e', '\'ye', '\'e', '\'e', '\'e', '\'ya', '\'ye', '\'e', '\'a'][n % 10] || ['', '\'a', '\'ye', '\'a', '\'a', '\'ye', '\'a', '\'e', '\'e', '\'a'][n / 10 % 10] || '\'e'; // sayının yönelme eki: 10'a, 12'ye
@@ -667,19 +661,25 @@ function renderAbil() {
       '<dl class="ynt">' + all.map(a => '<dt>' + esc(a.name) + '</dt><dd>' + esc(a.tag) + '. Seviye ' + a.lvTxt.map((t, i) => ROM[i + 1] + ' ' + t).join(', ') + ' [Oyun]</dd>').join('') + '</dl>' +
       '<p class="sub">Etiketler sınırın nereden geldiğini söyler. [Bilim] bilimsel bir makale, [Kural] antrenörlükte yaygın bir kural, [Kişisel] kendi geçmişinle karşılaştırma, [Oyun] bilimsel iddiası olmayan oyun tasarımıdır.</p>'));
 }
-// 7.2–7.4 Koşu sınıfı kartı
+// Karakter'deki derece madalyası: harf genel puandan, herkes için aynı basamaklarla
+function renderDer() {
+  const p = A && A.ovr, g = RM.gradeOf(p), B = RM.BANDS, i = B.findIndex(b => b[1] === g); if (!A) return;
+  $('der').innerHTML = !g ? '<h3>Koşu derecesi ' + inf('ovr') + '</h3>' + empty('Derecen için önce birkaç koşu gerekiyor.') :
+    '<div class="clsBig">' + mdl('d-' + g[0], 142, 'Derece ' + g) + '<div><h3>Koşu derecen ' + g + inf('ovr') + '</h3><p>Genel puanın ' + p + '. ' + (i ? B[i - 1][1] + ' için ' + (B[i - 1][0] - p) + ' puan daha gerekiyor.' : 'Bundan yüksek derece yok.') + '</p></div></div>' + harfBas(p, l => l);
+}
+// 7.2–7.4 Analiz'deki "Yaşına göre derecen": yaşın ve cinsiyetin hesaba katıldığı tek yer
 function renderCls() {
   const box = $('cls'); if (!box) return;
-  if (!S.by) { box.innerHTML = '<h3>Koşu derecesi ' + inf('cls') + '</h3><p class="verdict">Derecen yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
-  if (!CL) { box.innerHTML = '<h3>Koşu derecesi ' + inf('cls') + '</h3><p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'dan düzelt.</p>'; return; }
+  if (!S.by) { box.innerHTML = '<h3 data-ik="kupa">Yaşına göre derecen ' + inf('cls') + '</h3><p class="verdict">Bu derece yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
+  if (!CL) { box.innerHTML = '<h3 data-ik="kupa">Yaşına göre derecen ' + inf('cls') + '</h3><p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'dan düzelt.</p>'; return; }
   const P = CL.prev, pc = x => '%' + num(x, 1), sg = x => { const q = Math.round(x * 10) / 10; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), 1) + ' puan'; };
   const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? rarB(g, 22) + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
   const used = CL.used.map(x => x.n + ' ' + pc(x.p)), how = CL.used.length > 1 ? 'Derecen, son 12 aydaki derecelerinin en iyi ikisinin ortalaması: ' + used.join(' ve ') + '.' : used.length ? 'Derecen, son 12 aydaki tek mesafeden geliyor: ' + used[0] + '.' : '';
   const effRow = (nm, c, pv) => '<tr><td><b>' + nm + '</b><br><small class="mute">' + (c ? esc(c.n + ' ' + fmtT(c.s)) : 'son 12 ayda yok') + '</small></td><td class="r">' + (c ? now(c.g, c.p) : '–') + '</td><td class="r">' + vs(c && c.g, pv && pv.g, c && c.p, pv && pv.p) + '</td></tr>';
   const ae = CL.aero, pa = P.aero, aeTxt = !ae ? 'VDOT yok' : 'VDOT ' + num(ae.v, 1) + (ae.q ? ', yaşıtlarının yaklaşık ' + (ae.q.hi ? '%90 kadarından yüksek' : '%' + Math.round(ae.q.p) + ' kadarından yüksek') : '; bu yaş için karşılaştırma tablosu yok');
-  const dizi = CL.g ? '<div class="clsBig">' + mdl('d-' + CL.g[0], 142, 'Derece ' + CL.g) + '<div><h3>Koşu derecen ' + esc(CL.g) + inf('cls') + '</h3><p>Yaş derecen ' + pc(CL.p) + '. Senin yaşında %100, dünyanın en iyisi demek. ' + (P.g ? 'Bir yıl önce ' + (P.g === CL.g ? 'de ' : '') + esc(P.g) + ' idi (' + pc(P.p) + ').' : '') + '</p></div></div>'
-      : '<h3>Koşu derecesi ' + inf('cls') + '</h3>' + empty('Derecen için son 12 ayda en az bir 5K, 10K ya da yarı maraton koşman gerekiyor.');
-  box.innerHTML = dizi + more('Mesafelerine göre', (how ? '<p class="sub">' + esc(how) + '</p>' : '') +
+  const dizi = CL.g ? '<div class="clsBig">' + mdl('d-' + CL.g[0], 142, 'Derece ' + CL.g) + '<div><h3>Yaşına göre derecen ' + esc(CL.g) + inf('cls') + '</h3><p>Yaş derecen ' + pc(CL.p) + '. Senin yaşında %100, dünyanın en iyisi demek. ' + (P.g ? 'Bir yıl önce ' + (P.g === CL.g ? 'de ' : '') + esc(P.g) + ' idi (' + pc(P.p) + ').' : '') + '</p></div></div>'
+      : '<h3 data-ik="kupa">Yaşına göre derecen ' + inf('cls') + '</h3>' + empty('Derecen için son 12 ayda en az bir 5K, 10K ya da yarı maraton koşman gerekiyor.');
+  box.innerHTML = dizi + '<p class="sub">Karakter ekranındaki harfler herkes için aynı basamaklardan gelir, bu yüzden buradakilerden farklı olabilir.</p>' + more('Mesafelerine göre', (how ? '<p class="sub">' + esc(how) + '</p>' : '') +
     '<div class="scroll"><table class="nums"><tr><th></th><th class="r">Şimdi</th><th class="r">Bir yıl önce</th></tr>' +
     '<tr><td><b>Genel</b><br><small class="mute">' + (CL.used.length ? CL.used.map(x => x.n).join(' + ') : 'son 12 ayda yok') + '</small></td><td class="r">' + now(CL.g, CL.p) + '</td><td class="r">' + vs(CL.g, P.g, CL.p, P.p) + '</td></tr>' +
     effRow('Sürat', CL.spd, P.spd) + effRow('Dayanıklılık', CL.end, P.end) +
@@ -687,12 +687,8 @@ function renderCls() {
     '<p class="sub">Karşılaştırma WMA yaş derecesi tablolarıyla yapıldı (Alan Jones, sürüm ' + esc(CL.ver) + '): ' + (CL.female ? 'kadın' : 'erkek') + ', doğum yılı ' + CL.by + '. B ve üstü WMA\'nın resmî basamaklarıdır; C ile F arasını K.A.U ekledi.</p>') +
     more('Basamaklar ve kaynaklar', '<dl class="basis"><dt>S+</dt><dd>%90 ve üstü: dünya klasmanı</dd><dt>S</dt><dd>%80–90: ulusal klasman</dd><dt>A</dt><dd>%70–80: bölgesel klasman</dd><dt>B</dt><dd>%60–70: yerel klasman</dd><dt>C</dt><dd>%50–60</dd><dt>D</dt><dd>%40–50: büyük yarışları bitiren ortalama erkek</dd><dt>E</dt><dd>%30–40</dd><dt>F</dt><dd>%30 altı</dd></dl>' +
       '<p class="sub">Yaş derecesi, yaşın ve cinsiyetin için o mesafedeki dünya düzeyi sürenin senin sürene oranıdır. Yalnız doğum yılın bilindiği için yaşın bir yıl şaşabilir; 20–35 yaş arasında bu, sonucu değiştirmez.</p>' +
-      '<p class="sub">Aerobik motorun derecesi yaklaşıktır: VDOT koşularından tahmin edilir, karşılaştırıldığı tablo ise laboratuvarda ölçülmüş VO2max değerleridir (FRIEND, Kaminsky 2015; şimdilik 20–39 yaş). Eşiğin ve Verimliliğin derecesi de yaklaşıktır: biri en iyi eforlarından tahmin edilir, öteki nabız modelinden okunur. Kondisyonun harfi yaşına ve cinsiyetine bakmaz, doğrudan puanından gelir. Altıgende Kondisyonun 3 ay öncesine göre değişimi okla gösterilir.</p>');
+      '<p class="sub">Aerobik motorun derecesi yaklaşıktır: VDOT koşularından tahmin edilir, karşılaştırıldığı tablo ise laboratuvarda ölçülmüş VO2max değerleridir (FRIEND, Kaminsky 2015; şimdilik 20–39 yaş). Altıgende Kondisyonun 3 ay öncesine göre değişimi okla gösterilir.</p>');
 }
-// Puan ile harfin farkı aynı koşuyla: 5K 25:00 herkeste aynı puan, kişiye göre başka harf
-const puanHarf = () => more('Puan ile harf arasındaki fark', '<p class="sub">Dört kişi 5K\'yı 25:00 koşarsa Sürat statları:</p><table class="nums"><tr><th></th><th class="r">Puan</th><th class="r">Harf</th></tr>' +
-  [['25 yaşında erkek', 25], ['25 yaşında kadın', 25, true], ['60 yaşında erkek', 60], ['60 yaşında kadın', 60, true]].map(([ad, yas, k]) => '<tr><td>' + ad + '</td><td class="r">' + RM.puan(100 * RM.STD.t5 / 1500) + '</td><td class="r">' + rarB(RM.gradeOf(RM.ageGrade('Fastest5k', 1500, yas, k)), 22) + '</td></tr>').join('') +
-  '</table><p class="sub">Puan, koşunun ne kadar hızlı olduğunu söyler. Harf, o koşunun senin yaşın ve cinsiyetin için ne kadar iyi olduğunu söyler. Kondisyonun harfi bunun dışındadır, doğrudan puanından gelir.</p>');
 function radar() {
   const svg = $('radar'), CX = 196, CY = 161, R = 77, n = 6, P = (i, r) => { const a = (-90 + i * 60) * Math.PI / 180; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; };
   const poly = (vals, f) => vals.map((v, i) => P(i, R * (.2 + (v || 0) / 99 * .8) * f).map(f1).join(',')).join(' '), halka = k => Array.from({length: n}, (_, i) => P(i, R * k).map(f1).join(',')).join(' ');
@@ -1104,7 +1100,7 @@ localStorage.removeItem('kl.hc'); // eski Health Connect önbelleği (1.4) artı
 function ovrP() { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Ovr; }
 function medalSync() {
   const OVR = ovrP(); if (!OVR || !A || A.ovr == null) return;
-  const w = {ovr: Math.round(A.ovr), derece: CL && CL.g ? CL.g[0] : '', seviye: LV.L, metal: lvlM(LV.L)[1], xp: LV.into / COACH.XP.level}, v = JSON.stringify(w); if (medalSync.sent && LS.get('kl.ovrW') === v) return;
+  const w = {ovr: Math.round(A.ovr), derece: (RM.gradeOf(A.ovr) || '')[0] || '', seviye: LV.L, metal: lvlM(LV.L)[1], xp: LV.into / COACH.XP.level}, v = JSON.stringify(w); if (medalSync.sent && LS.get('kl.ovrW') === v) return;
   OVR.set(w).then(() => {medalSync.sent=true;LS.set('kl.ovrW', v)}).catch(() => {});
 }
 async function medalState() {
@@ -1824,7 +1820,7 @@ function yontemler() {
           ['Bant teması', 'Göğüs bandı kuru tende teması kaybederse nabız dakikalarca düşük ya da donuk kalır, sonra saniyeler içinde 20 atımdan çok sıçrar. Tempo değişmediyse bu ölçüm hatası sayılır; bölüm tempoya uygun nabızla doldurulur ve yük de düzeltilmiş nabızla hesaplanır.']]) +
         p('Sebep tahmini o saatin yağışına ve sıcaklığına, nabzın ne kadar ani değiştiğine ve temponun düşüp düşmediğine dayanır.')]]],
     ['Puanların ve planın', [
-      ['Statlar', 'Dünya düzeyine göre 0–99 puan', p('İlk dört stat, dünya düzeyinin yüzdesidir. Puanın ölçeği herkes için aynıdır, yaşa ve cinsiyete göre değişmez. Harfler ikisini de hesaba katar; yalnız Kondisyonun harfi doğrudan puanından gelir.') +
+      ['Statlar', 'Dünya düzeyine göre 0–99 puan', p('İlk dört stat, dünya düzeyinin yüzdesidir. Puanlar ve harfler herkes için aynıdır, yaşa ve cinsiyete göre değişmez. Harf doğrudan puandan gelir. Yaşına göre karşılaştırma, Gelişim bölümündeki ayrı karttadır.') +
         ynt([['Aerobik motor', 'VDOT\'un verdiği 10K süresi.'], ['Eşik', 'Bir saat taşıyabileceğin hız.'], ['Sürat', '5K süren. 3K eforunun Daniels karşılığı daha iyiyse o kullanılır.'], ['Verimlilik', 'Nabız aralığının dörtte üçündeki hızın.'], ['Dayanıklılık', 'En uzun koşunla maraton düzeyinin ortalaması. Uzun koşu için ölçüt 35 km\'dir.'], ['Kondisyon', 'Günlük ortalama yükün. Ölçüt 120\'dir.']]) +
         p('Uzun koşuda ve kondisyonda ölçüte oranın karekökü alınır: ilk kilometreler çok, sonrakiler az kazandırır. Bu bir oyun kuralıdır, ölçüm değildir.'), 'WMA yaş derecesi tabloları 2025'],
       [S.ekip ? 'Kheiron\'un planı' : 'Antrenörün planı', 'Haftanın hedefi, günleri ve sınırları', ara('Ne kadar?') +
@@ -1840,6 +1836,7 @@ function yontemler() {
 }
 function renderAnaliz() {
   if (!A) return;
+  safe(renderCls);
   // 10 dk'dan kısa koşular nabız işlemine girmez; saat nabız kaydetmediyse koşu işlenmiş ama nabızsız sayılır
   const doneN = st.runs.length - (st.perfLeft || 0), hrN = st.runs.filter(r => st.perf[r.id] && st.perf[r.id].hr).length, y1 = st.runs.filter(r => r.t > Date.now() - 365 * DAY), full = doneN >= st.runs.length;
   // 5.2 üç yöntem tabloda; hesap en çok ikisinin ortalaması (model + Friel; Friel yoksa en sert koşu), metin bunu söylesin
@@ -2704,7 +2701,7 @@ function runOlcu(r) {
   const box = $('rdOlc'), L = [], K = INCELEME.kadans(A, A.runs.find(x => x.id === r.id) || r), E = INCELEME.verim(A, r), y = A.loadOf(r); if (!box) return;
   const satir = (ad, v, g, p) => L.push('<div class="ins"><div class="olb"><b>' + ad + '</b><span class="n">' + v + '</span></div>' + g + '<p>' + p + '</p></div>'), yet = a => a && a.length >= 5;
   if (E) { const t = F(1000 / E.v), t0 = E.ort && F(1000 / E.ort), sn = E.ort && Math.round(1000 / E.ort) - Math.round(1000 / E.v);
-    satir('Aerobik verimlilik ' + inf('eco'), (E.g ? rarB('≈' + E.g, 22) + ' ' : '') + t + '<small>/km</small>', yet(E.L) ? serit(E.v, E.L, x => F(1000 / x), 'düşük', 'yüksek') : '', 'Nabzın ' + Math.round(E.hr) + ' olsaydı bu koşudaki tempon bu olurdu. ' + (t0 ? Math.abs(sn) >= 2 ? 'Son üç aydaki olağan değerinden kilometrede ' + Math.abs(sn) + ' saniye ' + (sn > 0 ? 'daha iyi.' : 'daha yavaş.') : 'Son üç aydaki olağan değerinle aynı.' : 'Karşılaştırmak için önceki üç ayda yeterli koşu yok.')); }
+    satir('Aerobik verimlilik ' + inf('eco'), (E.g ? rarB(E.g, 22) + ' ' : '') + t + '<small>/km</small>', yet(E.L) ? serit(E.v, E.L, x => F(1000 / x), 'düşük', 'yüksek') : '', 'Nabzın ' + Math.round(E.hr) + ' olsaydı bu koşudaki tempon bu olurdu. ' + (t0 ? Math.abs(sn) >= 2 ? 'Son üç aydaki olağan değerinden kilometrede ' + Math.abs(sn) + ' saniye ' + (sn > 0 ? 'daha iyi.' : 'daha yavaş.') : 'Son üç aydaki olağan değerinle aynı.' : 'Karşılaştırmak için önceki üç ayda yeterli koşu yok.')); }
   const V = COACH.effVO2(A), v = V && V.series.find(x => x.id === r.id), o = v && V.series.filter(x => x.t < r.t && x.t > r.t - 30 * DAY).map(x => x.v);
   if (v) satir('VO2max tahmini ' + inf('effv'), num(v.v, 1), vdotOlcek(v.v), 'Sayıların altında o düzeyde koşulan 5K süresi yazıyor; bu koşunun değeri ' + fmtT(RM.danielsTime(v.v, 5000)) + ' eder.' + (o.length >= 3 ? ' Önceki 30 günün ortalaması ' + num(o.reduce((a, x) => a + x, 0) / o.length, 1) + '.' : ''));
   if (K) satir('Kadans ' + inf('cad'), Math.round(K.c) + '<small>adım/dk</small>', yet(K.L) ? serit(K.c, K.L, x => String(Math.round(x)), 'seyrek', 'sık') : '', K.bek == null ? 'Karşılaştırmak için yeterli koşu yok.' : (K.tempo ? 'Bu tempoda genelde ' : 'Genelde ') + Math.round(K.bek) + ' adım atıyorsun.' + (K.fark ? K.d > 0 ? ' Bu koşuda adımların belirgin biçimde sıktı.' : ' Bu koşuda adımların belirgin biçimde seyrekti.' : ''));

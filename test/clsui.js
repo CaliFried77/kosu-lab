@@ -25,33 +25,35 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
       throw Object.assign(new Error('no'), { code: 'tool_error' }); } } };
   }, [acts, perf, STR]);
   await p.goto('file://' + dir + '/index.html#karakter'); await p.waitForTimeout(5000);
-  const look = () => p.evaluate(() => ({ arch: document.getElementById('karakter').innerText, cls: document.getElementById('cls').textContent,
+  const look = () => p.evaluate(() => ({ arch: document.getElementById('karakter').innerText, cls: document.getElementById('cls').textContent, der: document.getElementById('der').textContent,
     harf: [...document.querySelectorAll('#radar tspan.g')].map(t => t.textContent), ok: document.querySelectorAll('#radar tspan.up,#radar tspan.down,#radar tspan:not(.g)').length,
     statHarf: [...document.querySelectorAll('#stats .cl')].map(t => t.textContent), abil: document.getElementById('abil').innerText }));
-  const a = await look();
+  const yas = async () => { await p.evaluate(() => { location.hash = 'analiz'; }); await p.waitForTimeout(1500); await p.evaluate(() => { location.hash = 'karakter'; }); await p.waitForTimeout(1500); };
+  await yas(); const a = await look();
   chk('7.1 doğum yılı yokken "doğum yılını gir"', /doğum yılını gir/.test(a.cls), a.cls);
   chk('7.3 "En güçlü" yorumu yok', !/En güçlü/.test(a.arch), a.arch);
-  chk('doğum yılı yokken yalnız Kondisyonda harf (yaşa bakmaz)', a.harf.length === 1 && /^[A-FS]\+?$/.test(a.harf[0]), a.harf.join());
+  chk('doğum yılı yokken de altı harf', a.harf.length === 6 && a.harf.every(x => /^[A-FS]\+?$/.test(x)), a.harf.join());
   await p.evaluate(() => { const i = document.getElementById('sBy'); i.value = '2003'; i.dispatchEvent(new Event('change')); }); await p.waitForTimeout(2500);
-  await p.evaluate(() => { location.hash = 'karakter'; }); await p.waitForTimeout(1500);
+  await yas();
   const b = await look(); console.log(b, errs);
   if (process.env.SHOT) { await p.screenshot({ path: process.env.SHOT + '-hero.png', fullPage: false }); await p.evaluate(() => document.getElementById('cls').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-cls.png' }); await p.evaluate(() => document.getElementById('abil').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-abil.png' }); }
   const rad = await p.evaluate(() => { const s = document.getElementById('radar'), vb = s.viewBox.baseVal; return [...s.querySelectorAll('text')].filter(t => { const b = t.getBBox(); return b.x < vb.x || b.x + b.width > vb.x + vb.width || b.y < vb.y || b.y + b.height > vb.y + vb.height; }).map(t => t.textContent); });
   chk('11.5 radar etiketleri görünüm kutusunun içinde', !rad.length, rad.join());
-  chk('7.2 genel derece C kartın başlığında (11.4 "sınıf" değil "derece")', /Koşu derecen C/.test(b.cls) && !/sınıf/i.test(b.cls), b.cls);
+  chk('7.2 genel derece C kartın başlığında (11.4 "sınıf" değil "derece")', /Yaşına göre derecen C/.test(b.cls) && !/sınıf/i.test(b.cls), b.cls);
+  chk('Karakter derecesi genel puandan, yaşa bakmaz', /Koşu derecen [A-FS]/.test(b.der) && b.der === a.der, a.der + ' | ' + b.der);
   chk('7.2 yöntem ve WMA sürümü ekranda', /en iyi ikisinin ortalaması/.test(b.cls) && /2025-07-27/.test(b.cls) && /C ile F arasını K\.A\.U ekledi/.test(b.cls), b.cls);
-  chk('7.3 altıgende Sürat C, Dayanıklılık D, Aerobik, Eşik ve Verimlilik ≈ ile, Kondisyon harfli', b.harf.length === 6 && b.harf.includes('C') && b.harf.includes('D') && b.harf.includes('≈C') && b.harf.filter(x => /^≈[SABCDEF]\+?$/.test(x)).length === 3, b.harf.join());
+  chk('7.3 altıgende altı harf, puandan: doğum yılı ve cinsiyet değiştirmez', b.harf.length === 6 && b.harf.join() === a.harf.join() && !b.harf.join().includes('≈'), a.harf.join() + ' | ' + b.harf.join());
   chk('7.3 yalnız Kondisyon okla', b.ok === 1, b.ok);
   chk('7.4 geçen yıl karşılaştırması (Dayanıklılık E → D)', /E → D\s*\+9,6 puan/.test(b.cls), b.cls);
   chk('Aerobik motor "yaklaşık"', /yaklaşık/.test(b.cls));
   const ar = await p.evaluate(() => document.querySelectorAll('#stats .cl.ar').length);
   chk('7.6.1 satırda "3 ayda" oku yok (yalnız altıgende; 30 günlük okla çelişiyordu)', ar === 0, ar);
   chk('7.5 Demir Kalp uyandı (sabit akışlı koşular)', /Demir Kalp[ I]*\s+10 koşuda 10 kez/.test(b.abil), b.abil);
-  const G = await p.evaluate(() => ({ big: [...document.querySelectorAll('#cls .clsBig img.mdl')].map(i => i.getAttribute('src') + ':' + i.alt + ':' + (i.naturalWidth > 0)).join(), st: [...document.querySelectorAll('#stats .cl .hx')].map(h => h.getAttribute('class') + ':' + h.textContent),
-    red: [...document.querySelectorAll('#stats .cl, #cls .clsBig h3')].filter(e => getComputedStyle(e).color === getComputedStyle(document.body).getPropertyValue('--brand').trim()).length,
+  const G = await p.evaluate(() => ({ big: [...document.querySelectorAll('#der .clsBig img.mdl')].map(i => i.getAttribute('src') + ':' + i.alt + ':' + (i.naturalWidth > 0)).join(), st: [...document.querySelectorAll('#stats .cl .hx')].map(h => h.getAttribute('class') + ':' + h.textContent),
+    red: [...document.querySelectorAll('#stats .cl, #der .clsBig h3')].filter(e => getComputedStyle(e).color === getComputedStyle(document.body).getPropertyValue('--brand').trim()).length,
     ab: [...document.querySelectorAll('#abil .mad>div')].map(a => !!a.querySelector('img.mdl') && !!a.querySelector('b').textContent && a.querySelectorAll('span').length === 1 && !a.querySelector('p')) }));
   chk('7.6.2 kartta en fazla 3 yetenek ve kitap düğmesi', G.ab.length <= 3 && /Yetenek kitabı \(\d+\/9 açık\)/.test(b.abil), b.abil);
-  chk('12 derece madalyası: C, resmi yüklü', G.big === 'medya/d-C.webp:Derece C:true', JSON.stringify(G));
+  chk('12 derece madalyası genel puanın harfi, resmi yüklü', /^medya\/d-([SABCDEF])\.webp:Derece \1\+?:true$/.test(G.big) && b.der.includes('Koşu derecen ' + G.big[8]), JSON.stringify(G));
   chk('12 stat harfleri nadirlik rozetinde (D kesikli), kırmızı yazı yok', G.st.length === 6 && G.st.some(x => /hx-d.*:D/.test(x)) && G.st.some(x => /hx-c.*:C/.test(x)), JSON.stringify(G.st));
   chk('12 yetenek kartı: madalya + ad + tek satır durum, paragraf yok', G.ab.length && G.ab.every(Boolean), JSON.stringify(G.ab));
   // Seviye: rozet şimdiki, satır sıradaki seviyeyi söyler; pencere haftanın işlerini gösterir; atlama anı bir kez, ilk açılışta sessiz
@@ -64,12 +66,10 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   await p.click('#vitals .info[data-info="vdot"]'); await p.waitForTimeout(400);
   const gl = await p.evaluate(() => { const d = document.querySelector('.sheet'); const r = { h: [...d.querySelectorAll('.glh')].map(h => h.textContent), v: (d.querySelector('.glv') || {}).textContent, t: d.innerText }; d.querySelector('.x').click(); return r; }); await p.waitForTimeout(400);
   chk('13 "?" sayfası: Ne ölçer / Sende şu an / Hesap / Kaynak', gl.h.join('|') === 'Ne ölçer|Sende şu an|Hesap|Kaynak' && /^\d+,\d$/.test(gl.v) && /Daniels/.test(gl.t), JSON.stringify(gl).slice(0, 300));
-  // stata dokununca: derecesi olan dört statta basamak tablosu (harf altıgendekiyle aynı) ve yıllık grafik; Eşik ve Kondisyonda harf yerine sebebi
+  // stata dokununca: altı statta basamak tablosu (harf altıgendekiyle aynı) ve yıllık grafik
   const stS = await p.evaluate(async () => { const o = {}; for (const el of document.querySelectorAll('#stats .stat')) { const k = el.querySelector('.spk').dataset.k, bd = el.querySelector('.cl'); el.querySelector('.raw').click(); await new Promise(r => setTimeout(r, 300)); const d = document.querySelector('.sheet');
     o[k] = { n: document.querySelectorAll('.sheet').length, row: bd && bd.textContent, now: [...d.querySelectorAll('.dbs .now b')].map(x => x.textContent).join(), w: d.querySelectorAll('.dbs>div').length, at: d.querySelector('.dbs>i') ? parseFloat(d.querySelector('.dbs>i').style.left) : null, i: [...d.querySelectorAll('.dbs>div')].findIndex(x => x.className.includes('now')), yil: !!d.querySelector('#chStat'), t: d.innerText }; d.querySelector('.x').click(); await new Promise(r => setTimeout(r, 400)); } return o; });
-  chk('stat penceresi: tablo harfi satırdakiyle aynı, ok o harfin kutusunda', ['spd', 'end', 'aero', 'eco', 'thr', 'fit'].every(k => { const x = stS[k]; return x.n === 1 && x.now && x.row.replace('≈', '') === x.now && x.w === (k === 'aero' ? 6 : 8) && x.at >= x.i / x.w * 100 - .1 && x.at <= (x.i + 1) / x.w * 100 + .1; }), JSON.stringify(stS).slice(0, 900));
-  chk('stat penceresi: Eşik yaklaşık, Kondisyonun harfi yaşa bakmaz', /yaklaşık/.test(stS.thr.t) && /yaşına ve cinsiyetine bakmaz/.test(stS.fit.t));
-  { const t = await p.evaluate(() => [...document.querySelectorAll('#puanHarf tr')].slice(1).map(r => [...r.cells].slice(1).map(c => c.textContent).join())); chk('puan–harf örneği: puan hep aynı, harf kişiye göre', t.length === 4 && new Set(t.map(x => x.split(',')[0])).size === 1 && new Set(t.map(x => x.split(',')[1])).size > 1, t.join(' ')); }
+  chk('stat penceresi: tablo harfi satırdakiyle aynı, ok o harfin kutusunda', ['spd', 'end', 'aero', 'eco', 'thr', 'fit'].every(k => { const x = stS[k]; return x.n === 1 && x.now && x.row.replace('≈', '') === x.now && x.w === 8 && x.at >= x.i / x.w * 100 - .1 && x.at <= (x.i + 1) / x.w * 100 + .1; }), JSON.stringify(stS).slice(0, 900));
   chk('stat penceresi: metin temiz', Object.values(stS).every(x => !/NaN|undefined|null|Infinity/.test(x.t)));
   await p.click('#abBook'); await p.waitForTimeout(400);
   const book = await p.evaluate(() => document.querySelector('.sheet').innerText);

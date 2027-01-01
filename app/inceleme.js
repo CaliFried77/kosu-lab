@@ -62,8 +62,8 @@
   const oncekiler = (A, r, gun) => A.runs.filter(x => x.t < r.t && x.t >= r.t - gun * DAY && !(A.part && A.part[x.id]));
   function verim(A, r) {
     const v = verimV(A, r); if (!v) return null;
-    const L = oncekiler(A, r, 90).map(x => verimV(A, x)).filter(Boolean), P = A.prefs || {}, by = +P.by, std = by > 1900 ? RM.fairStd(new Date(r.t).getFullYear() - by, !!P.female) : null;
-    return { v, hr: A.hrFair, L, n: L.length, ort: L.length >= 4 ? median(L) : null, en: L.length >= 6 && v > Math.max(...L), g: std ? RM.gradeOf(v / std * 100) : null };
+    const L = oncekiler(A, r, 90).map(x => verimV(A, x)).filter(Boolean);
+    return { v, hr: A.hrFair, L, n: L.length, ort: L.length >= 4 ? median(L) : null, en: L.length >= 6 && v > Math.max(...L), g: RM.gradeOf(RM.puan(100 * v / RM.STD.vFair)) };
   }
 
   // ---- kadans ----

@@ -403,9 +403,9 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
       <svg class="radar" id="radar" viewBox="0 0 390 860" role="img" aria-label="Altı stat takımyıldızı"></svg>
       <div class="genel"><div class="n" id="ovr" role="img" aria-label="Genel puan">––</div><div><h1 class="title" id="title">Koşucu</h1><div class="lvl"><span id="lvlH"></span><div><div class="row"><span id="lvl">Seviye hesaplanıyor</span><span data-k-info="lvl"></span></div><div class="zb izb" id="xp" role="img"><i></i></div></div></div></div></div>
     </div>
-    <div class="card"><h3 data-ik="stat" data-k-info="ovr">Statlar</h3><p class="sub">Çizgiler her statın son 12 ayını, oklar son 30 gündeki değişimini gösterir. Yukarıdaki altıgende noktalı çizgi 30 gün önceki hâlin. Bir stata dokununca yıllık grafiği ve derecelerinin tablosu açılır.</p><p class="sub">Puanlar herkes için aynı ölçekte. Harfler yaşını ve cinsiyetini de hesaba katar, yalnız Kondisyonda katmaz.</p><p class="verdict" id="statSay"></p><div id="stats"><p class="mute">Koşuların işleniyor…</p></div><div id="puanHarf"></div></div>
+    <div class="card"><h3 data-ik="stat" data-k-info="ovr">Statlar</h3><p class="sub">Çizgiler her statın son 12 ayını, oklar son 30 gündeki değişimini gösterir. Yukarıdaki altıgende noktalı çizgi 30 gün önceki hâlin. Bir stata dokununca yıllık grafiği ve derecelerinin tablosu açılır.</p><p class="sub">Puanlar ve harfler herkes için aynıdır, yaşına ve cinsiyetine bakmaz. Yaşına göre yerin Analiz sayfasının Gelişim bölümünde.</p><p class="verdict" id="statSay"></p><div id="stats"><p class="mute">Koşuların işleniyor…</p></div></div>
     <div class="card"><h3 data-ik="sinir">Sınırların</h3><div class="vitals" id="vitals" style="margin-top:20px"></div></div>
-    <div class="card"><div id="cls"><p class="mute">Koşuların işleniyor…</p></div></div>
+    <div class="card"><div id="der"><p class="mute">Koşuların işleniyor…</p></div></div>
     <div class="card"><h3 data-ik="yetenek" data-k-info="abil">Yetenekler</h3><div id="abil"><p class="mute">Koşuların işleniyor…</p></div></div>
     <div class="card char"><h3 data-ik="kosu">Koşu biçimin</h3><p class="sub" id="runLook"></p><canvas id="runner" role="img" aria-label="Koşu profiline göre çizilen koşucu figürü"></canvas><div class="seg" id="figSeg" role="group" aria-label="Figür hangi koşuyla koşsun"><button type="button" data-k="avg">Ortalama</button><button type="button" data-k="last">Son koşu</button></div><p class="sub" style="margin-top:12px">Koşucuya dokununca ağır çekimde koşar.</p>
       <div class="traits" id="traits"></div>
@@ -479,6 +479,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
     <div class="card"><h3 data-ik="ayak" data-k-info="shoes">Ayakkabılar</h3><div id="shoes"></div></div>
     </div>
     <div id="anGel" class="anp" hidden>
+    <div class="card"><div id="cls"><p class="mute">Hesaplanıyor…</p></div></div>
     <div class="card"><h3 data-ik="zirve" data-k-info="vdot">VDOT</h3><div id="vdotNow"></div><div id="vdotOl"></div><svg class="ch" id="chVdot"></svg><details class="more"><summary>Aylar nasıl hesaplanıyor?</summary><div class="mc"><p>Her ayın değeri, o ayın sonuna kadarki 120 günün en iyi eforundan gelir. Üç uygun efor yoksa 365 güne bakılır. İçinde bulunduğun ay bugüne kadar sayılır.</p></div></details></div>
     <div class="card"><h3 data-ik="nokta" data-k-info="effv">Koşu başına performans</h3><div id="effTxt"></div><svg class="ch" id="chEff"></svg><div class="legend"><span><i class="nk" style="background:var(--data)"></i>her koşu</span><span><i style="background:var(--data)"></i>son 5 koşunun ortalaması</span><span id="effHd"><i class="hd"></i>VDOT</span></div><div id="effMore"></div></div>
     <div class="card"><h3 data-ik="verim" data-k-info="ef">Aerobik verimlilik</h3><div id="efNow"></div><svg class="ch kisa" id="chEf"></svg></div>
@@ -518,7 +519,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
         <label>Doğum yılı<input id="sBy" type="number" inputmode="numeric" min="1920" max="2020" placeholder="ör. 1990"><small id="sBySrc"></small></label>
         <label>Kilo<input id="sKg" type="number" inputmode="decimal" min="30" max="200" step="any"><small id="sKgSrc"></small></label>
       </div>
-      <p class="sub">Koşu derecen yaşına ve cinsiyetine göre bulunur. Cinsiyetin, Karakter sayfasındaki koşucuyu da değiştirir. Kilon rüzgârın seni ne kadar yavaşlattığını hesaplarken kullanılır.</p>
+      <p class="sub">Analiz'deki yaşına göre derecen bunlardan bulunur. Cinsiyetin, Karakter sayfasındaki koşucuyu da değiştirir. Kilon rüzgârın seni ne kadar yavaşlattığını hesaplarken kullanılır.</p>
       <h4 class="mh">Nabız değerlerin</h4>
       <p class="sub">Bunları uygulama kendisi bulur, boş bırakabilirsin. Emin olduğun bir değer varsa yaz. Yazdığını silersen yine otomatik değere döner.</p>
       <div class="form">

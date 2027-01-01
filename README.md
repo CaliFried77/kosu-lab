@@ -17,7 +17,7 @@ K.A.U bütün koşularını okur ve hangi hızda nabzının kaç olduğunu, eşi
 
 ## Neler var?
 
-**Karakter.** Altı stat, genel puan, koşu derecesi (F'den S'ye), seviye ve koşucu sınıfı. Statlar herkes için aynı ölçekle, dünya düzeyine göre puanlanır. Her statın yanında bir de harf var: doğum yılını yazınca harfler yaşını ve cinsiyetini hesaba katar. Yalnız Kondisyonun harfi doğrudan puanından gelir.
+**Karakter.** Altı stat, genel puan, koşu derecesi (F'den S'ye), seviye ve koşucu sınıfı. Statlar herkes için aynı ölçekle, dünya düzeyine göre puanlanır. Harfler doğrudan puandan gelir; yaş ve cinsiyet ikisini de değiştirmez. Yaşına göre karşılaştırma Analiz'de ayrı bir karttadır.
 
 **Antrenör.** Bugünün koşusu, haftanın planı, hedef yarış ve ara verdiysen dönüş yolu. Plan uykuna, yorgunluğuna ve söylediklerine göre değişir.
 
@@ -104,9 +104,9 @@ Uygulamada sayıların yanındaki (?) işareti, o sayının nasıl bulunduğunu 
 | Eşik temposu | En iyi eforlardan bulunan VDOT'un %88'i (Daniels) |
 | Eşik nabzı (LTHR) | Kişisel nabız–hız modeli, Friel saha testi penceresi ve en sert 25–70 dk koşu |
 | Nabız bölgeleri | Friel, LTHR yüzdeleri |
-| Verimlilik derecesi | Nabız aralığının %75'indeki hız (Karvonen), aynı zorlukta dünya düzeyindeki hıza oranla: WMA 10K standardı, %HRR → %VO2R (Swain 1998) |
+| Verimlilik | Nabız aralığının %75'indeki hız (Karvonen), aynı zorlukta dünya düzeyindeki hıza oranla: WMA 10K standardı, %HRR → %VO2R (Swain 1998) |
 | Koşu gücü | Saat ölçmediyse tahmin: kilo × hız × 0,25 × metre başına enerji. Düz yol 3,8 J/kg (di Prampero), yokuş Minetti (2002), hava direnci Pugh (1971). Bölge güçleri kişisel nabız modelinden |
-| Stat puanları | Dünya düzeyinin yüzdesi, 0–99 (WMA 2025); yaşa ve cinsiyete göre değişmez |
+| Stat puanları ve harfleri | Dünya düzeyinin yüzdesi, 0–99 (WMA 2025); harf puandan gelir. Yaşa ve cinsiyete göre değişmez |
 | Koşunun mesafesi | Aynı yoldan en az üç başka koşuda geçildiyse, ölçülen uzunlukların ortancası |
 | Antrenman yükü | Banister TRIMP; fitness / yorgunluk / form (CTL 42 gün, ATL 7 gün) |
 | Yarış tahmini | Daniels eşdeğeri ve kişisel dayanıklılık eğimi (mesafe uzadıkça VDOT kaybı) |

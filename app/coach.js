@@ -82,8 +82,7 @@
   function classes(A, S) {
     const by = +S.by; if (!(by > 1900 && by <= new Date(A.now).getFullYear() - 5)) return null;
     const f = !!S.female, now = classAt(A.runs, A.perf, by, f, A.now);
-    const std = A.vSaat ? RM.hourStdAt(new Date(A.now).getFullYear() - by, f) : null, p = std && A.vSaat / std * 100, thr = std ? { v: A.vSaat, std, p, g: RM.gradeOf(p) } : null; // Eşiğin harfi: bir saat taşıyabileceği hız ÷ yaşının ve cinsiyetinin dünya düzeyi
-    return { ...now, thr, by, female: f, ver: RM.WMA.ver, prev: classAt(A.runs, A.perf, by, f, A.now - 365 * DAY) };
+    return { ...now, by, female: f, ver: RM.WMA.ver, prev: classAt(A.runs, A.perf, by, f, A.now - 365 * DAY) };
   }
 
   // 7.5–7.6 Yetenekler: veriden ortaya çıkar, verilmez (katalog: "K.A.U: Tüm koşu yetenekleri kataloğu").
@@ -293,7 +292,7 @@
     // Sürat: dayanıklılık koşucusu için 5K hızı. Son 120 günün en iyi 5K'sı; 3K / 2 mil eforu daha iyi bir 5K eşdeğeri veriyorsa o (Daniels eşdeğeri)
     const s5 = eff.filter(e => ['Fastest5k', 'Fastest3k', 'Fastest2Mile'].includes(e.k)).map(e => ({ ...e, t5: e.k === 'Fastest5k' && e.g === vdotOf(e) ? e.s : RM.danielsTime(e.g, 5000) })).sort((a, b) => a.t5 - b.t5)[0];
     const z2 = RM.hrZones(lthr)[1], vEasy = vAtHr({ reg, regT, Tref, validation }, z2.lo), // kolay aralığın yavaş ucu (easyZone.vLo ile aynı sayı)
-      hrFair = rest + RM.FAIR_X * (hrmax - rest), vFair = vAtHr({ reg, regT, Tref, validation }, hrFair); // Verimlilik statının puanı da harfi de bu hızdan (fairEf)
+      hrFair = rest + RM.FAIR_X * (hrmax - rest), vFair = vAtHr({ reg, regT, Tref, validation }, hrFair); // Verimlilik statının puanı da harfi de bu hızdan
     // En uzun koşu 8 hafta tam sayılır, sonraki 8 haftada payı sıfıra iner: 57. günde puan koşu yapılmadan 16 düşüyordu
     const uz = runs.filter(r => r.t > g1 - 2 * WIN.recent * DAY).map(r => ({ r, km: r.dist / 1000 * Math.min(1, 2 - (g1 - r.t) / DAY / WIN.recent) })).reduce((m, x) => x.km > m.km ? x : m, { r: null, km: 0 });
     const W = RM.STD, vSaat = V.v && !zorsuz ? RM.hourV(V.v, V.e.d, slope) : null; // eğim ölçülmediyse RM beklenen eğimi kullanır
@@ -310,7 +309,7 @@
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
     if (S.ekip) NOT.gec(lday(now), gecBitti({ now, prefs: S, runs }));
-    return { now, zorsuz, yasPay, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, vSaat, hrOf, withHr, byDay };
+    return { now, zorsuz, yasPay, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
@@ -1745,14 +1744,13 @@
     const ok = G && G.rows.filter(r => r.w[k] != null); if (!ok || ok.length < 2) return null;
     const a = ok[0], b = ok.at(-1); return { a, b, w0: r0(a.w[k]), w1: r0(b.w[k]), d: r0(b.w[k]) - r0(a.w[k]), ay: new Date(a.t).toLocaleDateString('tr-TR', { month: 'long' }).toLocaleLowerCase('tr') };
   }
-  // Verimlilik derecesi (Kerem, 26 Ara): metre/atım kalbin büyüklüğüne ve nabız aralığına bağlı olduğu için kişiler arasında kıyaslanamaz.
-  // Karvonen: nabız aralığının %75'inde kişisel modelin verdiği hız ÷ aynı paydaki dünya düzeyi hız (RM.fairStd). Eşik nabzı ölçüt alınmaz: aralıktaki yeri
+  // Verimlilik (Kerem, 26 Ara): metre/atım kalbin büyüklüğüne ve nabız aralığına bağlı olduğu için kişiler arasında kıyaslanamaz.
+  // Karvonen: nabız aralığının %75'inde kişisel modelin verdiği hız ÷ aynı paydaki dünya düzeyi hız (RM.STD.vFair; harf statın puanından). Eşik nabzı ölçüt alınmaz: aralıktaki yeri
   // kişiden kişiye değişir ve burada zaten tempodan hesaplanır. Aylara bugünkü aynı nabız sorulur (hrTrend modeli), koşuların kolay ya da sert geçmesi karışmaz.
   function fairEf(A) {
     const v = A.vFair, hr = A.hrFair, H = v && trendOf(A); if (!v) return null;
     const rows = H ? H.rows.filter(r => r.f).map(r => ({ t: r.t, v: (hr - r.f.a) / r.f.b })).filter(r => r.v > 1.2) : [];
-    const P = A.prefs || {}, by = +P.by, std = by > 1900 ? RM.fairStd(new Date(A.now).getFullYear() - by, !!P.female) : null, p = std ? v / std * 100 : null;
-    return { hr, v, rows, std, p, g: RM.gradeOf(p), d: rows.length ? rows.at(-1).v / rows[0].v - 1 : null };
+    return { hr, v, rows, d: rows.length ? rows.at(-1).v / rows[0].v - 1 : null };
   }
   // Bir bölgenin model beklentisi yorumu: 12 ay ve son ~3 ay değişimi, en düşük ay, o tempodaki koşu sayısı. Tek paragraf olarak
   // okunsun diye cümleler birbirine bağlanır; aynı şeyi iki kez söylemez (12 ay da 3 ay da değişmediyse 3 ay cümlesi yok).
