@@ -40,7 +40,7 @@ Eir sana kısa sorular sorar ve öğrendiklerini defterine yazar. Yanlış bir �
 
 **Analiz.** Model, antrenman yükü, gelişim, toparlanma ve uyku. Antrenman piramidi koşularının tabanını mı, eşiğini mi yoksa tepeni mi çalıştırdığını tek üçgende gösterir; fazla çalışan kat çizginin dışına taşar. Aynı tempoda nabzının ve aynı nabızda gücünün aydan aya nasıl değiştiğini de burada görürsün. Modelin tahminleri senin geçmiş koşularınla sınanır, ne kadar yanıldığı da yazar.
 
-**Telefonunda.** Koşudan önce plan, koşudan sonra yorum bildirimi; ana ekran için üç widget; bir antrenöre gösterebileceğin PDF raporu (statların, güç ve nabız bölgelerin, en iyi sürelerin, planın); gece ve gündüz görünümü.
+**Telefonunda.** Koşudan önce plan, koşudan sonra yorum bildirimi; ana ekran için üç widget; bir antrenöre gösterebileceğin PDF raporu (statların, güç ve nabız bölgelerin, antrenman piramidin, en iyi sürelerin, planın); gece ve gündüz görünümü.
 
 <p align="center">
   <a href="docs/gunduz.webp"><img src="docs/gunduz.webp" width="24%" alt="Karakter ekranı, gündüz"></a>

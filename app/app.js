@@ -308,7 +308,7 @@ const more = (label, html, cls = '') => '<details class="more' + (cls ? ' ' + cl
 // Bölümün büyük sayısı ve yanındaki kısa açıklama: her kart buradan okunmaya başlar
 const oz = (v, u, t) => '<div class="ozet"><div class="n">' + v + (u ? '<small>' + u + '</small>' : '') + '</div><p>' + t + '</p></div>';
 // Antrenörün balonu: ne anlama geliyor, planı nasıl etkiliyor. Antrenör yalnız balonda konuşur
-const cn = (say, eff) => '<b data-ik="soz">Antrenör</b>' + (say ? '<p>' + esc(say) + '</p>' : '') + (eff ? '<p class="eff">' + esc(eff) + '</p>' : '');
+const prg = say => [say || []].flat().map(x => '<p>' + esc(x) + '</p>').join(''), cn = (say, eff) => '<b data-ik="soz">Antrenör</b>' + prg(say) + (eff ? '<p class="eff">' + esc(eff) + '</p>' : '');
 // Açılır bölümler yükseklik + saydamlıkla açılıp kapanır (şak diye değil). Tüm <details> için tek yerde.
 document.addEventListener('click', e => {
   const sm = e.target.closest('details > summary'); if (!sm) return; const d = sm.parentNode, body = d.querySelector(':scope > .mc'); if (!body || reduce) return;
@@ -940,7 +940,7 @@ $('rpOut').addEventListener('click', async () => {
   try {
     if (!window.jspdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'pdf/jspdf.umd.min.js'; s.onload = ok; s.onerror = () => no(Error('PDF kütüphanesi yüklenemedi')); document.head.appendChild(s); });
     const [metin, baslik] = await Promise.all(['metin', 'baslik'].map(async f => b64(new Uint8Array(await (await fetch('pdf/' + f + '.ttf')).arrayBuffer()))));
-    const pdf = REPORT.pdf(REPORT.build({A, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, kilo: kgTrend(HC.d && HC.d.days), defter: S.ekip ? COACH.eir.defter(A).map(n => n.metin) : [], memo: $('rpMemo').value, hepsi: $('rpHepsi').checked}), window.jspdf.jsPDF, {metin, baslik}, await REPORT.gorsel(S.ekip ? ekDurum() : COACH.ekipDurum(A)));
+    const pdf = REPORT.pdf(REPORT.build({A, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, kilo: kgTrend(HC.d && HC.d.days), defter: S.ekip ? COACH.eir.defter(A).map(n => n.metin) : [], memo: $('rpMemo').value, hepsi: $('rpHepsi').checked}), window.jspdf.jsPDF, {metin, baslik}, await REPORT.gorsel(S.ekip ? ekDurum() : COACH.ekipDurum(A), pira()));
     const name = 'kau-kosu-raporu-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
     msg(name + ' (' + Math.round(pdf.length / 1024) + ' KB) ' + await shareFile(pdf, name, 'application/pdf', 'Koşu raporu') + '.');
   } catch (e) { if (e && e.name === 'AbortError') return msg(''); msg('Rapor oluşturulamadı: ' + ((e && e.message) || e)); }
@@ -1778,18 +1778,20 @@ const tebGoz = new IntersectionObserver(L => { for (const e of L) if (e.isInters
 function tebesir(c, w, h, yap) { c.style.width = w + 'px'; c.style.height = h + 'px'; c._teb = [w, h, yap]; tebGoz.unobserve(c); tebGoz.observe(c); }
 const tebTema = () => { for (const c of document.querySelectorAll('canvas.teb')) if (c._teb) { tebGoz.unobserve(c); tebGoz.observe(c); } };
 const KATD = {'-1': ['küçük kaldı', '--ink-2'], 0: ['iyi gidiyor', '--good'], 1: ['fazla büyüdü', '--brand']};
+const pirGoz = new ResizeObserver(() => { if (A && A.runs.length) renderPir(); }); pirGoz.observe($('pir'));
 let PIRA = {}; const pira = () => PIRA.a === A ? PIRA.g : (PIRA = {a: A, g: COACH.piramit(A)}).g;
 function pirSay() { if (!A || !A.runs.length) return null; const G = pira(); return COACH.piramitSay(A, G); }
 function renderPir() {
   const el = $('pir'), G = pira(); if (!el) return;
   if (!G.hazir || !G.tamam) { el._k = ''; el.innerHTML = empty(G.okunuyor ? 'Koşuların yeniden okunuyor. Çoğu bitince piramit burada görünür.' : G.hazir ? 'Son koşularının çoğunda saniye saniye kayıt yok, piramit bu yüzden çizilemiyor.' : 'Piramit, saniye saniye kaydı olan en az 8 koşu ve 4 haftalık geçmiş birikince çizilir.', G.n, !G.okunuyor && !G.hazir && G.n < PIRAMIT.KOSU ? PIRAMIT.KOSU : 0); return; }
-  const ic = el.clientWidth || Math.min(innerWidth, 560) - 48, // kapalı bölümde eni ölçülemez
-     k = JSON.stringify([ic, G.en.map(x => x.toFixed(2)), G.boy.toFixed(2), G.et, G.kaba > 0.2]); if (el._k === k) return; el._k = k;
-  // tuvalin eni yazılara yer bırakır; taşan kat sığmıyorsa üçgen daralır, boyu yazıların aralığından küçülmez
-  const w = Math.min(238, ic - 140), ara = 7, pay = Math.max(1, ...G.en.map((e, i) => e * (1 - i * .25))), B = Math.min(206, Math.max(176, 206 * G.boy / .93), (w - 20) / pay), H = Math.max(172, B * .97), h = Math.round(H) + 34, y0 = h - 16, kh = (H - 3 * ara) / 4;
-  el.innerHTML = '<div class="pirk" style="height:' + h + 'px"><canvas class="teb" role="img"></canvas>' + PIRAMIT.KAT.map((n, i) => '<div style="left:' + (w + 10) + 'px;top:' + Math.round(y0 - i * (kh + ara) - kh / 2 - 19) + 'px"><b>' + n + '</b><span style="color:var(' + KATD[G.et[i]][1] + ')">' + KATD[G.et[i]][0] + '</span></div>').reverse().join('') + '</div><p class="sub pirn"><span class="gcz">Beyaz</span><span class="gdz">Koyu</span> çizgi dengeli üçgenin. Dışına taşan kat fazla, içinde kalan az çalışmış.' + (G.kaba > 0.2 ? ' Eski koşularının bir kısmı henüz yeniden okunmadı, şekil biraz değişebilir.' : '') + '</p>';
+  const ic = el.clientWidth; if (!ic) return; // kapalı sekmede eni ölçülemez; açılınca pirGoz yeniden çağırır
+  const k = JSON.stringify([ic, G.en.map(x => x.toFixed(2)), G.boy.toFixed(2), G.et, G.kaba > 0.2]); if (el._k === k) return; el._k = k;
+  el.innerHTML = '<div class="pirk"><canvas class="teb" role="img"></canvas><div class="pirl">' + PIRAMIT.KAT.map((n, i) => '<div><b>' + n + '</b><span style="color:var(' + KATD[G.et[i]][1] + ')">' + KATD[G.et[i]][0] + '</span></div>').reverse().join('') + '</div></div><p class="sub pirn"><span class="gcz">Beyaz</span><span class="gdz">Koyu</span> çizgi dengeli üçgenin. Dışına taşan kat fazla, içinde kalan az çalışmış.' + (G.kaba > 0.2 ? ' Eski koşularının bir kısmı henüz yeniden okunmadı, şekil biraz değişebilir.' : '') + '</p>' + more('Her kat ne işe yarar?', '<dl class="ynt">' + PIRAMIT.KAT.map((n, i) => '<dt>' + n + '</dt><dd><b>Büyürse:</b> ' + esc(PIRAMIT.ETKI[i][0]) + '<br><b>Küçük kalırsa:</b> ' + esc(PIRAMIT.ETKI[i][1]) + '</dd>').reverse().join('') + '</dl>');
+  // yer önce yazılarındır (telefonun yazı boyutu büyük olabilir), üçgen kalana sığar; katların aralığı yazının boyundan küçülmez
+  const Y = el.querySelector('.pirl'), yb = Math.max(...[...Y.children].map(d => d.offsetHeight)) + 8, w = Math.min(238, ic - Y.offsetWidth - 12), O = TEBESIR.yerles(G, w, yb);
+  Y.style.marginTop = O.y0 - O.H - O.ara / 2 + 'px'; Y.style.height = O.H + O.ara + 'px';
   const c = el.querySelector('canvas'); c.setAttribute('aria-label', 'Antrenman piramidi. ' + PIRAMIT.KAT.map((n, i) => n + ' ' + KATD[G.et[i]][0]).join(', ') + '.');
-  tebesir(c, w, h, r => TEBESIR.ucgen({cx: w / 2, y0, B, H, en: G.en, ara, renk: r}).liste);
+  tebesir(c, w, O.h, r => TEBESIR.ucgen({...O, renk: r}).liste);
 }
 /* ---------- Yöntemler ve kaynaklar: her yöntem kendi satırında. Kapalıyken tek cümle; açılınca kısa cümleler, adlı satırlar, formül ve kaynak ---------- */
 // bölüm: [ad, içerik] satırları alt alta; adı üstte, açıklaması altında
@@ -1945,7 +1947,7 @@ function putCn(id, say, eff) {
   if (kim) { // ekip açıkken: çizim ve ad hep görünür, yorum önemli günde kendiliğinden açık
     const r = K.satir.find(x => x.kim === kim && x.yon < 0 && EKK[kim](x.sinyal) === id), ac = n ? n.open : !!(r && r.acik);
     if (n) n.remove(); n = document.createElement('details'); n.className = 'cn ekn' + (r && r.acik ? ' uy' : ''); n.open = ac;
-    n.innerHTML = ekBas(kim) + '<div class="mc">' + (r ? '<p class="lead">' + esc(r.metin) + '</p>' : say ? '<p>' + esc(say) + '</p>' : '') + (eff && !(r && EKIP.soz.istekMi(r.key)) ? '<p class="eff">' + esc(eff) + '</p>' : '') + '</div>';
+    n.innerHTML = ekBas(kim) + '<div class="mc">' + (r ? '<p class="lead">' + esc(r.metin) + '</p>' : prg(say)) + (eff && !(r && EKIP.soz.istekMi(r.key)) ? '<p class="eff">' + esc(eff) + '</p>' : '') + '</div>';
     card.appendChild(n); if (ac) ekOyna(n); return;
   }
   if (!n) { n = document.createElement('div'); n.className = 'cn'; card.appendChild(n); }
@@ -2032,7 +2034,7 @@ const CN = {
       t < -25 ? 'Form −25\'in altında olduğu için bugün dinlenme önerdim.' : 'Form −25\'in altına inerse o gün dinlenme öneririm. Haftada birkaç kez koşunca tek bir koşu bile formu çok değiştirir; bu yüzden koşuyu birden artırıp artırmadığına son 14 günün kilometresinden bakıyorum.']; },
   chMono: () => { if (!A) return null; const M = COACH.monotony(A), w = M[M.length - 1]; if (!w || w.mono == null) return null;
     return [w.mono > 2 ? 'Günlerin birbirine çok benziyor. Aynı yükü her gün tekrarlamak yorgunluğu artırır (Foster 1998); bir kolay, bir sert gün yap.' : 'Kolay ve sert günlerin birbirinden ayrılıyor; bu iyi.', 'Planını değiştirmez; haftalık planı zaten kolay ve sert günleri ayıracak şekilde kuruyorum.']; },
-  pir: () => pirSay(),
+  pir: () => [pirSay()],
   ready: () => { if (!A) return null; const R = COACH.readiness(A), g = +S.goalD, r = R.rows.find(x => x.d === g), ok = R.rows.filter(x => x.p >= 0.9).pop(), best = R.rows.reduce((a, b) => b.p > a.p ? b : a);
     return [r ? 'Hedefin için hazırlığın %' + Math.round(r.p * 100) + '. ' + (r.p >= 0.9 ? 'Haftalık kilometren ve uzun koşun yeterli; tempo çalışmasına ağırlık verebilirsin.' : r.a < r.b ? 'Eksik olan haftalık km; uzun koşu yerinde.' : 'Eksik olan uzun koşu; haftada bir uzun koşuyu yavaş yavaş uzat.') : ok ? 'Şu anki haftalık kilometrenle rahatça koşabileceğin en uzun mesafe ' + ok.n + '.' : 'Haftalık kilometren henüz hiçbir yarış mesafesi için tam yeterli değil; en yakını ' + best.n + ' (%' + Math.round(best.p * 100) + ').',
       r ? 'Haftalık planını bu hazırlık düzeyinden başlatıyorum.' : 'Hedef yarış seçersen haftalık planını bu hazırlık düzeyinden başlatırım.']; },
@@ -2126,7 +2128,7 @@ const EKN = {
     return [J(N('yuk', 'form.' + (t < -25 ? 'asiri' : t < -10 ? 'yorgun' : t > 15 ? 'dinlenmis' : t > 5 ? 'dinc' : 'denge')), c4 != null && Math.abs(c - c4) >= 2 && N('yuk', 'form.dort', { a: r(c4), b: r(c) }, c > c4 ? 0 : 1)), t < -25 ? ist('yuk') && N('yuk', 'form.plan.asiri', {}, 0) : N('yuk', 'form.plan.yok')];
   },
   chMono() { if (!A) return null; const M = COACH.monotony(A), w = M[M.length - 1]; return !w || w.mono == null ? null : [w.mono > 2 ? N('yuk', 'gun.benzer') : w.cv != null && w.cv < 0.15 ? N('yuk', 'gun.kosubenzer') : w.days < 7 ? N('yuk', 'gun.ayri', {}, w.cv > 0.3 ? COACH.gunde(A, 2) : 0) : null, null]; },
-  pir() { return pirSay(); },
+  pir: () => [pirSay()],
   ready() {
     if (!A) return null; const R = COACH.readiness(A), g = +S.goalD, x = R.rows.find(x => x.d === g), ok = R.rows.filter(x => x.p >= 0.9).pop(), best = R.rows.reduce((a, b) => b.p > a.p ? b : a), p = { p: r((x || best).p * 100), n: (ok || best).n };
     return [x ? (x.p >= 0.9 ? N('gelisim', 'hazir.yeter', p) : N('gelisim', 'hazir.eksik', p, x.a < x.b ? 0 : 1)) : N('gelisim', 'hazir.yok', p, ok ? 0 : 1), N('gelisim', 'hazir.plan', {}, x ? 0 : 1)];

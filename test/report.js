@@ -18,6 +18,7 @@ for (let d = 300; d > 1; d -= 2 + Math.floor(rnd() * 3)) {
   runs.push({ id, t, dist, time: dist / v, v, name: 'Run', sport: 'Run', cad: 170 + rnd() * 8, elev: 20, wx: { temperature: 8 + rnd() * 15, wind_speed: 3, wind_direction: 'N' } });
   perf[id] = { hr: 95 + 25 * v + rnd() * 3, mx: 180 + Math.round(rnd() * 12), be: dist >= 5000 ? { FastestMile: 1609 / (v * 1.06), Fastest5k: 5000 / (v * 1.03), ...(dist >= 10000 ? { Fastest10k: 10000 / v } : {}) } : {} };
   if (dist > 12000) dec[id] = { ky: KY(0.03 + rnd() * 0.03), h: 0.01, e: [], kt: [dist / 250, 6, 1, 0] };
+  else dec[id] = { h: 0.01, e: [], kt: v > 3 ? [6, dist / 250, 1, 0] : [dist / 180, 8, 0, 0] };
 }
 runs.sort((a, b) => b.t - a.t);
 const days = []; for (let i = 100; i >= 0; i--) days.push({ d: new Date(NOW - i * DAY).toLocaleDateString('sv-SE'), rhr: 52 + Math.round(rnd() * 4), sl: 6 + rnd() * 2, ss: 70 + Math.round(rnd() * 15), hrv: 50 + Math.round(rnd() * 10), ...(i % 4 ? {} : { kg: 72 - (100 - i) * 0.02 }) });
@@ -38,6 +39,7 @@ const kosular = bl => bl.filter(b => b.tbl && b.tbl.head[0] === 'Tarih' && b.tbl
 chk('bütün koşular istenince eklenir, istenmeyince eklenmez', kosular(blocks) === 1 && kosular(REPORT.build(ctx)) === 0);
 chk('kapakta koşucunun adı var', blocks[0].kapak && blocks[0].kapak.ad === 'Deneme\'nin', blocks[0].kapak && blocks[0].kapak.ad);
 chk('altı antrenör de konuşur', blocks.filter(b => b.ko).length === 5 && blocks.some(b => b.hoca), blocks.filter(b => b.ko).length);
+chk('piramit: üçgen ve Atlas\'ın yorumu', blocks.some(b => b.piramit && b.piramit.kat.length === 4) && blocks.some(b => b.hoca && b.hoca.kim === 'yuk' && b.hoca.soz.length > 80));
 chk('tanıtım son sayfada', !!blocks[blocks.length - 1].tanit);
 chk('sporcunun notu raporda', texts.some(t => t.includes('Sağ dizde ağrı geçmişi.')));
 chk('Eir\'in notu raporda', texts.includes('Eir böyle yazdı.'));

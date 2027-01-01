@@ -11,8 +11,8 @@ function depo(tip, hafta, ek = []) {
 }
 (async () => {
   const br = await chromium.launch();
-  const ac = async (D, { set = {}, w = 412, tema = 'dark', dec, okuma = true } = {}) => {
-    const p = await br.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: EK ? 2 : 1 }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) errs.push(m.text()); });
+  const ac = async (D, { set = {}, w = 412, tema = 'dark', dec, okuma = true, yazi } = {}) => {
+    const p = await br.newPage({ isMobile: !!yazi, viewport: { width: w, height: 900 }, deviceScaleFactor: EK ? 2 : 1 }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) errs.push(m.text()); });
     await p.route(/^https?:/, r => r.abort()); await p.route(KOK + '**', r => /\.mp4$/.test(r.request().url()) ? r.abort() : r.fulfill({ path: path.join(SRC, new URL(r.request().url()).pathname) })); await p.clock.setFixedTime(NOW);
     // akışlar yalnız istenince verilir; hangi koşunun kaydının istendiği window.__ist'te
     await p.exposeFunction('__akis', id => D.akis[id]); await p.addInitScript(([st, set, okuma]) => { localStorage.setItem('kl.set', JSON.stringify(set)); localStorage.setItem('kl.v2', JSON.stringify(st)); window.__ist = []; const acts = st.runs.map(r => ({ id: r.id, name: r.name, sport_type: r.sport, start_local: new Date(r.t + 3 * 36e5).toISOString().slice(0, 19), weather: r.wx, summary: { distance: r.dist, moving_time: r.time, elapsed_time: r.time, avg_speed: r.v, avg_cadence: r.cad, elevation_gain: r.elev } }));
@@ -23,7 +23,7 @@ function depo(tip, hafta, ek = []) {
         if (t === 'get_athlete_profile') return { payload: { first_name: 'Örnek', last_name: 'Koşucu', weight: 70 } };
         if (t === 'get_athlete_best_efforts') return { payload: { efforts: [] } };
         throw Object.assign(new Error('yok'), { code: 'tool_error' }); } } }; }, [dec ? { ...D.st, dec } : D.st, { ...SET, ...set }, okuma]);
-    await p.goto(KOK + 'index.html'); await p.waitForTimeout(900); if (errs.length) console.log(errs); await p.evaluate(t => applyTheme(t), tema); return { p, errs };
+    await p.goto(KOK + 'index.html'); await p.waitForTimeout(900); if (yazi) await p.addStyleTag({ content: 'html{text-size-adjust:' + yazi + '%}' }); if (errs.length) console.log(errs); await p.evaluate(t => applyTheme(t), tema); return { p, errs };
   };
   const git = async (p, h) => { await p.evaluate(x => { location.hash = x; }, h); await p.waitForTimeout(500); }, yuk = async p => { await git(p, 'analiz'); await p.click('#anSeg [data-p=anYuk]'); await p.evaluate(() => document.getElementById('pir').scrollIntoView({ block: 'center' })); await p.waitForTimeout(900); };
   const kosu = async (p, D, id) => { await git(p, 'kosu/' + id); await p.evaluate(() => document.getElementById('rdKay').scrollIntoView({ block: 'center' })); await p.waitForTimeout(900); };
@@ -36,7 +36,7 @@ function depo(tip, hafta, ek = []) {
   const kay0 = C.analyze({ runs: D.st.runs, perf: D.st.perf, lt: {}, dec: D.st.dec }, { rest: 50, max: 192, lthr: 172, kg: 70 }, NOW).kay; chk('uydurma koşucunun sıcak katsayısı var', kay0.c > 0, kay0);
   for (const tema of ['dark', 'light']) for (const w of [360, 412]) {
     const ad = tema + ' ' + w, { p, errs } = await ac(D, { set: { ekip: 1 }, w, tema }); await yuk(p);
-    const c = await dolu(p, '#pir canvas'); chk(ad + ': piramit çizildi', c.length === 1 && c[0] > .1, c); chk(ad + ': piramit taşmıyor', !(await tasma(p, '#pir')).length, await tasma(p, '#pir')); chk(ad + ': kat yazıları birbirine binmiyor', !(await binme(p, '#pir .pirk>div')).length);
+    const c = await dolu(p, '#pir canvas'); chk(ad + ': piramit çizildi', c.length === 1 && c[0] > .1, c); chk(ad + ': piramit taşmıyor', !(await tasma(p, '#pir')).length, await tasma(p, '#pir')); chk(ad + ': kat yazıları birbirine binmiyor', !(await binme(p, '#pir .pirl>div')).length);
     const m = await p.evaluate(() => ({ t: document.querySelector('#pir').textContent, a: document.querySelector('#pir canvas').getAttribute('aria-label'), n: document.querySelector('#pir').closest('.card').querySelector('.cn')?.textContent, e: !!document.getElementById('splitTxt') }));
     chk(ad + ': dört kat ve durumu', ['Aerobik taban', 'Tempo ve eşik', 'Aerobik tavan', 'Anaerobik tavan'].every(x => m.t.includes(x)) && /iyi gidiyor|küçük kaldı|fazla büyüdü/.test(m.t) && m.a.length > 60, m); chk(ad + ': yorum Atlas\'tan', /Atlas/.test(m.n || ''), m.n); chk(ad + ': eski dağılım kartı yok', !m.e);
     chk(ad + ': çizgi adı temaya göre', await p.evaluate(t => getComputedStyle(document.querySelector(t === 'dark' ? '.gdz' : '.gcz')).display === 'none', tema)); await resim(p, '.card:has(#pir)', 'piramit-' + tema + '-' + w);
@@ -53,6 +53,10 @@ function depo(tip, hafta, ek = []) {
     chk(ad + ': hata yok', !errs.length, errs); await p.close();
   }
   for (const [n, X] of [['tempocu', T], ['az', Az]]) { const { p, errs } = await ac(X, { set: { ekip: 1 }, w: 360 }); await yuk(p); chk(n + ': taşan kat sığıyor', !(await tasma(p, '#pir')).length); const k = await p.evaluate(() => { const c = document.querySelector('#pir canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let y = 0; y < c.height; y++) for (const x of [0, c.width - 1]) s += d[(y * c.width + x) * 4 + 3] > 40; return s; }); chk(n + ': katlar tuvalin kenarında kesilmiyor', k < 3, k); await resim(p, '.card:has(#pir)', 'piramit-' + n); chk(n + ': hata yok', !errs.length, errs); await p.close(); }
+  for (const [w, yazi] of [[412, 115], [360, 130]]) { // telefonun yazı boyutu büyük: üçgen yazıya yer bırakır, sayfa yana kaymaz
+    const ad = w + ' px, yazı %' + yazi, { p, errs } = await ac(T, { set: { ekip: 1 }, w, yazi }); await yuk(p); await p.evaluate(() => document.querySelectorAll('.card:has(#pir) details').forEach(d => d.open = true)); await p.waitForTimeout(500);
+    chk(ad + ': yazı gerçekten büyüdü', await p.evaluate(() => document.querySelector('.pirl b').offsetHeight) > 21); chk(ad + ': taşmıyor', !(await tasma(p, '.card:has(#pir)')).length, await tasma(p, '.card:has(#pir)')); chk(ad + ': yazılar binmiyor', !(await binme(p, '#pir .pirl>div, #pir canvas')).length); chk(ad + ': sayfa yana kaymıyor', await p.evaluate(w => document.documentElement.scrollWidth <= w, w));
+    chk(ad + ': yorum iyisini ve bedelini söyler', await p.evaluate(() => document.querySelectorAll('.card:has(#pir) .cn p').length >= 4)); await p.setViewportSize({ width: w, height: 1900 }); await p.evaluate(() => document.getElementById('pir').scrollIntoView({ block: 'center' })); await p.waitForTimeout(700); await resim(p, '.card:has(#pir)', 'piramit-yazi-' + w); await kosu(p, T, T.st.runs[1].id); await resim(p, '#rdKay', 'kayma-yazi-' + w); chk(ad + ': hata yok', !errs.length, errs); await p.close(); }
   { // ekipsiz düzen ve "?" pencereleri
     const { p, errs } = await ac(D, {}); await yuk(p); chk('ekipsiz: piramidin yorumu var', await p.evaluate(() => (document.querySelector('#pir').closest('.card').querySelector('.cn')?.textContent || '').length > 20));
     for (const k of ['pir', 'drift']) { await p.evaluate(k => sheet(k), k); await p.waitForTimeout(200); const t = await p.evaluate(() => document.querySelector('.sheet').textContent); chk('yardım: ' + k, t.length > 600 && /Hesap/.test(t) && /Kaynak/.test(t) && !/undefined/.test(t), t.length); await p.click('.sheet .x'); await p.waitForTimeout(300); }

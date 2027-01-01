@@ -26,6 +26,11 @@
     const { A, S = {}, st } = ctx, g = S.goalD && S.goalT ? C.racePlan(A, +S.goalD, new Date(S.goalT + 'T09:00:00+03:00').getTime()) : null;
     return { coach: C.coach(A), weekPlan: C.weekPlan(A), race: g, bt: C.backtest({ runs: st.runs, perf: st.perf, dec: st.dec || {}, lt: st.lt || {} }, S, A), eff: C.effVO2(A), mono: C.monotony(A), ready: C.readiness(A), hrTrend: C.hrTrend(A), easyCheck: C.easyCheck(A), cad: C.cadence(A), gap: C.gapEff(A, A.now), ...ctx };
   }
+  // Piramidin yorumu, koşucudan üçüncü kişi olarak söz eder: önce fazla büyüyen, sonra küçük kalan katlar, sonunda ne yapılacağı
+  function pirYorum(G, PI) {
+    const L = [1, -1].flatMap(y => G.et.flatMap((e, i) => e === y ? [PI.KAT[i] + ' katı ' + (y > 0 ? 'fazla büyümüş. ' : 'küçük kalmış. ') + PI.ETKI[i][y > 0 ? 0 : 1]] : [])), dk = PI.cevir(G);
+    return (L.length ? L.join('\n') : 'Dört kat da dengede. Kolay dakikalar sert dakikaların yorgunluğunu taşıyor. Gelişmek için bu şekli koruyup haftalık süreyi yavaş yavaş artırmak yeter.') + (dk > 0 ? '\nHaftada yaklaşık ' + dk + ' dakikayı sert koşmak yerine kolay koşarsa katlar çizgiye yaklaşır, toplam süresini artırması gerekmez.' : '') + (G.T < 180 && G.et[1] > 0 ? '\nHaftada az koşan birinde tempo katının geniş olması olağandır.' : '');
+  }
   function build(ctx) {
     ctx = extras(ctx);
     const { A, S = {}, st, well, prof, cl } = ctx, now = A.now, out = [];
@@ -194,7 +199,9 @@
     const acwr = A.L.ctl > 5 ? A.L.atl / A.L.ctl : null, M = ctx.mono || [], mo = M.length && M[M.length - 1].mono;
     if (A.L.ctl || A.L.atl) kv([['Kondisyon, bugün', num(A.L.ctl)], ['Yorgunluk, bugün', num(A.L.atl)], ['Form, bugün', sgn(A.L.tsb)], ['Son haftanın yükü ÷ alışılan yük', acwr != null ? num(acwr, 2) : null], ['Kolay koşu payı, son 8 hafta', pay != null ? pct(pay) : null], ['Monotonluk (Foster)', mo != null && Number.isFinite(mo) && mo ? num(mo, 2) : null]]), p('Grafik haftalık ortalamaları, bu sayılar bugünü gösterir. Form dünkü değerlerden hesaplandığı için bugünkü kondisyonla yorgunluğun farkından biraz ayrılabilir.', 'mute');
     const PG = C.piramit(A), PI = root.PIRAMIT || require('./piramit.js');
-    if (PG.hazir && PG.tamam) { h2('Antrenman piramidi', 'Koşu süresi, nabza ve hıza göre saniye saniye dört kata dağıtılır. Eski koşuların payı zamanla azalır. Dengeli pay, dayanıklılık sporcularının ortalama dağılımıdır, kesin bir hedef değildir.'); tbl(['Kat', 'Sürenin payı', 'Dengeli pay', 'Durumu'], PI.KAT.map((n, i) => [n, pct(PG.pay[i]), pct(PI.PAY[i]), ['küçük kalmış', 'iyi gidiyor', 'fazla büyümüş'][PG.et[i] + 1]]).reverse(), { w: [3, 2, 2, 2.2], al: ['l', 'r', 'r', 'l'] }); }
+    if (PG.hazir && PG.tamam) { h2('Antrenman piramidi', 'Koşu süresi, nabza ve hıza göre saniye saniye dört kata dağıtılır. Eski koşuların payı zamanla azalır. Koyu çizgi dengeli üçgendir: fazla çalışan kat dışına taşar, az çalışan içinde kalır. Dengeli pay, dayanıklılık sporcularının ortalama dağılımıdır, kesin bir hedef değildir.');
+      out.push({ piramit: { ...(root.TEBESIR || require('./tebesir.js')).yerles(PG, 238), w: 238, kat: PI.KAT.map((n, i) => ({ ad: n, pay: pct(PG.pay[i]), den: pct(PI.PAY[i]), durum: ['küçük kalmış', 'iyi gidiyor', 'fazla büyümüş'][PG.et[i] + 1], et: PG.et[i] })) } });
+      out.push({ hoca: { kim: 'yuk', ad: 'Atlas', is: 'Yük', kucuk: 1, soz: pirYorum(PG, PI) } }); }
     if (years.size) { h2('Yıllar'); tbl(['Yıl', 'Koşu', 'Kilometre', 'Saat', 'En uzun', 'Haftada ortalama', 'Kolay'], [...years].sort((a, b) => b[0] - a[0]).map(([y, rs]) => { const q = kolay(rs); return [String(y), String(rs.length), num(kmT(rs)), hrs(sum(rs, r => r.time)), num(Math.max(...rs.map(r => r.dist)) / 1000, 1) + ' km', num(yilOrt(y), 1) + ' km', q != null ? pct(q) : '–']; }), { w: [1, 1, 1.5, 1.2, 1.5, 2, 1], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r'] });
       const yok = [...years].filter(([, rs]) => olculen(rs) < 0.5).map(([y]) => y).sort(); if (yok.length && yok.length < years.size) p('Kolay sütunu, nabzı ölçülen koşu süresinin payıdır. ' + yok.map(yilda).join(' ve ') + ' koşuların çoğunda nabız ölçülmediği için boş.', 'mute'); }
 
@@ -288,7 +295,7 @@
 
   /* ---------------- Resimler (yalnız tarayıcı) ---------------- */
   // jsPDF WebP okumaz: her resim beyaz zeminli JPEG'e çevrilir. durum: antrenör çizimlerinin hâli (COACH.ekipDurum)
-  async function gorsel(durum) {
+  async function gorsel(durum, G) { // G: antrenman piramidi (COACH.piramit)
     const yukle = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('Resim yüklenemedi: ' + src)); i.src = src; });
     const ciz = (w, h, f, q = 0.88) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); f(g); return c.toDataURL('image/jpeg', q); };
     const out = {}, isle = async (ad, f) => { try { out[ad] = await f(); } catch (e) { console.warn('rapor resmi', ad, e); } }; // resim yoksa rapor yine çıkar
@@ -298,6 +305,7 @@
     const TON = { 'ek-sut': 'brightness(.8) saturate(1.1) contrast(1.8)', 'ek-bal': 'brightness(.8) saturate(1.15)', 'ek-bitki': 'brightness(.8) saturate(1.25)' };
     for (const [kim, hal] of Object.entries(durum)) await isle(kim, async () => { const L = await Promise.all(root.EKIP.cizim[kim][hal - 1].filter(([, h]) => !/^(ok|kiv)\b/.test(h || '')).map(async ([ad, h]) => [await yukle('medya/e-' + ad + 'b.webp'), (h || '').split(' ')])); return ciz(504, 504, g => { for (const [i, h] of L) { g.filter = TON[h.find(x => TON[x])] || (h.includes('ek-duz') ? 'none' : 'invert(1) hue-rotate(180deg)'); g.drawImage(i, 0, 0, 504, 504); } }); });
     for (const ad of ['karakter', 'ekip', 'kosular', 'analiz']) await isle('ekran-' + ad, async () => { const i = await yukle('pdf/ekran-' + ad + '.webp'); return ciz(i.naturalWidth, i.naturalHeight, g => g.drawImage(i, 0, 0)); });
+    if (G && G.hazir && G.tamam) await isle('piramit', async () => { const T = root.TEBESIR, O = T.yerles(G, 238), t = document.createElement('canvas'); T.ciz(t, 238, O.h, T.ucgen({ ...O, renk: T.GUNDUZ }).liste, 4); return ciz(t.width, t.height, g => g.drawImage(t, 0, 0), 0.92); });
     await isle('simge', async () => { const i = await yukle('pdf/simge.png'); return ciz(112, 112, g => g.drawImage(i, 0, 0, 112, 112), 0.92); });
     return out;
   }
@@ -383,7 +391,10 @@
         if (F.kap) { const k = F.kap; F.kap = null; y += 2; k.nums.forEach(([a, c], i) => { const x = L + i * CW / 4; T(a, x, y + 7, 21, 'ink', 1); T(c, x, y + 12, 8.6, 'ink2'); }); y += 16; } },
       h(b) { if (!bos) y += 6; T(b.t, L, y + 4.6, 13, 'ink', 1); y += 7.2; if (b.sub) { para(b.sub, 9.2, 0, 'ink2', L, CW - 6); y += 1; } },
       p(b) { para(b.p, b.s ? 8.4 : 10, 0, b.s ? 'ink2' : 'ink'); y += 2; },
-      hoca(b) { const k = b.hoca, r = 38, x = L + r + 7, sz = 12, h = lh(sz), ls = bol(k.soz, sz, CW - r - 7), H = Math.max(r, ls.length * h + 9); room(H + 4); img(k.kim, L, y + (H - r) / 2, r, r); let q = y + (H - ls.length * h - 9) / 2; T(k.ad, x, q + 5, 14, 'ink', 1); if (k.is) { const w = d.getTextWidth(k.ad); T(k.is, x + w + 2.5, q + 5, 9, 'ink2'); } q += 9; ls.forEach(s => { T(s, x, q + h * 0.72, sz); q += h; }); y += H + 4; bos = false; },
+      // üçgen solda; her katın adı, payı ve durumu kendi hizasında
+      piramit(b) { const k = b.piramit, s = 78 / k.w, H = k.h * s, x = L + 90, kh = (k.H - 3 * k.ara) / 4; room(H + 9); y += 4; img('piramit', L, y, 78, H); T('Payı', L + 148, y + 1, 8, 'ink2', 0, 'right'); T('Dengeli', L + CW, y + 1, 8, 'ink2', 0, 'right');
+        k.kat.forEach((q, i) => { const yy = y + (k.y0 - i * (kh + k.ara) - kh / 2) * s; T(q.ad, x, yy, 11, 'ink', 1); T(q.durum, x, yy + 4.6, 9, q.et > 0 ? 'brand' : q.et ? 'ink2' : 'good'); T(q.pay, L + 148, yy + 1.6, 12, 'ink', 1, 'right'); T(q.den, L + CW, yy + 1.6, 10, 'ink2', 0, 'right'); }); y += H + 5; bos = false; },
+      hoca(b) { const k = b.hoca, r = k.kucuk ? 26 : 38, x = L + r + 7, sz = k.kucuk ? 10 : 12, h = lh(sz), ls = bol(k.soz, sz, CW - r - 7), H = Math.max(r, ls.length * h + 9); room(H + 4); img(k.kim, L, y + (H - r) / 2, r, r); let q = y + (H - ls.length * h - 9) / 2; T(k.ad, x, q + 5, 14, 'ink', 1); if (k.is) { const w = d.getTextWidth(k.ad); T(k.is, x + w + 2.5, q + 5, 9, 'ink2'); } q += 9; ls.forEach(s => { T(s, x, q + h * 0.72, sz); q += h; }); y += H + 4; bos = false; },
       ko(b) { const k = b.ko, r = 23, x = L + r + 5, sag = 33, sz = 9.6, h = lh(sz), ls = bol(k.soz, sz, CW - r - 10 - sag), bs = bol(k.bir, 8, sag), H = Math.max(r, ls.length * h + 6) + 4.5; room(H); cizgi(y); img(k.kim, L, y + (H - r) / 2, r, r); let q = y + (H - ls.length * h - 6) / 2; T(k.ad, x, q + 4, 12, 'ink', 1); const w = d.getTextWidth(k.ad); T(k.is, x + w + 2.5, q + 4, 8.6, 'ink2'); q += 6; ls.forEach(s => { T(s, x, q + h * 0.72, sz); q += h; });
         const hs = 7 + bs.length * 3.7; q = y + (H - hs) / 2; if (k.say !== '–') T(k.say, L + CW, q + 5.6, 17, 'ink', 1, 'right'), bs.forEach((s, i) => T(s, L + CW, q + 10 + i * 3.7, 8, 'ink2', 0, 'right')); y += H; bos = false; },
       takvim(b) {

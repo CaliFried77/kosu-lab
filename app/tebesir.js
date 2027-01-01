@@ -45,6 +45,11 @@
     L.push({ yol: [[cx - B / 2 - o - 3, y0 + t], [cx - .5, y0 - H - t * 1.9], [cx + B / 2 + o + 3, y0 + t], [cx - B / 2 - o - 7, y0 + t + 1]], kalin: kalin * .6, renk: renk.sut, tohum: 5, kuru: .8 });
     return { liste: L, orta };
   }
+  // Üçgenin ölçüleri. w: tuvalin eni, yb: yanındaki yazının bir kat için istediği boy. Taşan kat sığmıyorsa üçgen daralır
+  function yerles(G, w, yb = 0) {
+    const ara = 7, pay = Math.max(1, ...G.en.map((e, i) => e * (1 - i * .25))), B = Math.min(206, Math.max(176, 206 * G.boy / .93), (w - 20) / pay), H = Math.max(172, B * .97, 4 * yb - ara), h = Math.round(H) + 34;
+    return { cx: w / 2, y0: h - 16, B, H, h, ara, en: G.en };
+  }
   // Koşu sayfasının küçük üçgeni: dolu (0–1) her katın bu koşuda ne kadar dolduğu
   function kucuk({ cx, y0, B, H, dolu, kalin = 3.4, renk = GECE }) {
     const L = [], ara = 5, kh = (H - 3 * ara) / 4, gen = u => B * (1 - u / H);
@@ -55,6 +60,6 @@
       L.push({ yol: k === 3 ? [[cx - g0, ya], [cx, yb], [cx + g0, ya], [cx - g0 - 1, ya]] : [[cx - g0, ya], [cx - g1, yb], [cx + g1, yb], [cx + g0, ya], [cx - g0 - 1, ya]], kalin, renk: d > .04 ? renk.kat[k] : renk.bos, tohum: s + 7 }); }
     return L;
   }
-  const api = { GECE, GUNDUZ, ciz, ucgen, kucuk };
+  const api = { GECE, GUNDUZ, ciz, yerles, ucgen, kucuk };
   if (typeof module !== 'undefined') module.exports = api; else root.TEBESIR = api;
 })(this);

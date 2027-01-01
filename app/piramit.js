@@ -58,6 +58,17 @@
   // koşulmayan günlerin götürdüğü pay (0–1); olağan aralık kadar gün eksiltme olarak söylenmez
   const araKayip = (gun, olagan = 7) => gun <= olagan ? 0 : 1 - kalan(gun) / kalan(olagan);
   const dolu = m => puan(m).map(x => Math.min(1, x / 38));
-  const api = { KAT, PAY, DAR, GENIS, TAVAN, KOSU, GUN, kalan, katlar, kabaca, piramit, puan, dolu, araKayip };
+  // Her kat büyürse ve küçük kalırsa ne olur: [büyürse, küçük kalırsa], iyisi ve bedeliyle. Kimseye seslenmez, kartta ve raporda aynı yazı kullanılır.
+  // Tempo: ağırlığı burada olan koşucular da 10K'yı %3,6 kısalttı, kolay ağırlıklılar %5 (Muñoz 2014); sinir sisteminin dinlenmesi eşikte ve üstünde aynı kadar gecikir (Seiler 2007).
+  // Taban: kılcal damarlar sakin ve uzun koşuyla çoğalır, mitokondri ise yükle (Mølmen 2024). Tepe: kısa sprintler yarı hacimle 5K'yı ve VO2max'ı iyileştirdi (Gunnarsson 2012).
+  const ETKI = [
+    ['Uzun koşmak kolaylaşır, kaslardaki kılcal damarlar çoğalır ve koşulardan çabuk toparlanılır. Yalnız bu kat büyürse hız bir yerden sonra artmayabilir.', 'Az zaman harcanır ama uzun koşunun sonu ağırlaşır, sert günlerden sonra toparlanma da uzar.'],
+    ['Yarışa yakın bir hız daha uzun taşınır, az zamanda çok iş çıkar. Bedeli yorgunluktur: toparlanma interval kadar uzayabilir, kolay günler dinlendirmez olur ve sert günlere yorgun çıkılır.', 'Bacaklar dinç kalır. 10K ile yarı maraton arasındaki yarış temposu ise uzun süre taşınamayabilir.'],
+    ['VO2max ve 5K hızı çabuk yükselir. Her sert koşu uzun dinlenme ister; taban dar kalırsa bu hız uzun sürdürülemez.', 'Bu kattan gelen yorgunluk az olur. VO2max\'ı en çok yükselten dakikalar eksik kaldığı için 5K hızı yavaş gelişebilir.'],
+    ['Bitiriş hızı artar, kısa sprintler 5K süresini de iyileştirebilir. Bacakları en çok zorlayan kat budur, sık çalışılırsa yorgunluk çabuk birikir.', 'Uzun mesafe koşucusunda bu kat zaten incedir, tek başına sorun sayılmaz. Yalnız son metrelerde hızlanmak zorlaşabilir.'],
+  ];
+  // Haftada kaç sert dakika kolaya dönse katlar olağan aralığa girer; toplam süre değişmez
+  const cevir = G => G.et[0] >= 0 && !G.et.slice(1).some(x => x > 0) ? 0 : Math.round(Math.max(DAR[0] * G.T - G.dk[0], [1, 2, 3].reduce((a, k) => a + Math.max(0, G.dk[k] - GENIS[k] * G.T), 0)) / 5) * 5;
+  const api = { ETKI, cevir, KAT, PAY, DAR, GENIS, TAVAN, KOSU, GUN, kalan, katlar, kabaca, piramit, puan, dolu, araKayip };
   if (typeof module !== 'undefined') module.exports = api; else root.PIRAMIT = api;
 })(this);
