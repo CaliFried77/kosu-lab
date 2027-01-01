@@ -17,7 +17,7 @@ K.A.U bütün koşularını okur ve hangi hızda nabzının kaç olduğunu, eşi
 
 ## Neler var?
 
-**Karakter.** Altı stat, genel puan, koşu derecesi (F'den S'ye), seviye ve koşucu sınıfı. Statlar herkes için aynı ölçekle, dünya düzeyine göre puanlanır. Doğum yılını yazınca derecen, yaşına göre dünya düzeyiyle karşılaştırılarak bulunur.
+**Karakter.** Altı stat, genel puan, koşu derecesi (F'den S'ye), seviye ve koşucu sınıfı. Statlar herkes için aynı ölçekle, dünya düzeyine göre puanlanır. Her statın yanında bir de harf var: doğum yılını yazınca harfler yaşını ve cinsiyetini hesaba katar. Yalnız Kondisyonun harfi doğrudan puanından gelir.
 
 **Antrenör.** Bugünün koşusu, haftanın planı, hedef yarış ve ara verdiysen dönüş yolu. Plan uykuna, yorgunluğuna ve söylediklerine göre değişir.
 

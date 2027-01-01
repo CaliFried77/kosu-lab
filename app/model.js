@@ -423,7 +423,9 @@
   }
 
   // Stat puanlarının ölçütü: yaş ve cinsiyetten bağımsız tek dünya düzeyi (WMA açık erkek). Oyundaki gibi herkes aynı ölçekte (Kerem, 1 Oca 2027); yaşı ve cinsiyeti harf dereceleri hesaba katar.
-  const STD = (t => ({ t5: t.Fastest5k, t10: t.Fastest10k, tM: t.FastestMarathon, vHour: hourV(vdot(20000, t.Fastest20k), 20000, 0), vFair: fairStd(28, false) }))(WMA.M.oc);
+  // Bir saat taşınabilen dünya düzeyi hız; f: yaş katsayısı (Eşik puanında yok, harfinde var)
+  const hourStd = (T, f) => hourV(vdot(20000, T.oc.Fastest20k / f), 20000, 0), hourStdAt = (age, female) => { const T = WMA[female ? 'F' : 'M']; return age >= 5 && age <= 100 ? hourStd(T, T.f.Fastest20k[Math.round(age) - 5]) : null; };
+  const STD = (t => ({ t5: t.Fastest5k, t10: t.Fastest10k, tM: t.FastestMarathon, vHour: hourStd(WMA.M, 1), vFair: fairStd(28, false) }))(WMA.M.oc);
 
   // ---- Aynı yolu kaç kez koştuysan o kadar ölçüm ----
   // GPS mesafesi saniyelik noktaların arasının toplamıdır: aynı 2 km her koşuda ±7 m kadar başka çıkar. Aynı bölümden geçen koşuların ölçtüğü uzunlukların ortancası bu oynamayı azaltır.
@@ -473,6 +475,6 @@
   const rotaKoy = (D, k) => k ? D.map(d => d + rotaEk(k, d - D[0])) : D;
   const rotaHiz = (V, D, k) => V.map((v, i) => { const d = D[i] - D[0], a = Math.max(0, d - 50), b = Math.min((k.length - 1) * 100, d + 50); return b > a ? v * (1 + (rotaEk(k, b) - rotaEk(k, a)) / (b - a)) : v; });
 
-  const api = { izYaz, izOku, rotaAg, rotaOlc, rotaKoy, rotaHiz, broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, puan, kok, UST, hourV, STD, wind2m, rho, cost, ETA, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
+  const api = { izYaz, izOku, rotaAg, rotaOlc, rotaKoy, rotaHiz, broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, puan, kok, UST, hourV, hourStdAt, STD, wind2m, rho, cost, ETA, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);

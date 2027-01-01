@@ -82,7 +82,8 @@
   function classes(A, S) {
     const by = +S.by; if (!(by > 1900 && by <= new Date(A.now).getFullYear() - 5)) return null;
     const f = !!S.female, now = classAt(A.runs, A.perf, by, f, A.now);
-    return { ...now, by, female: f, ver: RM.WMA.ver, prev: classAt(A.runs, A.perf, by, f, A.now - 365 * DAY) };
+    const std = A.vSaat ? RM.hourStdAt(new Date(A.now).getFullYear() - by, f) : null, p = std && A.vSaat / std * 100, thr = std ? { v: A.vSaat, std, p, g: RM.gradeOf(p) } : null; // Eşiğin harfi: bir saat taşıyabileceği hız ÷ yaşının ve cinsiyetinin dünya düzeyi
+    return { ...now, thr, by, female: f, ver: RM.WMA.ver, prev: classAt(A.runs, A.perf, by, f, A.now - 365 * DAY) };
   }
 
   // 7.5–7.6 Yetenekler: veriden ortaya çıkar, verilmez (katalog: "K.A.U: Tüm koşu yetenekleri kataloğu").
@@ -309,7 +310,7 @@
     const ovr = sc.length ? Math.round(mean(sc)) : null;
 
     if (S.ekip) NOT.gec(lday(now), gecBitti({ now, prefs: S, runs }));
-    return { now, zorsuz, yasPay, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
+    return { now, zorsuz, yasPay, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, vSaat, hrOf, withHr, byDay };
   }
 
   // Geri test: her yarış benzeri efor, kendinden önceki veriyle tahmin edilir
