@@ -346,7 +346,7 @@ const RENK = [
 function renkSheet() {
   openSheet('Renk sözlüğü', '<p class="sub">Bir renk her yerde aynı şeyi anlatır. Burada olmayan renk süstür, bilgi taşımaz.</p><div class="rk">' + RENK.map(([t, n, m, z]) => '<div class="rkr"><i style="background:var(--' + t + ')"></i><div><b>' + n + '</b><p>' + m + '</p>' +
     (z ? '<div class="rkz">' + z.map((q, i) => '<span' + (i >= ZLT ? ' class="lt"' : '') + ' style="background:var(--' + q + ')">' + q.toUpperCase() + '</span>').join('') + '</div>' : '') + '</div></div>').join('') +
-    '<div class="rkr"><span class="rkh">' + ['S', 'A', 'B', 'C', 'D', 'E', 'F'].map(g => hexB(g, RAR(g) + ' dr', 22, g)).join('') + '</span><div><b>Derece rozetleri</b><p>S altın, A gümüş, B ve C çelik, D bronz, E ve F demir. S, A ve B\'nin içi tam doludur, C ve D\'ninki yarı dolu. E boştur, F\'nin çizgisi kesiktir.</p></div></div>' +
+    '<div class="rkr"><span class="rkh">' + ['S+', 'S', 'A', 'B', 'C', 'D', 'E', 'F'].map(rarB).join('') + '</span><div><b>Derece rozetleri</b><p>S altın, A gümüş, B ve C çelik, D bronz, E ve F demir. S, A ve B çift çemberli, C, D ve E tek çemberlidir. F\'nin çemberi kesiktir.</p></div></div>' +
     '<p class="sub">Haritanın su, park ve yol renkleri yalnız haritadadır.</p></div>');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-renk]')) renkSheet(); });
@@ -574,7 +574,7 @@ function renderKarakter() {
   $('statSay').textContent = COACH.statSay(A) || '';
   $('stats').innerHTML = A.stats.map((s, i) => {
     const p = A30 && A30.stats[i].score, d = s.score != null && p != null ? s.score - p : null;
-    const m = statMark(s.key), mk = m && m.g ? '<span class="cl">' + rarB(m.g, 21) + '</span>' : ''; // 3 aylık ok yalnız altıgende: satırda iki ayrı dönemin oku birbiriyle çelişiyordu
+    const m = statMark(s.key), mk = m && m.g ? '<span class="cl">' + rarB(m.g) + '</span>' : ''; // 3 aylık ok yalnız altıgende: satırda iki ayrı dönemin oku birbiriyle çelişiyordu
     return '<div class="stat" data-ik="' + SIK[s.key] + '"><div><div class="nm">' + esc(s.name) + inf(s.key) + mk + '</div><div class="raw">' + esc(s.raw) + '</div></div><svg class="spk" data-k="' + s.key + '"></svg><div class="sc"><div class="n">' + (s.score ?? '–') + '</div>' + (!d ? '' : '<span class="dl ' + (d > 0 ? 'up">▲ ' + d : 'down">▼ ' + -d) + '</span>') + '</div></div>';
   }).join('');
   for (const el of $('stats').querySelectorAll('.stat')) el.onclick = () => sheet(el.querySelector('.spk').dataset.k);
@@ -632,7 +632,9 @@ const dat = n => ['', '\'e', '\'ye', '\'e', '\'e', '\'e', '\'ya', '\'ye', '\'e',
 const RAR = g => ({S: 's', A: 'a', B: 'b', C: 'c', D: 'd', E: 'e'})[String(g).replace(/[≈+]/g, '')[0]] || 'f';
 const mdl = (ad, px, lbl, cls = '') => '<img class="mdl' + (cls ? ' ' + cls : '') + '" src="medya/' + ad + '.webp" width="' + px + '" height="' + px + '" alt="' + esc(lbl || '') + '" loading="lazy">';
 const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:' + (String(t).length > 2 ? 27 : 36) + 'px"' : '') + '>' + esc(t) + '</text></svg>';
-const rarB = (g, px) => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + hexB(String(g).replace('≈', ''), RAR(g) + ' dr', px, 'Derece ' + g);
+// Puanın yanındaki küçük tebeşir rozeti: madalyanın kardeşi, harf her yerde aynı boyda (medya/r-*.webp, çizen madalya/rozet.py)
+const rzAd = g => 'medya/r-' + String(g).replace('≈', '').replace('+', 'p') + '.webp';
+const rarB = g => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + '<img class="rz" src="' + rzAd(g) + '" width="24" height="24" alt="Derece ' + String(g).replace('≈', '') + '">';
 // 7.5–7.6 Yetenekler: kartta en fazla 3 açık yetenek (en yüksek seviyeli), tamamı "Yetenek kitabı"nda durumuna göre
 const ROM = ['', 'I', 'II', 'III'], AB_ST = {open: 'Uyanmış', sleep: 'Uykuda', lock: 'Kilitli', wait: 'Veri birikiyor', none: 'Ölçülemiyor'};
 function abState(a) {
@@ -673,7 +675,7 @@ function renderCls() {
   if (!S.by) { box.innerHTML = '<h3 data-ik="kupa">Yaşına göre derecen ' + inf('cls') + '</h3><p class="verdict">Bu derece yaşına ve cinsiyetine göre hesaplanır. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'da doğum yılını gir.</p>'; return; }
   if (!CL) { box.innerHTML = '<h3 data-ik="kupa">Yaşına göre derecen ' + inf('cls') + '</h3><p class="verdict">Doğum yılı geçersiz görünüyor. <a href="#ayarlar" data-to="aySen">Ayarlar</a>\'dan düzelt.</p>'; return; }
   const P = CL.prev, pc = x => '%' + num(x, 1), sg = x => { const q = Math.round(x * 10) / 10; return (q > 0 ? '+' : q < 0 ? '−' : '') + num(Math.abs(q), 1) + ' puan'; };
-  const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? rarB(g, 22) + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
+  const vs = (a, b, ap, bp) => !b ? '–' : b + ' → ' + (a || '–') + (ap != null && bp != null ? '<br><small class="mute">' + sg(ap - bp) + '</small>' : ''), now = (g, p) => g ? rarB(g) + (p != null ? '<br><small class="mute">' + pc(p) + '</small>' : '') : '–';
   const used = CL.used.map(x => x.n + ' ' + pc(x.p)), how = CL.used.length > 1 ? 'Derecen, son 12 aydaki derecelerinin en iyi ikisinin ortalaması: ' + used.join(' ve ') + '.' : used.length ? 'Derecen, son 12 aydaki tek mesafeden geliyor: ' + used[0] + '.' : '';
   const effRow = (nm, c, pv) => '<tr><td><b>' + nm + '</b><br><small class="mute">' + (c ? esc(c.n + ' ' + fmtT(c.s)) : 'son 12 ayda yok') + '</small></td><td class="r">' + (c ? now(c.g, c.p) : '–') + '</td><td class="r">' + vs(c && c.g, pv && pv.g, c && c.p, pv && pv.p) + '</td></tr>';
   const ae = CL.aero, pa = P.aero, aeTxt = !ae ? 'VDOT yok' : 'VDOT ' + num(ae.v, 1) + (ae.q ? ', yaşıtlarının yaklaşık ' + (ae.q.hi ? '%90 kadarından yüksek' : '%' + Math.round(ae.q.p) + ' kadarından yüksek') : '; bu yaş için karşılaştırma tablosu yok');
@@ -683,7 +685,7 @@ function renderCls() {
     '<div class="scroll"><table class="nums"><tr><th></th><th class="r">Şimdi</th><th class="r">Bir yıl önce</th></tr>' +
     '<tr><td><b>Genel</b><br><small class="mute">' + (CL.used.length ? CL.used.map(x => x.n).join(' + ') : 'son 12 ayda yok') + '</small></td><td class="r">' + now(CL.g, CL.p) + '</td><td class="r">' + vs(CL.g, P.g, CL.p, P.p) + '</td></tr>' +
     effRow('Sürat', CL.spd, P.spd) + effRow('Dayanıklılık', CL.end, P.end) +
-    '<tr><td><b>Aerobik motor</b> <small class="mute">yaklaşık</small><br><small class="mute">' + esc(aeTxt) + '</small></td><td class="r">' + (ae && ae.g ? rarB('≈' + ae.g, 22) : '–') + '</td><td class="r">' + vs(ae && ae.g && '≈' + ae.g, pa && pa.g && '≈' + pa.g) + '</td></tr></table></div>' +
+    '<tr><td><b>Aerobik motor</b> <small class="mute">yaklaşık</small><br><small class="mute">' + esc(aeTxt) + '</small></td><td class="r">' + (ae && ae.g ? rarB('≈' + ae.g) : '–') + '</td><td class="r">' + vs(ae && ae.g && '≈' + ae.g, pa && pa.g && '≈' + pa.g) + '</td></tr></table></div>' +
     '<p class="sub">Karşılaştırma WMA yaş derecesi tablolarıyla yapıldı (Alan Jones, sürüm ' + esc(CL.ver) + '): ' + (CL.female ? 'kadın' : 'erkek') + ', doğum yılı ' + CL.by + '. B ve üstü WMA\'nın resmî basamaklarıdır; C ile F arasını K.A.U ekledi.</p>') +
     more('Basamaklar ve kaynaklar', '<dl class="basis"><dt>S+</dt><dd>%90 ve üstü: dünya klasmanı</dd><dt>S</dt><dd>%80–90: ulusal klasman</dd><dt>A</dt><dd>%70–80: bölgesel klasman</dd><dt>B</dt><dd>%60–70: yerel klasman</dd><dt>C</dt><dd>%50–60</dd><dt>D</dt><dd>%40–50: büyük yarışları bitiren ortalama erkek</dd><dt>E</dt><dd>%30–40</dd><dt>F</dt><dd>%30 altı</dd></dl>' +
       '<p class="sub">Yaş derecesi, yaşın ve cinsiyetin için o mesafedeki dünya düzeyi sürenin senin sürene oranıdır. Yalnız doğum yılın bilindiği için yaşın bir yıl şaşabilir; 20–35 yaş arasında bu, sonucu değiştirmez.</p>' +
@@ -701,10 +703,10 @@ function radar() {
   g += '<polygon id="rp" points="' + poly(now, dur ? 1 : 0) + '" fill="url(#gokIc)" stroke="var(--hale)" stroke-width="1.3" stroke-linejoin="round"/>';
   g += '<g id="rh" style="transition:opacity .5s' + (dur ? '' : ';opacity:0') + '">' + iz('M' + poly(now, 1).split(' ').join('L') + 'Z', 'var(--hale)', 1.2, '', .9) + now.map((v, i) => { const [x, y] = P(i, R * (.2 + (v || 0) / 99 * .8)); return nur(x, y, 11 + (v || 0) * .17, 'nur', 1.5 + (v || 0) * .016); }).join('') + '</g>';
   const LB = [[196, 61, 'middle'], [274, 121, 'start'], [274, 198, 'start'], [196, 255, 'middle'], [118, 198, 'end'], [118, 121, 'end']];
-  A.stats.forEach((s, i) => { const [x, y, a] = LB[i], m = statMark(s.key); g += '<text class="v" x="' + (a === 'end' && m && m.g && !m.a ? x - 4 : x) + '" y="' + y + '" text-anchor="' + a + '">' + (s.score ?? '–') + (m && m.g ? '<tspan class="g" dx="9">' + m.g + '</tspan>' : '') + (m && m.a ? ' <tspan dx="5" class="' + m.c + '">' + m.a + '</tspan>' : '') + '</text><text x="' + x + '" y="' + (y + 16) + '" text-anchor="' + a + '">' + esc(s.name) + '</text>'; });
+  A.stats.forEach((s, i) => { const [x, y, a] = LB[i], m = statMark(s.key); g += '<text class="v" x="' + (m && m.g && !m.a ? x - {end: 8, middle: 4, start: 0}[a] : x) + '" y="' + y + '" text-anchor="' + a + '">' + (s.score ?? '–') + (m && m.g ? '<tspan class="g" dx="9">' + m.g + '</tspan>' : '') + (m && m.a ? '<tspan dx="12" class="' + m.c + '">' + m.a + '</tspan>' : '') + '</text><text x="' + x + '" y="' + (y + 16) + '" text-anchor="' + a + '">' + esc(s.name) + '</text>'; });
   svg.innerHTML = g;
   // harfin yerine aynı harfin rozeti oturur (yazı ekran okuyucu ve hizalama için durur)
-  svg.querySelectorAll('tspan.g').forEach(t => { const a = t.getExtentOfChar(0), z = t.getExtentOfChar(t.textContent.length - 1); t.closest('text').insertAdjacentHTML('afterend', hexB(t.textContent, RAR(t.textContent) + ' dr', 19).replace('<svg', '<svg x="' + f1((a.x + z.x + z.width) / 2 - 9.5) + '" y="' + f1(a.y + a.height / 2 - 9.5) + '"')); });
+  svg.querySelectorAll('tspan.g').forEach(t => { const a = t.getExtentOfChar(0); t.closest('text').insertAdjacentHTML('afterend', '<image class="rz" href="' + rzAd(t.textContent) + '" width="22" height="22" x="' + f1(a.x - 5) + '" y="' + f1(a.y + a.height / 2 - 11) + '"/>'); });
   if (dur) return;
   // önce çizgi büyür, yerine oturunca ışık yanar (büyürken bulanık hâle çizmek telefonu yorar)
   const t0 = performance.now(), d = 1100, back = k => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2, rp = $('rp');
@@ -2704,7 +2706,7 @@ function runOlcu(r) {
   const box = $('rdOlc'), L = [], K = INCELEME.kadans(A, A.runs.find(x => x.id === r.id) || r), E = INCELEME.verim(A, r), y = A.loadOf(r); if (!box) return;
   const satir = (ad, v, g, p) => L.push('<div class="ins"><div class="olb"><b>' + ad + '</b><span class="n">' + v + '</span></div>' + g + '<p>' + p + '</p></div>'), yet = a => a && a.length >= 5;
   if (E) { const t = F(1000 / E.v), t0 = E.ort && F(1000 / E.ort), sn = E.ort && Math.round(1000 / E.ort) - Math.round(1000 / E.v);
-    satir('Aerobik verimlilik ' + inf('eco'), (E.g ? rarB(E.g, 22) + ' ' : '') + t + '<small>/km</small>', yet(E.L) ? serit(E.v, E.L, x => F(1000 / x), 'düşük', 'yüksek') : '', 'Nabzın ' + Math.round(E.hr) + ' olsaydı bu koşudaki tempon bu olurdu. ' + (t0 ? Math.abs(sn) >= 2 ? 'Son üç aydaki olağan değerinden kilometrede ' + Math.abs(sn) + ' saniye ' + (sn > 0 ? 'daha iyi.' : 'daha yavaş.') : 'Son üç aydaki olağan değerinle aynı.' : 'Karşılaştırmak için önceki üç ayda yeterli koşu yok.')); }
+    satir('Aerobik verimlilik ' + inf('eco'), (E.g ? rarB(E.g) + ' ' : '') + t + '<small>/km</small>', yet(E.L) ? serit(E.v, E.L, x => F(1000 / x), 'düşük', 'yüksek') : '', 'Nabzın ' + Math.round(E.hr) + ' olsaydı bu koşudaki tempon bu olurdu. ' + (t0 ? Math.abs(sn) >= 2 ? 'Son üç aydaki olağan değerinden kilometrede ' + Math.abs(sn) + ' saniye ' + (sn > 0 ? 'daha iyi.' : 'daha yavaş.') : 'Son üç aydaki olağan değerinle aynı.' : 'Karşılaştırmak için önceki üç ayda yeterli koşu yok.')); }
   const V = COACH.effVO2(A), v = V && V.series.find(x => x.id === r.id), o = v && V.series.filter(x => x.t < r.t && x.t > r.t - 30 * DAY).map(x => x.v);
   if (v) satir('VO2max tahmini ' + inf('effv'), num(v.v, 1), vdotOlcek(v.v), 'Sayıların altında o düzeyde koşulan 5K süresi yazıyor; bu koşunun değeri ' + fmtT(RM.danielsTime(v.v, 5000)) + ' eder.' + (o.length >= 3 ? ' Önceki 30 günün ortalaması ' + num(o.reduce((a, x) => a + x, 0) / o.length, 1) + '.' : ''));
   if (K) satir('Kadans ' + inf('cad'), Math.round(K.c) + '<small>adım/dk</small>', yet(K.L) ? serit(K.c, K.L, x => String(Math.round(x)), 'seyrek', 'sık') : '', K.bek == null ? 'Karşılaştırmak için yeterli koşu yok.' : (K.tempo ? 'Bu tempoda genelde ' : 'Genelde ') + Math.round(K.bek) + ' adım atıyorsun.' + (K.fark ? K.d > 0 ? ' Bu koşuda adımların belirgin biçimde sıktı.' : ' Bu koşuda adımların belirgin biçimde seyrekti.' : ''));
