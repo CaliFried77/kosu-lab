@@ -346,7 +346,7 @@ const RENK = [
 function renkSheet() {
   openSheet('Renk sözlüğü', '<p class="sub">Bir renk her yerde aynı şeyi anlatır. Burada olmayan renk süstür, bilgi taşımaz.</p><div class="rk">' + RENK.map(([t, n, m, z]) => '<div class="rkr"><i style="background:var(--' + t + ')"></i><div><b>' + n + '</b><p>' + m + '</p>' +
     (z ? '<div class="rkz">' + z.map((q, i) => '<span' + (i >= ZLT ? ' class="lt"' : '') + ' style="background:var(--' + q + ')">' + q.toUpperCase() + '</span>').join('') + '</div>' : '') + '</div></div>').join('') +
-    '<div class="rkr"><span class="rkh">' + ['S', 'A', 'B', 'C', 'D', 'E', 'F'].map(g => hexB(g, RAR(g), 22, g)).join('') + '</span><div><b>Derece rozetleri</b><p>S altın, A gümüş, B ve C çelik, D bronz, E ve F demir.</p></div></div>' +
+    '<div class="rkr"><span class="rkh">' + ['S', 'A', 'B', 'C', 'D', 'E', 'F'].map(g => hexB(g, RAR(g) + ' dr', 22, g)).join('') + '</span><div><b>Derece rozetleri</b><p>S altın, A gümüş, B ve C çelik, D bronz, E ve F demir. S, A ve B\'nin içi tam doludur, C ve D\'ninki yarı dolu. E boştur, F\'nin çizgisi kesiktir.</p></div></div>' +
     '<p class="sub">Haritanın su, park ve yol renkleri yalnız haritadadır.</p></div>');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-renk]')) renkSheet(); });
@@ -632,7 +632,7 @@ const dat = n => ['', '\'e', '\'ye', '\'e', '\'e', '\'e', '\'ya', '\'ye', '\'e',
 const RAR = g => ({S: 's', A: 'a', B: 'b', C: 'c', D: 'd', E: 'e'})[String(g).replace(/[≈+]/g, '')[0]] || 'f';
 const mdl = (ad, px, lbl, cls = '') => '<img class="mdl' + (cls ? ' ' + cls : '') + '" src="medya/' + ad + '.webp" width="' + px + '" height="' + px + '" alt="' + esc(lbl || '') + '" loading="lazy">';
 const hexB = (t, k, px, lbl) => '<svg class="hx hx-' + k + '" width="' + px + '" height="' + px + '" viewBox="-50 -50 100 100"' + (lbl ? ' role="img" aria-label="' + esc(lbl) + '"' : ' aria-hidden="true"') + '><polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"/><text y="2"' + (String(t).length > 1 ? ' style="font-size:' + (String(t).length > 2 ? 27 : 36) + 'px"' : '') + '>' + esc(t) + '</text></svg>';
-const rarB = (g, px) => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + hexB(String(g).replace('≈', ''), RAR(g), px, 'Derece ' + g);
+const rarB = (g, px) => (String(g).startsWith('≈') ? '<span class="apx">≈</span>' : '') + hexB(String(g).replace('≈', ''), RAR(g) + ' dr', px, 'Derece ' + g);
 // 7.5–7.6 Yetenekler: kartta en fazla 3 açık yetenek (en yüksek seviyeli), tamamı "Yetenek kitabı"nda durumuna göre
 const ROM = ['', 'I', 'II', 'III'], AB_ST = {open: 'Uyanmış', sleep: 'Uykuda', lock: 'Kilitli', wait: 'Veri birikiyor', none: 'Ölçülemiyor'};
 function abState(a) {
@@ -701,8 +701,11 @@ function radar() {
   g += '<polygon id="rp" points="' + poly(now, dur ? 1 : 0) + '" fill="url(#gokIc)" stroke="var(--hale)" stroke-width="1.3" stroke-linejoin="round"/>';
   g += '<g id="rh" style="transition:opacity .5s' + (dur ? '' : ';opacity:0') + '">' + iz('M' + poly(now, 1).split(' ').join('L') + 'Z', 'var(--hale)', 1.2, '', .9) + now.map((v, i) => { const [x, y] = P(i, R * (.2 + (v || 0) / 99 * .8)); return nur(x, y, 11 + (v || 0) * .17, 'nur', 1.5 + (v || 0) * .016); }).join('') + '</g>';
   const LB = [[196, 61, 'middle'], [274, 121, 'start'], [274, 198, 'start'], [196, 255, 'middle'], [118, 198, 'end'], [118, 121, 'end']];
-  A.stats.forEach((s, i) => { const [x, y, a] = LB[i], m = statMark(s.key); g += '<text class="v" x="' + x + '" y="' + y + '" text-anchor="' + a + '">' + (s.score ?? '–') + (m && m.g ? ' <tspan class="g">' + m.g + '</tspan>' : '') + (m && m.a ? ' <tspan class="' + m.c + '">' + m.a + '</tspan>' : '') + '</text><text x="' + x + '" y="' + (y + 16) + '" text-anchor="' + a + '">' + esc(s.name) + '</text>'; });
-  svg.innerHTML = g; if (dur) return;
+  A.stats.forEach((s, i) => { const [x, y, a] = LB[i], m = statMark(s.key); g += '<text class="v" x="' + (a === 'end' && m && m.g && !m.a ? x - 4 : x) + '" y="' + y + '" text-anchor="' + a + '">' + (s.score ?? '–') + (m && m.g ? '<tspan class="g" dx="9">' + m.g + '</tspan>' : '') + (m && m.a ? ' <tspan dx="5" class="' + m.c + '">' + m.a + '</tspan>' : '') + '</text><text x="' + x + '" y="' + (y + 16) + '" text-anchor="' + a + '">' + esc(s.name) + '</text>'; });
+  svg.innerHTML = g;
+  // harfin yerine aynı harfin rozeti oturur (yazı ekran okuyucu ve hizalama için durur)
+  svg.querySelectorAll('tspan.g').forEach(t => { const a = t.getExtentOfChar(0), z = t.getExtentOfChar(t.textContent.length - 1); t.closest('text').insertAdjacentHTML('afterend', hexB(t.textContent, RAR(t.textContent) + ' dr', 19).replace('<svg', '<svg x="' + f1((a.x + z.x + z.width) / 2 - 9.5) + '" y="' + f1(a.y + a.height / 2 - 9.5) + '"')); });
+  if (dur) return;
   // önce çizgi büyür, yerine oturunca ışık yanar (büyürken bulanık hâle çizmek telefonu yorar)
   const t0 = performance.now(), d = 1100, back = k => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2, rp = $('rp');
   const step = t => { if (!rp.isConnected) return; const k = Math.min(1, (t - t0) / d); rp.setAttribute('points', poly(now, back(k))); if (k < 1) requestAnimationFrame(step); else $('rh').style.opacity = 1; };

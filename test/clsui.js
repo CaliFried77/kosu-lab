@@ -37,7 +37,7 @@ const STR = (() => { const time = [], distance = [], v = [], hr = []; for (let t
   await yas();
   const b = await look(); console.log(b, errs);
   if (process.env.SHOT) { await p.screenshot({ path: process.env.SHOT + '-hero.png', fullPage: false }); await p.evaluate(() => document.getElementById('cls').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-cls.png' }); await p.evaluate(() => document.getElementById('abil').scrollIntoView()); await p.screenshot({ path: process.env.SHOT + '-abil.png' }); }
-  const rad = await p.evaluate(() => { const s = document.getElementById('radar'), vb = s.viewBox.baseVal; return [...s.querySelectorAll('text')].filter(t => { const b = t.getBBox(); return b.x < vb.x || b.x + b.width > vb.x + vb.width || b.y < vb.y || b.y + b.height > vb.y + vb.height; }).map(t => t.textContent); });
+  const rad = await p.evaluate(() => { const s = document.getElementById('radar'), vb = s.viewBox.baseVal; return [...s.querySelectorAll('text')].filter(t => !t.closest('.hx')).filter(t => { const b = t.getBBox(); return b.x < vb.x || b.x + b.width > vb.x + vb.width || b.y < vb.y || b.y + b.height > vb.y + vb.height; }).map(t => t.textContent); });
   chk('11.5 radar etiketleri görünüm kutusunun içinde', !rad.length, rad.join());
   chk('7.2 genel derece C kartın başlığında (11.4 "sınıf" değil "derece")', /Yaşına göre derecen C/.test(b.cls) && !/sınıf/i.test(b.cls), b.cls);
   chk('Karakter derecesi genel puandan, yaşa bakmaz', /Koşu derecen [A-FS]/.test(b.der) && b.der === a.der, a.der + ' | ' + b.der);
