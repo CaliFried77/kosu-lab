@@ -161,9 +161,10 @@ const fails = [], known = [], chk = (n, ok, info) => { if (KNOWN[n]) { (ok ? fai
     await p.evaluate(() => { document.getElementById('refresh').click(); document.getElementById('refresh').click(); }); await p.waitForTimeout(300);
     const L2 = await p.evaluate(() => window.__L.appUrlOpen.length); chk('1.8 Yenile dinleyiciyi çoğaltmıyor', L2 === 1, L2);
     // 6 OAuth state: yetki isteği rastgele state taşır; dönüşte eşleşmeyen ya da hiç başlatılmamış istek kod değişimine gitmez
+    await p.evaluate(() => document.getElementById('stravaGo').click()); await p.waitForTimeout(400);
     const tk0 = n.tok, o1 = await p.evaluate(async () => { document.getElementById('cId').value = '123'; document.getElementById('cSec').value = 'x'.repeat(30); document.getElementById('cGo').click();
       window.__go = async q => { for (const f of window.__L.appUrlOpen) await f({ url: 'kosulab://localhost?code=c&scope=read,activity:read_all' + q }); };
-      const st = new URL(window.__open).searchParams.get('state'); await window.__go('&state=bad'); return [st, document.getElementById('banner').textContent]; });
+      const st = new URL(window.__open).searchParams.get('state'); await window.__go('&state=bad'); await new Promise(r => setTimeout(r, 200)); return [st, document.getElementById('kurulum').textContent]; });
     await p.waitForTimeout(300); const tk1 = n.tok;
     const st2 = await p.evaluate(async () => { document.getElementById('cGo').click(); const s2 = new URL(window.__open).searchParams.get('state'); await window.__go('&state=' + s2); return s2; });
     await p.waitForTimeout(500);
