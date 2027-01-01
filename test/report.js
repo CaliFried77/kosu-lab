@@ -46,9 +46,17 @@ const st1 = { runs: runs.slice(0, 1), perf: {}, dec: {}, lt: {}, profile: null }
 const az = REPORT.build({ A: A1, S: {}, st: st1, well: null, prof: C.profile(A1, {}), cl: C.classes(A1, {}), kg: null, kilo: null, defter: [], memo: '' }), bad1 = topla(az).filter(t => KOTU.test(t));
 chk('tek koşuyla da kurulur, bozuk değer yok', az.length > 5 && !bad1.length, bad1.slice(0, 3).join(' | '));
 
+// hiçbir sütun bir sözcüğü ikiye bölecek kadar dar değil ("Temp/o"): en kalabalık hâl, her koşuda zorluk, hava, nabız ve güç var
+const bolunen = new Set(), eskiBol = jsPDF.API.splitTextToSize;
+jsPDF.API.splitTextToSize = function (t, ...a) { const r = eskiBol.call(this, t, ...a), duz = x => x.replace(/\s+/g, ' ').trim(); if (duz(r.join(' ')) !== duz(String(t))) bolunen.add(r.join('/')); return r; };
+const NEDEN = ['uydum', 'full', 'pace', 'stitch', 'tired'], doluS = { ...S, journal: Object.fromEntries(runs.map((r, i) => ['run' + r.id, { effort: '10', reason: NEDEN[i % 5] }])) };
+const dolu = REPORT.build({ ...ctx, S: doluS, st: { ...st, runs: runs.map(r => ({ ...r, wx: { ...r.wx, temperature: -12, wind_speed: 8 } })) } });
+
 // PDF: geçerli, Türkçe harfler metin olarak (yazı tipi gömülü, ToUnicode)
 const F = f => fs.readFileSync(SRC + '/pdf/' + f).toString('base64'), TTF = { metin: F('metin.ttf'), baslik: F('baslik.ttf') }, bytes = REPORT.pdf(blocks, jsPDF, TTF);
 chk('tek koşulu rapor PDF olur', REPORT.pdf(az, jsPDF, TTF).length > 1e4);
+REPORT.pdf(dolu, jsPDF, TTF); jsPDF.API.splitTextToSize = eskiBol;
+chk('raporda sözcük ikiye bölünmez', !bolunen.size, [...bolunen].slice(0, 5).join(' | '));
 const head = Buffer.from(bytes.slice(0, 5)).toString();
 chk('PDF başlığı', head === '%PDF-', head);
 const pages = (Buffer.from(bytes).toString('latin1').match(/\/Type \/Page\b/g) || []).length;
