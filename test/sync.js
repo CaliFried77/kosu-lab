@@ -56,7 +56,7 @@ const mk = n => ({ runs: Array.from({ length: n }, (_, i) => ({ id: 'r' + i, tim
     chk('4.4 Intervals: yalnız okunabilen koşular, yeniden eskiye', p.items.map(r => r.id).join() === 'i1,i4' && p.items[0].src === 'icu' && p.items[0].dist === 7480, JSON.stringify(p.items.map(r => r.id)));
     chk('4.4 Intervals: kimlik Basic API_KEY, sporcu 0', urls[0][1] === 'Basic ' + btoa('API_KEY:K') && urls[0][0].includes('/athlete/0/activities?oldest='), urls[0].join(' '));
     const pf = await I.perf('i1'); chk('4.4 Intervals: nabız listeden', pf.hr === 169 && pf.mx === 186, JSON.stringify(pf));
-    const sm = await I.streams('i1'); chk('4.4 Intervals akışı uygulama adlarıyla', sm.heart_rate.join() === '100,101' && sm.location[1].join() === '40.7,29.3' && !sm.watts && urls.at(-1)[0].includes('/activity/i1/streams.json?types='), JSON.stringify(sm));
+    const sm = await I.streams('i1'); chk('4.4 Intervals akışı uygulama adlarıyla', sm.heart_rate.join() === '100,101' && sm.location[1].join() === '40.7,29.3' && sm.watts.join() === '1,2' && urls.at(-1)[0].includes('/activity/i1/streams.json?types='), JSON.stringify(sm));
     const au = await I.audit(); chk('4.4 kaynak denetimi: Strava kaydı okunamaz diye sayılır', au.by.STRAVA.n === 1 && au.by.STRAVA.ok === 0 && au.by.HUAWEI.ok === 2 && au.last.id === 'i1', JSON.stringify(au)); }
   if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('sync tamam');

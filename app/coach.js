@@ -5,6 +5,7 @@
   const HOCA = root.EKIP ? root.EKIP.hoca : require('./ekip/hoca.js'), EKA = root.EKIP ? root.EKIP.ayar : require('./ekip/ayar.js'), BESIN = root.EKIP ? root.EKIP.besin : require('./ekip/besin.js'), yeni = A => !!(A && A.prefs && A.prefs.ekip);
   // Ekip dilindeki notlar (ekip/not.js): söz, güne göre sırayla. i: o durumun kaçıncı sözü (sırası anlam taşıyanlarda)
   const EKG = root.EKIP ? root.EKIP.gelisim : require('./ekip/gelisim.js');
+  const INC = root.INCELEME || require('./inceleme.js');
   const NOT = root.EKIP ? root.EKIP.not : require('./ekip/not.js'), { saat: SA, sayi: SY } = root.EKIP ? root.EKIP.ortak : require('./ekip/ortak.js'), gunde = (A, n) => lday(A ? A.now : Date.now()) % n, N = (A, kim, k, d, i) => NOT.soyle(lday(A.now), kim, k, d, i), BIR = (...a) => a.filter(Boolean).join(' ');
   // alt antrenörün uyarısı bugün Kheiron'un kararına girdi mi: "istedim" sözü ancak o zaman söylenir
   const istedi = (A, kim) => { if (!yeni(A)) return false; const K = weekPlan(A).ekip; return K.adim > 0 && K.sebep.some(r => r.kim === kim) || K.raporlar.some(r => r.kim === kim && r.haftalik); };
@@ -1578,10 +1579,22 @@
     // 7) en iyi eforlar
     const pb = A.perf[r.id] && A.perf[r.id].be;
     if (pb) { let best = null; for (const k in pb) { const d = RM.DIST[k]; if (!d || d < 1000) continue; const prev = bestEfforts(A.runs, A.perf, 0, r.t - 1).find(e => e.k === k); const x = prev ? pb[k] / prev.s - 1 : null; if (x != null && (!best || x < best.x)) best = { k, d, x, s: pb[k], prev: prev.s }; }
-      const nm = k => ({ Fastest1k: '1K', Fastest1Mile: '1 mil', FastestMile: '1 mil', Fastest2Mile: '2 mil', Fastest3k: '3K', Fastest5k: '5K', Fastest10k: '10K', Fastest15k: '15K', FastestHalfMarathon: 'yarı maraton', FastestMarathon: 'maraton' })[k] || k.replace('Fastest', '').replace(/k$/, 'K').replace('Mile', ' mil');
-      if (best && best.x < 0) add('Rekor', 0.95, 'Yeni ' + nm(best.k) + ' rekoru: ' + fmtT(best.s) + '. Önceki en iyin ' + fmtT(best.prev) + ' idi.', 'good', () => G('rekor.yeni', { n: nm(best.k), t: fmtT(best.s), t0: fmtT(best.prev) }, 1));
+      const nm = k => INC.AD[k], RK = INC.rekorlar(A.runs, A.perf, r), on = INC.onde(RK);
+      if (best && best.x < 0) { const cok = RK.filter(x => x.o && x.k !== best.k && x.d >= 1000).map(x => nm(x.k)), lis = cok.length > 1 ? cok.slice(0, -1).join(', ') + ' ve ' + cok.at(-1) : cok[0];
+        add('Rekor', 0.95, 'Yeni ' + nm(best.k) + ' rekoru: ' + fmtT(best.s) + '. Önceki en iyin ' + fmtT(best.prev) + ' idi.' + (lis ? ' Aynı koşuda ' + lis + (cok.length > 1 ? ' rekorların da yenilendi.' : ' rekorun da yenilendi.') : ''), 'good', () => BIR(G('rekor.yeni', { n: nm(best.k), t: fmtT(best.s), t0: fmtT(best.prev) }, 1), lis && G('rekor.cok', { l: lis }, cok.length > 1 ? 1 : 0))); }
       else if (best && best.x === 0) add('Rekor', 0.85, nm(best.k) + ' rekorunu tekrarladın. ' + fmtT(best.s) + '.', 'good', () => G('rekor.tekrar', { n: nm(best.k), t: fmtT(best.s) }));
+      else if (on && on.sira <= 3 && on.fark > 0) add('Rekor', 0.72, 'Bu, en hızlı ' + on.sira + '. ' + INC.senin(on.k) + ': ' + fmtT(on.s) + '. Rekorun ' + fmtT(on.en.s) + '.', 'good', () => G('rekor.sira', { i: on.sira, n: INC.senin(on.k), t: fmtT(on.s), t0: fmtT(on.en.s), f: durS(on.fark) }));
       else if (best && best.x <= 0.03) add('Rekor', 0.5, 'Bu koşudaki ' + nm(best.k) + ' süren ' + fmtT(best.s) + '; rekorunun yalnız ' + pctS(best.x) + ' gerisinde.', undefined, () => G('rekor.yakin', { n: nm(best.k), t: fmtT(best.s), p: yz(Math.max(best.x, 0.01)) })); }
+    // 7b) kadans, verimlilik ve güç: koşunun kendi değerleri, önceki koşularla karşılaştırılarak
+    if (!iv && !brk) { const K = INC.kadans(A, rm); if (K && K.bek != null) { const d = { c0: r0(K.bek), c1: r0(K.c) }, e = K.tempo ? 'Bu tempoda genelde dakikada ' : 'Genelde dakikada ';
+        if (d.c0 === d.c1 || !K.fark) add('Kadans', 0.2, e + d.c0 + ' adım atarsın; bu koşuda ' + d.c1 + ' attın, yani adımın olağandı.', undefined, () => G('adim.kiyas', d, 0));
+        else add('Kadans', 0.52, e + d.c0 + ' adım atarsın; bu koşuda ' + d.c1 + ' attın. ' + (K.d > 0 ? 'Adımların daha kısa ve sıktı.' : 'Adımların daha uzun ve seyrekti; yorgunken sık görülür.'), undefined, () => G('adim.kiyas', d, K.d > 0 ? 1 : 2)); } }
+    { const E1 = iv || brk ? null : INC.verim(A, r), iyi = out.some(i => i.k === 'Model' && i.tone === 'good'); if (E1 && E1.ort) { const d = { h: r0(E1.hr), t: fp(1000 / E1.v), t0: fp(1000 / E1.ort) };
+        if (E1.en) add('Verim', iyi ? 0.45 : 0.6, 'Son üç ayın en verimli koşusu: ' + d.h + ' nabza çevrilince tempon ' + d.t + '/km ediyor. Bu sürede olağan değerin ' + d.t0 + '/km.', 'good', () => G('verim.kosu', d, 0));
+        else if (d.t === d.t0) add('Verim', 0.22, 'Bu koşu ' + d.h + ' nabza çevrilince ' + d.t + '/km ediyor; son üç aydaki olağan değerin de bu.', undefined, () => G('verim.kosu', d, 1));
+        else add('Verim', 0.22, 'Bu koşu ' + d.h + ' nabza çevrilince ' + d.t + '/km ediyor; son üç aydaki olağan değerin ' + d.t0 + '/km.', undefined, () => G('verim.kosu', d, E1.v > E1.ort ? 2 : 3)); } }
+    const GU = INC.guc(s, ctx.kg, r.wx && Number.isFinite(r.wx.temperature) ? r.wx.temperature : undefined), gEsik = GU && !GU.olculen && A.mlss ? GU.ort / INC.watt(A.mlss, 0, ctx.kg) : null;
+    if (GU) add('Güç', 0.18, 'Ortalama gücün ' + (GU.olculen ? '' : 'tahminen ') + r0(GU.ort) + ' watt' + (gEsik ? '; bu, eşik temponda ürettiğin gücün ' + pctS(gEsik) + ' kadarı.' : '.'), undefined, () => G('guc.kosu', { w: r0(GU.ort), p: gEsik && yz(gEsik) }, GU.olculen ? 2 : gEsik ? 0 : 1));
     if (c.k === 'race' || (c.f >= 0.95 && r.dist >= 3000 && !iv)) { const v = RM.vdot(r.dist, r.time); if (v > 20 && !(A.V.v && v < 0.9 * A.V.v)) add('VDOT', 0.65, 'Bu koşu tek başına VDOT ' + num1(v) + ' değerinde. Daniels tablosunda bu değerin karşılığı 5K için ' + fmtT(RM.danielsTime(v, 5000)) + ', 10K için ' + fmtT(RM.danielsTime(v, 10000)) + '.' + (A.pred(5000) ? ' Bütün eforlarına bakınca bugünkü 5K tahminin ' + fmtT(A.pred(5000)) + '.' : ''), undefined, () => { const p = A.pred(5000), t = G('rekor.vdot', { v: num1(v), t5: fmtT(RM.danielsTime(v, 5000)), t10: fmtT(RM.danielsTime(v, 10000)), t: p ? fmtT(p) : '' }); return p ? t : t.replace(/ Bütün koşularına .*$/, ''); }); }
     // 8) rüzgâr ve sıcaklık (o saatin hava kaydı: Strava ya da Open-Meteo)
     if (ctx.wind) { const w = ctx.wind; if (Math.abs(w.delta) >= 15) add('Rüzgâr', 0.55, 'O saatin hava kaydına göre ' + w.dirTr + ' ' + r0(w.kmh) + ' km/sa rüzgâr esiyordu; bu rotada sana yaklaşık ' + durS(Math.abs(w.delta)) + (w.delta > 0 ? ' kaybettirdi. Durgun havada süren ' + fmtT(r.time - w.delta) + ' civarında olurdu.' : ' kazandırdı.'), undefined, () => G('kosu.ruzgar', { yon: w.dirTr, h: r0(w.kmh), s: durS(Math.abs(w.delta)), t: fmtT(r.time - w.delta) }, w.delta > 0 ? 0 : 1), 'hoca'); else add('Rüzgâr', 0.15, 'Rüzgârın süreye etkisi küçüktü (' + r0(Math.abs(w.delta)) + ' saniye).', undefined, () => G('kosu.ruzgar', { s: r0(Math.abs(w.delta)) }, KIM === 'hoca' && !r0(w.delta) ? 3 : 2), 'hoca'); }
@@ -1589,7 +1602,7 @@
     // 9) yük
     if  (c.hr) { const tr = A.loadOf(r), av = A.recent.map(A.loadOf).filter(Boolean); const m = av.length ? av.reduce((a, b) => a + b, 0) / av.length : null;
       add('Yük', m && Math.abs(tr / m - 1) > 0.4 ? 0.45 : 0.2, 'Bu koşunun antrenman yükü ' + r0(tr) + (m ? (Math.abs(tr / m - 1) < 0.1 ? '; son 8 haftadaki ortalama bir koşun kadar.' : '; son 8 haftadaki ortalama koşunun ' + num1(tr / m) + ' katı.') : '.') + ' Ölçü şudur: eşik nabzında bir saat koşmak 100 eder.', undefined, () => BIR(G('kosu.yuk', { y: r0(tr), k: m && num1(tr / m) }, !m ? 2 : Math.abs(tr / m - 1) < 0.1 ? 0 : 1), G('kosu.yuk.olcu')), 'yuk'); }
-    return { part: PM ? { id: PM.id, after: r.t > PM.t } : null, kind: c, splits: sp, zt, dec, iv, brk, ev: E ? E.ev : [], items: out.sort((a, b) => b.s - a.s) };
+    return { part: PM ? { id: PM.id, after: r.t > PM.t } : null, kind: c, splits: sp, zt, dec, iv, brk, guc: GU, gEsik, hr: hr || null, ev: E ? E.ev : [], items: out.sort((a, b) => b.s - a.s) };
   }
 
   // Rüzgâr modelinin kendi verinle sınaması: nabzın "beklediği" süreden sapma (kalıntı) ile modelin rüzgâr etkisi karşılaştırılır.

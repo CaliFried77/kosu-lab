@@ -95,7 +95,7 @@
       name: 'Strava',budget,
       runs: (offset, first) => page(offset, first).then(a => ({ items: a.filter(x => RUN.includes(x.sport_type)).map(normRest).filter(r=>Number.isFinite(r.t)&&r.time>0&&r.dist>0), next: a.length === first ? offset + first : null, total: null })),
       polys: offset => page(offset, 200).then(a => ({ items: a.filter(x => RUN.includes(x.sport_type) && x.map && x.map.summary_polyline).map(x => [String(x.id_str ?? x.id), x.map.summary_polyline]), next: a.length === 200 ? offset + 200 : null })),
-      streams: id => streams(id, ['time', 'distance', 'heartrate', 'velocity_smooth', 'altitude', 'cadence', 'latlng'], Infinity),
+      streams: id => streams(id, ['time', 'distance', 'heartrate', 'velocity_smooth', 'altitude', 'cadence', 'latlng', 'watts'], Infinity),
       perf: id => get(API + '/activities/' + id).then(p => ({
         hr: p.has_heartrate ? p.average_heartrate : null, mx: p.has_heartrate ? p.max_heartrate : null,
         be: Object.fromEntries((p.best_efforts || []).filter(b => be(b) && b.elapsed_time > 0).map(b => [be(b), b.elapsed_time])), v: 3
@@ -173,6 +173,7 @@
     const v = al('velocity_smooth'); o.velocity_smooth = v ? v.map((y, i) => Number.isFinite(y) ? y : i && time[i] > time[i - 1] ? (o.distance[i] - o.distance[i - 1]) / (time[i] - time[i - 1]) : 0) : o.distance.map((d, i) => i && time[i] > time[i - 1] ? (d - o.distance[i - 1]) / (time[i] - time[i - 1]) : 0);
     const h = al('heartrate'); if (h) o.heart_rate = doldur(h, time, 15).map(Math.round);
     const c = al('cadence'); if (c) { const s = c.filter(y => y > 0).sort((a, b) => a - b), k = ikiBacak(s[Math.floor(s.length * 0.9)]); o.cadence = doldur(c, time, 15).map(y => Math.round(y * k)); }
+    const w = al('watts'); if (w) o.watts = w.map(y => y > 0 ? y : 0); // yalnız güç ölçen saat ya da sensör yazar
     const e = al('altitude'); if (e) o.altitude = surdur(e);
     const la = al('latlng'), lo = la && x.latlng.data2; if (lo && lo.length === n) { let i = la.findIndex((y, q) => Number.isFinite(y) && Number.isFinite(lo[q])), p = [la[i], lo[i]]; o.location = la.map((y, q) => p = Number.isFinite(y) && Number.isFinite(lo[q]) ? [y, lo[q]] : p);
       const g = gpsMesafe(o, la.filter((y, q) => Number.isFinite(y) && Number.isFinite(lo[q])).length); if (g) Object.assign(o, g); }
@@ -207,7 +208,7 @@
     const al = async t => { const a = await get('/athlete/' + aid() + '/activities?oldest=' + gun(t || Date.UTC(2000, 0, 1)) + '&newest=' + gun(Date.now() + DAY)); return Array.isArray(a) ? a : []; };
     // Aynı koşunun kaydı rekor, rota ve koşu özeti için art arda istenir: son birkaçı bellekte tutulur
     const ozet = async id => { if (!ham.has(id)) ham.set(id, await get('/activity/' + encodeURIComponent(id))); return ham.get(id); };
-    const streams = id => { if (!son.has(id)) { const s = Promise.all([get('/activity/' + encodeURIComponent(id) + '/streams.json?types=time,distance,heartrate,velocity_smooth,altitude,cadence,latlng'), ozet(id).catch(() => null)]).then(([j, a]) => denkle(icuAkis(j), a)); son.set(id, s); s.catch(() => son.delete(id)); if (son.size > 8) son.delete(son.keys().next().value); } return son.get(id); };
+    const streams = id => { if (!son.has(id)) { const s = Promise.all([get('/activity/' + encodeURIComponent(id) + '/streams.json?types=time,distance,heartrate,velocity_smooth,altitude,cadence,latlng,watts'), ozet(id).catch(() => null)]).then(([j, a]) => denkle(icuAkis(j), a)); son.set(id, s); s.catch(() => son.delete(id)); if (son.size > 8) son.delete(son.keys().next().value); } return son.get(id); };
     return {
       name: 'Intervals.icu', streams, hrStream: id => streams(id).then(s => ({ time: s.time, hr: s.heart_rate })),
       list: async t => { const a = (await al(t)).filter(ok); for (const x of a) ham.set(String(x.id), x); return { owner: a[0] && a[0].icu_athlete_id ? String(a[0].icu_athlete_id) : null, items: a.map(normIcu).filter(r => Number.isFinite(r.t)) }; },
