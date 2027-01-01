@@ -38,6 +38,7 @@
     durum: { hoca: [4, 12, 26, 52], yuk: [75, 150, 240], beden: [10, 50, 150, 300], gelisim: [4, 8], uyku: [-0.75, -0.25, 0], uykuSaat: [6, 6.5, 7] },
     // seansa etkisi
     kisalt: { uzun: 0.8, enAzUzun: 3, enAzTekrar: 2 },
+    recDk: 30, // toparlanma koşusu bundan kısa önerilmez (alışkanlığı daha kısaysa o)
     kisaDk: { pay: 0.65, alt: 20, ust: 45 }, // hafifletilmiş kolay koşu: olağan sürenin üçte ikisi, dakika
     // Eir'in soruları (eir*.js). Karar yazanlar Kerem'in sözü, ötekiler bizim seçimimiz: arkalarında tek bir ölçülmüş değer yok
     eir: {

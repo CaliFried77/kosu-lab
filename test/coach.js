@@ -53,12 +53,13 @@ const w = (days, at = NOW) => C.coach(C.analyze(hist(days), { rest: 50, max: 192
   const s = require('./events.js').run(5, { surge: [1200, 120, 4.2] }), E = RM.events(s.time, s.v, s.hr, { b: 38, dist: s.dist, alt: s.alt }); chk('1.14 hızlanma sonrası 30 sn maskeli kalır, olay bulunur', E && E.ev.some(e => e.k === 'srg')); }
 // 1.11 haftalık plan: seçilen koşu sayısı kadar oturum, km toplamı hedefe eşit; hedef son 4 haftadan ≤ %10 (en az 10 km)
 { const D = hist([27, 24, 20, 17, 13, 10, 6, 3].map(d => d + 3)); // son 4 haftada 8 koşu × ~7 km
+  const ALT = D.runs.map(r => r.dist / 1000).sort((a, b) => a - b)[Math.floor((D.runs.length - 1) / 4)];
   for (const n of [1, 2, 3, 5]) { const A = C.analyze(D, { rest: 50, max: 192, lthr: 182, wkN: n }, NOW), P = C.weekPlan(A), sum = P.ses.reduce((a, s) => a + s.km, 0);
     if (n === 2) console.log('2 koşu planı:', P.km + ' km, son 4 hafta ort. ' + P.k4.toFixed(1), '|', P.ses.map(s => s.name + ' ' + s.km).join(', '));
-    chk('1.11 ' + n + ' koşu ayarında ' + n + ' oturum', P.ses.length === n, P.ses.length);
+    chk('1.11 ' + n + ' koşu ayarında ' + n + ' oturum (yüke sığmayan çıkar, sayısı az)', P.ses.length === n - (P.az || 0) && P.n === P.ses.length && (n < 4 || P.az > 0 && P.ses.length >= 2 && P.ses.some(s => s.k === 'thr')), P.ses.length + ' ' + P.az);
     chk('1.11 ' + n + ' koşu: oturum km toplamı = hedef ±1', Math.abs(sum - P.km) <= 1, sum + ' / ' + P.km);
-    // 2.x hedef son 4 hafta +%10'u ancak uzun koşu son 30 günün en uzununa (L30) çıkarılırken kolay oturumlar 3 km'ye indiyse aşar; hiçbir oturum L30'un %110'unu geçmez
-    chk('1.11 ' + n + ' koşu: hedef ≤ son 4 hafta +%10, aşıyorsa kolaylar en kısada', P.targetKm <= Math.max(10, P.k4 * 1.1) + 0.1 || P.ses.every(s => !['easy', 'rec'].includes(s.k) || s.km <= 3.05), P.targetKm + ' / ' + P.k4 + ' ' + P.ses.map(s => s.k + s.km));
+    // 2.x hedef son 4 hafta +%10'u ancak kolay koşular evden çıkmaya değer en kısa uzunluktayken (koşucunun alt çeyreği) aşar, o zaman da yük uyarısının (odaK) altında kalır; hiçbir oturum L30'un %110'unu geçmez
+    chk('1.11 ' + n + ' koşu: hedef ≤ son 4 hafta +%10, aşıyorsa kolaylar en kısada', P.targetKm <= Math.max(10, P.k4 * 1.1) + 0.1 || P.targetKm <= P.odaK + 0.1 && P.ses.every(s => !['easy', 'rec'].includes(s.k) || s.km <= ALT + 0.05), P.targetKm + ' / ' + P.k4 + ' ' + P.ses.map(s => s.k + s.km));
     chk('1.11 ' + n + ' koşu: oturum ≤ L30 × 1,1', !P.L30 || P.ses.every(s => s.km <= P.L30 * 1.1 + 0.05), P.L30 + ' ' + P.ses.map(s => s.km));
     chk('1.11 ' + n + ' koşu: metinde sayı bozuk değil', P.ses.every(s => !/NaN|undefined|null/.test(s.text)), P.ses.map(s => s.text).join(' ')); }
   const A = C.analyze(D, { rest: 50, max: 192, lthr: 182 }, NOW); chk('1.11 varsayılan 2 koşu', A.wkN === 2, A.wkN);
