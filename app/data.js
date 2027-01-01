@@ -232,19 +232,20 @@
   // ---- İki kaynaktan gelen aynı koşu ----
   // Koşunun kimliği hiç değişmez: notlar, Eir'in kaydı ve hesaplar kimliğe bağlıdır. İlk hangi kaynaktan geldiyse o kimlik kalır, ötekinin kimliği alt'a yazılır.
   // src 'icu': koşunun sayıları ve ayrıntısı Intervals'tan. st.icuFrom: geçiş anı; daha eski koşular Strava'dan geldiği gibi kalır, geçmişteki sayılar oynamaz.
-  const icuMu = id => String(id)[0] === 'i';
+  const icuMu = id => String(id)[0] === 'i', telMi = id => String(id)[0] === 'd', tur = id => icuMu(id) ? 'i' : telMi(id) ? 'd' : 's'; // d: kaydı telefonda duran koşu (dosyadan ya da Health Connect'ten)
   // Bir kişi aynı anda iki koşu yapamaz: kayıtların yarısından çoğu üst üste biniyorsa ya da başlangıç ±5 dk ve mesafe ±%3 (en az 200 m) ise aynı koşudur
   const ayniKosu = (a, b) => { const x = (a.time || 0) * 1e3, y = (b.time || 0) * 1e3;
     return Math.min(a.t + x, b.t + y) - Math.max(a.t, b.t) > Math.min(x, y) / 2 && x > 0 && y > 0 || Math.abs(a.t - b.t) <= 5 * 60e3 && Math.abs(a.dist - b.dist) <= Math.max(200, 0.03 * b.dist); };
-  const yakin = (runs, x) => runs.filter(r => (icuMu(x.id) || icuMu(r.id)) && ayniKosu(r, x)).sort((a, b) => Math.abs(a.t - x.t) - Math.abs(b.t - x.t))[0];
+  const yakin = (runs, x) => runs.filter(r => (tur(x.id) !== 's' || tur(r.id) !== 's') && ayniKosu(r, x)).sort((a, b) => Math.abs(a.t - x.t) - Math.abs(b.t - x.t))[0];
   // Kaynaktan gelen bir koşuyu listeye katar. Dönen: yeni eklendiyse true
   function kat(st, x) {
     let i = st.runs.findIndex(r => r.id === x.id || r.alt === x.id), r = st.runs[i];
     if (!r) {
       r = yakin(st.runs, x); if (!r) { if (x.src === 'icu' && x.t < (st.icuFrom || 0)) return false; st.runs.push(x); return true; }
-      if (r.alt || icuMu(r.id) === icuMu(x.id)) return false; // aynı koşunun aynı kaynaktaki ikinci kaydı
+      if (r.alt || telMi(x.id) || tur(r.id) === tur(x.id)) return false; // aynı koşunun aynı kaynaktaki ikinci kaydı
       i = st.runs.indexOf(r); r = st.runs[i] = { ...r, alt: x.id };
     }
+    if (telMi(r.id)) { st.runs[i] = { ...r, gear: x.gear || r.gear, loc: r.loc || x.loc, re: x.re ?? r.re }; return false; } // telefondaki kaydın sayıları sonradan bağlanan hesapla oynamaz
     if (x.src !== 'icu' && r.src === 'icu') { st.runs[i] = { ...r, gear: x.gear || r.gear, loc: r.loc || x.loc, re: x.re ?? r.re }; return false; } // Strava'dan yalnız ayakkabı ve yer
     if (x.src === 'icu' && r.src !== 'icu' && r.t < (st.icuFrom || 0)) return false; // eski koşu: yalnız kimliği bilinir
     const olcu = r.ham && { ...r, ...r.ham }, degisti = ['t', 'time', 'dist', 'v', 'sport'].some(k => (olcu || r)[k] !== x[k]); // ham: kaynağın ölçtüğü mesafe; koşuda yazan, aynı yoldaki öteki koşularla düzeltilmiş olandır
@@ -266,7 +267,7 @@
   }
   // Ayrıntıyı koşunun kendi kaynağından, orada yoksa öteki kayıttan okur. bul(id): telefondaki koşu; V: {strava, icu} hangisi bağlı. Hava işlevleri hep temel'den (Open-Meteo)
   function kaynak(temel, icu, V, bul) {
-    const yol = id => { const r = bul(id) || { id }, I = [r.id, r.alt].filter(Boolean).map(String), i = I.find(icuMu), s = I.find(x => !icuMu(x)), a = V.icu && i && [icu, i], b = V.strava && s && [temel, s]; return (r.src === 'icu' || !s ? [a, b] : [b, a]).filter(Boolean); };
+    const yol = id => { const r = bul(id) || { id }, I = [r.id, r.alt].filter(Boolean).map(String), i = I.find(icuMu), s = I.find(x => tur(x) === 's'), a = V.icu && i && [icu, i], b = V.strava && s && [temel, s], t = r.yer && [telefon, r.id]; return [telMi(r.id) && t, ...(r.src === 'icu' || !s ? [a, b] : [b, a]), !telMi(r.id) && t].filter(Boolean); };
     const oku = async (id, f, tam) => { const L = yol(id); let en = null; if (!L.length) throw Object.assign(new Error('kaynak yok'), { code: 'tool_error' });
       for (const [k, [q, x]] of L.entries()) try { const v = await q[f](x); if (tam(v)) return v; en ||= v; } catch (e) { if (k === L.length - 1 && !en) throw e; }
       return en; };
@@ -274,13 +275,13 @@
       name: [V.icu && 'Intervals.icu', V.strava && 'Strava'].filter(Boolean).join(' ve '), budget: V.strava ? temel.budget : undefined, var: r => yol(r.id).length > 0,
       // Rekor ve nabız koşunun kendi kaynağından: iki kayıt mesafeyi ayrı ölçer (aynı koşunun 5K'sı 23:22 ile 22:29 çıktı). Strava sınırı dolunca ya da bağlantı kopunca
       // ötekine geçilmez, beklenir. k: 's' Strava'ya soruldu, 'g' yalnız Intervals (mesafe konumla denetlendi; eskisi 'i'). asil: koşunun kendi kaynağı şu an bağlı mı
-      asil: r => r.src === 'icu' ? V.icu : V.strava && !icuMu(r.id),
+      asil: r => r.src === 'icu' ? V.icu : telMi(r.id) ? true : V.strava && !icuMu(r.id),
       perf: async id => { const r = bul(id) || { id }; let p = null, k = 'g';
-        if (r.src !== 'icu' && !icuMu(r.id) && V.strava) { k = 's'; try { p = await temel.perf(String(r.id)); } catch (e) { if (!r.alt || !V.icu || (e.code ? errCode(e) : 'offline') !== 'tool_error') throw e; } }
+        if (r.src !== 'icu' && tur(r.id) === 's' && V.strava) { k = 's'; try { p = await temel.perf(String(r.id)); } catch (e) { if (!r.alt || !V.icu || (e.code ? errCode(e) : 'offline') !== 'tool_error') throw e; } }
         return { ...(p && p.hr ? p : await oku(id, 'perf', q => q.hr).catch(e => { if (p) return p; throw e; })), v: temel.perfV, k }; }, streams: async id => { const s = await oku(id, 'streams', s => s.velocity_smooth && s.velocity_smooth.length), k = (bul(id) || {}).ham?.k;
         return k && s && s.distance && s.velocity_smooth ? { ...s, hamD: s.distance, distance: RM.rotaKoy(s.distance, k), velocity_smooth: RM.rotaHiz(s.velocity_smooth, s.distance, k) } : s; }, hrStream: id => oku(id, 'hrStream', s => s.hr),
       polys: V.strava ? temel.polys : async () => ({ items: [], next: null }), poly: V.icu ? id => { const r = bul(id), i = r && [r.id, r.alt].find(x => x && icuMu(x)); return i ? icu.poly(i) : ''; } : null,
-      profile: V.strava ? temel.profile : icu.profile, allBest: V.strava ? temel.allBest : async () => [], ayak: V.strava ? temel.ayak : null
+      profile: V.strava ? temel.profile : V.icu ? icu.profile : async () => null, allBest: V.strava ? temel.allBest : async () => [], ayak: V.strava ? temel.ayak : null
     });
   }
   // Strava özetini uygulamanın tek biçimine çevir. start_local yerel saattir.
@@ -329,6 +330,37 @@
     return out;
   }
   const save = st => put('st', st);
+
+  // ---- Telefonda duran koşu kaydı (dosyadan ya da Health Connect'ten): her koşunun akışı ayrı anahtarda ('a:' + koşu kimliği), küçük sayı dizileriyle ----
+  const DIZI = { time: Float32Array, distance: Float32Array, velocity_smooth: Float32Array, altitude: Float32Array, heart_rate: Uint8Array, cadence: Uint8Array, watts: Uint16Array }, akisYok = () => Object.assign(new Error('kayıt yok'), { code: 'tool_error' });
+  const akisYaz = (id, s) => { if (!DB.ok) return Promise.reject(Error('Telefonun kayıt alanı açılamadı, bu yüzden hiçbir şey değiştirilmedi.')); const o = {}; for (const k in DIZI) if (s[k]) o[k] = DIZI[k].from(s[k]); if (s.location) { o.la = Int32Array.from(s.location, p => Math.round(p[0] * 1e6)); o.lo = Int32Array.from(s.location, p => Math.round(p[1] * 1e6)); } return idb('readwrite', x => x.put(o, 'a:' + id)); };
+  const akisOku = async id => { const o = DB.ok && await get('a:' + id); if (!o) throw akisYok(); const s = {}; for (const k in DIZI) if (o[k]) s[k] = Array.from(o[k]); if (o.la) s.location = Array.from(o.la, (x, i) => [x / 1e6, o.lo[i] / 1e6]); return s; };
+  const akisSil = id => DB.ok ? idb('readwrite', x => x.delete('a:' + id)) : Promise.resolve();
+  const telefon = { streams: akisOku, hrStream: id => akisOku(id).then(s => ({ time: s.time, hr: s.heart_rate })),
+    perf: async id => { const s = await akisOku(id), h = (s.heart_rate || []).filter(x => x > 40); return { hr: h.length ? h.reduce((a, x) => a + x, 0) / h.length : null, mx: h.length ? h.reduce((a, x) => Math.max(a, x), 0) : null, be: eforlar(s.time, s.distance) }; } };
+  // ±5 saniyenin ortalama hızı; seyrek kayıtta (bazı saatler yalnız yön değişince yazar) en az komşu iki nokta arası
+  function hizOf(T, D) { const n = T.length; let a = 0, b = 0; return T.map((t, i) => { while (T[a] < t - 5) a++; while (b < n - 1 && T[b + 1] <= t + 5) b++; const x = Math.min(a, Math.max(0, i - 1)), y = Math.max(b, Math.min(n - 1, i + 1)); return T[y] > T[x] ? (D[y] - D[x]) / (T[y] - T[x]) : 0; }); }
+  // Okunan koşuyu (DOSYA ya da SAAT biçimi) uygulamanın biçimine çevirir: {run, s: akış}. Hareket süresi: ortalama hızın yürümekten de düşük kaldığı yerler sayılmaz, saatin kendi süresini geçmez
+  function telKosu(k, src) {
+    let s = icuAkis(k.akis); if (!s.distance) return null; const sn = s.time.at(-1); if (k.sure && !(k.sure > 0.5 * sn && k.sure <= sn * 1.02)) k = { ...k, sure: null };
+    const V = hizOf(s.time, s.distance); if (!k.akis.some(a => a.type === 'velocity_smooth')) s.velocity_smooth = V;
+    let m = 0; for (let i = 1; i < s.time.length; i++) { const dt = s.time[i] - s.time[i - 1]; if (dt > 15 ? s.distance[i] - s.distance[i - 1] > 0.8 * dt : V[i] > 0.5) m += dt; }
+    if (!(m > 0.3 * sn)) m = k.sure || sn; const time = Math.round(Math.min(m, k.sure || m)); if (k.mesafe) s = denkle(s, { distance: k.mesafe, moving_time: time }); delete s.gps;
+    const dist = s.distance.at(-1), v = dist / time; if (!(time >= 60 && dist >= 200 && v > 0.8 && v < 8)) return null;
+    const c = (s.cadence || []).filter(x => x > 0), e = s.altitude; let up = 0, a = e && e[0]; if (e) for (const y of e) { if (y > a + 2) { up += y - a; a = y; } else if (y < a) a = y; } // 2 m altındaki oynama yükseltinin titremesidir
+    return { s, run: { id: 'd' + Math.round(k.t / 1000), src, yer: 1, t: k.t, dist: +dist.toFixed(1), time, v, re: null, wx: null, name: k.ad || '', sport: k.sport || 'Run', cad: c.length ? c.reduce((a, x) => a + x, 0) / c.length : null, elev: e ? Math.round(up) : null, loc: '', gear: null } };
+  }
+  // Koşuyu listeye ve kaydını telefona koyar. Aynı koşu başka hesaptan zaten varsa sayıları değişmez, kaydı yedek olarak durur; telefondaki eski kayıtta nabız ya da konum yoksa yenisi onun yerine geçer.
+  // Dönen: 'yeni', 'vardi' ya da null (kullanılamayan kayıt)
+  async function telEkle(st, ps, k, src) {
+    const x = telKosu(k, src); if (!x) return null; const { run, s } = x, r = st.runs.find(r => r.id === run.id) || yakin(st.runs, run), ciz = id => { const p = cizgi(s.location); if (p || !(id in ps.p)) ps.p[id] = p; };
+    if (!r) { await akisYaz(run.id, s); st.runs.push(run); ciz(run.id); return 'yeni'; }
+    if (!r.yer) { await akisYaz(r.id, s); r.yer = 1; if (!ps.p[r.id]) ciz(r.id); return 'vardi'; }
+    if (telMi(r.id)) { const o = await akisOku(r.id).catch(() => ({})); if (!o.time || !o.heart_rate && s.heart_rate && (s.location || !o.location) || !o.location && s.location && (s.heart_rate || !o.heart_rate)) { await akisYaz(r.id, s); const { ham, ...q } = r; st.runs[st.runs.indexOf(r)] = { ...q, ...run, id: r.id, gear: r.gear }; for (const a of ['perf', 'lt', 'dec', 'wxh']) if (st[a]) delete st[a][r.id]; delete ps.z[r.id]; delete ps.p[r.id]; ciz(r.id); return 'yeni'; } }
+    return 'vardi';
+  }
+  // Health Connect'teki koşu telefonda zaten var mı; kaydı (akışı) eksikse yok sayılır, yeniden okunur (yedekten dönen koşuda akış yoktur)
+  const telVar = async (st, bas, bit) => { const r = yakin(st.runs, { id: 'd', t: bas, time: (bit - bas) / 1000, dist: 0 }); return !!r && (!telMi(r.id) || !!await get('a:' + r.id)); };
   function store() {
     return { runs: [], perf: {}, lt: {}, dec: {}, profile: null, allBest: [], zones: null, lastFull: 0, lastSync: 0, total: 0 };
   }
@@ -352,7 +384,7 @@
   async function syncPerf(src, st, onProg, max = 40) {
     // err: başarısız indirmenin zamanı; 3 gün sonra yeniden denenir (eski kayıtlardaki err: 1 hemen denenir)
     // karisik: Strava koşusunun kaydı bir ara Intervals'tan okunmuş olabilir (k yoksa bilinmiyor); Strava bağlıyken bir kez oradan okunur
-    const karisik = r => !!src.asil && r.src !== 'icu' && !!r.alt && !icuMu(r.id) && src.asil(r) && !!st.perf[r.id] && !st.perf[r.id].err && st.perf[r.id].k !== 's';
+    const karisik = r => !!src.asil && r.src !== 'icu' && !!r.alt && tur(r.id) === 's' && src.asil(r) && !!st.perf[r.id] && !st.perf[r.id].err && st.perf[r.id].k !== 's';
     // denetsiz: Intervals koşusunun rekoru, mesafe konumla denetlenmeden önce hesaplanmış; bir kez yeniden okunur, akıştan çıkan tür ve olaylar da
     const denetsiz = r => !!src.asil && r.src === 'icu' && src.asil(r) && !!st.perf[r.id] && !st.perf[r.id].err && st.perf[r.id].k !== 'g';
     const need = r => { const p = st.perf[r.id]; if (karisik(r) || denetsiz(r)) return r.time > 0; if (p && !p.err && src.asil && !src.asil(r)) return false; return r.time > 0 && (!src.var || src.var(r)) && (!p || (p.err ? Date.now() - p.err > 3 * DAY : src.perfV && p.v !== src.perfV && !(p.v === 2 && p.be?.Fastest400))); }; // 2: yalnız İngilizce adları tanıyan sürüm. 400 m'si olan kaydın adları zaten eşlenmiş
@@ -561,5 +593,5 @@
     return { n, well: w };
   }
 
-  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, kat, syncIcu, kaynak, eforlar, cizgi, icuAkis, denkle, ayniKosu, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, decCur, errCode, polyStore, syncPolys, syncIz, duzelt };
+  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, kat, syncIcu, kaynak, eforlar, cizgi, icuAkis, denkle, ayniKosu, backup, restore, mcpSource, restSource, store, save, open, put, DB, telKosu, telEkle, telVar, akisOku, akisSil, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, decCur, errCode, polyStore, syncPolys, syncIz, duzelt };
 })(this);

@@ -1,0 +1,25 @@
+// Testler için uydurma koşu dosyaları: FIT, GPX, TCX, ZIP. Koşu: {t (ms), sn, v (m/sn), nb (ilk nabız)}; yol bir çember üzerinde, 1 saniyede bir nokta
+const zlib = require('node:zlib'), R = 400, nokta = (k, i) => { const a = i * k.v / R; return [40.2 + R * Math.sin(a) / 111195, 28.9 + R * Math.cos(a) / (111195 * Math.cos(40.2 * Math.PI / 180))]; }, nb = (k, i) => Math.round(k.nb + Math.min(25, i / 30)), iso = t => new Date(t).toISOString();
+function fit(k, spor = 1) {
+  const P = [], tanim = (l, g, A) => { const b = Buffer.alloc(6 + A.length * 3); b[0] = 64 | l; b.writeUInt16LE(g, 3); b[5] = A.length; A.forEach((a, i) => b.set(a, 6 + 3 * i)); P.push(b); }, t0 = Math.round(k.t / 1000) - 631065600, sc = x => Math.round(x * 2 ** 31 / 180);
+  tanim(0, 0, [[0, 1, 0]]); P.push(Buffer.from([0, 4])); tanim(1, 20, [[253, 4, 134], [0, 4, 133], [1, 4, 133], [3, 1, 2], [5, 4, 134], [4, 1, 2]]);
+  for (let i = 0; i <= k.sn; i++) { const b = Buffer.alloc(19), [la, lo] = nokta(k, i); b[0] = 1; b.writeUInt32LE(t0 + i, 1); b.writeInt32LE(sc(la), 5); b.writeInt32LE(sc(lo), 9); b[13] = nb(k, i); b.writeUInt32LE(Math.round(i * k.v * 100), 14); b[18] = 85; P.push(b); }
+  tanim(2, 18, [[253, 4, 134], [2, 4, 134], [7, 4, 134], [8, 4, 134], [9, 4, 134], [5, 1, 0]]); { const b = Buffer.alloc(22); b[0] = 2; [t0 + k.sn, t0, k.sn * 1000, k.sn * 1000, Math.round(k.sn * k.v * 100)].forEach((x, i) => b.writeUInt32LE(x, 1 + 4 * i)); b[21] = spor; P.push(b); }
+  const d = Buffer.concat(P), h = Buffer.alloc(12); h[0] = 12; h[1] = 32; h.writeUInt16LE(2132, 2); h.writeUInt32LE(d.length, 4); h.write('.FIT', 8); return Buffer.concat([h, d, Buffer.alloc(2)]);
+}
+const gpx = (k, tip = 'running') => Buffer.from('<?xml version="1.0"?><gpx version="1.1"><trk><name>Sabah &amp; göl</name>' + (tip ? '<type>' + tip + '</type>' : '') + '<trkseg>' + Array.from({ length: k.sn + 1 }, (_, i) => { const [a, o] = nokta(k, i); return '<trkpt lat="' + a.toFixed(7) + '" lon="' + o.toFixed(7) + '"><ele>' + (20 + Math.sin(i / 200) * 5).toFixed(1) + '</ele><time>' + iso(k.t + i * 1000) + '</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>' + nb(k, i) + '</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>'; }).join('') + '</trkseg></trk></gpx>');
+const tcx = (k, spor = 'Running') => Buffer.from('<?xml version="1.0"?><TrainingCenterDatabase><Activities><Activity Sport="' + spor + '"><Lap><TotalTimeSeconds>' + k.sn + '</TotalTimeSeconds><DistanceMeters>' + k.sn * k.v + '</DistanceMeters><Track>' + Array.from({ length: k.sn + 1 }, (_, i) => { const [a, o] = nokta(k, i); return '<Trackpoint><Time>' + iso(k.t + i * 1000) + '</Time><Position><LatitudeDegrees>' + a + '</LatitudeDegrees><LongitudeDegrees>' + o + '</LongitudeDegrees></Position><DistanceMeters>' + i * k.v + '</DistanceMeters><HeartRateBpm><Value>' + nb(k, i) + '</Value></HeartRateBpm></Trackpoint>'; }).join('') + '</Track></Lap></Activity></Activities></TrainingCenterDatabase>');
+// D: [[ad, Buffer]], sifre: şifreli işareti konur
+function zip(D, sifre) {
+  const A = [], M = []; let yer = 0;
+  for (const [ad, v] of D) { const n = Buffer.from(ad), z = zlib.deflateRawSync(v), h = Buffer.alloc(30), m = Buffer.alloc(46), f = 0x800 | (sifre ? 1 : 0); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(f, 6); h.writeUInt16LE(8, 8); h.writeUInt32LE(z.length, 18); h.writeUInt32LE(v.length, 22); h.writeUInt16LE(n.length, 26);
+    m.writeUInt32LE(0x02014b50, 0); m.writeUInt16LE(f, 8); m.writeUInt16LE(8, 10); m.writeUInt32LE(z.length, 20); m.writeUInt32LE(v.length, 24); m.writeUInt16LE(n.length, 28); m.writeUInt32LE(yer, 42); A.push(h, n, z); M.push(m, n); yer += 30 + n.length + z.length; }
+  const c = Buffer.concat(M), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(D.length, 8); e.writeUInt16LE(D.length, 10); e.writeUInt32LE(c.length, 12); e.writeUInt32LE(yer, 16); return Buffer.concat([...A, c, e]);
+}
+// Samsung Health'in "kişisel verileri indir" klasörü
+function samsung(K) {
+  const on = 'com.samsung.health.exercise.', S = [], D = []; K.forEach((k, j) => { const u = 'u' + j, ar = (f, g) => JSON.stringify(Array.from({ length: Math.floor(k.sn / g) + 1 }, (_, i) => f(i * g)));
+    S.push([1002, k.t, k.t + k.sn * 1000, k.sn * 1000, k.sn * k.v, u, u + '.' + on + 'live_data.json'].join()); D.push(['samsunghealth/jsons/com.samsung.shealth.exercise/u/' + u + '.' + on + 'live_data.json', Buffer.from(ar(i => ({ start_time: k.t + i * 1000, heart_rate: nb(k, i), distance: i ? 5 * k.v : 0 }), 5))], ['samsunghealth/jsons/com.samsung.shealth.exercise/u/' + u + '.' + on + 'location_data.json', Buffer.from(ar(i => { const [a, o] = nokta(k, i); return { start_time: k.t + i * 1000, latitude: a, longitude: o }; }, 1))]); });
+  return zip([['samsunghealth/com.samsung.shealth.exercise.2026.csv', Buffer.from('com.samsung.shealth.exercise,1,1\n' + ['exercise_type', 'start_time', 'end_time', 'duration', 'distance', 'datauuid', 'live_data'].map(x => on + x).join() + '\n' + S.join('\n') + '\n' + [1001, K[0].t, K[0].t + 9e5, 9e5, 900, 'y', ''].join() + '\n')], ...D]);
+}
+module.exports = { fit, gpx, tcx, zip, samsung, gz: zlib.gzipSync, nb };
