@@ -2,9 +2,9 @@
 
 <h1 align="center">K.A.U</h1>
 
-<p align="center"><b>Koşu Analiz Uygulaması.</b> Koşularını Intervals.icu'dan ya da Strava'dan okuyan, seni tanıdıkça planını sana göre kuran kişisel koşu antrenörü.<br>Android, Türkçe, açık kaynak.</p>
+<p align="center"><b>Koşu Analiz Uygulaması.</b> Koşularını saatinden okuyan, seni tanıdıkça planını sana göre kuran kişisel koşu antrenörü.<br>Android, Türkçe, açık kaynak.</p>
 
-<p align="center"><a href="https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk"><b>Uygulamayı indir (APK 1.16)</b></a> · <a href="#kurulum">Kurulum</a> · <a href="#hesaplar-ve-kaynaklar">Hesaplar ve kaynaklar</a></p>
+<p align="center"><a href="https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk"><b>Uygulamayı indir (APK 1.17)</b></a> · <a href="#kurulum">Kurulum</a> · <a href="#hangi-saatlerle-çalışır">Saatler</a> · <a href="#hesaplar-ve-kaynaklar">Hesaplar ve kaynaklar</a></p>
 
 <p align="center">
   <a href="docs/karakter.webp"><img src="docs/karakter.webp" width="24%" alt="Karakter ekranı, gece: altı statın altıgeni, genel puan ve seviye"></a>
@@ -63,23 +63,57 @@ Eir sana kısa sorular sorar ve öğrendiklerini defterine yazar. Yanlış bir �
 Android 8 ya da üstü gerekir.
 
 1. **[kosu-lab.apk](https://github.com/CaliFried77/kosu-lab/raw/main/apk/kosu-lab.apk)** dosyasını telefonuna indir ve aç. Android, bilinmeyen kaynaklardan yükleme izni isteyebilir.
-2. **Koşularının kaynağını bağla.** Uygulama ilk açılışta sorar. Birini bağlaman yeter, ikisi birlikte de çalışır.
+2. **Saatini seç.** Uygulama ilk açılışta hangi saati kullandığını sorar, koşularının nereden geleceğini ona göre adım adım anlatır. Kaç koşu geldiğini görürsün, sonra yaşını ve haftada kaç koşabileceğini sorar. Eski bir yedeğin varsa ilk ekrandan geri yükleyebilirsin.
 
-   **Intervals.icu (ücretsiz, önerilen).** Koşuların, uykun ve dinlenik nabzın birlikte gelir.
-   - [Intervals.icu](https://intervals.icu)'da hesap aç ve Settings sayfasında saatinin markasını bağla ([Huawei için anlatım](https://www.intervals.icu/integrations/huawei/)). Koşular oraya saatinden doğrudan gitmeli: Intervals.icu, Strava üzerinden aldığı koşuları başka uygulamalara vermez.
-   - Aynı sayfanın altındaki Developer Settings bölümünde yazan **API key**'i K.A.U'ya yapıştır.
-   - Geçmişin ne kadarının geleceği saatinin markasına bağlıdır. Huawei en çok bir yıl geriye verir.
+<p align="center">
+  <a href="docs/kurulum-1.webp"><img src="docs/kurulum-1.webp" width="24%" alt="İlk açılış: karşılama ekranı"></a>
+  <a href="docs/kurulum-2.webp"><img src="docs/kurulum-2.webp" width="24%" alt="Saat seçimi"></a>
+  <a href="docs/kurulum-3.webp"><img src="docs/kurulum-3.webp" width="24%" alt="Seçilen saatten ne geleceği ve bağlama adımları"></a>
+  <a href="docs/kurulum-4.webp"><img src="docs/kurulum-4.webp" width="24%" alt="Gelen koşular ay ay"></a>
+</p>
 
-   **Strava.** Kendi Strava API uygulamanı bir kez oluşturman gerekir. Strava, 2026'dan beri bunu yalnız ücretli aboneliği olan hesaplara açıyor ([Strava'nın açıklaması](https://developers.strava.com/docs/getting-started/)).
-   - [strava.com/settings/api](https://www.strava.com/settings/api) sayfasında bir uygulama oluştur. Ad ve web sitesi alanlarına istediğini yazabilirsin.
-   - **Authorization Callback Domain** alanına `localhost` yaz.
-   - Sayfadaki **Client ID** ve **Client Secret** değerlerini K.A.U'ya gir.
+Sonradan başka bir yol eklemek istersen Ayarlar › Bağlantılar bölümüne bak. Birkaç yol birlikte çalışır, aynı koşu iki kez eklenmez.
 
-İkisi de bağlıysa yeni koşular Intervals.icu'dan alınır. Orada bulunmayan koşu ve ayakkabıların Strava'dan gelir. Bunu Ayarlar › Bağlantılar bölümünden değiştirebilirsin. Koşu bitince uygulama kapalıyken gelen yorum bildirimi şimdilik yalnız Strava bağlıyken çalışır.
+## Hangi saatlerle çalışır?
 
-Huawei gece HRV'sini göndermez; istersen sabahları kendin yazarsın (Ayarlar › Sabah HRV).
+Tablodaki işaretler markaların ve Intervals.icu'nun kendi açıklamalarından çıkarıldı (1 Ocak 2027'de okundu). Gerçek bir saatle şimdiye kadar yalnız Huawei denendi. Başka bir saatte bir şey eksik gelirse [buradan](https://github.com/CaliFried77/kosu-lab/issues) yazabilirsin.
 
-Güncellemeler uygulamanın içinden gelir. Yeni APK kurmak yalnız telefona ait bir özellik değişince gerekir.
+| Saat | Yol (önce yazan önerilir) | Koşu | Nabız | Harita | Uyku | Dinlenik nabız | HRV | Gerçek saatle denendi mi? |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| Huawei | Intervals.icu, dosya | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | evet |
+| Garmin | Intervals.icu, Health Connect, dosya | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | hayır |
+| Samsung | Health Connect, dosya | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | hayır |
+| Fitbit, Pixel Watch | Health Connect, dosya | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | hayır |
+| Amazfit | Intervals.icu, dosya | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | hayır |
+| Polar | Intervals.icu, dosya | ✓ | ✓ | ✓ | ✓ | ? | ✗ | hayır |
+| Suunto | Intervals.icu, dosya | ✓ | ✓ | ✓ | ✓ | ✓ | ? | hayır |
+| COROS | Intervals.icu, dosya | ✓ | ✓ | ✓ | ✓ | ✓ | ? | hayır |
+| Xiaomi, Redmi | Health Connect, dosya | ? | ? | ? | ? | ? | ? | hayır |
+| Wahoo | Intervals.icu, dosya | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | hayır |
+
+✓ gelir, ✗ gelmez, ? bilmiyoruz. İşaretler önerilen yol içindir; dosyadan yalnız koşular gelir.
+
+- **Başka markalar:** Saatin Intervals.icu'ya ya da Health Connect'e bağlanabiliyorsa veya koşunu FIT, TCX ya da GPX dosyası olarak verebiliyorsa çalışır.
+- **Saatsiz:** Telefonla koştuğun uygulamadan aldığın dosyaları ekleyebilirsin.
+- **Apple Watch:** Yalnız iPhone ile çalıştığı için bağlanamaz.
+- **Garmin:** Garmin'in yeni kuralları yüzünden Intervals.icu, Garmin koşularını başka uygulamalara vermeyi bırakabilir ([Intervals.icu'nun açıklaması](https://forum.intervals.icu/t/api-access-to-intervals-icu/609/883)). Öyle olursa Health Connect ya da dosya yolu kalır.
+- **Samsung:** Health Connect'e koşunun haritasını göndermez. Samsung Health'in "Kişisel verileri indir" klasöründe harita da vardır.
+- **Huawei:** En çok bir yıl geriye verir ([bağlama anlatımı](https://www.intervals.icu/integrations/huawei/)). Gece HRV'sini göndermez; istersen sabahları kendin yazarsın (Ayarlar › Sabah HRV).
+
+### Yollar
+
+**Intervals.icu (ücretsiz hesap).** Koşuların, uykun ve dinlenik nabzın birlikte gelir. [Intervals.icu](https://intervals.icu)'da hesap aç, Settings sayfasında saatinin markasını bağla ve aynı sayfanın altındaki Developer Settings bölümünde yazan **API key**'i K.A.U'ya yapıştır. Koşular oraya saatinden doğrudan gitmeli: Intervals.icu, Strava üzerinden aldığı koşuları başka uygulamalara vermez.
+
+**Health Connect (Android 14 ve üstü, APK 1.17'den beri).** Telefonundaki sağlık uygulamalarının ortak defteridir. Saatinin uygulamasında Health Connect'e yazmayı aç, sonra K.A.U'ya okuma izni ver. Koşunun haritası için Android ayrıca sorar.
+
+**Dosya.** FIT, TCX ve GPX dosyalarını, bunları içeren ZIP'leri, Strava ve Garmin'den istediğin arşivi ve Samsung Health'in indirdiği klasörü okur. Koşu olmayan kayıtları atlar. Yeni koşularını da aynı yolla eklersin. Dosyadan ve Health Connect'ten gelen koşuların saniyelik kaydı yedeğe girmez; yeni telefonda koşuların listesi ve özetleri yedekten gelir, ayrıntı için dosyaları yeniden eklemen gerekir.
+
+**Strava.** Koşularını Strava'dan doğrudan okumak için kendi Strava API uygulamanı bir kez oluşturman gerekir. Strava, 2026'dan beri bunu yalnız ücretli aboneliği olan hesaplara açıyor ([Strava'nın açıklaması](https://developers.strava.com/docs/getting-started/)).
+- [strava.com/settings/api](https://www.strava.com/settings/api) sayfasında bir uygulama oluştur. Ad ve web sitesi alanlarına istediğini yazabilirsin.
+- **Authorization Callback Domain** alanına `localhost` yaz.
+- Sayfadaki **Client ID** ve **Client Secret** değerlerini K.A.U'ya gir.
+
+Intervals.icu ve Strava birlikte bağlıysa yeni koşular Intervals.icu'dan alınır. Orada bulunmayan koşu ve ayakkabıların Strava'dan gelir. Bunu Ayarlar › Bağlantılar bölümünden değiştirebilirsin. Koşu bitince uygulama kapalıyken gelen yorum bildirimi şimdilik yalnız Strava bağlıyken çalışır.
 
 ## Gizlilik
 
@@ -90,6 +124,8 @@ K.A.U'nun sunucusu yoktur. Koşuların, sağlık kayıtların, anahtarların ve 
 - **Open-Meteo:** hava tahmini ve hava kalitesi
 - **OpenStreetMap (Overpass sunucuları):** harita
 - **GitHub (bu depo):** güncellemeler ve ana ekrandaki hareketli sahne
+
+Health Connect'ten okunanlar ve eklediğin koşu dosyaları telefonundan dışarı çıkmaz. K.A.U, Health Connect'e hiçbir şey yazmaz.
 
 ## Hesaplar ve kaynaklar
 
@@ -123,7 +159,7 @@ Uygulamada sayıların yanındaki (?) işareti, o sayının nasıl bulunduğunu 
 
 ## Geliştirme
 
-- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `inceleme.js` tek koşunun ölçüleri, `report.js` PDF raporu, `data.js` Intervals.icu / Strava / Open-Meteo bağlantısı, `app.js` arayüz, `runner.js` koşan figür, `ekip/` antrenör ekibi ve Eir'in soruları.
+- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `inceleme.js` tek koşunun ölçüleri, `report.js` PDF raporu, `data.js` Intervals.icu / Strava / Open-Meteo bağlantısı, `dosya.js` koşu dosyaları, `saat.js` saat markaları ve Health Connect kaydı, `kurulum.js` ilk kurulum, `app.js` arayüz, `runner.js` koşan figür, `ekip/` antrenör ekibi ve Eir'in soruları.
 - `shell/`: Capacitor Android kabuğu. Derlemek için Node, JDK 21 ve Android SDK gerekir:
   ```
   cd shell && npm ci && KOSU_SRC=../app npm run apk
