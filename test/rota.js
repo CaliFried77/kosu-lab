@@ -41,25 +41,27 @@ for (const [ad, p] of Object.entries(YOLLAR)) { const g = boy(p).at(-1), S = Arr
   const st = { ...DATA.store(), runs: K.slice(0, N - 1).map(kosu).sort((a, b) => b.t - a.t) }, ps = DATA.polyStore(); let istek = 0, hata = null; const butce = { remaining: [90, 900] };
   const temel = { budget: butce, perfV: 3, streams: async id => { if (hata) throw hata; istek++; butce.remaining[0]--; return by.get(id).s; }, perf: async id => ({ hr: 150, mx: 170, be: DATA.eforlar(by.get(id).s.time, by.get(id).s.distance), v: 3 }) }, src = DATA.kaynak(temel, null, { strava: true, icu: false }, id => st.runs.find(r => r.id === id));
   for (const r of st.runs) st.perf[r.id] = await src.perf(r.id); const once = JSON.parse(JSON.stringify(st));
-  const a = await DATA.syncIz(src, st, ps, 30); chk('ilk tur', a.n === 30 && a.left === 9 && !DATA.duzelt(src, st, ps).length && JSON.stringify(st.runs) === JSON.stringify(once.runs), JSON.stringify(a));
+  const a = await DATA.syncIz(src, st, ps, 30); chk('ilk tur', a.n === 30 && a.left === 9 && !(await DATA.duzelt(src, st, ps)).length && JSON.stringify(st.runs) === JSON.stringify(once.runs), JSON.stringify(a));
   hata = Object.assign(Error('x'), {}); chk('bağlantı yokken koşu işaretlenmez', (await DATA.syncIz(src, st, ps)).left === 9); hata = null;
   butce.remaining[0] = 28; chk('Strava sınırına pay kalır', (await DATA.syncIz(src, st, ps)).n === 4); butce.remaining[0] = 90; await DATA.syncIz(src, st, ps);
-  chk('hepsi gelince uygulanır', DATA.duzelt(src, st, ps).length === N - 1); const d = st.runs.map(r => r.dist), h = once.runs.map(r => r.dist);
+  chk('hepsi gelince uygulanır', (await DATA.duzelt(src, st, ps)).length === N - 1); const d = st.runs.map(r => r.dist), h = once.runs.map(r => r.dist);
   chk('mesafeler yaklaşır, toplam kaymaz', sap(d) < .6 * sap(h) && Math.abs(ort(d) - ort(h)) < 20, sap(h).toFixed(1) + ' → ' + sap(d).toFixed(1)); chk('tempo mesafeyle tutar', st.runs.every(r => Math.abs(r.v - r.dist / r.time) < 1e-3));
   chk('kaynağın mesafesi ve eforları saklanır', st.runs.every((r, i) => r.ham.dist === once.runs[i].dist && JSON.stringify(st.perf[r.id].beH || st.perf[r.id].be) === JSON.stringify(once.perf[r.id].be)));
   const ek = st.runs.map((r, i) => st.perf[r.id].be.Fastest5k / once.perf[r.id].be.Fastest5k - r.ham.dist / r.dist); chk('5K süresi mesafeyle aynı yönde ve ölçüde değişir', rms(ek) < .004, rms(ek).toFixed(4));
   chk('kısa efor kaynaktaki gibi', st.runs.every((r, i) => st.perf[r.id].be.Fastest1k === once.perf[r.id].be.Fastest1k));
   const r0 = st.runs[3], s0 = await src.streams(r0.id); chk('açılan koşunun kaydı aynı mesafeyi verir', Math.abs(s0.distance.at(-1) - r0.dist) < 1 && Math.abs(s0.hamD.at(-1) - r0.ham.dist) < 1);
-  const sabit = JSON.stringify(st); chk('ikinci çağrı hiçbir şeyi değiştirmez', !DATA.duzelt(src, st, ps).length && JSON.stringify(st) === sabit);
+  const sabit = JSON.stringify(st); chk('ikinci çağrı hiçbir şeyi değiştirmez', !(await DATA.duzelt(src, st, ps)).length && JSON.stringify(st) === sabit);
   for (const k of K.slice(0, N - 1)) DATA.kat(st, kosu(k)); chk('Strava listesi yeniden gelince düzeltme durur', JSON.stringify(st.runs.map(r => [r.id, r.dist, r.v])) === JSON.stringify(JSON.parse(sabit).runs.map(r => [r.id, r.dist, r.v])) && !st.changed, JSON.stringify(st.changed));
-  st.perf[r0.id] = await src.perf(r0.id); DATA.duzelt(src, st, ps); chk('yeniden okunan rekor yeniden düzeltilir', JSON.stringify(st.perf[r0.id].be) === JSON.stringify(JSON.parse(sabit).perf[r0.id].be));
+  st.perf[r0.id] = await src.perf(r0.id); await DATA.duzelt(src, st, ps); chk('yeniden okunan rekor yeniden düzeltilir', JSON.stringify(st.perf[r0.id].be) === JSON.stringify(JSON.parse(sabit).perf[r0.id].be));
   // yeni koşu: yalnız kendisi düzeltilir, eskiler oynamaz
-  const y = kosu(K[N - 1]); DATA.kat(st, y); st.runs.sort((x, z) => z.t - x.t); st.perf[y.id] = await src.perf(y.id); istek = 0; await DATA.syncIz(src, st, ps); const c = DATA.duzelt(src, st, ps);
+  const y = kosu(K[N - 1]); DATA.kat(st, y); st.runs.sort((x, z) => z.t - x.t); st.perf[y.id] = await src.perf(y.id); istek = 0; await DATA.syncIz(src, st, ps); const c = await DATA.duzelt(src, st, ps);
   chk('yeni koşu tek istekle düzeltilir', istek === 1 && c.length === 1 && c[0] === y.id && JSON.stringify(st.runs.slice(1).map(r => r.dist)) === JSON.stringify(JSON.parse(sabit).runs.map(r => r.dist)), istek + ' ' + c);
   // kaynakta düzenlenen koşu: düzeltme kalkar, kaydı yeniden istenir
   const yy = kosu(K[N - 1]); DATA.kat(st, { ...yy, dist: yy.dist / 2, v: yy.v / 2 }); const q = st.runs.find(r => r.id === y.id); chk('kaynakta değişen koşu kaynağın sayısına döner', q.dist === yy.dist / 2 && !q.ham && st.changed.includes(y.id) && !st.perf[y.id]);
   // yedek: izler girmez, düzeltilmiş sayılar girer ve yeni telefonda durur
   const yd = JSON.parse(JSON.stringify(DATA.backup(st, ps, null))), s2 = { ...DATA.store(), runs: [] }, p2 = DATA.polyStore(); DATA.restore(s2, p2, null, yd); chk('yedekten dönüş', !yd.polys.z && s2.runs.find(r => r.id === r0.id).dist === r0.dist && s2.runs.find(r => r.id === r0.id).ham.dist === r0.ham.dist);
+  // yıllarca aynı yolda koşan: 120 koşunun hesabı telefonu dondurmaz
+  { const Z = new Map(Array.from({ length: 120 }, (_, i) => [String(i), RM.izOku(RM.izYaz(K[i % 30].s))])), B = RM.rotaAg([...Z]), t0 = Date.now(); for (const id of ['3', '50', '90']) RM.rotaOlc(id, Z.get(id), B); chk('aynı yolda 120 koşu', Date.now() - t0 < 600, (Date.now() - t0) + ' ms'); }
   // 5) telefon taklidi: uygulama koşuları Strava'dan alır, kayıtları okur, düzeltilmiş mesafeyi koşu incelemesinde yazar. playwright yoksa atlanır
   let chromium = null; try { ({ chromium } = require('playwright')); } catch { console.log('playwright yok, ekran atlandı'); }
   if (chromium) { const N2 = 20, L = K.slice(0, N2).map((k, i) => { const r = kosu(k), t = Date.now() - (N2 - i) * 3 * DAY; return { id: +r.id, name: 'Koşu', sport_type: 'Run', start_date: new Date(t).toISOString(), start_date_local: new Date(t).toISOString(), distance: r.dist, moving_time: r.time, elapsed_time: r.time, average_speed: r.v, average_cadence: 88, total_elevation_gain: 5, map: { summary_polyline: DATA.cizgi(k.s.location) } }; }).reverse();

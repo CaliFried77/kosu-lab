@@ -439,28 +439,31 @@
   function izOku(str) { const e = [0, 0, 0, 0], P = [], D = [], T = []; let i = 0;
     while (i < str.length) { for (let k = 0; k < 4; k++) { let b, s = 0, r = 0; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << s; s += 5; } while (b >= 32); e[k] += r & 1 ? ~(r >> 1) : r >> 1; } P.push([e[0] / 1e5, e[1] / 1e5]); D.push(e[2] / 10); T.push(e[3]); }
     return { P, D, T }; }
-  const IZ_R = 12, IZ_C = 20, IZ_AD = 10, IZ_W = 6, IZ_EN = 40, IZ_MIN = 3, IZ_KM = 6371008.8 * Math.PI / 180; // yana uzaklık, kare, durak aralığı (m), bölüm ±6 durak, en çok koşu, en az geçiş
+  const IZ_R = 12, IZ_C = 20, IZ_AD = 10, IZ_W = 6, IZ_EN = 20, IZ_MIN = 3, IZ_KM = 6371008.8 * Math.PI / 180; // yana uzaklık, kare, durak aralığı (m), bölüm ±6 durak, en çok koşu, en az geçiş
   const izBant = p => Math.round(p[0]), izXY = (p, b) => [p[1] * IZ_KM * Math.cos(b * Math.PI / 180), p[0] * IZ_KM], izKare = (x, y) => Math.floor(x / IZ_C) * 1e7 + Math.floor(y / IZ_C);
-  // tracks: [[kimlik, izOku(...)]]. Dönen dizin bütün koşuların parçalarını 20 m'lik karelerde tutar
+  // tracks: [[kimlik, izOku(...)]]. Dönen dizin bütün koşuların parçalarını 20 m'lik karelerde, koşu koşu tutar
   function rotaAg(tracks) {
     const B = new Map(); tracks.forEach(([id, z]) => { if (!z.P.length) return; const b = izBant(z.P[0]); let G = B.get(b); if (!G) B.set(b, G = new Map()); let q = izXY(z.P[0], b);
       for (let i = 1; i < z.P.length; i++) { const w = izXY(z.P[i], b), dx = w[0] - q[0], dy = w[1] - q[1], l = Math.hypot(dx, dy), du = z.D[i] - z.D[i - 1];
-        if (l > 0 && du < 100) { const k = Math.ceil(l / 10); for (let j = 0; j < k; j++) { const x = q[0] + dx * j / k, y = q[1] + dy * j / k, c = izKare(x + dx / k / 2, y + dy / k / 2); let g = G.get(c); if (!g) G.set(c, g = []); g.push([id, x, y, dx / k, dy / k, z.D[i - 1] + du * j / k, du / k, l / k]); } }
+        if (l > 0 && du < 100) { const k = Math.ceil(l / 10); for (let j = 0; j < k; j++) { const x = q[0] + dx * j / k, y = q[1] + dy * j / k, c = izKare(x + dx / k / 2, y + dy / k / 2); let g = G.get(c), h; if (!g) G.set(c, g = new Map()); if (!(h = g.get(id))) g.set(id, h = []); h.push([id, x, y, dx / k, dy / k, z.D[i - 1] + du * j / k, du / k, l / k]); } }
         q = w; } });
     return B;
   }
   // Koşunun düzeltmesi: k[i] = ilk i×100 metrede eklenecek desimetre; pay: düzeltilen bölümün payı. Yeterli geçiş yoksa null
   function rotaOlc(id, z, B) {
-    const P = z.P, D = z.D, n = P.length, b = n && izBant(P[0]), G = n && B.get(b), S = [], X = [], say = new Map(); if (!G) return null;
+    const P = z.P, D = z.D, n = P.length, b = n && izBant(P[0]), G = n && B.get(b), S = [], X = [], say = new Map(), gor = new Set(); if (!G) return null;
     for (let i = 1, k = 0, a = izXY(P[0], b); i < n; i++) { const c = izXY(P[i], b); while (D[i] > D[i - 1] && k * IZ_AD <= D[i]) { const t = (k * IZ_AD - D[i - 1]) / (D[i] - D[i - 1]); S.push([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]); k++; } a = c; }
     const m = S.length; if (m < 2 * IZ_W + 2) return null;
+    // yolu en çok paylaşan 20 koşu baştan seçilir: hep aynı yolda yüzlerce koşu olunca hesap telefonu dondurmasın
+    for (const p of S) { const c = izKare(p[0], p[1]); if (gor.has(c)) continue; gor.add(c); for (const q of (G.get(c) || new Map()).keys()) if (q !== id) say.set(q, (say.get(q) || 0) + 1); }
+    const ok = [...say].sort((x, y) => y[1] - x[1]).slice(0, IZ_EN).map(x => x[0]);
     // her durakta koşu yönüne dik doğruyu kesen geçişler: hangi koşu, hangi yönde, kendi yolunun kaçıncı metresinde
-    for (let i = 0; i < m; i++) { const p = S[i], u = S[Math.max(0, i - 1)], w = S[Math.min(m - 1, i + 1)], o = []; X.push(o); let ux = w[0] - u[0], uy = w[1] - u[1]; const l = Math.hypot(ux, uy); if (l < IZ_AD / 2) continue; ux /= l; uy /= l;
-      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const q of G.get(izKare(p[0] + x * IZ_C, p[1] + y * IZ_C)) || []) { if (q[0] === id) continue; const c = q[3] * ux + q[4] * uy; if (!(Math.abs(c) > 0.64 * q[7])) continue; // 50 dereceden çok ayrılan yol başka yoldur
-        const t = ((p[0] - q[1]) * ux + (p[1] - q[2]) * uy) / c; if (t < 0 || t >= 1 || Math.hypot(q[1] + t * q[3] - p[0], q[2] + t * q[4] - p[1]) > IZ_R) continue; o.push([q[0], c > 0 ? 1 : -1, q[5] + t * q[6]]); say.set(q[0], (say.get(q[0]) || 0) + 1); } }
-    const ok = new Set([...say].sort((x, y) => y[1] - x[1]).slice(0, IZ_EN).map(x => x[0])), L = 2 * IZ_W * IZ_AD, top = new Array(m).fill(0), kac = new Array(m).fill(0);
+    for (let i = 0; i < m; i++) { const p = S[i], u = S[Math.max(0, i - 1)], w = S[Math.min(m - 1, i + 1)], o = new Map(); X.push(o); let ux = w[0] - u[0], uy = w[1] - u[1]; const l = Math.hypot(ux, uy); if (l < IZ_AD / 2) continue; ux /= l; uy /= l;
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) { const g = G.get(izKare(p[0] + x * IZ_C, p[1] + y * IZ_C)); if (g) for (const r of ok) for (const q of g.get(r) || []) { const c = q[3] * ux + q[4] * uy; if (!(Math.abs(c) > 0.64 * q[7])) continue; // 50 dereceden çok ayrılan yol başka yoldur
+        const t = ((p[0] - q[1]) * ux + (p[1] - q[2]) * uy) / c; if (t < 0 || t >= 1 || Math.hypot(q[1] + t * q[3] - p[0], q[2] + t * q[4] - p[1]) > IZ_R) continue; if (!o.has(r)) o.set(r, []); o.get(r).push([c > 0 ? 1 : -1, q[5] + t * q[6]]); } } }
+    const L = 2 * IZ_W * IZ_AD, top = new Array(m).fill(0), kac = new Array(m).fill(0);
     for (let i = IZ_W; i < m - IZ_W; i++) { const v = new Set(), oy = [1]; // bölümün iki ucundan ve ortasından aynı yönde geçen koşular; pistte her tur ayrı oydur
-      for (const [r, s, u] of X[i - IZ_W]) if (ok.has(r)) for (const [r2, s2, u2] of X[i + IZ_W]) { if (r !== r2 || s !== s2) continue; const o = (u2 - u) * s / L; if (!(o > 0.8 && o < 1.25) || !X[i].some(q => q[0] === r && q[1] === s && (q[2] - u) * (u2 - q[2]) > 0)) continue; v.add(r + (s > 0 ? '+' : '-')); oy.push(o); }
+      for (const [r, a] of X[i - IZ_W]) for (const [s, u] of a) for (const [s2, u2] of X[i + IZ_W].get(r) || []) { if (s !== s2) continue; const o = (u2 - u) * s / L; if (!(o > 0.8 && o < 1.25) || !(X[i].get(r) || []).some(q => q[0] === s && (q[1] - u) * (u2 - q[1]) > 0)) continue; v.add(r + (s > 0 ? '+' : '-')); oy.push(o); }
       if (v.size < IZ_MIN) continue; const a = oy.sort((x, y) => x - y), h = a.length >> 1, o = a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; for (let j = i - IZ_W; j < i + IZ_W; j++) { top[j] += o; kac[j]++; } }
     if (!kac.some(x => x)) return null; const k = [0]; let ek = 0; for (let j = 0; j < m; j++) { if (kac[j]) ek += IZ_AD * (top[j] / kac[j] - 1); if ((j + 1) * IZ_AD % 100 === 0) k.push(Math.round(ek * 10)); } if (m % 10) k.push(Math.round(k.at(-1) + (ek * 10 - k.at(-1)) / (m % 10 / 10)));
     return { k, pay: kac.filter(x => x).length / m };

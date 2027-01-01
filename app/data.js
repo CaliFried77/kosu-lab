@@ -452,16 +452,18 @@
   const izsiz = (src, st, ps) => st.runs.filter(r => r.time > 0 && !(r.id in ps.z) && ps.p[r.id] !== '' && (!src.var || src.var(r)));
   async function syncIz(src, st, ps, max = 30) {
     const L = izsiz(src, st, ps).sort((a, b) => b.t - a.t).slice(0, max); let n = 0;
-    for (const r of L) { const k = src.budget?.remaining?.[0]; if (k != null && k < 25) break; // Strava'nın 15 dakikalık sınırı yeni koşulara ve açılan ekranlara da kalsın
+    for (const r of L) { const [k, g] = src.budget?.remaining || []; if (k < 25 || g < 100) break; // Strava'nın 15 dakikalık ve günlük sınırı yeni koşulara ve açılan ekranlara da kalsın
       try { ps.z[r.id] = izAl(await src.streams(r.id)); n++; } catch (e) { if ((e && e.code ? errCode(e) : 'offline') !== 'tool_error') break; ps.z[r.id] = ''; n++; } }
     if (n) put('polys', ps); return { n, left: izsiz(src, st, ps).length };
   }
   // Bütün izler gelince uygulanır: yarısı düzeltilmiş rekor listesi adil olmaz. Bir koşunun mesafesi sonra oynamaz, yalnız iz sayısı iki katına çıkınca yeniden ölçülür. Dönen: değişen koşular
-  function duzelt(src, st, ps) {
+  // Koşu koşu hesaplanır, arada ekrana sıra verilir; sonuçlar hepsi bitince birden yazılır
+  async function duzelt(src, st, ps) {
     const L = st.runs.filter(r => ps.z[r.id]), n = L.length, out = []; if (n < 4 || izsiz(src, st, ps).length) return out;
     const yeni = L.filter(r => !r.ham || r.ham.n * 2 <= n), kalan = L.filter(r => r.ham && r.ham.k && !yeni.includes(r) && st.perf[r.id]?.be && !st.perf[r.id].beH); if (!yeni.length && !kalan.length) return out;
-    const Z = new Map((yeni.length ? L : kalan).map(r => [r.id, RM.izOku(ps.z[r.id])])), B = yeni.length ? RM.rotaAg([...Z]) : null;
-    for (const r of yeni) { const q = RM.rotaOlc(r.id, Z.get(r.id), B), h = r.ham ? { dist: r.ham.dist, v: r.ham.v } : { dist: r.dist, v: r.v }, D = Z.get(r.id).D, k = q && q.k;
+    const Z = new Map((yeni.length ? L : kalan).map(r => [r.id, RM.izOku(ps.z[r.id])])), B = yeni.length ? RM.rotaAg([...Z]) : null, Q = new Map();
+    for (const r of yeni) { Q.set(r, RM.rotaOlc(r.id, Z.get(r.id), B)); await new Promise(ok => setTimeout(ok)); }
+    for (const r of yeni) { const q = Q.get(r), h = r.ham ? { dist: r.ham.dist, v: r.ham.v } : { dist: r.dist, v: r.v }, D = Z.get(r.id).D, k = q && q.k;
       r.ham = { ...h, n, k: k || null }; r.dist = k ? +(h.dist + RM.rotaKoy([0, D.at(-1)], k)[1] - D.at(-1)).toFixed(1) : h.dist; r.v = h.v * r.dist / h.dist; out.push(r.id); const p = st.perf[r.id]; if (p && p.beH) { p.be = p.beH; delete p.beH; } }
     // en iyi eforlar: kaynağın süresine, aynı izde düzeltmeyle ve düzeltmesiz bulunan sürelerin farkı eklenir. 3 km'den kısası kaynaktaki gibi kalır: hızlı koşan köşeyi gerçekten
     // daha içten döner, birkaç yüz metrede bu fark GPS hatasından ayrılamaz (gerçek bir koşuda 400 m 87 yerine 84 sn çıkıyordu)

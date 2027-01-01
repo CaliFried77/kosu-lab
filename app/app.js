@@ -496,7 +496,7 @@ async function sync(force) {
     const ltCount=A&&!res.stop?await DATA.syncLT(q,st,A.lthr):0;
     const decCount=A&&!res.stop?await DATA.syncDec(q,st,A.reg?.b,RM.hrZones(A.lthr)[1].hi,PS).catch(()=>0):0;if(ltCount||decCount)recompute();
     // mesafeyi aynı yoldaki öteki koşularla düzelt: eksik izler tur tur okunur, hepsi gelince uygulanır
-    const iz = !res.stop && !res.left && NATIVE ? await DATA.syncIz(q, st, PS) : {n: 0, left: 0}, duz = NATIVE ? DATA.duzelt(q, st, PS) : []; if (duz.length) { for (const id of duz) SCACHE.delete(id); recompute(); }
+    const iz = !res.stop && !res.left && NATIVE ? await DATA.syncIz(q, st, PS) : {n: 0, left: 0}, duz = NATIVE ? await DATA.duzelt(q, st, PS) : []; if (duz.length) { for (const id of duz) SCACHE.delete(id); recompute(); }
     ensureWxHist();
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time > 0).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
     syncUI(res.stop ? 'err' : 'on', (res.left ? 'İşleniyor, ' + res.left + ' koşu kaldı' : 'Güncel, ' + st.runs.length + ' koşu'));
@@ -507,7 +507,7 @@ async function sync(force) {
     dbState();
     if (!res.left && !res.stop) lvlUp();
     if (res.left && !res.stop && !kota) setTimeout(sync, 4000); else if (iz.left && iz.n) setTimeout(sync, 20000); // kilidi burada açma: o arada başlamış bir senkron olabilir
-  } catch (e) { const c = e.code || !NATIVE ? DATA.errCode(e) : 'offline'; syncUI('err', c === 'other_strava' ? 'Farklı Strava hesabı' : 'Bağlantı hatası');
+  } catch (e) { const c = e.code || !NATIVE ? DATA.errCode(e) : 'offline'; syncUI('err', c === 'other_strava' ? 'Farklı Strava hesabı' : c === 'rate_limited' ? 'İstek sınırı doldu' : 'Bağlantı hatası');
     if (e.icu) banner(icuHata(c)); else if (c === 'other_strava') banner(STRAVA_BASKA);
     else { if (NATIVE && c === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.', 'strava'); } banner(src?.budget?.resume>Date.now()?kotaTxt():errText(NATIVE ? {code: c} : e)); } }
   busy = false; baglantiYaz(); eirBekleyen();
