@@ -481,7 +481,7 @@ async function sync(force) {
       if (AUTH.c.refresh) try { await stravaAl(force); } catch (e) { if (!alindi) throw e; q = mkSrc({strava: false}); const c = DATA.errCode(e);
         uyari = c === 'needs_reauth' ? 'Strava bağlantısı düştü. Yeni koşuların Intervals.icu\'dan gelmeye devam ediyor. Ayakkabılarını da görmek istersen Ayarlar › Bağlantılar bölümünden Strava\'yı yeniden bağla.' : c === 'other_strava' ? STRAVA_BASKA : ''; }
     } else await stravaAl(force);
-    if(st.changed?.length){for(const id of st.changed){delete PS.p[id];SCACHE.delete(id);polyCache.delete(id)}st.changed=[];}
+    if(st.changed?.length){for(const id of st.changed){delete PS.p[id];delete PS.z[id];SCACHE.delete(id);polyCache.delete(id)}st.changed=[];}
     if(!A && st.runs.length)recompute();
     if (!st.profile || (NATIVE && AUTH.c.refresh && !st.profile.shoes) || force || Date.now() - (st.profAt || 0) > DAY) {
       const [p, b] = await Promise.all([q.profile().catch(() => null), q.allBest().catch(() => null)]);
@@ -494,7 +494,9 @@ async function sync(force) {
     const res = await DATA.syncPerf(q, st, (d, n) => syncUI('busy', 'İşleniyor, ' + (n - d) + ' koşu kaldı'), 40);
     recompute();
     const ltCount=A&&!res.stop?await DATA.syncLT(q,st,A.lthr):0;
-    const decCount=A&&!res.stop?await DATA.syncDec(q,st,A.reg?.b,RM.hrZones(A.lthr)[1].hi).catch(()=>0):0;if(ltCount||decCount)recompute();
+    const decCount=A&&!res.stop?await DATA.syncDec(q,st,A.reg?.b,RM.hrZones(A.lthr)[1].hi,PS).catch(()=>0):0;if(ltCount||decCount)recompute();
+    // mesafeyi aynı yoldaki öteki koşularla düzelt: eksik izler tur tur okunur, hepsi gelince uygulanır
+    const iz = !res.stop && !res.left && NATIVE ? await DATA.syncIz(q, st, PS) : {n: 0, left: 0}, duz = NATIVE ? DATA.duzelt(q, st, PS) : []; if (duz.length) { for (const id of duz) SCACHE.delete(id); recompute(); }
     ensureWxHist();
     st.perfLeft = res.left; const tot = st.runs.filter(r => r.time > 0).length; // eski sürüm kayıtları yeniden çekilirken de doğru sayar
     syncUI(res.stop ? 'err' : 'on', (res.left ? 'İşleniyor, ' + res.left + ' koşu kaldı' : 'Güncel, ' + st.runs.length + ' koşu'));
@@ -504,7 +506,7 @@ async function sync(force) {
     if (uyari) banner(uyari);
     dbState();
     if (!res.left && !res.stop) lvlUp();
-    if (res.left && !res.stop && !kota) setTimeout(sync, 4000); // kilidi burada açma: o arada başlamış bir senkron olabilir
+    if (res.left && !res.stop && !kota) setTimeout(sync, 4000); else if (iz.left && iz.n) setTimeout(sync, 20000); // kilidi burada açma: o arada başlamış bir senkron olabilir
   } catch (e) { const c = e.code || !NATIVE ? DATA.errCode(e) : 'offline'; syncUI('err', c === 'other_strava' ? 'Farklı Strava hesabı' : 'Bağlantı hatası');
     if (e.icu) banner(icuHata(c)); else if (c === 'other_strava') banner(STRAVA_BASKA);
     else { if (NATIVE && c === 'needs_reauth') { busy = false; return setupScreen('Strava oturumu düştü, yeniden bağlan.', 'strava'); } banner(src?.budget?.resume>Date.now()?kotaTxt():errText(NATIVE ? {code: c} : e)); } }
@@ -1780,6 +1782,8 @@ function yontemler() {
           ['Uzun', 'En az 60 dakika sürer ya da son 30 günün en uzun koşusunun %80\'ini bulur.'], ['Uzun tempo', 'Uzun koşunun dörtte üçü %90\'ın üstünde geçer. Sınır yüksektir, çünkü uzun koşuda nabız kendiliğinden yükselir.'],
           ['İnterval', 'Hızlı bölümler yavaşlardan en az %15 hızlıdır, en az üç kez tekrarlanır ve her tekrar nabzı kolay sınırın üstüne çıkarır. Uzun ve eşit iki tekrar da yeter. Aralarda dakikada 140 adımın altı yürüyüş sayılır (Chase 2023).'],
           ['Yarım kalan tempo', 'Nabzın eşiğe yakınken yürümek zorunda kalıp sonra aynı tempoya dönmüşsündür ve bölümlerin uzunlukları birbirinden çok farklıdır.'], ['Progresif', 'Giderek hızlanan koşu: son kilometreler ilk kilometrelerden en az %7 hızlıdır.']]), 'Chase 2023'],
+      ['Koşunun mesafesi', 'Aynı yoldan geçen koşularınla düzeltilir', p('GPS aynı yolu her koşuda birkaç metre farklı ölçer. Bir bölümden en az üç başka koşunda aynı yönde geçtiysen, hepsinin ölçtüğü uzunlukların ortancası alınır.') +
+        p('Tempo ve 3 km\'den uzun rekorlar düzeltilmiş mesafeden hesaplanır. Daha kısa rekorlarda bu fark GPS hatasından ayrılamadığı için saatin ölçtüğü kalır. Düzeltme, bütün koşuların izleri telefona inince uygulanır.')],
       ['Rekor sırası', 'Koşunun her mesafede kaçıncı en hızlın olduğu', p('Koşunun içindeki en hızlı 1K, 5K, 10K gibi bölümler, bütün koşularındaki aynı mesafeyle karşılaştırılır. Başlıkta 1 km ve daha uzun, en az beş koşunda bulunan mesafeler öne çıkar.')],
       ['Koşu gücü', 'Saat ölçmediyse hızdan, yokuştan ve kilondan tahmin', f('güç = kilo × hız × 0,25 × metre başına harcanan enerji') + p('Metre başına enerji düz yolun 3,8 joule\'üne hava direnci ve yokuşun farkı eklenerek bulunur. Yokuş, yükselti kaydının 100 metrelik bölümlerinden okunur. Saatin gücü kaydettiyse tahmin yerine o kayıt gösterilir.') +
         p('Tahmin rüzgârı hesaba katmaz. Güç ölçen saatler farklı yöntemler kullandığı için onların değeriyle bire bir tutmaz.'), 'Minetti 2002 · di Prampero'],
@@ -2527,6 +2531,7 @@ async function renderRun(id) {
     '<div class="card"><h3 data-ik="yol">Kilometreler</h3><table id="rdKm" class="nums"></table></div>' +
     '<div class="card" id="rdSeri" hidden></div>' +
     '<div class="card" id="rdSame" hidden><h3 data-ik="don">Aynı rotada</h3><p class="mute" id="rdSameTxt"></p><svg class="ch" id="rdSameCh"></svg><div class="scroll"><table id="rdSameT"></table></div></div>' +
+    (r.ham && r.ham.k && Math.abs(r.dist - r.ham.dist) >= 10 ? '<p class="mute" style="margin-top:24px">Saatin ' + num(r.ham.dist / 1000, 2) + ' km ölçtü. Aynı yoldan geçen öteki koşularınla karşılaştırınca ' + num(r.dist / 1000, 2) + ' km çıkıyor; tempo ve rekorlar buna göre.</p>' : '') +
     (w => w ? '<p class="mute" style="margin-top:24px">Koştuğun saatte hava: ' + esc(w) + '.</p>' : '')(r.wx ? [Number.isFinite(r.wx.temperature) ? Math.round(r.wx.temperature) + ' °C' : null, RM.compassDeg(r.wx.wind_direction) != null && Number.isFinite(r.wx.wind_speed) ? yonden(RM.compassDeg(r.wx.wind_direction)) + ' ' + Math.round(r.wx.wind_speed * 3.6) + ' km/sa rüzgâr' : null, Number.isFinite(r.wx.humidity) ? 'nem %' + r.wx.humidity : null, r.wx.precip >= 0.1 ? 'koşu sırasında ' + num(r.wx.precip, 1) + ' mm yağış' : r.wx.rain12 >= 0.5 ? 'koşudan önceki 12 saatte ' + num(r.wx.rain12, 1) + ' mm yağış' : null].filter(Boolean).join(', ') : '') + '</div>';
   $('rdShare').onclick = () => runCard(r); sayilar(box, 'k' + id);
   scrollTo(0, 0);
