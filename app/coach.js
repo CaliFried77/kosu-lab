@@ -1594,7 +1594,12 @@
         else if (d.t === d.t0) add('Verim', 0.22, 'Bu koşu ' + d.h + ' nabza çevrilince ' + d.t + '/km ediyor; son üç aydaki olağan değerin de bu.', undefined, () => G('verim.kosu', d, 1));
         else add('Verim', 0.22, 'Bu koşu ' + d.h + ' nabza çevrilince ' + d.t + '/km ediyor; son üç aydaki olağan değerin ' + d.t0 + '/km.', undefined, () => G('verim.kosu', d, E1.v > E1.ort ? 2 : 3)); } }
     const GU = INC.guc(s, ctx.kg, r.wx && Number.isFinite(r.wx.temperature) ? r.wx.temperature : undefined), gEsik = GU && !GU.olculen && A.mlss ? GU.ort / INC.watt(A.mlss, 0, ctx.kg) : null;
-    if (GU) add('Güç', 0.18, 'Ortalama gücün ' + (GU.olculen ? '' : 'tahminen ') + r0(GU.ort) + ' watt' + (gEsik ? '; bu, eşik temponda ürettiğin gücün ' + pctS(gEsik) + ' kadarı.' : '.'), undefined, () => G('guc.kosu', { w: r0(GU.ort), p: gEsik && yz(gEsik) }, GU.olculen ? 2 : gEsik ? 0 : 1));
+    // Gücün anlamı: kişinin kendi bölge güçleri (gucTrend). İnterval ve yarım kalan koşuda ortalama bir şey anlatmaz
+    const GT = GU && !GU.olculen && !iv && !brk ? gucTrend(A, ctx.kg) : null, gB = GT && GT.olcek ? Math.max(0, GT.olcek.slice(1, 5).filter(x => GU.ort >= x).length) : null, gAd = gB == null ? null : ['toparlanma', 'kolay koşu', 'tempo koşusu', 'eşik altı', 'eşik üstü'][gB];
+    if (GU && !iv && !brk) add('Güç', 0.24, 'Ortalama gücün ' + (GU.olculen ? '' : 'tahminen ') + r0(GU.ort) + ' watt' + (gAd ? '; bu sende ' + gAd + ' düzeyinde bir güç.' : '.'), undefined, () => G('guc.kosu', { w: r0(GU.ort), d: gAd }, GU.olculen ? 2 : gAd ? 0 : 1));
+    // Aynı türden koşularla kıyas: tempo tempoyla, interval tekrarları benzer süreli tekrarlarla. Kolay ve uzun koşuda hız bir ölçü değildir, söylenmez
+    { const km = INC.KUME[c.k], kc = A.kc ||= {}, v = iv && iv.sum, sv = v && INC.seriIv(A, r, v), q = v ? sv.yakin && sv.olcu.p : km === 'tempo' && !brk ? INC.seri(A, r, 'tempo', x => INC.KUME[(kc[x.id] ??= classify(x, A)).k] === 'tempo') : null, d = q && q.ort && q.y ? Math.round(q.ort) - Math.round(q.y) : 0;
+      if (Math.abs(d) >= 5) add('Seri', 0.34, (v ? 'Tekrarların, süresi buna yakın önceki ' + q.n + ' interval koşunun' : 'Bu koşu, önceki ' + q.n + ' tempo koşunun') + ' ortalamasından kilometrede ' + Math.abs(d) + ' saniye ' + (d > 0 ? 'hızlı.' : 'yavaş.'), d > 0 ? 'good' : undefined, () => G(v ? 'tur.tekrar' : 'tur.tempo', { n: q.n, s: Math.abs(d) }, d > 0 ? 0 : 1)); }
     if (c.k === 'race' || (c.f >= 0.95 && r.dist >= 3000 && !iv)) { const v = RM.vdot(r.dist, r.time); if (v > 20 && !(A.V.v && v < 0.9 * A.V.v)) add('VDOT', 0.65, 'Bu koşu tek başına VDOT ' + num1(v) + ' değerinde. Daniels tablosunda bu değerin karşılığı 5K için ' + fmtT(RM.danielsTime(v, 5000)) + ', 10K için ' + fmtT(RM.danielsTime(v, 10000)) + '.' + (A.pred(5000) ? ' Bütün eforlarına bakınca bugünkü 5K tahminin ' + fmtT(A.pred(5000)) + '.' : ''), undefined, () => { const p = A.pred(5000), t = G('rekor.vdot', { v: num1(v), t5: fmtT(RM.danielsTime(v, 5000)), t10: fmtT(RM.danielsTime(v, 10000)), t: p ? fmtT(p) : '' }); return p ? t : t.replace(/ Bütün koşularına .*$/, ''); }); }
     // 8) rüzgâr ve sıcaklık (o saatin hava kaydı: Strava ya da Open-Meteo)
     if (ctx.wind) { const w = ctx.wind; if (Math.abs(w.delta) >= 15) add('Rüzgâr', 0.55, 'O saatin hava kaydına göre ' + w.dirTr + ' ' + r0(w.kmh) + ' km/sa rüzgâr esiyordu; bu rotada sana yaklaşık ' + durS(Math.abs(w.delta)) + (w.delta > 0 ? ' kaybettirdi. Durgun havada süren ' + fmtT(r.time - w.delta) + ' civarında olurdu.' : ' kazandırdı.'), undefined, () => G('kosu.ruzgar', { yon: w.dirTr, h: r0(w.kmh), s: durS(Math.abs(w.delta)), t: fmtT(r.time - w.delta) }, w.delta > 0 ? 0 : 1), 'hoca'); else add('Rüzgâr', 0.15, 'Rüzgârın süreye etkisi küçüktü (' + r0(Math.abs(w.delta)) + ' saniye).', undefined, () => G('kosu.ruzgar', { s: r0(Math.abs(w.delta)) }, KIM === 'hoca' && !r0(w.delta) ? 3 : 2), 'hoca'); }
@@ -1725,6 +1730,20 @@
     return { Tref, zones, main: cnt.indexOf(Math.max(...cnt)), cnt, rows: rows.map(r => ({ t: r.t, f: r.f, n: r.f ? r.f.n : 0, T:  r.f ? r.f.T : null, hr: zones.map(z => r.f ? r.f.a + r.f.b * z.v : null) })) };
   }
   const trendOf = A => A._ht !== undefined ? A._ht : (A._ht = hrTrend(A));
+  // Bölgelere göre güç: aynı nabızda kaç watt ürettiği. Nabız, hrTrend'in aylık modelleriyle hıza, hız düz yolda güce çevrilir. Kilo bütün aylarda bugünkü: değişen yalnız form olsun.
+  // olcek: bugünkü modelde bölge sınırlarının gücü (Z2, Z3, Z4, Z5 başı ve ölçeğin iki ucu); tek koşunun gücü bununla okunur.
+  function gucTrend(A, kg) {
+    const H = trendOf(A); if (!H || !(kg > 30)) return null;
+    const son = H.rows.filter(r => r.f).pop().f, z = RM.hrZones(A.lthr), w = (f, h) => { const v = (h - f.a) / f.b; return v > 1.2 ? INC.watt(v, 0, kg) : null; };
+    const zones = z.slice(1, 5).map((x, i) => ({ name: 'Z' + (i + 2), lo: x.lo, hi: x.hi, mid: (x.lo + x.hi) / 2, w: w(son, (x.lo + x.hi) / 2), v: ((x.lo + x.hi) / 2 - son.a) / son.b })), olcek = [0.75, 0.85, RM.EASY_MAX, 0.95, 1, 1.07].map(k => w(son, k * A.lthr));
+    if (zones.some(x => !x.w)) return null;
+    return { kg, zones, main: H.main, at: h => w(son, h), olcek: olcek.slice(1).every(Boolean) ? [olcek[0] || olcek[1] * 0.8, ...olcek.slice(1)] : null, rows: H.rows.map(r => ({ t: r.t, w: zones.map(x => r.f ? w(r.f, x.mid) : null) })) };
+  }
+  // Seçilen bölgede bir yılın ve son üç ayın değişimi; söz arayüzde ve raporda
+  function gucTrendSay(G, k) {
+    const ok = G && G.rows.filter(r => r.w[k] != null); if (!ok || ok.length < 2) return null;
+    const a = ok[0], b = ok.at(-1); return { a, b, w0: r0(a.w[k]), w1: r0(b.w[k]), d: r0(b.w[k]) - r0(a.w[k]), ay: new Date(a.t).toLocaleDateString('tr-TR', { month: 'long' }).toLocaleLowerCase('tr') };
+  }
   // Verimlilik derecesi (Kerem, 26 Ara): metre/atım kalbin büyüklüğüne ve nabız aralığına bağlı olduğu için kişiler arasında kıyaslanamaz.
   // Karvonen: nabız aralığının %75'inde kişisel modelin verdiği hız ÷ aynı paydaki dünya düzeyi hız (RM.fairStd). Eşik nabzı ölçüt alınmaz: aralıktaki yeri
   // kişiden kişiye değişir ve burada zaten tempodan hesaplanır. Aylara bugünkü aynı nabız sorulur (hrTrend modeli), koşuların kolay ya da sert geçmesi karışmaz.
@@ -3259,7 +3278,7 @@
     return o;
   }
 
-  const api = { eir: EIR, N, guc, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statSay, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, toplu, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { gucTrend, gucTrendSay, eir: EIR, N, guc, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statSay, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, toplu, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   // from ve sonrasında planın ilk koşusu: {yeni: haftanın günü, yarin}
   const ilkGun = (A, from) => { if (serbest(A)) return {}; const t = lday(A.now), S1 = snapAt(A, ldayT(t + 7 - dowOf(t)) + 8 * 36e5), x = [A, S1].flatMap(X => calendar(X, weekPlan(X)).days).find(x => x.si != null && x.d >= from); return x ? { yeni: x.dow, yarin: x.d === t + 1 } : {}; };
   EIR.kur({ ...api, isPart, dowOf, gecBitti, snapAt, ilkGun, serbest, isDoneQ, isL, goalContext, hourOf, etkenOf, aralik, advOn, missed, isQ, sozlu, ekli, HARD, CAL_Q, BEKLE: EKA.bekle });

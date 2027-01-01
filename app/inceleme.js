@@ -63,7 +63,7 @@
   function verim(A, r) {
     const v = verimV(A, r); if (!v) return null;
     const L = oncekiler(A, r, 90).map(x => verimV(A, x)).filter(Boolean), P = A.prefs || {}, by = +P.by, std = by > 1900 ? RM.fairStd(new Date(r.t).getFullYear() - by, !!P.female) : null;
-    return { v, hr: A.hrFair, n: L.length, ort: L.length >= 4 ? median(L) : null, en: L.length >= 6 && v > Math.max(...L), g: std ? RM.gradeOf(v / std * 100) : null };
+    return { v, hr: A.hrFair, L, n: L.length, ort: L.length >= 4 ? median(L) : null, en: L.length >= 6 && v > Math.max(...L), g: std ? RM.gradeOf(v / std * 100) : null };
   }
 
   // ---- kadans ----
@@ -73,11 +73,13 @@
     const L = oncekiler(A, r, 180).filter(x => ok(x) && x.time >= 600); if (L.length < 8) return { c: r.cad, bek: null };
     const f = RM.linreg(L.map(x => x.v), L.map(x => x.cad)), v = r.v, vs = L.map(x => x.v), i = !!f && f.b > 0 && f.r2 > 0.2 && v >= Math.min(...vs) && v <= Math.max(...vs), m = median(L.map(x => x.cad)), g = x => i ? f.a + f.b * x.v : m;
     const sap = median(L.map(x => Math.abs(x.cad - g(x)))), d = r.cad - g(r);
-    return { c: r.cad, bek: g(r), tempo: i, d, fark: Math.abs(d) >= Math.max(3, 3 * sap) };
+    return { c: r.cad, bek: g(r), L: L.map(x => x.cad - g(x) + g(r)), tempo: i, d, fark: Math.abs(d) >= Math.max(3, 3 * sap) };
   }
 
   // ---- koşudan koşuya ----
-  // Bu koşu ve ondan önceki en çok 19 koşu, eskiden yeniye. ort: bu koşudan önceki 10 değerin ortalaması
+  // Tür kümeleri: kolay kolayla, tempo tempoyla kıyaslanır; adları ve sözleri arayüzde
+  const KUME = { rec: 'easy', easy: 'easy', long: 'long', ltempo: 'long', tempo: 'tempo', thr: 'tempo', prog: 'tempo', race: 'race', int: 'int' };
+  // Bu koşu ve ondan önceki en çok 19 koşu (ayni: yalnız bu süzgeçten geçenler), eskiden yeniye. ort: bu koşudan önceki 10 değerin ortalaması
   const OLCU = {
     cad: (A, x) => x.cad > 120 ? x.cad : null,
     adim: (A, x) => x.cad > 120 && x.v > 0 ? (x.v0 || x.v) * 60 / x.cad : null,
@@ -85,11 +87,17 @@
     tempo: (A, x) => x.dist > 0 && x.time > 0 ? x.time / x.dist * 1000 : null,
     verim: (A, x) => { const v = verimV(A, x); return v ? 1000 / v : null; }
   };
-  function seri(A, r, k) {
-    const f = OLCU[k], y = f(A, A.runs.find(x => x.id === r.id) || r), L = A.runs.filter(x => x.t < r.t && !(A.part && A.part[x.id])).map(x => ({ x: x.t, y: f(A, x) })).filter(p => p.y != null), P = L.slice(-10);
-    return { rows: L.slice(-19).concat(y != null ? [{ x: r.t, y }] : []), y, n: P.length, ort: P.length >= 3 ? P.reduce((a, p) => a + p.y, 0) / P.length : null };
+  function seri(A, r, k, ayni = () => true) {
+    const f = OLCU[k], y = f(A, A.runs.find(x => x.id === r.id) || r), L = A.runs.filter(x => x.t < r.t && !(A.part && A.part[x.id]) && ayni(x)).map(x => ({ x: x.t, y: f(A, x) })).filter(p => p.y != null);
+    return ozet(L, r, y);
+  }
+  const ozet = (L, r, y) => { const P = L.slice(-10); return { rows: L.slice(-19).concat(y != null ? [{ x: r.t, y }] : []), y, n: P.length, ort: P.length >= 3 ? P.reduce((a, p) => a + p.y, 0) / P.length : null }; };
+  // İnterval koşusunda ortalama tempo ve nabız bir şey anlatmaz: tekrarların özeti, tekrar süresi yakın öteki intervallerle kıyaslanır. v: bu koşunun özeti (RM.intervals sum)
+  function seriIv(A, r, v) {
+    const L = A.runs.filter(x => x.t < r.t && A.dec && A.dec[x.id] && A.dec[x.id].iv).map(x => ({ x: x.t, v: A.dec[x.id].iv })), yakin = L.filter(q => Math.abs(Math.log(q.v.dur / v.dur)) < 0.35), B = yakin.length >= 2 ? yakin : L;
+    return { yakin: B === yakin, n: B.length, hepsi: L.length, olcu: Object.fromEntries(['p', 'pk', 'lo', 'd60'].map(k => [k, ozet(B.filter(q => q.v[k] > 0).map(q => ({ x: q.x, y: q.v[k] })), r, v[k] > 0 ? v[k] : null)])) };
   }
 
-  const api = { AD, senin, rekorlar, onde, watt, guc, bolum, verim, kadans, seri };
+  const api = { AD, senin, rekorlar, onde, watt, guc, bolum, verim, kadans, KUME, seri, seriIv };
   if (typeof module !== 'undefined') module.exports = api; else root.INCELEME = api;
 })(this);

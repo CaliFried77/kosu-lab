@@ -17,7 +17,7 @@ K.A.U bütün koşularını okur ve hangi hızda nabzının kaç olduğunu, eşi
 
 ## Neler var?
 
-**Karakter.** Altı stat, genel puan, koşu derecesi (F'den S'ye), seviye ve koşucu sınıfı. Doğum yılını yazınca derecen, yaşına göre dünya düzeyiyle karşılaştırılarak bulunur.
+**Karakter.** Altı stat, genel puan, koşu derecesi (F'den S'ye), seviye ve koşucu sınıfı. Statlar herkes için aynı ölçekle, dünya düzeyine göre puanlanır. Doğum yılını yazınca derecen, yaşına göre dünya düzeyiyle karşılaştırılarak bulunur.
 
 **Antrenör.** Bugünün koşusu, haftanın planı, hedef yarış ve ara verdiysen dönüş yolu. Plan uykuna, yorgunluğuna ve söylediklerine göre değişir.
 
@@ -34,19 +34,26 @@ K.A.U bütün koşularını okur ve hangi hızda nabzının kaç olduğunu, eşi
 
 Eir sana kısa sorular sorar ve öğrendiklerini defterine yazar. Yanlış bir şey görürsen dokunup düzeltirsin. Aynı düzende o günün koşusuna göre ne yiyebileceğini anlatan bir beslenme kartı da açılır.
 
-**Koşular.** Her koşunun haritası, kilometreleri, nabız bölgeleri ve antrenör yorumu. İntervalde tekrarları ve araları kendisi bulur, benzer koşularınla karşılaştırır.
+**Koşular.** Her koşunun haritası, kilometreleri, nabız bölgeleri ve antrenör yorumu. İntervalde tekrarları ve araları kendisi bulur. Koşunun rekorların arasındaki yerini, gücünü (watt) ve verimliliğini ölçeğin üstünde gösterir. Her koşuyu kendi türüyle karşılaştırır: kolayı kolayla, tempoyu tempoyla, intervali intervalle. İstediğin kilometre ya da dakika aralığını seçip ayrıca inceleyebilirsin.
 
 **Hava.** Rüzgârın rotana etkisi ve koşmak için en uygun saat.
 
-**Analiz.** Model, antrenman yükü, gelişim, toparlanma ve uyku. Modelin tahminleri senin geçmiş koşularınla sınanır, ne kadar yanıldığı da yazar.
+**Analiz.** Model, antrenman yükü, gelişim, toparlanma ve uyku. Aynı tempoda nabzının ve aynı nabızda gücünün aydan aya nasıl değiştiğini de burada görürsün. Modelin tahminleri senin geçmiş koşularınla sınanır, ne kadar yanıldığı da yazar.
 
-**Telefonunda.** Koşudan önce plan, koşudan sonra yorum bildirimi; ana ekran için üç widget; bir antrenöre gösterebileceğin PDF raporu; gece ve gündüz görünümü.
+**Telefonunda.** Koşudan önce plan, koşudan sonra yorum bildirimi; ana ekran için üç widget; bir antrenöre gösterebileceğin PDF raporu (statların, güç ve nabız bölgelerin, en iyi sürelerin, planın); gece ve gündüz görünümü.
 
 <p align="center">
   <a href="docs/gunduz.webp"><img src="docs/gunduz.webp" width="24%" alt="Karakter ekranı, gündüz"></a>
   <a href="docs/hafta.webp"><img src="docs/hafta.webp" width="24%" alt="Bu haftanın planı"></a>
   <a href="docs/kosu.webp"><img src="docs/kosu.webp" width="24%" alt="Bir koşunun sayfası ve antrenör yorumu"></a>
   <a href="docs/yuk.webp"><img src="docs/yuk.webp" width="24%" alt="Antrenman yükü ve form"></a>
+</p>
+
+<p align="center">
+  <a href="docs/guc.webp"><img src="docs/guc.webp" width="24%" alt="Koşu gücü: watt değeri kişinin kendi bölgeleri üzerinde ve koşu boyunca"></a>
+  <a href="docs/olcu.webp"><img src="docs/olcu.webp" width="24%" alt="Koşunun ölçüleri: verimlilik, VO2max tahmini ve kadans ölçekleri"></a>
+  <a href="docs/tur.webp"><img src="docs/tur.webp" width="24%" alt="Koşudan koşuya: kolay koşular yalnız kolay koşularla karşılaştırılıyor"></a>
+  <a href="docs/bolge.webp"><img src="docs/bolge.webp" width="24%" alt="Bölgelere göre güç, on iki ay"></a>
 </p>
 
 <p align="center"><sub>Görüntülerdeki koşucu ve bütün sayılar uydurmadır.</sub></p>
@@ -98,6 +105,9 @@ Uygulamada sayıların yanındaki (?) işareti, o sayının nasıl bulunduğunu 
 | Eşik nabzı (LTHR) | Kişisel nabız–hız modeli, Friel saha testi penceresi ve en sert 25–70 dk koşu |
 | Nabız bölgeleri | Friel, LTHR yüzdeleri |
 | Verimlilik derecesi | Nabız aralığının %75'indeki hız (Karvonen), aynı zorlukta dünya düzeyindeki hıza oranla: WMA 10K standardı, %HRR → %VO2R (Swain 1998) |
+| Koşu gücü | Saat ölçmediyse tahmin: kilo × hız × 0,25 × metre başına enerji. Düz yol 3,8 J/kg (di Prampero), yokuş Minetti (2002), hava direnci Pugh (1971). Bölge güçleri kişisel nabız modelinden |
+| Stat puanları | Dünya düzeyinin yüzdesi, 0–99 (WMA 2025); yaşa ve cinsiyete göre değişmez |
+| Koşunun mesafesi | Aynı yoldan en az üç başka koşuda geçildiyse, ölçülen uzunlukların ortancası |
 | Antrenman yükü | Banister TRIMP; fitness / yorgunluk / form (CTL 42 gün, ATL 7 gün) |
 | Yarış tahmini | Daniels eşdeğeri ve kişisel dayanıklılık eğimi (mesafe uzadıkça VDOT kaybı) |
 | Nabız kayması | Friel aerobik ayrışma (Pa:HR), en az 40 dakikalık sabit koşular |
@@ -113,7 +123,7 @@ Uygulamada sayıların yanındaki (?) işareti, o sayının nasıl bulunduğunu 
 
 ## Geliştirme
 
-- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `data.js` Intervals.icu / Strava / Open-Meteo bağlantısı, `app.js` arayüz, `runner.js` koşan figür, `ekip/` antrenör ekibi ve Eir'in soruları.
+- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `inceleme.js` tek koşunun ölçüleri, `report.js` PDF raporu, `data.js` Intervals.icu / Strava / Open-Meteo bağlantısı, `app.js` arayüz, `runner.js` koşan figür, `ekip/` antrenör ekibi ve Eir'in soruları.
 - `shell/`: Capacitor Android kabuğu. Derlemek için Node, JDK 21 ve Android SDK gerekir:
   ```
   cd shell && npm ci && KOSU_SRC=../app npm run apk

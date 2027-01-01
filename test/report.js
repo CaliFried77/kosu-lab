@@ -31,8 +31,8 @@ const texts = topla(blocks), KOTU = /NaN|undefined|\bnull\b|Infinity|\[object|±
 const bad = texts.filter(t => KOTU.test(t));
 chk('rapor metninde boş/bozuk değer yok', !bad.length, bad.slice(0, 3).join(' | '));
 const H1 = blocks.filter(b => b.page).map(b => b.page), H2 = blocks.filter(b => b.h).map(b => b.t);
-for (const h of ['Antrenörleri ne diyor?', 'Değerleri ve bölgeleri', 'En iyi süreleri', 'Antrenman yükü', 'Toparlanması', 'Koşularından ayrıntılar', 'Kheiron\'un planı', 'Son 12 haftanın koşuları', 'Bütün koşuları', 'Nasıl hesaplanıyor?']) chk('bölüm: ' + h, H1.includes(h), H1.join(', '));
-for (const h of ['Aylık mesafe', 'Kişisel nabız modeli', 'Nabız bölgeleri', 'Haftalık mesafe', 'Uyku', 'Dinlenik nabız', 'HRV', 'Kilo', 'Eir\'in defterinden']) chk('başlık: ' + h, H2.includes(h), H2.join(', '));
+for (const h of ['Antrenörleri ne diyor?', 'Statları ve gücü', 'Değerleri ve bölgeleri', 'En iyi süreleri', 'Antrenman yükü', 'Toparlanması', 'Koşularından ayrıntılar', 'Kheiron\'un planı', 'Son 12 haftanın koşuları', 'Bütün koşuları', 'Nasıl hesaplanıyor?']) chk('bölüm: ' + h, H1.includes(h), H1.join(', '));
+for (const h of ['Aylık mesafe', 'Kişisel nabız modeli', 'Nabız bölgeleri', 'Koşu gücü', 'Bölgelere göre gücü', 'VDOT ne demek?', 'Koşu türüne göre', 'Haftalık mesafe', 'Uyku', 'Dinlenik nabız', 'HRV', 'Kilo', 'Eir\'in defterinden']) chk('başlık: ' + h, H2.includes(h), H2.join(', '));
 const kosular = bl => bl.filter(b => b.tbl && b.tbl.head[0] === 'Tarih' && b.tbl.rows.length === runs.length).length;
 chk('bütün koşular istenince eklenir, istenmeyince eklenmez', kosular(blocks) === 1 && kosular(REPORT.build(ctx)) === 0);
 chk('kapakta koşucunun adı var', blocks[0].kapak && blocks[0].kapak.ad === 'Deneme\'nin', blocks[0].kapak && blocks[0].kapak.ad);

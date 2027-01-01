@@ -2,7 +2,7 @@
 // build(ctx) içeriği bloklar hâlinde kurar (saf; Node'da sınanır), gorsel() resimleri hazırlar (tarayıcı), pdf(bloklar, jsPDF, yazı tipleri, resimler) sayfaya döker.
 // Sayılar ekrandakiyle aynı fonksiyonlardan gelir (COACH, RM); rapor yeni bir hesap uydurmaz, yalnız haftalık/aylık toplar.
 (function (root) {
-  const C = root.COACH || require('./coach.js'), RM = root.RM || require('./model.js');
+  const C = root.COACH || require('./coach.js'), RM = root.RM || require('./model.js'), INC = root.INCELEME || require('./inceleme.js');
   const DAY = 864e5, WEEK = 7 * DAY, GUN = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
   const num = (x, d = 0) => x == null || !Number.isFinite(+x) ? '–' : (Math.abs(+x) < 0.5 / 10 ** d ? 0 : +x).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
   const sgn = (x, d = 0) => x == null || !Number.isFinite(x) ? '–' : (Math.round(x * 10 ** d) > 0 ? '+' : Math.round(x * 10 ** d) < 0 ? '−' : '') + num(Math.abs(x), d);
@@ -130,6 +130,21 @@
       p('Hazırlık, son 6 haftanın kilometresinin ve en uzun koşunun o mesafe için gerekene oranıdır.', 'mute');
     }
 
+    /* ---------- Statlar ve güç ---------- */
+    const W1 = v => v > 1.2 && ctx.kg > 30 ? INC.watt(v, 0, ctx.kg) : null, GT = C.gucTrend(A, ctx.kg), skor = A.stats.filter(s => s.score != null), ara = (v, T) => { let i = 0; while (i < T.length - 2 && v >= T[i + 1]) i++; return i + Math.max(0, Math.min(1, (v - T[i]) / (T[i + 1] - T[i]))); };
+    if (skor.length) {
+      sayfa(GT ? 'Statları ve gücü' : 'Statları', 'Altı stat ' + (ad ? gen(ad) : 'koşucunun') + ' dünya düzeyine ne kadar yakın olduğunu 0 ile 99 arasında gösterir. Ölçek herkes için aynıdır, yaşa ve cinsiyete göre değişmez.');
+      const st6 = { aero: 'VDOT ' + num(A.V.v, 1) + ', en iyi süresinden', thr: 'bir saat taşıyabileceği tempo tahminen ' + ((A.stats.find(s => s.key === 'thr').raw.match(/\d+:\d\d/) || ['–'])[0]) + ' /km', end: 'son sekiz haftanın en uzun koşusu ' + num(A.longest, 1) + ' km ve mesafe uzayınca ne kadar yavaşladığı', eco: A.vFair ? num(A.hrFair) + ' nabızda ' + pace(A.vFair) + ' /km' : '', fit: 'son altı haftanın günlük ortalama yükü ' + num(A.L.ctl) };
+      out.push({ puanlar: skor.map(s => ({ ad: s.name, v: s.score, t: st6[s.key] || s.raw })) });
+    }
+    if (GT && GT.olcek) {
+      const T = GT.olcek, son = runs.filter(r => r.t > now - 90 * DAY && !A.part[r.id] && !RM.mixed(dec[r.id] && dec[r.id].k)), g = ort(son.map(r => W1(vRaw(r))).filter(Boolean));
+      h2('Koşu gücü', 'Aynı nabızda düz yolda ürettiği güç, watt. Nabız modelinden ve ' + num(ctx.kg, ctx.kg % 1 ? 1 : 0) + ' kilodan tahmin edildi.' + (g ? ' Ok, son üç aydaki koşularının ortalamasını gösterir: ' + num(g) + ' W.' : ''));
+      out.push({ basamak: { x: g ? ara(g, T) : null, B: ['çok hafif', 'kolay', 'tempo', 'eşik altı', 'eşik üstü'].map((n, i) => ({ b: 'Z' + (i + 1), s: i ? num(T[i]) + ' W ve üstü' : num(T[1]) + ' W altı', n, c: 'g' + (i + 1) })) } });
+      const gr = GT.rows.filter(r => r.w[0] != null); if (gr.length >= 2) { h2('Bölgelere göre gücü', 'Her ay sonunda, nabzı bölgenin ortasındayken ürettiği güç. Yükselmesi, aynı nabızla daha hızlı koştuğunu gösterir.');
+        chart({ kind: 'line', H: 40, series: GT.zones.map((z, i) => ({ pts: gr.map(r => ({ x: r.t, y: r.w[i] })), col: 'g' + (i + 2), name: z.name + ', bugün ' + num(z.w) + ' W' })), yf: v => num(v), xf: t => ayS(t - DAY / 2) }); }
+    }
+
     /* ---------- Değerler ve bölgeler ---------- */
     sayfa('Değerleri ve bölgeleri', 'Nabızlar atım/dk, tempolar kilometre başına dakika.');
     kv([
@@ -144,7 +159,7 @@
     const vAt = h => C.vAtHr(A, h);
     h2('Nabız bölgeleri', 'Sınırlar eşik nabzından (Friel)' + (vAt(z[1].hi) ? ', tempolar kişisel nabız modelinden' : '') + ' gelir.');
     const zr = RM.zoneRows(A.lthr, A.hrmax);
-    tbl(['Bölge', 'Nabız', 'Eşik nabzının yüzdesi', 'Bu nabızda temposu'], zr.map((x, i) => { const v = vAt(!i ? z[0].hi : x.hi == null ? x.lo : (x.lo + x.hi) / 2); return [x.name, x.say, x.pay, v ? pace(v) + ' /km' : '–']; }), { w: [3.4, 2, 2.6, 2.6], al: ['l', 'r', 'r', 'r'] });
+    tbl(['Bölge', 'Nabız', 'Eşik nabzının yüzdesi', 'Bu nabızda temposu', 'Bu nabızda gücü'], zr.map((x, i) => { const h = !i ? z[0].hi : x.hi == null ? x.lo : (x.lo + x.hi) / 2, v = vAt(h), w = GT && GT.at(h); return [x.name, x.say, x.pay, v ? pace(v) + ' /km' : '–', w ? num(w) + ' W' : '–']; }), { w: [3.2, 1.8, 2.6, 2.5, 2.2], al: ['l', 'r', 'r', 'r', 'r'] });
     if (zr.length < z.length) p(z.slice(zr.length).map(x => x.name).join(' ve ') + ' bölgesi ' + z[zr.length].lo + ' atımda başlardı, maksimum nabzının üstünde kaldığı için yazılmadı.', 'mute');
     if (A.V.v) { h2('Antrenman tempoları', 'Son yarış gücüne göre (Daniels, VDOT ' + num(A.V.v, 1) + ').' + (EZ && EZ.src === 'model' ? ' Kheiron kolay koşuda bu tabloya değil, yukarıdaki kişisel aralığa bakar.' : '')); kv(RM.paceZones(A.V.v).map(x => [x.name, pace(x.fast) + '–' + pace(x.slow) + ' /km'])); }
     const lt3 = [['kişisel model', A.lA], ['sert bir koşunun 10–30. dakikası', A.lBok ? A.lB : null], ['en sert koşu', A.lBok && A.lB == null ? A.lC : null]].filter(x => x[1] != null);
@@ -156,12 +171,15 @@
     if (keys.length) tbl(['Mesafe', 'En iyi', 'Tarih', 'Son 1 yıl', 'Son 120 gün', 'VDOT', 'Yaş derecesi'], keys.map(k => [KN[k], cell(bAll[k]), dt(bAll[k].t, { day: 'numeric', month: 'short', year: 'numeric' }), cell(b365[k]), cell(b120[k]), bAll[k].d >= 1609 ? num(RM.vdot(bAll[k].d, bAll[k].s), 1) : '–', agS[KN[k]] ? '%' + num(agS[KN[k]], 1) : '–']), { w: [2.2, 1.6, 2.2, 1.7, 1.8, 1.3, 1.9], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r'], kalin: 1 });
     else p('Henüz en iyi süre kaydı yok.', 'mute');
     if (Object.keys(agS).length) p('Yaş derecesi, süresinin aynı yaş ve cinsiyetteki dünya rekoruna oranıdır (WMA 2025).', 'mute');
+    const hizli = k => runs.filter(r => P[r.id] && P[r.id].be && P[r.id].be[k] > 0).map(r => ({ s: P[r.id].be[k], t: r.t })).sort((a, b) => a.s - b.s), h5 = hizli('Fastest5k'), h10 = hizli('Fastest10k'), hc = (L, i, g) => L[i] ? g ? dt(L[i].t, { day: 'numeric', month: 'short', year: 'numeric' }) : dur(L[i].s) : '–';
+    if (h5.length >= 3) { h2(h10.length >= 3 ? 'En hızlı 5K ve 10K\'ları' : 'En hızlı 5K\'ları', 'İçinde 5K geçen ' + h5.length + ' koşunun' + (h10.length >= 3 ? ', 10K geçen ' + h10.length + ' koşunun' : '') + ' en iyileri.'); tbl(['Sıra', '5K', 'Tarihi', ...(h10.length >= 3 ? ['10K', 'Tarihi '] : [])], [0, 1, 2, 3, 4].filter(i => h5[i]).map(i => [i + 1 + '.', hc(h5, i), hc(h5, i, 1), ...(h10.length >= 3 ? [hc(h10, i), hc(h10, i, 1)] : [])]), { w: [1, 2, 3, 2, 3].slice(0, h10.length >= 3 ? 5 : 3), al: ['l', 'r', 'r', 'r', 'r'] }); }
+    if (A.V.v) { const T = [20, 30, 40, 50, 60, 70, 80]; h2('VDOT ne demek?', 'Sayıların altında o VDOT ile koşulan 5K süresi yazıyor. Ok bugünkü değeri gösterir: VDOT ' + num(A.V.v, 1) + ', 5K için ' + dur(RM.danielsTime(A.V.v, 5000)) + '.'); out.push({ basamak: { x: ara(A.V.v, T), B: T.slice(0, -1).map((t, i) => ({ b: String(t), s: dur(RM.danielsTime(t, 5000)), c: 'v' + (i + 1) })) } }); }
     // aylık VDOT (ekrandaki grafikle aynı)
     const vt = []; for (let i = 11; i >= 0; i--) {
       const m0 = new Date(now - 36e5), end = Math.min(now, Date.UTC(m0.getUTCFullYear(), m0.getUTCMonth() - i + 1, 1, 1) - 1);
       const m = C.guc(runs, P, end).V; if (m.v) vt.push({ x: end, y: m.v });
     }
-    if (vt.length >= 2) { h2('Yarış gücü (VDOT)', 'Her ay sonunda, en iyi süresinden. Dört aydan eski sürenin payı her hafta azalır, bu yüzden uzun süre sert koşu yapılmazsa düşük görünür.'); chart({ kind: 'line', H: 34, series: [{ pts: vt, col: 'brand', dots: true }], yf: v => num(v, 1), xf: t => ayS(t - DAY / 2) }); }
+    if (vt.length >= 2) { h2('Ay ay VDOT', 'Her ay sonunda, en iyi süresinden. Dört aydan eski sürenin payı her hafta azalır, bu yüzden uzun süre sert koşu yapılmazsa düşük görünür.'); chart({ kind: 'line', H: 34, series: [{ pts: vt, col: 'brand', dots: true }], yf: v => num(v, 1), xf: t => ayS(t - DAY / 2) }); }
     const E = ctx.eff, eS = E ? E.series.filter(x => x.t > now - 365 * DAY) : [];
     if (eS.length > 5) { h2('Koşu başına performans', 'Her nokta bir koşu: hızına ve nabzına göre VO2max tahmini. Son 30 günün ortalaması ' + num(E.now, 1) + (E.prev ? ', önceki 30 gün ' + num(E.prev, 1) : '') + '.'); chart({ kind: 'line', H: 34, series: [{ pts: eS.map(x => ({ x: x.t, y: x.v })), col: 'data', dots: true, only: true }], yf: v => num(v), xf: ayS }); }
     if (bt.length) { h2('Tahminler tuttu mu?', 'Her koşu, yalnız o günden önceki verilerle tahmin edildi.'); tbl(['Tarih', 'Mesafe', 'Tahmin', 'Gerçek', 'Fark'], bt.slice(-8).reverse().map(b => [dt(b.t), KN[b.k] || b.k, dur(b.pred), dur(b.actual), yuz(b.err)]), { w: [3, 2, 2, 2, 1.5], al: ['l', 'l', 'r', 'r', 'r'], kalin: 3 }); }
@@ -200,8 +218,12 @@
     /* ---------- Koşularından ayrıntılar ---------- */
     const iv = runs.filter(r => r.t > now - 365 * DAY && dec[r.id] && dec[r.id].iv).slice(-8).reverse(), dr = runs.filter(r => r.t > now - 365 * DAY && dec[r.id] && dec[r.id].s && dec[r.id].p != null).slice(-8).reverse();
     const ayak = (A.ayak || U.shoes || []).filter(a => a.km > 0).sort((a, b) => !!a.retired - !!b.retired || b.km - a.km).slice(0, 6), dfN = (ctx.defter || []).slice(0, 8);
-    if (iv.length || dr.length || ayak.length || dfN.length) {
+    // tür tür: son üç ay, parantezde ondan önceki üç ay. İntervalde tekrarların temposu ve tepe nabzı
+    const kume = r => INC.KUME[cls(r).k] || 'easy', turler = [['easy', 'Kolay'], ['long', 'Uzun'], ['tempo', 'Tempo'], ['race', 'Yarış eforu'], ['int', 'İnterval, tekrarlar']].map(([k, n]) => { const L = (a, b) => runs.filter(r => r.t > now - a * DAY && r.t <= now - b * DAY && !A.part[r.id] && kume(r) === k && (k !== 'int' || dec[r.id] && dec[r.id].iv)), x = L(90, 0), y = L(180, 90), o = (f, g) => { const q = R => { const v = R.map(f).filter(z => z > 0); return v.length ? g(ort(v)) : null; }, a = q(x), b = q(y); return a ? a + (b ? ' (' + b + ')' : '') : '–'; }, i = k === 'int';
+      return [n, x.length, x.length + ' (' + y.length + ')', o(r => i ? dec[r.id].iv.p : 1000 / vRaw(r), v => C.fmtPace(v)), o(r => i ? dec[r.id].iv.pk : hrRaw(r), v => num(v)), i ? '–' : o(r => r.cad, v => num(v)), i ? '–' : o(r => W1(vRaw(r)), v => num(v) + ' W')]; }).filter(x => x[1]).map(([n, , ...q]) => [n, ...q]);
+    if (iv.length || dr.length || ayak.length || dfN.length || turler.length) {
       sayfa('Koşularından ayrıntılar');
+      if (turler.length) { h2('Koşu türüne göre', 'Son üç ayın ortalamaları, parantez içinde ondan önceki üç ay. Her tür yalnız kendisiyle karşılaştırılır.'); tbl(['Tür', 'Koşu', 'Tempo', 'Nabız', 'Kadans', 'Güç'], turler, { w: [2.6, 1.4, 2.2, 1.9, 1.9, 2.3], al: ['l', 'r', 'r', 'r', 'r', 'r'] }); }
       if (iv.length) { h2('İnterval antrenmanları', 'Tekrarlar ve aralar koşu kaydından kendiliğinden bulunur.'); tbl(['Tarih', 'Tekrar', 'Süresi', 'Tempo', 'Nabız', 'Arada', 'Aradaki nabız'], iv.map(r => { const v = dec[r.id].iv; return [dt(r.t), String(v.n), dur(v.dur), C.fmtPace(v.p) + ' /km', num(v.pk), { run: 'yavaş koşu', walk: 'yürüyüş', stop: 'durma', mix: 'karışık' }[v.md] || '–', num(v.lo)]; }), { w: [2.6, 1.1, 1.2, 1.6, 1.1, 1.7, 1.7], al: ['l', 'r', 'r', 'r', 'r', 'r', 'r'] }); }
       if (dr.length) { h2('Nabız kayması', 'Temposu pek değişmeyen, en az 40 dakikalık koşularda nabzın ikinci yarıda ne kadar yükseldiği. Yüzde 5 altı, o süreyi rahat taşıdığını gösterir (Friel).'); tbl(['Tarih', 'Tür', 'Mesafe', 'Tempo', 'Nabız', 'Kayma'], dr.map(r => [dt(r.t), cls(r).name, num(r.dist / 1000, 1) + ' km', pace(vRaw(r)) + ' /km', num(hrRaw(r)), yuz(dec[r.id].p)]), { w: [2.6, 2.2, 1.5, 1.7, 1.2, 1.4], al: ['l', 'l', 'r', 'r', 'r', 'r'], kalin: 5 }); }
       if (ayak.length) { h2('Ayakkabıları', 'Strava\'da kayıtlı toplam kilometreleri.'); out.push({ ayak: ayak.map(a => ({ ad: a.name, km: a.km, eski: !!a.retired })), sinir: +S.shoeReminder || 600 }); }
@@ -228,9 +250,9 @@
     const recent = runs.filter(r => gunB(r) >= wsNow - 11 * WEEK).reverse();
     if (recent.length) {
       sayfa('Son 12 haftanın koşuları', cum('Tempo ve nabız saatin kaydıdır, koşu içindeki duraklamalar ayıklanmadı.', recent.some(r => (J['run' + r.id] || {}).effort) && 'Zorluk, koşucunun 1 ile 10 arasında verdiği puandır.'));
-      tbl(['Tarih', 'Saat', 'Tür', 'km', 'Süre', 'Tempo', 'Nabız', 'En yüksek', 'Yük', 'Hava', 'Zorluk'], recent.map(r => { const j = J['run' + r.id] || {}, wx = r.wx, y = REASON[j.reason];
-        return [dt(r.t, { day: 'numeric', month: 'short', weekday: 'short' }), new Date(r.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), tur(r), num(r.dist / 1000, 1), dur(r.time), pace(vRaw(r)), num(hrRaw(r)), num(mxRaw(r)), loadS(r), wx && Number.isFinite(wx.temperature) ? num(wx.temperature) + ' °C' + (wx.wind_speed != null ? ', ' + num(wx.wind_speed * 3.6) + ' km/sa' : '') : '–', [j.effort, y].filter(Boolean).join(', ')];
-      }), { w: [1.95, 1.05, 2.7, 0.75, 1.2, 1, 0.95, 1.4, 0.75, 2.3, 1.6], al: ['l', 'r', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l'], small: true });
+      tbl(['Tarih', 'Saat', 'Tür', 'km', 'Süre', 'Tempo', 'Nabız', 'En yüksek', 'Güç', 'Yük', 'Hava', 'Zorluk'], recent.map(r => { const j = J['run' + r.id] || {}, wx = r.wx, y = REASON[j.reason];
+        return [dt(r.t, { day: 'numeric', month: 'short', weekday: 'short' }), new Date(r.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), tur(r), num(r.dist / 1000, 1), dur(r.time), pace(vRaw(r)), num(hrRaw(r)), num(mxRaw(r)), W1(vRaw(r)) ? num(W1(vRaw(r))) + ' W' : '–', loadS(r), wx && Number.isFinite(wx.temperature) ? num(wx.temperature) + ' °C' + (wx.wind_speed != null ? ', ' + num(wx.wind_speed * 3.6) + ' km/sa' : '') : '–', [j.effort, y].filter(Boolean).join(', ')];
+      }), { w: [1.95, 1, 2.5, 0.7, 1.15, 0.95, 0.9, 1.35, 1, 0.75, 2.2, 1.55], al: ['l', 'r', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l'], small: true });
     }
     if (ctx.hepsi && runs.length) {
       sayfa('Bütün koşuları');
@@ -251,6 +273,9 @@
       ['Antrenman yükü', 'Banister TRIMP (cinsiyete göre katsayı), 30 saniyelik nabız parçalarından toplanır ve eşik nabzında 1 saat = 100 olacak şekilde ölçeklenir (hrTSS ile aynı ölçek). Nabzı olmayan koşuda nabız modelden tahmin edilir.'],
       ['CTL, ATL, TSB', 'Kondisyon (CTL) günlük yükün 42 günlük, yorgunluk (ATL) 7 günlük üstel ortalaması; form (TSB) = CTL − ATL (Coggan). Akut/kronik oran ATL ÷ CTL.'],
       ['Monotonluk', 'Foster (1998): haftalık günlük yük ortalaması ÷ standart sapması; zorlanma = haftalık yük × monotonluk.'],
+      ['Statlar', 'Aerobik motor, Eşik, Sürat ve Verimlilik, 28 yaşındaki erkek dünya düzeyinin yüzdesi (WMA 2025). Dayanıklılık en uzun koşuyla maraton tahmininin ortalaması, Kondisyon günlük ortalama yükten. Bütün koşucular aynı ölçekle puanlanır.'],
+      ['Koşu gücü', 'Kilo × hız × 0,25 × metre başına enerji (düz yolda 3,8 J/kg ve hava direnci; di Prampero, Pugh). Tablolardaki güç ortalama tempodan ve düz yol için hesaplanır. Güç ölçen saatlerin değeriyle bire bir tutmaz.'],
+      ['Mesafe', 'GPS aynı yolu her koşuda birkaç metre farklı ölçer. Aynı yerden en az üç başka koşuda geçildiyse ölçülen uzunlukların ortancası alınır.'],
       ['Yaş derecesi', 'WMA 2025 yol koşusu tabloları (Alan Jones); yaş yalnız doğum yılından, ±1 yıl.'],
       ['Ara etkisi', 'Literatür: plazma hacmi ve nabız (Coyle 1984, 1986; Houmard 1992; Mujika & Padilla 2000). Kişisel etki: aradan sonraki koşularda aynı tempodaki nabzın modelden sapması ara süresinin logaritmasına göre.'],
       ['Sınırlar', 'Yarış tahmini ve hazırlık oranları tahmindir. Nabız göğüs bandıyla ölçülmüşse güvenilirdir; bilek ölçümünde koşu başı sapmaları olabilir. Rüzgâr etkisi kişisel veriyle doğrulanamadı.']
@@ -276,7 +301,7 @@
   }
 
   /* ---------------- PDF ---------------- */
-  const COL = { ink: [19, 33, 44], ink2: [87, 97, 106], brand: [147, 80, 0], acik: [240, 230, 216], data: [14, 108, 158], orta: [224, 163, 60], hr: [201, 63, 8], z3: [185, 121, 26], uyku: [150, 178, 196], nokta: [170, 180, 186], serit: [226, 238, 245], bad: [184, 35, 43], good: [31, 115, 71], yok: [180, 190, 196], bos: [205, 212, 216], rule: [213, 220, 223], beyaz: [255, 255, 255] };
+  const COL = { ink: [19, 33, 44], ink2: [87, 97, 106], brand: [147, 80, 0], acik: [240, 230, 216], data: [14, 108, 158], orta: [224, 163, 60], hr: [201, 63, 8], z3: [185, 121, 26], g1: [140, 184, 205], g2: [14, 108, 158], g3: [214, 160, 50], g4: [222, 120, 30], g5: [201, 63, 8], v1: [226, 213, 196], v2: [211, 187, 156], v3: [196, 161, 116], v4: [181, 135, 76], v5: [164, 107, 38], v6: [147, 80, 0], uyku: [150, 178, 196], nokta: [170, 180, 186], serit: [226, 238, 245], bad: [184, 35, 43], good: [31, 115, 71], yok: [180, 190, 196], bos: [205, 212, 216], rule: [213, 220, 223], beyaz: [255, 255, 255] };
   // github.com/CaliFried77/kosu-lab adresinin karekodu (29 × 29, düzeltme M); her sayı bir satır, onaltılık
   const QR = '1fce447f.10525441.1754315d.1759b35d.174b075d.10451941.1fd5557f.165400.105df8ce.1f0c62b6.1776bd10.108c2688.1342e361.8933d73.15d5359c.11206235.9de0aac.1085b677.186a2a19.120ca140.14ce4bf7.1d6518.1fcb335c.104a7713.1742d7f9.1743e38d.1749fbfe.1041206d.1fd97e74'.split('.'), ADRES = 'github.com/CaliFried77/kosu-lab';
   // fonts: {metin: base64, baslik: base64}, resim: gorsel() çıktısı. Dönüş: Uint8Array
@@ -385,6 +410,9 @@
         col('data', 'Fill'); m.pts.forEach(p => d.circle(X(p.v), Y(p.h), 0.85, 'F')); col('brand', 'Draw'); d.setLineWidth(0.6); d.line(X(v0), Y(m.a + m.b * v0), X(v1), Y(m.a + m.b * v1)); T(m.ad, L + CW - 2, alt - 2.5, 8.2, 'brand', 1, 'right');
         T('Tempo (dakika/km), dikeyde ortalama nabız', L + CW / 2, alt + 8.5, 7.8, 'ink2', 0, 'center'); y = alt + 11; bos = false;
       },
+      // basamaklar: her biri bir renk, altında adı ve sınırı; ok değerin yeri
+      basamak(b) { const { x, B } = b.basamak, w = CW / B.length; room(20); y += 4; if (x != null) { const q = L + x * w; col('ink', 'Fill'); d.triangle(q - 1.5, y - 2.6, q + 1.5, y - 2.6, q, y - 0.3, 'F'); } B.forEach((k, i) => { const now = x != null && Math.min(B.length - 1, Math.floor(x)) === i; col(k.c, 'Fill'); d.rect(L + i * w + 0.4, y + 0.3, w - 0.8, 3, 'F'); T(k.b, L + (i + 0.5) * w, y + 7.8, 10.4, now ? 'ink' : 'ink2', 1, 'center'); T(k.s, L + (i + 0.5) * w, y + 11.6, 8, 'ink2', 0, 'center'); if (k.n) T(k.n, L + (i + 0.5) * w, y + 15, 8, 'ink2', 0, 'center'); }); y += B[0].n ? 18 : 14.5; bos = false; },
+      puanlar(b) { const x = L + 34, w = CW - 34 - 12; for (const s of b.puanlar) { room(11.5); T(s.ad, L, y + 4.2, 10.4, 'ink', 1); col('rule', 'Fill'); d.rect(x, y + 1.6, w, 2.6, 'F'); col('brand', 'Fill'); d.rect(x, y + 1.6, w * s.v / 100, 2.6, 'F'); T(num(s.v), L + CW, y + 4.8, 12.5, 'ink', 1, 'right'); T(s.t, x, y + 8, 8, 'ink2'); y += 11.3; } bos = false; },
       ayak(b) { for (const a of b.ayak) { room(9); T(a.ad + (a.eski ? ' (emekli)' : ''), L, y + 3.8, 9.4); T(num(a.km) + ' km', L + CW, y + 3.8, 9.4, 'ink', 1, 'right'); col('rule', 'Fill'); d.rect(L, y + 5.4, CW, 1.1, 'F'); col(a.eski ? 'yok' : a.km >= b.sinir + 200 ? 'bad' : a.km >= b.sinir ? 'orta' : 'good', 'Fill'); d.rect(L, y + 5.4, CW * Math.min(1, a.km / (b.sinir + 200)), 1.1, 'F'); y += 9.4; } bos = false; },
       defter(b) { const r = 23; room(r + 3); img('beden', L, y, r, r); const y0 = y, s0 = d.getNumberOfPages(); for (const t of b.defter) { room(bol(t, 9.6, CW - r - 5).length * lh(9.6, 1.45)); para(t, 9.6, 0, 'ink', L + r + 5, CW - r - 5); y += 1.2; } if (d.getNumberOfPages() === s0) y = Math.max(y, y0 + r); y += 2; },
       dl(b) { // iki sütun: ek bölümü tek sayfaya sığsın
@@ -392,7 +420,7 @@
       },
       tanit(b) {
         page(); T('Bu raporu K.A.U hazırladı', L, y + 7.5, 24, 'ink', 1); y += 12; para('Koşuları Intervals.icu\'dan ya da Strava\'dan okuyan, koşucusunu tanıdıkça planını ona göre kuran kişisel koşu antrenörü. Android için, Türkçe, ücretsiz ve açık kaynak.', 11.5, 0, 'ink2', L, CW - 8); y += 6;
-        const E = [['karakter', 'Karakter', 'Altı stat, koşu derecesi ve seviye.'], ['ekip', 'Antrenör ekibi', 'Uykuna, yüküne ve söylediklerine bakıp günün koşusunu seçer.'], ['kosular', 'Koşular', 'Her koşunun haritası, bölgeleri ve yorumu.'], ['analiz', 'Analiz', 'Yük, gelişim, toparlanma ve uyku.']], w = (CW - 15) / 4, h = w * 1720 / 800;
+        const E = [['karakter', 'Karakter', 'Altı stat, koşu derecesi ve seviye.'], ['ekip', 'Antrenör ekibi', 'Uykuna, yüküne ve söylediklerine bakıp günün koşusunu seçer.'], ['kosular', 'Koşular', 'Her koşunun haritası, gücü ve yorumu.'], ['analiz', 'Analiz', 'Yük, gelişim, toparlanma ve uyku.']], w = (CW - 15) / 4, h = w * 1720 / 800;
         E.forEach(([k, t, s], i) => { const x = L + i * (w + 5); img('ekran-' + k, x, y, w, h); col('rule', 'Draw'); d.setLineWidth(0.25); d.roundedRect(x, y, w, h, 3, 3, 'S'); T(t, x, y + h + 6, 10.4, 'ink', 1); bol(s, 8.6, w).forEach((ln, j) => T(ln, x, y + h + 10.4 + j * 4.1, 8.6, 'ink2')); }); y += h + 25;
         T('Ekran görüntülerindeki koşucu ve sayılar uydurmadır.', L, y, 7.6, 'ink2'); y += 9;
         const I = [['Kişiye özel', 'Bölgeler ve tempolar genel tablolardan değil, koşucunun kendi koşularından hesaplanır.'], ['Kendini sınar', b.tanit.sapma], ['Bilime dayanır', 'Yöntemlerin kaynakları bir önceki sayfada yazar.'], ['Veriler telefonda kalır', 'K.A.U\'nun sunucusu yok, koşular ve sağlık kayıtları telefonda durur.']], iw = (CW - 12) / 2;
