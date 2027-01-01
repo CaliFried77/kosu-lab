@@ -1780,6 +1780,11 @@ function yontemler() {
           ['Uzun', 'En az 60 dakika sürer ya da son 30 günün en uzun koşusunun %80\'ini bulur.'], ['Uzun tempo', 'Uzun koşunun dörtte üçü %90\'ın üstünde geçer. Sınır yüksektir, çünkü uzun koşuda nabız kendiliğinden yükselir.'],
           ['İnterval', 'Hızlı bölümler yavaşlardan en az %15 hızlıdır, en az üç kez tekrarlanır ve her tekrar nabzı kolay sınırın üstüne çıkarır. Uzun ve eşit iki tekrar da yeter. Aralarda dakikada 140 adımın altı yürüyüş sayılır (Chase 2023).'],
           ['Yarım kalan tempo', 'Nabzın eşiğe yakınken yürümek zorunda kalıp sonra aynı tempoya dönmüşsündür ve bölümlerin uzunlukları birbirinden çok farklıdır.'], ['Progresif', 'Giderek hızlanan koşu: son kilometreler ilk kilometrelerden en az %7 hızlıdır.']]), 'Chase 2023'],
+      ['Rekor sırası', 'Koşunun her mesafede kaçıncı en hızlın olduğu', p('Koşunun içindeki en hızlı 1K, 5K, 10K gibi bölümler, bütün koşularındaki aynı mesafeyle karşılaştırılır. Başlıkta 1 km ve daha uzun, en az beş koşunda bulunan mesafeler öne çıkar.')],
+      ['Koşu gücü', 'Saat ölçmediyse hızdan, yokuştan ve kilondan tahmin', f('güç = kilo × hız × 0,25 × metre başına harcanan enerji') + p('Metre başına enerji düz yolun 3,8 joule\'üne hava direnci ve yokuşun farkı eklenerek bulunur. Yokuş, yükselti kaydının 100 metrelik bölümlerinden okunur. Saatin gücü kaydettiyse tahmin yerine o kayıt gösterilir.') +
+        p('Tahmin rüzgârı hesaba katmaz. Güç ölçen saatler farklı yöntemler kullandığı için onların değeriyle bire bir tutmaz.'), 'Minetti 2002 · di Prampero'],
+      ['Koşunun verimliliği', 'Aynı nabızda hangi hızda koştuğun', p('Koşunun hızı, kişisel nabız modelinle Verimlilik statının nabzına taşınır. Böylece kolay ve sert koşular aynı ölçüyle okunur ve son 90 günle karşılaştırılır.') +
+        p('İnterval, 15 dakikadan kısa koşu ve o nabızdan 30 atımdan uzak koşu için hesaplanmaz.')],
       ['Antrenman yükü', 'Bir koşunun seni ne kadar yorduğu', f('yük = dakika × y × 0,64 × e^(1,92 × y)') + p('y, nabzının dinlenik nabzınla maksimum nabzın arasındaki yeridir (0 ile 1). Eşik nabzında 1 saat 100 sayılır; Intervals.icu ve TrainingPeaks de aynı ölçeği kullanır.') +
         p('Yük 30 saniyelik nabız parçalarından toplanır. Parça kaydı yoksa ortalama nabızdan, nabız hiç yoksa kişisel modelin tahmininden hesaplanır.') +
         ynt([['Kondisyon', 'Son 42 günün üstel ortalaması.'], ['Yorgunluk', 'Son 7 günün üstel ortalaması.'], ['Form', 'Kondisyondan yorgunluk çıkarılınca kalan.']]), 'Banister · Coggan'],
@@ -2737,7 +2742,7 @@ function drawRun() {
 function trace() {
   const svg = $('rdTrace'); if (!svg || !RD || !svg.clientWidth) return;
   const s = RD.s; if (!s || !s.distance) { svg.innerHTML = '<text x="12" y="30">Bu koşunun ayrıntılı kaydı yok.</text>'; return; }
-  const W = svg.clientWidth, H = svg.clientHeight, L = 40, R = 36, T = 14, B = 22, d = s.distance, n = d.length, dx = d[n - 1] / 1000;
+  const W = svg.clientWidth, H = svg.clientHeight, L = 40, R = 36, T = 24, B = 22, d = s.distance, n = d.length, dx = d[n - 1] / 1000;
   const X = x => L + x / 1000 / dx * (W - L - R);
   // tempo zamana göre yumuşatılır: telefonda kayıt saniye saniye gelir, nokta sayısıyla yumuşatınca GPS gürültüsü kalıyordu. Tekrar ve hızlanma varsa pencere kısa ki tepeler törpülenmesin
   const tm = s.time || [], v0 = s.velocity_smooth || [], yw = RD.rep?.iv || RD.rep?.brk || RD.rep?.ev?.some(e => e.k === 'srg') ? 15 : 25; let wa = 0, wb = 0;
