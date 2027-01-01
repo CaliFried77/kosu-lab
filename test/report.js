@@ -2,6 +2,7 @@
 // PDF geçerli ve Türkçe harfler metin olarak okunur. Sonra uygulamada Ayarlar > Raporu oluştur düğmesi dosyayı indirir.
 // Çalıştır: node test/report.js   (kaynak: KOSU_SRC ya da ../app)
 process.env.TZ = 'Europe/Istanbul';
+const KY = require('./kayma-kaydi.cjs');
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const SRC = process.env.KOSU_SRC || path.join(__dirname, '../app');
 global.RM = require(SRC + '/model.js'); const C = require(SRC + '/coach.js'); global.COACH = C;
@@ -16,7 +17,7 @@ for (let d = 300; d > 1; d -= 2 + Math.floor(rnd() * 3)) {
   const k = rnd(), v = k < 0.6 ? 2.6 + rnd() * 0.2 : k < 0.85 ? 3.2 + rnd() * 0.15 : 2.75, dist = k >= 0.85 ? 14000 + rnd() * 4000 : 6000 + rnd() * 4000, id = 'r' + d, t = NOW - d * DAY + 21 * 36e5;
   runs.push({ id, t, dist, time: dist / v, v, name: 'Run', sport: 'Run', cad: 170 + rnd() * 8, elev: 20, wx: { temperature: 8 + rnd() * 15, wind_speed: 3, wind_direction: 'N' } });
   perf[id] = { hr: 95 + 25 * v + rnd() * 3, mx: 180 + Math.round(rnd() * 12), be: dist >= 5000 ? { FastestMile: 1609 / (v * 1.06), Fastest5k: 5000 / (v * 1.03), ...(dist >= 10000 ? { Fastest10k: 10000 / v } : {}) } : {} };
-  if (dist > 12000) dec[id] = { p: 0.03 + rnd() * 0.03, s: 1, h: 0.01, e: [] };
+  if (dist > 12000) dec[id] = { ky: KY(0.03 + rnd() * 0.03), h: 0.01, e: [], kt: [dist / 250, 6, 1, 0] };
 }
 runs.sort((a, b) => b.t - a.t);
 const days = []; for (let i = 100; i >= 0; i--) days.push({ d: new Date(NOW - i * DAY).toLocaleDateString('sv-SE'), rhr: 52 + Math.round(rnd() * 4), sl: 6 + rnd() * 2, ss: 70 + Math.round(rnd() * 15), hrv: 50 + Math.round(rnd() * 10), ...(i % 4 ? {} : { kg: 72 - (100 - i) * 0.02 }) });
