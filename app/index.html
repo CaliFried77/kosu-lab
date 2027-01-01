@@ -549,9 +549,18 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
       <div class="form">
         <label>Haftada kaç koşu<select id="sWkN"><option value="">2 (varsayılan)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select><small>Haftalık planın bu sayıya göre kurulur</small></label>
         <label id="sHfL" style="grid-column:1/-1" hidden>Koşu günlerin<select id="sHf"><option value="ayni">Her hafta aynı düzende</option><option value="degisken">Haftadan haftaya değişiyor</option><option value="gunluk">Günden güne değişiyor</option></select><small id="sHfN"></small></label>
-        <label>Ayakkabı uyarısı (km)<input type="number" id="shoeReminder" min="100" max="3000" step="50"><small id="shoeReminderSrc">Ayakkabın bu mesafeye gelince uyarı çıkar</small></label>
       </div>
       <p class="sub" style="margin-top:18px">Hazırlandığın bir yarış varsa gününü ve mesafesini yaz, plan ona göre kurulur.</p><div class="btns"><a class="btn" href="#antrenor" data-to="hedefK">Hedef yarışını yaz</a></div>
+    </div></details>
+    <details class="card ayg" id="ayAyk"><summary><span class="sbas" data-ik="ayak"><span>Ayakkabıların<small id="ayAykO"></small></span></span></summary><div class="mc">
+      <p class="sub">Ayakkabını bir kez yaz, kilometresini koşularından uygulama toplar. Bir koşuda başkasını giydiysen o koşunun sayfasından değiştirebilirsin.</p>
+      <div id="aykL"></div>
+      <h4 class="mh">Ayakkabı ekle</h4>
+      <div class="form"><label>Adı<input id="aykAd" maxlength="40" autocomplete="off" placeholder="ör. Mavi olan"></label><label>İlk giydiğin gün<button type="button" id="aykTb" class="alan" aria-haspopup="dialog"></button><small>O günden sonraki koşuların buna yazılır</small></label><input id="aykT" type="hidden">
+        <label>Önceki kilometresi<input id="aykKm" type="number" inputmode="decimal" min="0" max="5000" step="any" placeholder="0"><small>Uygulamada görünmeyen koşuların varsa</small></label></div>
+      <p class="sub" id="aykMsg" role="status"></p><div class="btns"><button type="button" class="go" id="aykEkle">Ekle</button></div>
+      <h4 class="mh">Ne zaman haber verilsin?</h4>
+      <div class="form"><label>Ayakkabı uyarısı (km)<input type="number" id="shoeReminder" min="100" max="3000" step="50"><small id="shoeReminderSrc">Ayakkabın bu mesafeye gelince uyarı çıkar</small></label></div>
     </div></details>
     <details class="card ayg" id="ayEkip"><summary><span class="sbas" data-ik="soz"><span>Antrenörlerin<small id="ayEkipO"></small></span></span></summary><div class="mc">
       <p class="sub">Yeni ekipte beş antrenör sana ayrı ayrı bakar, kararı Kheiron verir. Eski düzende tek antrenör konuşur. İstediğin an değiştirebilirsin, kayıtlarına dokunulmaz.</p><div class="seg" id="sEk" role="group" aria-label="Antrenör düzeni"><button type="button" data-k="">Eski düzen</button><button type="button" data-k="1">Yeni ekip</button></div>
@@ -561,6 +570,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
     <details class="card ayg nat" id="ayBil" hidden><summary><span class="sbas" data-ik="saat"><span>Bildirimler<small id="ayBilO"></small></span></span></summary><div class="mc">
       <div class="form"><label>Koşu hatırlatması<select id="sNotif"><option value="auto">Koşudan önce, saati antrenör seçsin</option><option value="">Kapalı</option><option value="06:00">06:00</option><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option><option value="22:00">22:00</option><option value="23:00">23:00</option></select><small>Koşu günlerinde planın, koşudan sonra da kısa bir yorum gelir. Kapatırsan antrenörlerden hiç bildirim gelmez.</small></label></div>
       <div id="sEirB"></div>
+      <p class="sub" id="notKapali" hidden>Uygulama kapalıyken koşu yorumu gelmesi için Intervals.icu ya da Strava bağlı olmalı. Şimdiki yolunda yorumu uygulamayı açınca görürsün.</p>
       <div class="btns"><button id="tryReminder" type="button" class="ghost">Deneme bildirimi gönder</button></div>
     </div></details>
     <details class="card ayg" id="ayHrv"><summary><span class="sbas" data-ik="atim"><span>Sabah HRV<small id="ayHrvO"></small></span></span></summary><div class="mc">
@@ -571,7 +581,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
     <details class="card ayg nat" id="ayBag" hidden><summary><span class="sbas" data-ik="bag"><span>Bağlantılar<small id="ayBagO"></small></span></span></summary><div class="mc">
       <p class="sub">Koşuların, uykun ve dinlenik nabzın buradaki yollardan gelir. Biri yeter, birkaçı birlikte de çalışır.</p><div class="btns"><a class="btn" href="#kurulum/saat">Saatini seçip adım adım bağla</a></div>
       <div id="kayS" role="radiogroup" aria-label="Yeni koşular nereden gelsin?" hidden><h4 class="mh">Yeni koşular nereden gelsin?</h4>
-        <label class="eirk"><input type="radio" name="kay" value="icu"><span><b lang="en">Intervals.icu</b><br>Koşu, saatinden oraya, oradan da buraya gelir. Orada bulunmayan koşu Strava’dan alınır. Ayakkabıların da Strava’dan okunur.</span></label>
+        <label class="eirk"><input type="radio" name="kay" value="icu"><span><b lang="en">Intervals.icu</b><br>Koşu, saatinden oraya, oradan da buraya gelir. Orada bulunmayan koşu Strava’dan alınır. Strava’daki ayakkabıların da okunur.</span></label>
         <label class="eirk"><input type="radio" name="kay" value="strava"><span><b>Strava</b><br><span lang="en">Intervals.icu</span> yalnız uykunu ve dinlenik nabzını verir.</span></label>
         <p class="sub">Seçimin bundan sonraki koşular içindir. Telefondaki koşuların olduğu gibi kalır.</p></div>
       <h4 class="mh bgh"><span lang="en">Intervals.icu</span><small id="icuDur"></small></h4>

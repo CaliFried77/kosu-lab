@@ -7,14 +7,14 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** JS ↔ KosuJob: Strava anahtarı, son koşunun zamanı ve antrenörün hazır cümleleri. Değerler yalnız uygulamanın özel alanında durur, yedeğe girmez. */
+/** JS ↔ KosuJob: Intervals.icu ve Strava anahtarları, son koşunun zamanı ve antrenörün hazır cümleleri. Değerler yalnız uygulamanın özel alanında durur, yedeğe girmez. */
 @CapacitorPlugin(name = "Kosu")
 public class KosuPlugin extends Plugin {
     @PluginMethod
     public void set(PluginCall call) {
         SharedPreferences.Editor e = KosuJob.prefs(getContext()).edit();
-        for (String k : new String[] { "id", "secret", "access", "refresh", "say" }) if (call.getString(k) != null) e.putString(k, call.getString(k));
-        for (String k : new String[] { "exp", "after" }) if (call.getData().has(k)) e.putLong(k, call.getData().optLong(k));
+        for (String k : new String[] { "id", "secret", "access", "refresh", "icuKey", "icuId", "say" }) if (call.getString(k) != null) e.putString(k, call.getString(k));
+        for (String k : new String[] { "exp", "after", "son" }) if (call.getData().has(k)) e.putLong(k, call.getData().optLong(k));
         Boolean on = call.getBoolean("on");
         if (on != null) e.putBoolean("on", on);
         e.commit();

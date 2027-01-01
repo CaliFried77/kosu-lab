@@ -94,16 +94,16 @@ const KURULUM = U => {
     const d = H = await p.izin().catch(() => p.durum()); if (!d.var) { ciz(1); return false; } if (!d.izin?.includes('READ_EXERCISE')) { msg(IZIN); return false; }
     LS.set('kl.saglik', { on: 1 }); return true;
   }
-  // Yeni koşuları ve günleri okur (sync içinden). İzin geri alındıysa bağlantı kapanır. Yeniden eskiye gider; yarıda kalırsa (Android saatte belli sayıda okumaya izin verir) gelenler durur, kalanı sonraki okumada alınır
+  // Yeni koşuları ve günleri okur (sync içinden). Saat telefonla günler sonra eşitlenebilir, onun için son iki haftaya her seferinde bakılır. İzin geri alındıysa bağlantı kapanır. Yeniden eskiye gider; yarıda kalırsa (Android saatte belli sayıda okumaya izin verir) gelenler durur, kalanı sonraki okumada alınır
   async function saglikOku() {
     const p = P(), k = LS.get('kl.saglik', {}); if (!p || !k.on) return; const d = H = { ...(await p.durum()), oku: 1 }, rota = { ...k.rota }; // rota: haritası izin bekleyen koşular, kimlik → kayıt
     if (!d.izin?.includes('READ_EXERCISE')) { H.oku = 0; LS.set('kl.saglik', { ...k, on: 0, dustu: 1 }); return; }
-    const bu = Date.now(), from = k.at ? k.at - 3 * DAY : bu - (d.izin.includes('READ_HEALTH_DATA_HISTORY') ? 730 : 30) * DAY; let at = k.at, n = 0;
+    const bu = Date.now(), from = k.at ? k.at - 14 * DAY : bu - (d.izin.includes('READ_HEALTH_DATA_HISTORY') ? 730 : 30) * DAY; let at = k.at, n = 0, yine = null, iyi = 0;
     try {
       const g = SAAT.gunler(HC.d && HC.d.days, await p.gunler({ from })); if (g.n) { HC.d = { v: 3, at: 0, ...HC.d, days: g.days }; DATA.put('well', HC.d); }
-      for (const s of ((await p.kosular({ from })).kosular || []).sort((a, b) => b.bas - a.bas)) { if (await DATA.telVar(st, s.bas, s.bit)) continue; const a = await p.ayrinti(s), x = SAAT.kosu(s, a); if (!x) continue; if (await DATA.telEkle(st, PS, x, 'hc')) n++; if (s.rota && !(a.rota || []).length) rota[s.id] = s; if (n % 20 === 0) tazele(); }
-      at = bu;
-    } finally { H.oku = 0; LS.set('kl.saglik', { on: 1, at, rota: Object.fromEntries(Object.entries(rota).slice(-200)) }); if (n) { st.runs.sort((a, b) => b.t - a.t); await DATA.save(st); await DATA.put('polys', PS); } }
+      for (const s of ((await p.kosular({ from })).kosular || []).sort((a, b) => b.bas - a.bas)) { if (await DATA.telVar(st, s.bas, s.bit)) continue; let a; try { a = await p.ayrinti(s); iyi++; } catch (e) { if (e && e.code && e.code !== 'hata') throw e; yine = e; continue; } const x = SAAT.kosu(s, a); if (!x) continue; if (await DATA.telEkle(st, PS, x, 'hc')) n++; if (s.rota && !(a.rota || []).length) rota[s.id] = s; if (n % 20 === 0) tazele(); }
+      if (yine && !iyi) throw yine; if (!yine || k.yine) at = bu; // okunamayan tek bir koşu ötekileri durdurmaz; aynı aralık bir kez daha denenir
+    } finally { H.oku = 0; LS.set('kl.saglik', { on: 1, at, ...(yine && (!iyi || !k.yine) ? { yine: iyi ? 1 : 0 } : {}), rota: Object.fromEntries(Object.entries(rota).slice(-200)) }); if (n) { st.runs.sort((a, b) => b.t - a.t); await DATA.save(st); await DATA.put('polys', PS); } }
   }
   const rotaYer = () => { const n = Object.keys(LS.get('kl.saglik', {}).rota || {}).length; return n ? '<p class="sub">' + n + ' koşunun haritası için Health Connect ayrıca izin istiyor. Açılan pencerede “Her zaman izin ver”i seçersen hepsi birden gelir ve bir daha sorulmaz.</p><div class="btns">' + dug('Haritaları da al', 'rota', 'ghost') + '</div>' : ''; };
   async function rotaAl(msg) {

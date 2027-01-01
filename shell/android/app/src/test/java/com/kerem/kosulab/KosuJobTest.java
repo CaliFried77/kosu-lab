@@ -56,7 +56,7 @@ public class KosuJobTest {
         KosuPing k = ping("2026-12-24T00:05:00", s, act("Run", "2026-12-23T23:00:00", 7.53, 148.2, 3300));
         assertEquals("7,5 km tamam, tam istediğim gibi", k.title);
         assertEquals("Nabız 148", k.body);
-        assertEquals(at("2026-12-23T23:00:00"), k.seen);
+        assertEquals("koşunun bitişi", at("2026-12-23T23:55:00"), k.seen); assertEquals(at("2026-12-23T23:00:00"), k.last);
         assertEquals("gece yarısından sonraki koşu önceki güne sayılır", "3 km hızlı", ping("2026-12-24T01:00:00", s, act("Run", "2026-12-24T00:20:00", 3.01, 170, 1200)).title);
         assertEquals("3 atım pay", "5 km tamam, tam istediğim gibi", ping("2026-12-23T20:00:00", s, act("Run", "2026-12-23T19:00:00", 5, 163, 1800)).title);
         assertEquals("nabız yoksa nabızdan söz etmez", "5 km tamam", ping("2026-12-23T20:00:00", s, act("Run", "2026-12-23T19:00:00", 5, 0, 1800)).title);
@@ -76,10 +76,10 @@ public class KosuJobTest {
         KosuPing night = ping("2026-12-24T03:00:00", s, act("Run", "2026-12-23T23:00:00", 7.5, 148, 3300));
         assertTrue("gece geç geldi, sabaha kalsın", night.later); assertNull(night.title); assertEquals(s, night.seen);
         assertNotNull("sabah gelir", ping("2026-12-24T08:10:00", s, act("Run", "2026-12-23T23:00:00", 7.5, 148, 3300)).title);
-        assertNull("görülen koşu", ping("2026-12-23T20:00:00", at("2026-12-23T19:00:00"), act("Run", "2026-12-23T19:00:00", 5, 150, 1800)).title);
+        assertNull("görülen koşu", ping("2026-12-23T20:00:00", at("2026-12-23T19:00:01"), act("Run", "2026-12-23T19:00:00", 5, 150, 1800)).title);
     }
 
-    ServerSocket srv; final List<String> reqs = new ArrayList<>(); String acts = "[]", hava = "{}"; int code = 200;
+    ServerSocket srv; final List<String> reqs = new ArrayList<>(); String acts = "[]", icu = "[]", hava = "{}"; int code = 200, icuKod = 200;
     Context c; NotificationManager nm;
 
     @Before
@@ -87,7 +87,7 @@ public class KosuJobTest {
         c = RuntimeEnvironment.getApplication(); nm = c.getSystemService(NotificationManager.class);
         srv = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
         new Thread(() -> { while (!srv.isClosed()) try (Socket x = srv.accept()) { serve(x); } catch (Exception e) { if (!srv.isClosed()) throw new RuntimeException(e); } }).start();
-        KosuJob.api = KosuJob.meteo = "http://127.0.0.1:" + srv.getLocalPort();
+        KosuJob.api = KosuJob.icu = KosuJob.meteo = "http://127.0.0.1:" + srv.getLocalPort();
     }
 
     void serve(Socket x) throws Exception {
@@ -99,8 +99,8 @@ public class KosuJobTest {
         }
         char[] b = new char[len]; for (int n = 0; n < len; ) n += r.read(b, n, len - n);
         reqs.add(first.replace(" HTTP/1.1", "") + " " + auth + " " + new String(b));
-        byte[] o = (first.contains("/oauth/token") ? "{\"access_token\":\"A2\",\"refresh_token\":\"R2\",\"expires_at\":" + (System.currentTimeMillis() / 1000 + 21600) + "}" : first.contains("/v1/forecast") ? hava : acts).getBytes(StandardCharsets.UTF_8);
-        x.getOutputStream().write(("HTTP/1.1 " + code + " x\r\nConnection: close\r\nContent-Length: " + o.length + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        byte[] o = (first.contains("/oauth/token") ? "{\"access_token\":\"A2\",\"refresh_token\":\"R2\",\"expires_at\":" + (System.currentTimeMillis() / 1000 + 21600) + "}" : first.contains("/v1/forecast") ? hava : first.contains("/api/v1/athlete") ? icu : acts).getBytes(StandardCharsets.UTF_8);
+        x.getOutputStream().write(("HTTP/1.1 " + (first.contains("/api/v1/athlete") ? icuKod : code) + " x\r\nConnection: close\r\nContent-Length: " + o.length + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         x.getOutputStream().write(o); x.getOutputStream().flush();
     }
 
@@ -152,6 +152,74 @@ public class KosuJobTest {
         KosuJob.prefs(c).edit().putBoolean("on", true).commit(); code = 429;
         try { KosuJob.check(c); fail(); } catch (java.io.IOException e) { assertEquals("Strava 429", e.getMessage()); }
         assertEquals(0, KosuJob.prefs(c).getLong("seen", 0));
+    }
+
+    /* ---- iki hesap, tek bildirim ---- */
+    static final long SN = 2400;
+
+    /** Aynı koşunun Intervals.icu'daki kaydı; Strava'dakinden kay saniye sonra başlar. */
+    static JSONObject icuK(long start, double km, long sec, double hr) throws Exception {
+        return new JSONObject().put("id", "i" + start).put("type", "Run").put("source", "HUAWEI").put("start_date", Instant.ofEpochSecond(start).toString()).put("start_date_local", LocalDateTime.ofInstant(Instant.ofEpochSecond(start), ZoneId.systemDefault()).toString()).put("distance", km * 1000).put("moving_time", sec).put("elapsed_time", sec + 20).put("average_heartrate", hr);
+    }
+
+    static JSONObject strK(long start, double km, long sec, double hr) throws Exception { JSONObject a = icuK(start, km, sec, hr); a.remove("type"); a.remove("source"); return a.put("sport_type", "Run").put("start_date_local", a.getString("start_date_local") + "Z"); }
+
+    static String liste(JSONObject... a) { return new JSONArray(List.of(a)).toString(); }
+
+    /** strava: 0 bağlı değil. Dönen: testin şimdiki zamanı (sn). */
+    long iki(boolean strava) throws Exception {
+        long now = System.currentTimeMillis() / 1000; icu = acts = "[]"; icuKod = code = 200; reqs.clear(); nm.cancelAll();
+        JSONObject say = new JSONObject(SAY); for (int i = 0; i < 3; i++) say.getJSONObject("days").put(LocalDate.now().minusDays(i).toString(), "easy");
+        KosuJob.prefs(c).edit().clear().putBoolean("on", true).putString("icuKey", "K").putString("icuId", "i42").putString("access", strava ? "A1" : "").putString("refresh", strava ? "R1" : "").putLong("exp", now + 9999).putLong("after", strava ? now - 86400 : 0).putLong("son", now - 86400).putString("say", say.toString()).commit();
+        return now;
+    }
+
+    String gelen() throws Exception { KosuJob.check(c); Notification n = sh(nm).getNotification(KosuJob.NOTE); nm.cancelAll(); return n == null ? null : n.extras.getString(Notification.EXTRA_TITLE); }
+
+    /** Gece 01–08 arası gelen eski koşu sabaha bırakılır; test o saatte çalışırsa da koşu yeni bitmiş olsun. */
+    static long taze(long now) { return now - SN - 60; }
+
+    @Test
+    public void yalnizIntervals() throws Exception {
+        long now = iki(false), t = taze(now);
+        assertNull(gelen());
+        assertEquals(1, reqs.size()); assertTrue(reqs.get(0), reqs.get(0).startsWith("GET /api/v1/athlete/i42/activities?oldest=" + LocalDate.ofInstant(Instant.ofEpochSecond(now - 86400), ZoneId.systemDefault()) + "&newest=" + LocalDate.now().plusDays(1) + " Basic QVBJX0tFWTpL"));
+        icu = liste(new JSONObject().put("id", "9").put("source", "STRAVA").put("start_date_local", "2026-12-31T10:00:00").put("_note", "x"), icuK(t, 7.53, SN, 148).put("type", "Ride"));
+        assertNull("bisiklet ve Strava'dan aktarılmış boş kayıt", gelen());
+        icu = liste(icuK(t, 7.53, SN, 148)); assertEquals("7,5 km tamam, tam istediğim gibi", gelen());
+        for (int i = 0; i < 3; i++) assertNull("her turda yeniden gelmez", gelen());
+        JSONObject z = icuK(t, 7.53, SN, 148); z.remove("start_date"); iki(false); icu = liste(z); assertEquals("UTC saati yoksa yerel saat", "7,5 km tamam, tam istediğim gibi", gelen());
+    }
+
+    @Test
+    public void ikiHesaptaAyniKosuTekBildirim() throws Exception {
+        for (int kay : new int[] { 0, 4, -4, 90, -90, 290 }) {
+            long t = taze(iki(true)); // ikisi birden gelmiş
+            icu = liste(icuK(t, 7.53, SN, 148)); acts = liste(strK(t + kay, 7.46, SN - 7, 149));
+            assertEquals("km iki kez sayılmaz, kayma " + kay, "7,5 km tamam, tam istediğim gibi", gelen()); assertNull("ikinci tur, kayma " + kay, gelen());
+            t = taze(iki(true)); // Strava geç kaldı
+            icu = liste(icuK(t, 7.53, SN, 148)); assertNotNull(gelen()); acts = liste(strK(t + kay, 7.46, SN - 7, 149)); assertNull("geç gelen Strava, kayma " + kay, gelen());
+            t = taze(iki(true)); // Intervals.icu geç kaldı
+            acts = liste(strK(t, 7.46, SN, 149)); assertNotNull(gelen()); icu = liste(icuK(t + kay, 7.53, SN - 7, 148)); assertNull("geç gelen Intervals, kayma " + kay, gelen());
+        }
+    }
+
+    @Test
+    public void biriYanitVermezse() throws Exception {
+        long t = taze(iki(true)); icu = liste(icuK(t, 5, SN, 140)); acts = liste(strK(t + 3, 5, SN, 140));
+        code = 500; assertNotNull("Strava kapalı", gelen()); code = 200; assertNull("açılınca yeniden gelmez", gelen());
+        t = taze(iki(true)); icu = liste(icuK(t, 5, SN, 140)); acts = liste(strK(t + 3, 5, SN, 140));
+        icuKod = 401; assertNotNull("Intervals kapalı", gelen()); icuKod = 200; assertNull(gelen());
+        iki(true); icuKod = code = 500; try { KosuJob.check(c); fail(); } catch (java.io.IOException e) { assertEquals(0, KosuJob.prefs(c).getLong("seen", 0)); }
+    }
+
+    /** Uygulama koşuyu açıkken almışsa (son: bitişi) hiçbir hesaptan bildirim gelmez; sonraki koşu ise gelir. */
+    @Test
+    public void uygulamaGormusse() throws Exception {
+        for (int kay : new int[] { 0, 5, -5, 120 }) { long t = taze(iki(true)); KosuJob.prefs(c).edit().putLong("son", t + SN).commit(); icu = liste(icuK(t + kay, 7.5, SN, 148)); acts = liste(strK(t, 7.5, SN, 148)); assertNull("kayma " + kay, gelen()); }
+        long now = iki(true), t = now - 3000; KosuJob.prefs(c).edit().putLong("son", t + 1200).commit(); // ilk kayıt uygulamada, devamı yeni geldi
+        icu = liste(icuK(t, 4, 1200, 148), icuK(t + 1500, 3, 1200, 148)); acts = liste(strK(t + 1502, 3, 1200, 148)); assertEquals("3 km tamam, tam istediğim gibi", gelen()); assertNull(gelen());
+        now = iki(true); t = now - 3000; icu = liste(icuK(t, 4, 1200, 148)); acts = liste(strK(t + 2, 4, 1200, 148), strK(t + 1500, 3, 1200, 148)); assertEquals("iki parça, biri tek hesapta", "7 km tamam, tam istediğim gibi", gelen());
     }
 
     /** Koşu günü: üç saat önce ve bir saat önce bakılır; kötüleşince bildirim yenilenir, düzelince silinir; günde en çok iki istek. */

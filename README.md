@@ -76,7 +76,7 @@ Sonradan başka bir yol eklemek istersen Ayarlar › Bağlantılar bölümüne b
 
 ## Hangi saatlerle çalışır?
 
-Tablodaki işaretler markaların ve Intervals.icu'nun kendi açıklamalarından çıkarıldı (1 Ocak 2027'de okundu). Gerçek bir saatle şimdiye kadar yalnız Huawei denendi. Başka bir saatte bir şey eksik gelirse [buradan](https://github.com/CaliFried77/kosu-lab/issues) yazabilirsin.
+Tablodaki işaretler markaların ve Intervals.icu'nun kendi açıklamalarından çıkarıldı (1 Ocak 2027'de okundu). Gerçek bir saatle şimdiye kadar yalnız Huawei denendi. Dosya okuma, Garmin ve Suunto saatlerinin gerçek kayıtlarıyla da karşılaştırıldı. Başka bir saatte bir şey eksik gelirse [buradan](https://github.com/CaliFried77/kosu-lab/issues) yazabilirsin.
 
 | Saat | Yol (önce yazan önerilir) | Koşu | Nabız | Harita | Uyku | Dinlenik nabız | HRV | Gerçek saatle denendi mi? |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -113,7 +113,9 @@ Tablodaki işaretler markaların ve Intervals.icu'nun kendi açıklamalarından 
 - **Authorization Callback Domain** alanına `localhost` yaz.
 - Sayfadaki **Client ID** ve **Client Secret** değerlerini K.A.U'ya gir.
 
-Intervals.icu ve Strava birlikte bağlıysa yeni koşular Intervals.icu'dan alınır. Orada bulunmayan koşu ve ayakkabıların Strava'dan gelir. Bunu Ayarlar › Bağlantılar bölümünden değiştirebilirsin. Koşu bitince uygulama kapalıyken gelen yorum bildirimi şimdilik yalnız Strava bağlıyken çalışır.
+Intervals.icu ve Strava birlikte bağlıysa yeni koşular Intervals.icu'dan alınır. Orada bulunmayan koşular ve Strava'daki ayakkabıların Strava'dan gelir; aynı koşu iki kez sayılmaz. Bunu Ayarlar › Bağlantılar bölümünden değiştirebilirsin. Ayakkabılarını Strava olmadan da Ayarlar › Ayakkabıların bölümünden eklersin, kilometreleri koşularından toplanır.
+
+Koşu bitince uygulama kapalıyken gelen yorum bildirimi, Intervals.icu ya da Strava bağlıyken çalışır (Intervals.icu için APK 1.17 gerekir). İkisi birden bağlıysa aynı koşu için tek bildirim gelir. Yalnız Health Connect ya da dosya kullanıyorsan yeni koşun, uygulamayı açınca ya da dosyayı ekleyince görünür.
 
 ## Gizlilik
 

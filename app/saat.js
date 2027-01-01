@@ -29,7 +29,9 @@
   // s: {id, bas, bit (ms), tur (33 koşu, 34 koşu bandı), ad}, a: {hr: [[ms, atım]], hiz: [[ms, m/sn]], kad: [[ms, adım/dk]], mes: [[ms, ms, m]], rota: [[ms, enlem, boylam, yükselti]]}. Dönen: DOSYA'nın koşu biçimi ya da null
   function kosu(s, a) {
     const n = Math.round((s.bit - s.bas) / 1000) + 1; if (!(n >= 60 && n <= 12 * 3600)) return null; const sn = L => (L || []).filter(x => x.every(SAYI)).map(([t, ...v]) => [(t - s.bas) / 1000, ...v]).sort((x, y) => x[0] - y[0]);
-    const mes = (a.mes || []).filter(x => x.every(SAYI) && x[1] > x[0] && x[2] >= 0).map(([x, y, m]) => [(x - s.bas) / 1000, (y - s.bas) / 1000, m]).sort((x, y) => x[0] - y[0]), top = mes.reduce((t, x) => t + x[2], 0), hiz = sn(a.hiz), rota = sn(a.rota && a.rota.map(p => [p[0], p[1], p[2]])), yuk = sn((a.rota || []).filter(p => SAYI(p[3])).map(p => [p[0], p[3]]));
+    let mes = (a.mes || []).filter(x => x.every(SAYI) && x[1] > x[0] && x[2] >= 0).map(([x, y, m]) => [(x - s.bas) / 1000, (y - s.bas) / 1000, m]).sort((x, y) => x[0] - y[0]).filter((x, i, L) => !i || x.join() !== L[i - 1].join());
+    const but = mes.find(x => x[1] - x[0] > 0.9 * n), par = mes.filter(x => x[1] - x[0] <= 0.9 * n); if (but) mes = par.length > n / 120 && Math.abs(par.reduce((t, x) => t + x[2], 0) / but[2] - 1) < 0.05 ? par : [but]; // hem toplamı hem parçaları yazan uygulamada mesafe iki kez sayılmaz
+    const top = mes.reduce((t, x) => t + x[2], 0), hiz = sn(a.hiz), rota = sn(a.rota && a.rota.map(p => [p[0], p[1], p[2]])), yuk = sn((a.rota || []).filter(p => SAYI(p[3])).map(p => [p[0], p[3]]));
     const V = hiz.length > n / 60 ? diz(n, hiz, 90).map(v => v ?? 0) : null, T = Array.from({ length: n }, (_, i) => i); let D = null;
     if (mes.length > n / 120) { const P = [[0, 0]]; let t = 0; for (const [x, y, m] of mes) { if (x > P[P.length - 1][0]) P.push([x, t]); P.push([Math.max(y, P[P.length - 1][0]), t += m]); } D = diz(n, P, Infinity); let y = 0; D = D.map(d => y = Math.max(y, d ?? y)); } // parça parça mesafe
     else if (V) { let m = 0; D = V.map(v => m += v); if (top > 0 && m > 0) D = D.map(d => d * top / m); } // tek toplam ve saniyelik hız

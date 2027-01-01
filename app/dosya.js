@@ -7,15 +7,20 @@
   const uzak = (a, b, c, d) => 6371008.8 * 2 * Math.asin(Math.sqrt(Math.sin((c - a) * rad / 2) ** 2 + Math.cos(a * rad) * Math.cos(c * rad) * Math.sin((d - b) * rad / 2) ** 2));
   const sayi = x => x != null && x !== '' && Number.isFinite(+x) ? +x : null;
 
+  const sonu = D => D.reduce((a, x) => x > a ? x : a, 0); // toplam mesafe; son dakikalarda mesafe yazılmamış olabilir
+
   // Nokta listesi [{t (ms), la, lo, el, hr, cad, v, w, d}] → koşu. Mesafe yoksa konumdan: tek tek noktalar titrediği için yol ±2 noktanın ortalamasından ölçülür
   function kur(P, ust) {
-    P = P.filter(p => p.t > 0).sort((a, b) => a.t - b.t).filter((p, i, L) => !i || p.t > L[i - 1].t); if (P.length < 10) return null;
+    const L = []; for (const p of P.filter(p => p.t > 0).sort((a, b) => a.t - b.t)) { const o = L[L.length - 1]; if (!o || p.t > o.t) L.push({ ...p }); else for (const k in p) o[k] ??= p[k]; } // Suunto konumu, nabzı ve hızı aynı saniyeye ayrı ayrı yazar
+    P = L; if (P.length < 10) return null;
     const t0 = P[0].t, T = P.map(p => (p.t - t0) / 1000), al = k => P.some(p => p[k] != null) ? P.map(p => p[k] ?? null) : null;
-    let D = al('d'); if (D && !(Math.max(...D.filter(x => x != null).slice(-1)) > 0)) D = null;
-    if (!D) { const K = P.map((p, i) => i).filter(i => P[i].la != null); if (K.length < 10) return null;
+    let D = al('d'); if (D && !sonu(D)) D = null;
+    const K = P.map((p, i) => i).filter(i => P[i].la != null);
+    if (!D && K.length < 10) { if (!P.some(p => p.v > 0)) return null; let m = 0, v = 0; D = P.map((p, i) => { if (i) m += Math.min(T[i] - T[i - 1], 15) * (v + (p.v ?? v)) / 2; v = p.v ?? v; return m; }); } // ne mesafe ne konum: bantta yalnız hız yazan saat
+    if (!D) {
       const or = (i, k) => { let s = 0, n = 0; for (let q = Math.max(0, i - 2); q <= Math.min(K.length - 1, i + 2); q++) if (Math.abs(T[K[q]] - T[K[i]]) <= 3) { s += P[K[q]][k]; n++; } return s / n; };
       D = P.map(() => null); let m = 0, a = null; K.forEach((x, i) => { const b = [or(i, 'la'), or(i, 'lo')]; if (a) m += uzak(a[0], a[1], b[0], b[1]); a = b; D[x] = m; }); }
-    if (T[T.length - 1] < 60 || !(Math.max(0, ...D.slice(-20)) >= 200)) return null; // yanlışlıkla başlatılan kayıt
+    if (T[T.length - 1] < 60 || !(sonu(D) >= 200)) return null; // yanlışlıkla başlatılan kayıt
     const akis = [{ type: 'time', data: T }, { type: 'distance', data: D }], ekle = (type, k) => { const d = al(k); if (d) akis.push({ type, data: d }); };
     ekle('velocity_smooth', 'v'); ekle('heartrate', 'hr'); ekle('cadence', 'cad'); ekle('altitude', 'el'); ekle('watts', 'w'); const la = al('la'); if (la) akis.push({ type: 'latlng', data: la, data2: al('lo') });
     return { t: t0, ad: '', sport: 'Run', mesafe: null, sure: null, ...ust, akis };
@@ -24,7 +29,7 @@
   /* ---- FIT (ikili). Kayıt: başlık baytı, tanım iletisi alanların yerini söyler, veri iletisi o sırayla gelir ---- */
   const FIT0 = 631065600; // FIT saati 31 Aralık 1989'dan başlar
   function fit(buf) {
-    const b = new DataView(buf), bas = b.getUint8(0), son = Math.min(buf.byteLength, bas + b.getUint32(4, true)), tan = {}, rec = [], ses = []; let p = bas, ts = 0, tur = null;
+    const b = new DataView(buf), bas = b.getUint8(0), son = Math.min(buf.byteLength, bas + b.getUint32(4, true)), tan = {}, rec = [], ses = []; let p = bas, ts = 0, tur = null, yol = 0, sik = 0, spor = null;
     const oku = (i, tip, n, le) => { switch (tip & 31) {
       case 0: case 2: case 10: { const v = b.getUint8(i); return v === (tip === 10 ? 0 : 255) ? null : v; } case 1: { const v = b.getInt8(i); return v === 127 ? null : v; }
       case 3: { const v = b.getInt16(i, le); return v === 32767 ? null : v; } case 4: case 11: { const v = b.getUint16(i, le); return v === ((tip & 31) === 11 ? 0 : 65535) ? null : v; }
@@ -35,12 +40,13 @@
         if (h & 32) { const m = b.getUint8(p++); for (let q = 0; q < m; q++, p += 3) boy += b.getUint8(p + 1); } tan[h & 15] = { g, le, A, boy }; continue; }
       const d = tan[h & 128 ? h >> 5 & 3 : h & 15]; if (!d) throw Error('FIT'); if (p + d.boy > son) break; // yarım kalan kayıt: buraya kadarı okunur
       if (h & 128) { const o = h & 31; ts = (ts & ~31) + o + (o < (ts & 31) ? 32 : 0); }
-      if (d.g === 20 || d.g === 18 || d.g === 0) { const x = {}; for (const [no, yer, n, tip] of d.A) x[no] = oku(p + yer, tip, n, d.le); if (x[253] != null) ts = x[253];
+      if (d.g === 20 || d.g === 18 || d.g === 12 || d.g === 0) { const x = {}; for (const [no, yer, n, tip] of d.A) x[no] = oku(p + yer, tip, n, d.le); if (x[253] != null) ts = x[253];
+        if (d.g === 20 && x[5] == null) { const q = d.A.find(a => a[0] === 8 && a[2] === 3); if (q) { const [a, c, e] = [0, 1, 2].map(i => b.getUint8(p + q[1] + i)); if (a + c + e < 765) { const m = c >> 4 | e << 4; yol += m - sik & 4095; sik = m; x[5] = yol * 6.25; x[6] ??= (a | (c & 15) << 8) * 10; } } } // eski Garmin: hız ve mesafe üç bayta sıkışık, mesafe 256 m'de bir başa döner
         if (d.g === 0) { tur = x[0]; if (tur != null && tur !== 4) return []; } // 4: etkinlik. Garmin arşivindeki uyku, ayar ve nabız dosyaları atlanır
-        else if (d.g === 18) ses.push(x);
+        else if (d.g === 18) ses.push(x); else if (d.g === 12) spor = x[0];
         else { const el = x[78] ?? x[2], v = x[73] ?? x[6], ll = x[0] != null && x[1] != null; rec.push({ t: (ts + FIT0) * 1000, la: ll ? x[0] * 180 / 2 ** 31 : null, lo: ll ? x[1] * 180 / 2 ** 31 : null, el: el == null ? null : el / 5 - 500, hr: x[3] || null, cad: x[4] == null ? null : x[4] + (x[53] || 0) / 128, d: x[5] == null ? null : x[5] / 100, v: v == null ? null : v / 1000, w: x[7] ?? null }); } }
       p += d.boy; }
-    const S = ses.length ? ses : [{}];
+    const S = ses.length ? ses : [{ 5: spor }]; // kaydı yarım kalan dosyada tür ayrı satırdadır
     return S.map(s => { const a = s[2] != null && S.length > 1 ? (s[2] + FIT0) * 1000 : 0, c = a ? a + (s[7] || 0) + 2000 : Infinity, R = rec.filter(r => r.t >= a && r.t <= c), d0 = R.find(r => r.d != null)?.d || 0; // triatlon: her bölüm kendi kaydıyla
       if (s[5] != null && s[5] !== 1) return 'baska'; if (S.length > 1) for (const r of R) if (r.d != null) r.d -= d0;
       return kur(R, { mesafe: s[9] ? s[9] / 100 : null, sure: s[8] ? s[8] / 1000 : null, sport: s[6] === 3 ? 'TrailRun' : s[6] === 58 ? 'VirtualRun' : 'Run', belirsiz: s[5] == null, ad: typeof s[110] === 'string' ? s[110] : '' }); });
@@ -93,14 +99,17 @@
       const k = kur([...M.values()], { mesafe: top || null, sure: sayi(r.duration) ? r.duration / 1000 : null }); if (k) { n.kosu++; await her(k); } else n.bos++; }
   }
 
+  // Yolun onda birinden çoğunu 7 m/s'den (2:23/km) hızlı giden kayıt koşu değildir: ortalaması düşük çıkan bisiklet ve araba
+  const hizli = (T, D) => { let j = 0, m = 0; for (let i = 1; i < T.length; i++) if (D[i] != null && D[j] != null && T[i] - T[j] >= 15) { const d = D[i] - D[j]; if (d > 7 * (T[i] - T[j])) m += d; j = i; } else if (D[j] == null) j = i; return m > 0.1 * sonu(D); };
+
   // Seçilen dosyaların hepsini okur; her(kosu) her koşu için bir kez çağrılır. Dönen: {dosya, kosu, baska: koşu olmayan, bos: saniyelik kaydı olmayan, bozuk, sifreli}
   async function tara(dosyalar, her, ilerle) {
     const n = { dosya: 0, kosu: 0, baska: 0, bos: 0, bozuk: 0, sifreli: 0 }, ISE = /\.(fit|gpx|tcx)(\.gz)?$/i;
     const tek = async blob => { let buf = await blob.arrayBuffer(), b = new Uint8Array(buf); if (b[0] === 31 && b[1] === 139) { buf = await ac(new Blob([buf]), 'gzip'); b = new Uint8Array(buf); }
       if (b.length > 14 && String.fromCharCode(...b.slice(8, 12)) === '.FIT') return fit(buf); const x = new TextDecoder().decode(b); if (/<gpx[\s>]/i.test(x.slice(0, 4000))) return gpx(x); if (/<TrainingCenterDatabase[\s>]/i.test(x.slice(0, 4000))) return tcx(x); throw Error('biçim'); };
     const isle = async blob => { n.dosya++; let L; try { L = await tek(blob); } catch (e) { if (/WebView/.test(e.message)) throw e; n.bozuk++; return; }
-      for (const k of L) { if (k === 'baska') { n.baska++; continue; } if (!k) { n.bos++; continue; } const T = k.akis[0].data, D = k.akis[1].data, v = (k.mesafe || Math.max(0, ...D.slice(-50))) / (k.sure || T[T.length - 1]);
-        if (k.belirsiz && !(v > 1.5 && v < 6.5)) { n.baska++; continue; } delete k.belirsiz; n.kosu++; await her(k); } }; // türü yazmayan dosya hızından anlaşılır: yürüyüş ve bisiklet alınmaz
+      for (const k of L) { if (k === 'baska') { n.baska++; continue; } if (!k) { n.bos++; continue; } const T = k.akis[0].data, D = k.akis[1].data, v = (k.mesafe || sonu(D)) / (k.sure || T[T.length - 1]);
+        if (k.belirsiz && !(v > 1.5 && v < 6.5 && !hizli(T, D))) { n.baska++; continue; } delete k.belirsiz; n.kosu++; await her(k); } }; // türü yazmayan dosya hızından anlaşılır: yürüyüş ve bisiklet alınmaz
     const arsiv = async (blob, d) => { const L = await zip(blob); if (L.some(f => f.sifreli)) { n.sifreli++; return; } if (L.some(f => /com\.samsung\.shealth\.exercise\.\d+\.csv$/.test(f.ad))) return samsung(L, her, n);
       const S = L.filter(f => ISE.test(f.ad) || d < 2 && /\.zip$/i.test(f.ad)); for (const [i, f] of S.entries()) { if (ilerle) ilerle(i + 1, S.length, n.kosu); const q = await f.blob(); /\.zip$/i.test(f.ad) ? await arsiv(q, d + 1) : await isle(q); } };
     for (const [i, f] of dosyalar.entries()) { if (ilerle) ilerle(i + 1, dosyalar.length, n.kosu); const b = new Uint8Array(await f.slice(0, 4).arrayBuffer()); if (b[0] === 80 && b[1] === 75) await arsiv(f, 0); else await isle(f); }

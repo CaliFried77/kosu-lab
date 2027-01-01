@@ -331,6 +331,17 @@
   }
   const save = st => put('st', st);
 
+  // ---- Ayakkabılar ----
+  // S.ayk: koşucunun eklediği [{id, ad, km0 (uygulamada görünmeyen km), t, son (emekliye ayrıldığı an)}], S.aykV: hangi andan sonra hangisi giyiliyor [{t, id}], S.aykR: koşu sayfasında elle seçilen {koşu: ayakkabı ya da ''}.
+  // Her koşu tek ayakkabıya yazılır: elle seçilen, yoksa Strava'daki, yoksa o gün giyilen. Strava'nın toplamı kendi koşularını zaten içerdiği için üstüne yalnız oraya yazılmamış koşular eklenir.
+  // Dönen: {L: [{id, name, km, retired, primary, el (elle eklenmiş)}], of(koşu): ayakkabının kimliği ya da null}
+  function ayakkabi(st, S) {
+    const P = st.profile?.shoes || [], E = S.ayk || [], G = [...P, ...Object.entries(st.ayak || {}).filter(([id]) => !P.some(x => x.id === id)).map(([id, x]) => ({ ...x, id, retired: true }))], ids = new Set([...G, ...E].map(x => x.id)), V = (S.aykV || []).filter(v => !v.id || ids.has(v.id)).sort((a, b) => a.t - b.t);
+    const of = r => { const e = S.aykR?.[r.id]; return e === '' || ids.has(e) ? e || null : r.gear || V.findLast(v => v.t <= r.t)?.id || null; }, km = {}, ek = (id, x) => { km[id] = (km[id] || 0) + x; };
+    for (const r of st.runs) { const a = of(r), g = r.gear || null; if (a !== g) { if (a) ek(a, r.dist / 1000); if (g) ek(g, -r.dist / 1000); } }
+    const simdi = V.at(-1)?.id; return { of, L: [...G.map(x => ({ ...x, km: Math.max(0, x.km + (km[x.id] || 0)), primary: V.length ? x.id === simdi : !!x.primary })), ...E.map(x => ({ id: x.id, name: x.ad, km: (+x.km0 || 0) + (km[x.id] || 0), retired: !!x.son, primary: x.id === simdi, el: 1, t: x.t }))] };
+  }
+
   // ---- Telefonda duran koşu kaydı (dosyadan ya da Health Connect'ten): her koşunun akışı ayrı anahtarda ('a:' + koşu kimliği), küçük sayı dizileriyle ----
   const DIZI = { time: Float32Array, distance: Float32Array, velocity_smooth: Float32Array, altitude: Float32Array, heart_rate: Uint8Array, cadence: Uint8Array, watts: Uint16Array }, akisYok = () => Object.assign(new Error('kayıt yok'), { code: 'tool_error' });
   const akisYaz = (id, s) => { if (!DB.ok) return Promise.reject(Error('Telefonun kayıt alanı açılamadı, bu yüzden hiçbir şey değiştirilmedi.')); const o = {}; for (const k in DIZI) if (s[k]) o[k] = DIZI[k].from(s[k]); if (s.location) { o.la = Int32Array.from(s.location, p => Math.round(p[0] * 1e6)); o.lo = Int32Array.from(s.location, p => Math.round(p[1] * 1e6)); } return idb('readwrite', x => x.put(o, 'a:' + id)); };
@@ -360,7 +371,7 @@
     return 'vardi';
   }
   // Health Connect'teki koşu telefonda zaten var mı; kaydı (akışı) eksikse yok sayılır, yeniden okunur (yedekten dönen koşuda akış yoktur)
-  const telVar = async (st, bas, bit) => { const r = yakin(st.runs, { id: 'd', t: bas, time: (bit - bas) / 1000, dist: 0 }); return !!r && (!telMi(r.id) || !!await get('a:' + r.id)); };
+  const telVar = async (st, bas, bit) => { const r = yakin(st.runs, { id: 'd', t: bas, time: (bit - bas) / 1000, dist: 0 }); if (!r || !telMi(r.id)) return !!r; const a = await get('a:' + r.id); return !!a && (!!a.heart_rate || Date.now() - bit > 2 * DAY); }; // nabız koşudan sonra yazılmış olabilir: iki gün yeniden bakılır
   function store() {
     return { runs: [], perf: {}, lt: {}, dec: {}, profile: null, allBest: [], zones: null, lastFull: 0, lastSync: 0, total: 0 };
   }
@@ -593,5 +604,5 @@
     return { n, well: w };
   }
 
-  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, kat, syncIcu, kaynak, eforlar, cizgi, icuAkis, denkle, ayniKosu, backup, restore, mcpSource, restSource, store, save, open, put, DB, telKosu, telEkle, telVar, akisOku, akisSil, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, decCur, errCode, polyStore, syncPolys, syncIz, duzelt };
+  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, kat, syncIcu, kaynak, eforlar, cizgi, icuAkis, denkle, ayniKosu, backup, restore, mcpSource, restSource, store, save, ayakkabi, open, put, DB, telKosu, telEkle, telVar, akisOku, akisSil, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, decCur, errCode, polyStore, syncPolys, syncIz, duzelt };
 })(this);
