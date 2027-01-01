@@ -289,21 +289,21 @@
     const part = sessParts(runs), perWeek = recent.filter(r => !part[r.id]).length / RM.clamp(runs.length ? (g1 - runs[0].t) / (7 * DAY) : 8, 1, 8), wkN = RM.clamp(Math.round(+S.wkN || WK_N), 1, 5); // haftalık koşu sayısı hedefi (Ayarlar)
 
     // Stats
-    const vV = V.v ? RM.vAtVO2(V.v) : null;
     // Sürat: dayanıklılık koşucusu için 5K hızı. Son 120 günün en iyi 5K'sı; 3K / 2 mil eforu daha iyi bir 5K eşdeğeri veriyorsa o (Daniels eşdeğeri)
     const s5 = eff.filter(e => ['Fastest5k', 'Fastest3k', 'Fastest2Mile'].includes(e.k)).map(e => ({ ...e, t5: e.k === 'Fastest5k' && e.g === vdotOf(e) ? e.s : RM.danielsTime(e.g, 5000) })).sort((a, b) => a.t5 - b.t5)[0];
     const z2 = RM.hrZones(lthr)[1], vEasy = vAtHr({ reg, regT, Tref, validation }, z2.lo), // kolay aralığın yavaş ucu (easyZone.vLo ile aynı sayı)
       hrFair = rest + RM.FAIR_X * (hrmax - rest), vFair = vAtHr({ reg, regT, Tref, validation }, hrFair); // Verimlilik statının puanı da harfi de bu hızdan (fairEf)
     // En uzun koşu 8 hafta tam sayılır, sonraki 8 haftada payı sıfıra iner: 57. günde puan koşu yapılmadan 16 düşüyordu
     const uz = runs.filter(r => r.t > g1 - 2 * WIN.recent * DAY).map(r => ({ r, km: r.dist / 1000 * Math.min(1, 2 - (g1 - r.t) / DAY / WIN.recent) })).reduce((m, x) => x.km > m.km ? x : m, { r: null, km: 0 });
-    const endParts = [RM.lin(uz.km, ...RM.SCALE.endLong), slope != null ? RM.lin(slope, ...RM.SCALE.endSlope) : null].filter(x => x != null);
+    const W = RM.worldStd(yas, !male), vSaat = V.v && !zorsuz ? RM.hourV(V.v, V.e.d, slope) : null; // eğim ölçülmediyse RM beklenen eğimi kullanır
+    const endParts = [RM.kok(uz.km, W.km), V.v ? 100 * W.tM / RM.predictTime(V.v, V.e.d, slope, 42195) : null].filter(x => x != null);
     const stats = [
-      { key: 'aero', name: 'Aerobik motor', score: V.v ? RM.lin(V.v, ...RM.SCALE.aero) : null, raw: V.v ? 'VDOT ' + num1(V.v) : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
-      { key: 'thr', name: 'Eşik', score: mlss && vV && !zorsuz ? RM.lin(mlss / vV, ...RM.SCALE.thr) : null, raw: mlss && vV && !zorsuz ? 'eşik hızın, VO2max hızının ' + pcP(mlss / vV) : '–', how: 'Laktat eşiği hızının VO2max hızına oranı' },
-      { key: 'end', name: 'Dayanıklılık', score: endParts.length ? Math.round(mean(endParts)) : null, raw: (uz.r && uz.r.t <= g1 - WIN.recent * DAY ? Math.round((g1 - uz.r.t) / DAY / 7) + ' hafta önceki en uzun koşun ' + num1(uz.r.dist / 1000) + ' km, payı azalıyor' : 'son ' + WIN.recent / 7 + ' haftada en uzun koşun ' + num1(longest) + ' km') + (slope == null ? '' : -slope * Math.LN2 < 0.05 ? '; mesafe uzayınca VDOT\'un düşmüyor' : '; mesafe iki katına çıkınca VDOT\'un ' + num1(-slope * Math.LN2) + ' düşüyor'), how: 'En uzun koşun (8 haftadan sonra payı azalır) ve mesafe uzadıkça VDOT kaybın' },
-      { key: 'spd', name: 'Sürat', score: s5 ? RM.lin(5000 / s5.t5, ...RM.SCALE.speed) : null, raw: s5 ? 'en iyi 5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? s5.t5 === s5.s ? '' : ' (4 aydan eski ' + fmtT(s5.s) + ' eforundan)' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'En hızlı 5K\'n (ya da 3K eforundan eşdeğeri); ' + effWin + ' günden eski eforun payı her hafta azalır' },
-      { key: 'eco', name: 'Verimlilik', score: vFair ? RM.lin(vFair, ...RM.SCALE.econ) : null, raw: vFair ? Math.round(hrFair) + ' nabızda ' + fmtPace(1000 / vFair) + '/km' : '–', how: 'Nabız aralığının %75\'inde (Karvonen) koşabildiğin hız, kişisel modelden' },
-      { key: 'fit', name: 'Kondisyon', score: RM.lin(L.ctl, ...RM.SCALE.fit), raw: 'son 6 haftanın günlük ortalama yükü ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (TRIMP, eşikte 1 saat = 100)' }
+      { key: 'aero', name: 'Aerobik motor', score: V.v ? RM.puan(100 * W.t10 / RM.danielsTime(V.v, 10000)) : null, raw: V.v ? 'VDOT ' + num1(V.v) : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
+      { key: 'thr', name: 'Eşik', score: vSaat ? RM.puan(100 * vSaat / W.vHour) : null, raw: vSaat ? 'bir saat taşıyabileceğin tempo tahminen ' + fmtPace(1000 / vSaat) + '/km' : '–', how: 'Bir saat taşıyabileceğin hız: en iyi eforundan, mesafe uzadıkça ne kadar yavaşladığına göre' },
+      { key: 'end', name: 'Dayanıklılık', score: RM.puan(mean(endParts)), raw: (uz.r && uz.r.t <= g1 - WIN.recent * DAY ? Math.round((g1 - uz.r.t) / DAY / 7) + ' hafta önceki en uzun koşun ' + num1(uz.r.dist / 1000) + ' km, payı azalıyor' : 'son ' + WIN.recent / 7 + ' haftada en uzun koşun ' + num1(longest) + ' km') + (slope == null ? '' : -slope * Math.LN2 < 0.05 ? '; mesafe uzayınca VDOT\'un düşmüyor' : '; mesafe iki katına çıkınca VDOT\'un ' + num1(-slope * Math.LN2) + ' düşüyor'), how: 'En uzun koşun (8 haftadan sonra payı azalır) ve mesafe uzadıkça VDOT kaybın' },
+      { key: 'spd', name: 'Sürat', score: s5 ? RM.puan(100 * W.t5 / s5.t5) : null, raw: s5 ? 'en iyi 5K ' + fmtT(s5.t5) + (s5.k === 'Fastest5k' ? s5.t5 === s5.s ? '' : ' (4 aydan eski ' + fmtT(s5.s) + ' eforundan)' : ' (' + (s5.k === 'Fastest3k' ? '3K' : '2 mil') + ' eforundan)') : '–', how: 'En hızlı 5K\'n (ya da 3K eforundan eşdeğeri); ' + effWin + ' günden eski eforun payı her hafta azalır' },
+      { key: 'eco', name: 'Verimlilik', score: vFair ? RM.puan(100 * vFair / W.vFair) : null, raw: vFair ? Math.round(hrFair) + ' nabızda ' + fmtPace(1000 / vFair) + '/km' : '–', how: 'Nabız aralığının %75\'inde (Karvonen) koşabildiğin hız, kişisel modelden' },
+      { key: 'fit', name: 'Kondisyon', score: RM.puan(RM.kok(L.ctl, RM.UST.ctl)), raw: 'son 6 haftanın günlük ortalama yükü ' + L.ctl.toFixed(0), how: 'Son 6 haftanın antrenman yükü (TRIMP, eşikte 1 saat = 100)' }
     ];
     const sc = stats.map(s => s.score).filter(x => x != null);
     const ovr = sc.length ? Math.round(mean(sc)) : null;
@@ -1866,7 +1866,7 @@
     const wk = WIN.prof / 7, pE = M ? Math.round(M[0] * 100) : null, pMH = M ? 100 - pE : null, mixTxt = M ? 'Son ' + wk + ' haftada koşu süresinin %' + pMH + '\'' + sfx(pMH) + ' orta ve sert, %' + pE + '\'' + sfx(pE) + ' kolay' : 'Son ' + wk + ' haftada nabızlı koşu yok';
     const cy = (o, i) => yeni(A) ? { ...o, why: i == null ? N(A, 'gelisim', 'karakter.donen', { g: gap }) : N(A, 'gelisim', 'karakter.pay', { w: wk, p1: pMH, p2: pE }, M ? 0 : 1) + ' ' + N(A, 'gelisim', 'karakter.ad', {}, i) } : o;
     if (gap >= 14) cls = { k: 'donus', name: 'Geri Dönen', why: gap + ' gündür koşmuyorsun. İlk koşularını kolay tut.' }, cls = cy(cls);
-    else if (ft != null && ft >= 0.6) cls = (st.spd || 0) > (st.thr || 0) ? cy({ k: 'hiz', name: '5K Avcısı', why: mixTxt + '. En güçlü yanın kısa mesafe hızı.' }, 0) : cy({ k: 'esik', name: 'Eşik Avcısı', why: mixTxt + '. Tempoyu uzun süre taşıyabiliyorsun.' }, 1);
+    else if (ft != null && ft >= 0.6) cls = (st.spd || 0) >= (st.thr || 0) + 3 ? cy({ k: 'hiz', name: '5K Avcısı', why: mixTxt + '. En güçlü yanın kısa mesafe hızı.' }, 0) : cy({ k: 'esik', name: 'Eşik Avcısı', why: mixTxt + '. Tempoyu uzun süre taşıyabiliyorsun.' }, 1);
     else if (ft != null && ft <= 0.35) cls = cy({ k: 'dizel', name: 'Dizel', why: mixTxt + '. Dizel motor gibi yavaş ısınır ama uzun süre gidersin.' }, 2);
     else cls = cy({ k: 'denge', name: 'Dengeli', why: mixTxt + '. Kolay ve sert koşuların dengede; hıza da uzun mesafeye de yönelebilirsin.' }, 3);
     return {
@@ -2220,13 +2220,18 @@
     const olcu = { fade: 'ikinci yarı yüzde ' + pc(made.b) + ' yavaştı', drift: 'nabzın ikinci yarıda yüzde ' + pc(made.b) + ' kaydı', hot: 'nabzın ortalama ' + r0(made.hr) + ', kolay koşu sınırın ' + made.cap }[made.k];
     return { k: 'Takip', fk: made.k, kim: 'hoca', made: true, s: calDays(A.now, r.t) <= 1 ? 0.74 : 0.62, tone: 'warn', conf: 0.85, why: '', ...t, page: H('sayfa', { olcu }, 3), id: r.id };
   }
+  // Statların tek cümlelik özeti: herkesin, seçkin koşucunun da, geride kalan yanı söylenir
+  function statSay(A) {
+    const s = A.stats.filter(x => x.score != null).sort((a, b) => a.score - b.score); if (s.length < 3) return null;
+    return s.at(-1).score - s[0].score < 5 ? 'Statların birbirine yakın, belirgin bir eksiğin yok.' : 'En geride kalan yanın ' + s[0].name.toLocaleLowerCase('tr') + ', ' + s[0].score + ' puan.';
+  }
   // Stat değişiminin sebebi (Karakter'deki 30 günlük oklarla aynı karşılaştırma: A ↔ A30). Puanın dayandığı koşu pencereden çıktıysa
-  // bu takvim etkisidir, form kaybı değil; yeni bir koşu yükselttiyse gerçek gelişme. Yalnız en büyük (≥ 3 puan) değişim konuşulur;
+  // bu takvim etkisidir, form kaybı değil; yeni bir koşu yükselttiyse gerçek gelişme. Yalnız en büyük (≥ 2 puan) değişim konuşulur;
   // ölçüm eksikse (puan yok) konuşulmaz.
   function statWhy(A, A30) {
     if (!A30) return null;
     const MN = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], dd = t => new Date(t).getDate() + ' ' + MN[new Date(t).getMonth()], km = d => num1(Math.round(d / 100) / 10);
-    const ch = A.stats.map((s, i) => ({ s, p: A30.stats[i], d: s.score != null && A30.stats[i].score != null ? s.score - A30.stats[i].score : null })).filter(x => x.d != null && Math.abs(x.d) >= 3 && ['aero', 'end', 'spd', 'fit'].includes(x.s.key)).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+    const ch = A.stats.map((s, i) => ({ s, p: A30.stats[i], d: s.score != null && A30.stats[i].score != null ? s.score - A30.stats[i].score : null })).filter(x => x.d != null && Math.abs(x.d) >= 2 && ['aero', 'end', 'spd', 'fit'].includes(x.s.key)).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
     if (!ch) return null;
     const { s, p, d } = ch, up = d > 0, H = s.name + ' puanın bir ay önce ' + p.score + ' iken şimdi ' + s.score + '. ';
     const Y = (o, k, d, i) => yeni(A) ? { ...o, kim: 'gelisim', obs: BIR(N(A, 'gelisim', 'hiz.stat', { ad: s.name, a: p.score, b: s.score }), N(A, 'gelisim', 'hiz.stat.' + k, d, i)), why: '', act: null } : o, MES = e => KNAME[e.k] || km(e.d) + ' km';
@@ -3254,7 +3259,7 @@
     return o;
   }
 
-  const api = { eir: EIR, N, guc, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, toplu, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
+  const api = { eir: EIR, N, guc, gunde, istedi, suredeDe, krun, brkSay, besin, besinGun, ekip, ekipDurum, ekipGirdi, ekipGunler, ekipKiyas, weight, levels, XP, causeSay, ask, kgAsk, durS, ivSay, pings, runPings, calendar, calSay, load14, easyHi, easyLo, usualGap, gapAlert, araEtki, session, lastRun, planView, easyCheck, advCheck, statSay, statWhy, weekReview, follow, fuSay, offPlan, upcoming, responsePattern, contextOf, peers, forecast, pulseAt, raceEvidence, predRange, timeMix, weekStart, weekKm, qualKind, classes, abilities, ABIL, hrTrend, hrTrendSay, trendTopic, fairEf, gapEff, hm, recovery, wellness, lday, ldayT, awake, setLate, lastHard, weekPlan, toplu, limits, SLEEP_LOW, dayStart, WIN, mixOf, cadence, vAtHr, easyZone, profile, note, runNote, topics, effVO2, monotony, readiness, detraining, LIT, racePlan, windCheck, sfx, analyze, backtest, coach, insights, runReport, runReview, classify, KIND, KRUN, bestEfforts, maxVdot, fmtPace, fmtT };
   // from ve sonrasında planın ilk koşusu: {yeni: haftanın günü, yarin}
   const ilkGun = (A, from) => { if (serbest(A)) return {}; const t = lday(A.now), S1 = snapAt(A, ldayT(t + 7 - dowOf(t)) + 8 * 36e5), x = [A, S1].flatMap(X => calendar(X, weekPlan(X)).days).find(x => x.si != null && x.d >= from); return x ? { yeni: x.dow, yarin: x.d === t + 1 } : {}; };
   EIR.kur({ ...api, isPart, dowOf, gecBitti, snapAt, ilkGun, serbest, isDoneQ, isL, goalContext, hourOf, etkenOf, aralik, advOn, missed, isQ, sozlu, ekli, HARD, CAL_Q, BEKLE: EKA.bekle });

@@ -401,7 +401,7 @@ try { const t = JSON.parse(localStorage.getItem('kl.theme') || '"dark"'), g = t 
       <svg class="radar" id="radar" viewBox="0 0 390 860" role="img" aria-label="Altı stat takımyıldızı"></svg>
       <div class="genel"><div class="n" id="ovr" role="img" aria-label="Genel puan">––</div><div><h1 class="title" id="title">Koşucu</h1><div class="lvl"><span id="lvlH"></span><div><div class="row"><span id="lvl">Seviye hesaplanıyor</span><span data-k-info="lvl"></span></div><div class="zb izb" id="xp" role="img"><i></i></div></div></div></div></div>
     </div>
-    <div class="card"><h3 data-ik="stat" data-k-info="ovr">Statlar</h3><p class="sub">Çizgiler her statın son 12 ayını, oklar son 30 gündeki değişimini gösterir. Yukarıdaki altıgende noktalı çizgi 30 gün önceki hâlin. Bir stata dokununca yıllık grafiği ve derecelerinin tablosu açılır.</p><div id="stats"><p class="mute">Koşuların işleniyor…</p></div></div>
+    <div class="card"><h3 data-ik="stat" data-k-info="ovr">Statlar</h3><p class="sub">Çizgiler her statın son 12 ayını, oklar son 30 gündeki değişimini gösterir. Yukarıdaki altıgende noktalı çizgi 30 gün önceki hâlin. Bir stata dokununca yıllık grafiği ve derecelerinin tablosu açılır.</p><p class="verdict" id="statSay"></p><div id="stats"><p class="mute">Koşuların işleniyor…</p></div></div>
     <div class="card"><h3 data-ik="sinir">Sınırların</h3><div class="vitals" id="vitals" style="margin-top:20px"></div></div>
     <div class="card"><div id="cls"><p class="mute">Koşuların işleniyor…</p></div></div>
     <div class="card"><h3 data-ik="yetenek" data-k-info="abil">Yetenekler</h3><div id="abil"><p class="mute">Koşuların işleniyor…</p></div></div>
