@@ -145,15 +145,6 @@
     hr.forEach((h, i) => { if (!(h > 40)) return; let k = FRIEL.findIndex(q => h < q[2] * lthr); if (k < 0) k = z.length - 1; out[k] += w[i]; });
     return out;
   }
-  // Aerobik ayrışma (Friel Pa:HR): ısınma (ilk 10 dk) sonrası ilk yarı ile ikinci yarının hız/nabız oranı farkı
-  function decoupling(time, v, hr) {
-    const w = weights(time), idx = time.map((t, i) => i).filter(i => time[i] >= 600 && hr[i] > 40 && v[i] > 0.5);
-    if (idx.length < 20 || time[idx[idx.length - 1]] - time[idx[0]] < 1200) return null;
-    const mid = (time[idx[0]] + time[idx[idx.length - 1]]) / 2, h = [[0, 0, 0], [0, 0, 0]];
-    for (const i of idx) { const k = time[i] < mid ? 0 : 1; h[k][0] += v[i] * w[i]; h[k][1] += hr[i] * w[i]; h[k][2] += w[i]; }
-    const v1 = h[0][0] / h[0][2], v2 = h[1][0] / h[1][2], hr1 = h[0][1] / h[0][2], hr2 = h[1][1] / h[1][2];
-    return { pahr: ((v1 / hr1) - (v2 / hr2)) / (v1 / hr1), v1, v2, hr1, hr2, steady: Math.abs(v2 / v1 - 1) < 0.05 };
-  }
   // Kilometre bölümleri: zaman sınırları mesafe akışından doğrusal ara değerlemeyle bulunur
   function kmSplits(s) {
     const { time, distance: d } = s; if (!time || !d || d.length < 2) return [];
@@ -473,6 +464,6 @@
   const rotaKoy = (D, k) => k ? D.map(d => d + rotaEk(k, d - D[0])) : D;
   const rotaHiz = (V, D, k) => V.map((v, i) => { const d = D[i] - D[0], a = Math.max(0, d - 50), b = Math.min((k.length - 1) * 100, d + 50); return b > a ? v * (1 + (rotaEk(k, b) - rotaEk(k, a)) / (b - a)) : v; });
 
-  const api = { izYaz, izOku, rotaAg, rotaOlc, rotaKoy, rotaHiz, broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, puan, kok, UST, hourV, STD, wind2m, rho, cost, ETA, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
+  const api = { izYaz, izOku, rotaAg, rotaOlc, rotaKoy, rotaHiz, broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, puan, kok, UST, hourV, STD, wind2m, rho, cost, ETA, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);

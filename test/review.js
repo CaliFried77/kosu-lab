@@ -28,8 +28,8 @@ const T3 = [], V3 = [], H3 = [], D3 = []; for (let i = 0; i < 120; i++) { const 
 const s3 = { time: T3, velocity_smooth: V3, heart_rate: H3, distance: D3 }, r3 = { id: 'p', t: NOW - 900e3, dist: D3[119], time: T3[119], name: 'Run', sport: 'Run' }; r3.v = r3.dist / r3.time;
 const rep3 = C.runReport(r3, s3, A), V4 = C.runReview(r3, s3, rep3, A, {});
 chk('5.4a seyrek akışta dalgalı hızlı bitiş interval sayılmaz', rep3.kind.k !== 'int' && !V4.iv, rep3.kind.k);
-// asıl uyaran: eşikte 31 dk, anaerobikte 13 dk → eşik (2 dk eşiğini geçen anaerobik süre tek başına baskın sayılmaz)
-const G = C.runReview(r3, {}, { kind: { k: 'easy' }, zt: [60, 60, 0, 1200, 660, 700, 80] }, A, {}).gain;
-chk('5.4e asıl uyaran en çok süre geçen yoğun grup', G && G.main === 1, G && G.main);
+// asıl uyaran: tabanda 20, tempoda 31, aerobik tavanda 8 dk. Katların dakikası dengedeki payına göre tartılır → tempo ve eşik; akış yoksa saklanan özetten okunur
+const uy = kt => C.runReview(r3, {}, { kind: { k: 'easy' } }, { ...A, dec: { p: { kt } } }, {}).gain, G = uy([20, 31, 8, 0]);
+chk('5.4e asıl uyaran payına göre en çok çalışan kat', G && G.main === 1 && uy([60, 3, 0, 0]).main === 0 && uy([25, 6, 12, 2]).main === 2 && uy([25, 1, 1, 4]).main === 3, G && G.main);
 if (fails.length) { console.log('BAŞARISIZ:\n- ' + fails.join('\n- ')); process.exit(1); }
 console.log('review tamam');

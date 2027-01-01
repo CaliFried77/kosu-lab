@@ -117,7 +117,7 @@ for (const [i,[label,female,dh]] of cases.entries()){
  const a=input([[1,8,150,2100]]), B=C.analyze(a,cfg,now);
  const time=Array.from({length:421},(_,i)=>5*i),s={time,velocity_smooth:time.map(()=>3.8),heart_rate:time.map(()=>150),distance:time.map(x=>x*3.8)};
  const report=C.runReport(a.runs[0],s,B);
- check('T32','35 dakika sabit koşuda ayrışma',!report.dec,report.dec,'40 dk sınırı rapor ve özette aynı');
+ check('T32','35 dakika sabit koşuda nabız kayması',!report.dec,report.dec,'40 dk sınırı rapor ve özette aynı');
  const D2=input([[2,8,154,2400,0,{Fastest5k:1500}],[5,8,160,2400,0,{Fastest5k:1500}]]);
  const tg=C.analyze(D2,cfg,now),tie=C.runReport(D2.runs[0],null,tg).items.find(x=>x.k==='Rekor');
  check('T33','Eski rekor ile eşit derece',!tie||!/Yeni/.test(tie.t),tie?.t,'Rekoru tekrarladın');

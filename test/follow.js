@@ -1,5 +1,6 @@
 // Takip testi: antrenör bir koşudan sonra öneri verir (COACH.follow), sonraki uygun koşuda sonucuna bakar (COACH.fuSay).
 // Çalıştır: node test/follow.js   (kaynak: KOSU_SRC ya da ../app)
+const KY = require('./kayma-kaydi.cjs');
 const SRC = process.env.KOSU_SRC || require('path').join(__dirname, '../app');
 global.RM = require(SRC + '/model.js'); const C = require(SRC + '/coach.js');
 const DAY = 864e5, NOW = new Date(2026, 11, 10, 19, 0).getTime(), fails = [], chk = (n, ok, info) => { if (!ok) fails.push(n + (info ? ' (' + info + ')' : '')); };
@@ -8,7 +9,7 @@ const S = { rest: 50, max: 192, lthr: 182 };
 function data(extra) {
   const runs = [], perf = {}, dec = {};
   for (let d = 90, k = 0; d > 12; d -= 3, k++) { const v = 2.6 + (k % 5) * 0.05, t = new Date(NOW - d * DAY).setHours(21, 0, 0, 0), r = { id: 'h' + k, t, dist: v * 2700, time: 2700, v, name: 'Run', sport: 'Run' }; runs.push(r); perf[r.id] = { hr: 60 + 36 * v, mx: 180, be: {} }; }
-  extra.forEach(([d, km, sec, hr, q], i) => { const t = new Date(NOW - d * DAY).setHours(21, 0, 0, 0), r = { id: 'x' + i, t, dist: km * 1000, time: sec, v: km * 1000 / sec, name: 'Run', sport: 'Run' }; runs.push(r); perf[r.id] = { hr, mx: hr + 15, be: {} }; if (q) dec[r.id] = { m: 1, algo: 2, k: null, c: 0.02, e: [], dh: 0, dv: 0, s: 0, p: null, h: 0, l: 0, ...q }; });
+  extra.forEach(([d, km, sec, hr, q], i) => { const t = new Date(NOW - d * DAY).setHours(21, 0, 0, 0), r = { id: 'x' + i, t, dist: km * 1000, time: sec, v: km * 1000 / sec, name: 'Run', sport: 'Run' }; runs.push(r); perf[r.id] = { hr, mx: hr + 15, be: {} }; if (q) dec[r.id] = { m: 1, algo: 2, k: null, c: 0.02, e: [], dh: 0, dv: 0, s: 0, p: null, h: 0, l: 0, ...q, ...(q.p != null ? { ky: KY(q.p) } : {}) }; });
   runs.sort((a, b) => a.t - b.t); return { runs, perf, dec, lt: {} };
 }
 const A = (ex, at = NOW) => C.analyze(data(ex), S, at);
@@ -33,12 +34,12 @@ const say = (a, fu) => C.fuSay(a, fu, a.runs.at(-1));
   // interval sınama sayılmaz
   const a5 = A([[4, 8, 2900, 150, { h: 0.07 }], [1, 8, 2900, 150, { h: 0.0, k: 'int' }]]), f5 = C.follow(a5, C.follow(A([[4, 8, 2900, 150, { h: 0.07 }]], NOW - 3 * DAY), [], []), []);
   chk('interval fade sınaması değil', !f5[0].res, JSON.stringify(f5)); }
-// 2 nabız kayması: ≥ 40 dk sabit koşuda %6 → öneri; sonraki uzun sabit koşuda %3,5 → hayır değil "daha iyi"
+// 2 nabız kayması: ≥ 40 dk sabit koşuda %6 → öneri; sonraki uzun koşuda %2 → evet, %6,5 → "daha iyi"
 { const a1 = A([[5, 10, 3900, 150, { s: 1, p: 0.06 }]], NOW - 4 * DAY), f1 = C.follow(a1, [], []);
   chk('drift öneri doğar', f1.length === 1 && f1[0].k === 'drift', JSON.stringify(f1));
-  const a2 = A([[5, 10, 3900, 150, { s: 1, p: 0.06 }], [1, 10, 3950, 148, { s: 1, p: 0.035 }]]), f2 = C.follow(a2, f1, []);
+  const a2 = A([[5, 10, 3900, 150, { s: 1, p: 0.06 }], [1, 10, 3950, 148, { s: 1, p: 0.02 }]]), f2 = C.follow(a2, f1, []);
   chk('drift sonucu evet', f2[0].res && f2[0].res.ok === 'yes', JSON.stringify(f2));
-  const t2 = say(a2, f2); chk('drift metni', /^Geçen sefer uzun koşuyu biraz yavaş koş demiştim\. Bu koşuda nabız kayması %3,5 \(geçen sefer %6\)\./.test(t2.obs), t2.obs);
+  const t2 = say(a2, f2); chk('drift metni', /^Geçen sefer uzun koşuyu biraz yavaş koş demiştim\. Bu koşuda nabız kayması %2 \(geçen sefer %6\)\./.test(t2.obs), t2.obs);
   const a3 = A([[5, 10, 3900, 150, { s: 1, p: 0.09 }], [1, 10, 3950, 148, { s: 1, p: 0.065 }]]), f3 = C.follow(a3, C.follow(A([[5, 10, 3900, 150, { s: 1, p: 0.09 }]], NOW - 4 * DAY), [], []), []);
   chk('drift daha iyi', f3[0].res.ok === 'better', JSON.stringify(f3[0].res)); }
 // 3 kolay/uzun gün sınırın üstünde: yalnız o güne kolay ya da uzun önerildiyse; "maraton temposunda bitir" önerisinde sayılmaz

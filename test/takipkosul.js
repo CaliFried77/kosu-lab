@@ -1,18 +1,19 @@
 // Önerinin ve sonucun kendi koşullarını kullan. Çalıştırma: node test/takipkosul.js
+const KY = require('./kayma-kaydi.cjs');
 const assert = require('node:assert/strict');
 const SRC = process.env.KOSU_SRC || require('node:path').join(__dirname, '../app');
 global.RM = require(SRC + '/model.js');
 const C = require(SRC + '/coach.js');
 const DAY = 864e5, now = Date.parse('2026-12-19T22:00:00+03:00');
 const settings = { rest: 50, max: 192, lthr: 182 };
-function pair(first, next, kind = 'drift', value = 0.03) {
+function pair(first, next, kind = 'drift', value = 0.02) {
   const D = { runs: [], perf: {}, dec: {}, lt: {} }, adv = [];
   for (const [i, cx] of [first, next].entries()) {
     const id = 'k' + i, t = now - (i ? 1 : 5) * DAY;
     D.runs.push({ id, t, time: 3900, dist: 10000, v: 10000 / 3900, sport: 'Run', name: 'Koşu',
       wx: cx && { temperature: cx.T, wind_speed: cx.w }, elev: cx?.el });
     D.perf[id] = { hr: kind === 'hot' && !i ? 168 : 150, mx: 185, be: {} };
-    D.dec[id] = { s: kind === 'drift' ? 1 : 0, p: i ? value : 0.06, h: kind === 'fade' ? (i ? value : 0.07) : 0, e: [] };
+    D.dec[id] = { s: kind === 'drift' ? 1 : 0, ky: KY(kind === 'drift' ? i ? value : 0.06 : 0), h: kind === 'fade' ? (i ? value : 0.07) : 0, e: [] };
     if (kind === 'hot') adv.push({ d: C.dayStart(t), at: t - 1000, kind: 'easy', e2: 161 });
   }
   const start = C.analyze(D, settings, now - 4 * DAY), A = C.analyze(D, settings, now);
@@ -41,7 +42,7 @@ assert.deepEqual(cool.say(cool.fu), cool.text);
 
 // B ve D. Eşit koşullarda ve eski kayıtlarda metin noktasına kadar korunur.
 const original = { k: 'Takip', fk: 'drift', s: 0.88, tone: 'good', conf: 0.9,
-  obs: 'Geçen sefer uzun koşuyu biraz yavaş koş demiştim. Bu koşuda nabız kayması %3 (geçen sefer %6).', page: 'geçen seferki önerim tuttu; nabız kayması %3 (geçen sefer %6).',
+  obs: 'Geçen sefer uzun koşuyu biraz yavaş koş demiştim. Bu koşuda nabız kayması %2 (geçen sefer %6).', page: 'geçen seferki önerim tuttu; nabız kayması %2 (geçen sefer %6).',
   why: 'Bu süre artık seni zorlamıyor. Bir sonraki uzun koşuyu biraz uzatabiliriz.', act: null, id: 'k1' };
 assert.deepEqual(pair({ T: 18 }, { T: 18 }).text, original);
 const old = JSON.parse(JSON.stringify(cool.pending));

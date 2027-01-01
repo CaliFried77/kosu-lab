@@ -1,7 +1,7 @@
 // Veri katmanı. Uygulama yalnızca bu arayüzü kullanır; APK sürümünde aynı fonksiyonlar Strava REST API ve
 // Open-Meteo ile yeniden yazılır (window.SOURCE değişir), geri kalan kod aynı kalır.
 (function (root) {
-  const DAY = 864e5;
+  const DAY = 864e5, KAYMA = () => root.KAYMA || require('./kayma.js'), PIRAMIT = () => root.PIRAMIT || require('./piramit.js');
   const errCode = e => (e && e.code) || 'upstream_error';
   // REST ve OAuth bağımsız yapılandırılır. Adres değişikliği için sürümden önce uyumluluk sınaması gerekir.
 
@@ -426,16 +426,17 @@
   }
 
   // Koşu akışı özeti (kalıcı, koşu başına bir kez): koşu içi olaylar (RM.events: hızlanma, tempo sabitken nabız sapması),
-  // temiz ortalama farkları (dh, dv) ve nabız kayması (Friel Pa:HR; olaylar ayıklanmış, yalnız ≥ 40 dk koşularda). Son 400 gün, tur başına ≤ 15.
-  // st.dec[id] = { k, p, s, e: [olay], dh, dv, lo, iv } | 0 (akış yok); k: akıştan tür (prog/int/brk/null), brk: yarım kalan tempo özeti (RM.broken), iv: interval özeti (RM.intervals sum). e ya da k alanı olmayan eski kayıtlar yeniden işlenir
-  function decOf(RM, s, r, b, cap) {
+  // temiz ortalama farkları (dh, dv), nabız kaymasının hammaddesi (ky: KAYMA.ozet, yalnız ≥ 40 dk koşularda) ve piramidin kat dakikaları (kt). Son 400 gün, tur başına ≤ 15.
+  // st.dec[id] = { k, ky, kt, kp, e: [olay], dh, dv, lo, iv } | 0 (akış yok); k: akıştan tür (prog/int/brk/null), brk: yarım kalan tempo özeti (RM.broken), iv: interval özeti (RM.intervals sum). e ya da k alanı olmayan eski kayıtlar yeniden işlenir
+  // P: piramidin sınırları (COACH.kisi); kp, kt'nin hangi eşikle bulunduğu. ky ve kt'yi analiz açar (COACH.analyze): kayma oranı burada yazılmaz
+  function decOf(RM, s, r, b, cap, P) {
     if (!s || !s.velocity_smooth || !s.time) return 0;
     let E = s.heart_rate && RM.events(s.time, s.velocity_smooth, s.heart_rate, { b, dist: s.distance, alt: s.altitude });
     if (E && E.hrF) s = { ...s, heart_rate: E.hrF }; // bant teması kopan bölüm düzeltilmiş nabızla
     // interval: tekrarlar ve aralar olay ya da kayma değildir; koşu nabız–hız modeline hiç girmediği için ortalaması da temizlenmez (yalnız bant kopması düzeltilir)
     const sk = RM.streamKind(s, { cap }), iv = sk && sk.iv, brk = sk && sk.brk, mix = iv || brk;
     if (mix && E) E = { ...E, ev: E.ev.filter(e => e.k === 'stop' || e.k === 'lo'), dh: E.hrF ? E.dh : 0, dv: 0 };
-    const v = E ? s.velocity_smooth.map((x, i) => E.mask[i] ? 0 : x) : s.velocity_smooth, d = !mix && s.heart_rate && r.time >= 2400 ? RM.decoupling(s.time, v, E ? E.hrC : s.heart_rate) : null;
+    const ky = !mix && s.heart_rate && r.time >= 2400 ? KAYMA().ozet(s, E ? E.hrC : s.heart_rate, E && E.mask) : null, kt = P && (s.heart_rate || s.distance) ? PIRAMIT().katlar(s, P) : null;
     const rd = (x, k = 0) => x == null ? null : +x.toFixed(k);
     // Yalnız mesafenin değişmediği aralık duruş sayılır. Yavaş koşu korunur.
 
@@ -467,23 +468,21 @@
       let last = -1; for (let k = wt.length - 1; k >= 0; k--) if (wt[k] >= 15) { last = k; break; }
       if (last >= 0) { hs = []; for (let k = 0; k <= last; k++) hs.push(wt[k] > 0 ? Math.round(sum[k] / wt[k]) : 0); }
     }
-    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 8, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, p: d ? rd(d.pahr, 4) : null, s: d && d.steady ? 1 : 0, dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0, ...(hs ? { hs } : {}), ...(iv ? { iv: Object.fromEntries(Object.entries(iv.sum).map(([k, x]) => [k, Number.isFinite(x) ? rd(x, k === 'vr' ? 3 : 1) : x])) } : {}), ...(brk ? { brk: Object.fromEntries(Object.entries(brk).filter(([k]) => k !== 'parts').map(([k, x]) => [k, x == null ? null : rd(x, 1)])) } : {}), ...(E && E.hrF ? { lo: Math.round(E.ev.reduce((a, x) => a + (x.k === 'lo' ? x.t1 - x.t0 : 0), 0)) } : {}),
+    return { h: h1 > 0 ? rd((T - h1) / h1 - 1, 4) : null, m: 1, algo: 9, slope: Number.isFinite(b)?b:null, moving:T, elapsed:s.time.at(-1)-s.time[0], l: D >= 2000 ? rd((T - tAt(D - 1000)) / 1000 / (T / D) - 1, 4) : null, k: sk ? sk.k : null, c: mp ? rd(Math.sqrt(sp.reduce((a, x) => a + (x - mp) ** 2, 0) / sp.length) / mp, 4) : null, ky, ...(P ? { kt, kp: [Math.round(P.lthr), rd(P.vEsik, 2)] } : {}), dh: E ? rd(E.dh, 2) : 0, dv: E ? rd(E.dv, 3) : 0, ...(hs ? { hs } : {}), ...(iv ? { iv: Object.fromEntries(Object.entries(iv.sum).map(([k, x]) => [k, Number.isFinite(x) ? rd(x, k === 'vr' ? 3 : 1) : x])) } : {}), ...(brk ? { brk: Object.fromEntries(Object.entries(brk).filter(([k]) => k !== 'parts').map(([k, x]) => [k, x == null ? null : rd(x, 1)])) } : {}), ...(E && E.hrF ? { lo: Math.round(E.ev.reduce((a, x) => a + (x.k === 'lo' ? x.t1 - x.t0 : 0), 0)) } : {}),
       e: E ? E.ev.map(x => x.k === 'srg' ? { k: 'srg', t0: x.t0, t1: x.t1, d: x.d, v: rd(x.v, 2), hm: x.hm, at: rd(x.at) } : x.k === 'stop' || x.k === 'lo' ? { k: x.k, t0: x.t0, t1: x.t1, at: rd(x.at) } : { k: 'hr', t0: x.t0, t1: x.t1, dh: rd(x.dh, 1), pk: rd(x.pk, 0), at: rd(x.at) }) : [] };
   }
   const decFull = q => !!(q && q.e && 'k' in q && 'c' in q && q.m === 1); // eksik alanlı eski kayıt yeniden işlenir
-  // güncel özet: algo 4 hareket süresine göre 30 sn nabız dizisi (hs) ekledi; eski kayıtlar (algo ≤ 3) yeniden işlenir (tur başına ≤ 15)
-  // algo 5 bant teması kopmasını düzeltir (lo = düzeltilen süre, sn); algo 4 kaydı yalnız nabız dizisinde 1 dk içinde 20+ atım sıçrama varsa yeniden okunur
-  const hsJump = hs => !!hs && hs.some((x, i) => i > 1 && x > 40 && Math.max(hs[i + 1] || 0, hs[i + 2] || 0) - x >= 20);
-  // algo 6 tekrarları yeniden bulur (RM.intervals) ve özetini iv olarak yazar; eski kayıtlardan yalnız interval ya da progresif sayılanlar yeniden okunur
-  // algo 8 yarım kalan tempoyu ayırır (RM.broken; 7 dalgalı tempoda kaçırıyordu); eski kayıtlardan interval sayılanlar ve sert koşarken nabzı 90 sn içinde 15+ atım düşenler yeniden okunur
-  const hsDip = hs => !!hs && hs.some((x, i) => i > 14 && x > 40 && Math.max(hs[i - 1], hs[i - 2], hs[i - 3]) - x >= 15);
-  const decCur = q => decFull(q) && (q.algo >= 8 || q.k !== 'int' && !hsDip(q.hs) && (q.algo >= 6 || q.k !== 'prog' && (q.algo === 5 || q.algo === 4 && !hsJump(q.hs))));
-  async function syncDec(src, st, b, cap, ps) {
+  // güncel özet: algo 9 kaymanın sebeplerini (ky) ve piramidin katlarını (kt) yazar: bütün eski kayıtlar bir kez yeniden okunur
+  // Eşik nabzı 6 atımdan ya da eşik hızı %5'ten çok değişirse katlar eskir, koşu yeniden okunur
+  const katEski = (q, P) => !!P && (!q.kp || Math.abs(q.kp[0] - P.lthr) > 6 || (q.kp[1] > 0) !== (P.vEsik > 0) || P.vEsik > 0 && Math.abs(q.kp[1] / P.vEsik - 1) > 0.05);
+  const decCur = (q, P) => decFull(q) && q.algo >= 9 && !katEski(q, P);
+  async function syncDec(src, st, b, cap, ps, P) {
     const RM = root.RM; st.dec = st.dec || {};
-    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && (!src.var || src.var(r)) && !(st.dec[r.id] === 0 || decCur(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);
+    const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && (!src.var || src.var(r)) && !(st.dec[r.id] === 0 || decCur(st.dec[r.id], P))).sort((a, b) => b.t - a.t).slice(0, 15);
     let n = 0, iz = 0;
     for (const r of c) {
-      try { const s = await src.streams(r.id); st.dec[r.id] = decOf(RM, s, r, b, cap); n++; if (ps && !(r.id in ps.z)) { ps.z[r.id] = izAl(s); iz = 1; } }
+      if (st.dec[r.id] && src.budget && (src.budget.remaining?.[0] < 25 || src.budget.remaining?.[1] < 100)) break; // yeniden okuma Strava'nın sınırını doldurmaz; yeni koşulara ve açılan ekranlara pay kalır
+      try { const s = await src.streams(r.id); st.dec[r.id] = decOf(RM, s, r, b, cap, P); n++; if (ps && !(r.id in ps.z)) { ps.z[r.id] = izAl(s); iz = 1; } }
       catch { break; }
     }
     if (iz) put('polys', ps); if (n) save(st); return n;

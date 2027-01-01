@@ -46,9 +46,9 @@ const s = akis(zor), r = { id: 'x', t: NOW - 36e5, dist: s.distance.at(-1), time
 const S = { rest: 50, max: 200, lthr: 188 }, base = C.analyze({ runs: [...runs], perf, lt: {}, dec: {} }, S, NOW), q = DATA.decOf(RM, s, r, base.reg.b, CAP);
 runs.push(r); perf.x = { hr: 179, mx: 190, be: {} };
 const an = J => C.analyze({ runs, perf, lt: {}, dec: { x: q } }, { ...S, journal: J }, NOW), A = an({}), rep = C.runReport(r, s, A), adv = [{ d: C.dayStart(r.t), kind: 'thr', type: 'Eşik antrenmanı', text: '2 kez 10 dakika' }];
-chk('özet kalıcı, interval özeti yok', q.k === 'brk' && q.brk.n === 2 && !q.iv && q.p === null && q.dv === 0, JSON.stringify(q.brk));
+chk('özet kalıcı, interval özeti yok', q.k === 'brk' && q.brk.n === 2 && !q.iv && q.ky === null && q.dv === 0, JSON.stringify(q.brk));
 chk('modele girmez, yükü sayılır', Math.abs(A.reg.b - base.reg.b) < 1e-9 && A.loadOf(r) > 0);
-chk('eski interval kaydı ve nabzı düşen eski kayıt yeniden okunur', !DATA.decCur({ ...q, algo: 6, k: 'int' }) && !DATA.decCur({ ...q, algo: 6, k: null }) && DATA.decCur({ ...q, algo: 6, k: null, hs: q.hs.map(() => 170) }) && DATA.decCur(q) && !DATA.decCur({ ...q, algo: 7, k: 'prog' }));
+chk('eski kayıt yeniden okunur', !DATA.decCur({ ...q, algo: 8 }) && DATA.decCur(q));
 chk('tür adı', rep.kind.name === 'Yarım kalan tempo' && C.krun(C.classify(r, A)) === 'Yarım kalan tempo koşusu' && rep.kind.k !== 'race', JSON.stringify(rep.kind));
 chk('rapor', /2 seferde toplam .* yürüdün/.test(rep.items[0].t) && !rep.items.some(i => /[Ii̇]nterval antrenmanı/.test(i.t)), rep.items[0].t);
 chk('eski kayıt interval dese de koşu sayfası akışa bakar', C.runReport(r, s, C.analyze({ runs, perf, lt: {}, dec: { x: { ...q, k: 'int' } } }, S, NOW)).kind.name === 'Yarım kalan tempo');

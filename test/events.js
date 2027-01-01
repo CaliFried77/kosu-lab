@@ -79,7 +79,7 @@ const E = (s, b = 30) => RM.events(s.time, s.v, s.hr, { b, dist: s.dist, alt: s.
   const G = an(s), B = an(b), L = A => A.loadOf(last);
   chk('bant: yük gerçeğe %3 yakın', Math.abs(L(B) / L(G) - 1) < 0.03, L(B) + ' / ' + L(G)); chk('bant: ortalama nabız düzeltilir', Math.abs(B.perf[last.id].hr - G.perf[last.id].hr) < 2 && B.perf[last.id].hrBad < B.perf[last.id].hr0 - 5);
   chk('bant: rapor söyler', C.runReport(last, st(b), B).items.some(x => x.k === 'Bant') && !C.runReport(last, st(s), G).items.some(x => x.k === 'Bant'));
-  chk('algo 4 yalnız sıçrama varsa yeniden işlenir', (() => { const d = DT.decOf(RM, st(b), last, 38, 160), o = DT.decOf(RM, st(s), last, 38, 160); const old = (q, hs) => ({ ...q, algo: 4, hs }); return DT.decCur(d) && DT.decCur(old(o, o.hs)) && !DT.decCur(old(o, o.hs.map((h, i) => i > 12 && i < 40 ? 117 : h))); })());
+  chk('eski kayıt bir kez yeniden işlenir', (() => { const d = DT.decOf(RM, st(b), last, 38, 160); return DT.decCur(d) && !DT.decCur({ ...d, algo: 8 }); })());
   // tekrarlı koşunun yükü 30 sn'lik dizi üzerinden ortalamadan yüksek; dakika dakika dağılım toplamı 1
   const q = run(950, { reps: 8, rf: 1.5 }), Q = an(q), h = Q.perf[last.id].hr0 || Q.perf[last.id].hr, avgLoad = RM.trimp(60, h, Q.rest, Q.hrmax, Q.male) / Q.lu;
   chk('tekrarlı koşuda dizi yükü > ortalama yükü', L(Q) > avgLoad, L(Q) + ' / ' + avgLoad); const M = C.timeMix({ ...Q, recent: [last] }); chk('dakika dakika dağılım (dizi koşuların yarısından azsa gösterilmez)', !C.timeMix(Q) && M && M.n === 1 && Math.abs(M.mix[0] + M.mix[1] + M.mix[2] - 1) < 1e-9);

@@ -38,10 +38,10 @@ const s = akis(seri(8, F, JOG, [[35, 5.4, 204, 195]])), r = { id: 'x', t: NOW - 
 const S = { rest: 50, max: 200, lthr: 188 }, base = C.analyze({ runs: [...runs], perf, lt: {}, dec: {} }, S, NOW);
 runs.push(r); perf.x = { hr: 190, mx: 198, be: { Fastest5k: 5000 / r.v } }; // bilerek modelden uzak ortalama nabız
 const q = DATA.decOf(RM, s, r, base.reg.b, CAP), A = C.analyze({ runs, perf, lt: { x: 199 }, dec: { x: q } }, S, NOW), A0 = C.analyze({ runs, perf, lt: {}, dec: {} }, S, NOW);
-chk('kalıcı özet: tür, tekrar sayısı; kayma ve olay yok', q.k === 'int' && q.iv.n === 8 && q.p === null && q.dv === 0 && !q.e.some(e => e.k === 'srg' || e.k === 'hr'), JSON.stringify({ k: q.k, iv: q.iv, e: q.e }));
+chk('kalıcı özet: tür, tekrar sayısı; kayma ve olay yok', q.k === 'int' && q.iv.n === 8 && q.ky === null && q.dv === 0 && !q.e.some(e => e.k === 'srg' || e.k === 'hr'), JSON.stringify({ k: q.k, iv: q.iv, e: q.e }));
 chk('interval modeli değiştirmez', Math.abs(A.reg.a - base.reg.a) < 1e-9 && Math.abs(A.reg.b - base.reg.b) < 1e-9 && Math.abs(A0.reg.a - base.reg.a) > 0.05, A.reg.a + ' ' + base.reg.a);
 chk('interval yarış eforu ve eşik penceresi sayılmaz, yükü sayılır', !A.race.some(e => e.id === 'x') && !A.frielRun && A.loadOf(r) > 0);
-chk('eski interval kaydı yeniden okunur, düz koşununki okunmaz', !DATA.decCur({ ...q, algo: 5 }) && DATA.decCur({ ...q, algo: 5, k: null, hs: q.hs.map(() => 160) }) && DATA.decCur(q));
+chk('eski kayıt yeniden okunur', !DATA.decCur({ ...q, algo: 8 }) && DATA.decCur(q));
 const rep = C.runReport(r, s, A), adv = [{ d: C.dayStart(r.t), kind: 'int', type: 'VO2max interval', text: '6 km: 10 dk rahat ısınma, 2 × 3 dk VO2max temposu (4:39/km), aralarda 2 dk çok yavaş koşu, sonra 8 dk soğuma.' }], V = C.runReview(r, s, rep, A, { adv }), say = rep.items.map(i => i.t).join(' ');
 chk('rapor tekrar sayısını söyler', /8 tekrar koştun, her biri ortalama 1 dakika 45 saniye/.test(say) && /depar/.test(say), rep.items[0].t);
 chk('kart: yürümedin, beklenen nabız modelden', /hiç yürümedin, 6:\d\d\/km ile yavaş koştun/.test(V.iv.say.how) && Math.abs(V.iv.say.exp - (A.reg.a + A.reg.b * q.iv.vr)) < 1, V.iv.say.how + ' ' + V.iv.say.exp);

@@ -1962,7 +1962,7 @@ const S = {
   "def.g.kayma": { g: "Eir'in defteri", b: "Uzun koşunun sonu", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, ilki planı değiştirir",
     s: [
       "Son üç uzun koşunun ikinci yarısında nabzın belirgin yükselmiş. Kheiron uzun koşunu bir süre daha uzatmıyor.",
-      "Uzun koşularında nabzın sonuna kadar yerinde kalıyor, {n} koşuna baktım. Koştuğun mesafeyi rahat taşıyorsun."] },
+      "Uzun koşularında nabzın sonuna kadar sakin kalıyor, {n} koşuna baktım. Koştuğun mesafeyi rahat taşıyorsun."] },
   "def.g.tur": { g: "Eir'in defteri", b: "Alıştığı yol", k: "E", yer: "Eir'in defteri", z: "Kayıtlardan, planı değiştirir",
     s: [
       "{n} koşun {uzunluk} km civarında bitmiş, belli ki alıştığın bir yol var. Buna yakın kolay koşularını Kheiron tam {uzunluk} km yazıyor."] },

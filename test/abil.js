@@ -10,15 +10,15 @@ const get = (A, k) => C.abilities(A).find(a => a.key === k), rep = (n, f) => Arr
 // Demir Kalp: uyanış (8/10), seviye süreyle (60 / 90 dk iki kez)
 { const L = rep(10, i => [100 - i * 7, 10500, 3700, 145, { p: i % 5 === 2 ? 0.07 : 0.02 }]), d = get(mk(L), 'iron');
   ok(d.state === 'open' && d.how === 'wake' && d.lvl === 1 && d.np === 8, 'Demir Kalp uyanmalı, seviye I: ' + JSON.stringify(d));
-  ok(get(mk(L.concat([[10, 16000, 5600, 148, { p: 0.03 }], [5, 16500, 5800, 148, { p: 0.04 }]])), 'iron').lvl === 2, 'iki 90 dk+ geçişle seviye II');
+  ok(get(mk(L.concat([[10, 16000, 5600, 148, { p: 0.02 }], [5, 16500, 5800, 148, { p: 0.025 }]])), 'iron').lvl === 2, 'iki 90 dk+ geçişle seviye II');
   const w = get(mk(L.slice(0, 9)), 'iron'); ok(w.state === 'wait' && w.n === 9 && !w.at, '9 uygun koşuda değerlendirilmez (veri birikiyor 9/10): ' + w.state);
   const A3 = mk([[30, 6000, 2000, 150, { p: 0.01 }], [20, 9000, 3000, 150, { p: 0.01, k: 'prog' }], [10, 9000, 3000, 150, { p: 0.01, s: 0 }]]);
   ok(get(A3, 'iron').state === 'none', 'kısa / progresif / sabit olmayan koşu uygun değil → ölçülemiyor'); }
 // Kazanım: 3/10 geçişten sonra 4 hafta içinde art arda 3
-{ const L = rep(10, i => [200 - i * 10, 10000, 3500, 145, { p: i % 3 === 1 ? 0.03 : 0.08 }]);
+{ const L = rep(10, i => [200 - i * 10, 10000, 3500, 145, { p: i % 3 === 1 ? 0.02 : 0.04 }]);
   ok(get(mk(L), 'iron').state === 'lock', '3/10 ile kilitli');
-  ok(!get(mk(L.concat([[70, 10000, 3500, 145, { p: 0.03 }], [40, 10000, 3500, 145, { p: 0.04 }], [10, 10000, 3500, 145, { p: 0.02 }]])), 'iron').at, '3 geçiş 4 haftaya sığmazsa kazanım yok');
-  const d = get(mk(L.concat([[30, 10000, 3500, 145, { p: 0.03 }], [20, 10000, 3500, 145, { p: 0.04 }], [10, 10000, 3500, 145, { p: 0.02 }]])), 'iron');
+  ok(!get(mk(L.concat([[70, 10000, 3500, 145, { p: 0.02 }], [40, 10000, 3500, 145, { p: 0.025 }], [10, 10000, 3500, 145, { p: 0.02 }]])), 'iron').at, '3 geçiş 4 haftaya sığmazsa kazanım yok');
+  const d = get(mk(L.concat([[30, 10000, 3500, 145, { p: 0.02 }], [20, 10000, 3500, 145, { p: 0.025 }], [10, 10000, 3500, 145, { p: 0.02 }]])), 'iron');
   ok(d.how === 'gain' && d.streak === 3 && d.state === 'open', 'art arda 3 geçişle kazanım: ' + JSON.stringify(d)); }
 // Uykuda: açıldı, son 8 haftada geçiş yok; silinmez
 { const d = get(mk(rep(10, i => [300 - i * 7, 10000, 3700, 145, { p: 0.02 }]).concat([[40, 10000, 3700, 145, { p: 0.09 }]])), 'iron');
