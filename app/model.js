@@ -96,17 +96,13 @@
   }
   const predictTime = (V, dV, slope, d) => danielsTime(V + (slope ?? EGIM) * Math.log(d / dV), d);
 
-  // ---- 0–99 stat ölçekleri (ham değer her zaman yanında gösterilir) ----
-  const lin = (x, x0, x1) => x == null || !isFinite(x) ? null : Math.round(clamp((x - x0) / (x1 - x0), 0, 1) * 99);
-  const SCALE = {
-    aero: [20, 70],      // VDOT
-    thr: [0.70, 0.95],   // MLSS hızı / vVO2max
-    endLong: [5, 25],    // en uzun koşu, km (8 haftadan sonra payı azalır)
-    endSlope: [-4, 0],   // VDOT kaybı / ln(mesafe)
-    speed: [2.083, 5.208], // 5K hızı, m/s (40:00 → 16:00)
-    econ: [1.8, 4.2],    // nabız aralığının FAIR_X kadarında hız, m/s
-    fit: [0, 55]         // CTL (günlük yük, eşikte 1 saat = 100; ham TRIMP'te 110'du)
-  };
+  // ---- 0–99 stat puanı (ham değer her zaman yanında gösterilir) ----
+  // Hız statları: aynı yaş ve cinsiyetteki dünya düzeyinin yüzdesi. Başlayan 0 almaz, seçkin koşucu 99'a takılmaz, kadın ve yaşlı koşucu genç erkeğe göre ölçülmez.
+  const puan = x => x == null || !isFinite(x) ? null : Math.round(clamp(x, 0, 99));
+  const kok = (x, ust) => 100 * Math.sqrt(Math.max(0, x) / ust); // antrenman miktarı: ilk kilometreler çok, sonrakiler az kazandırır (oyun tasarımı, ölçüm değil)
+  const UST = { km: 35, ctl: 120 }; // dünya düzeyinde maratoncunun uzun koşusu (km) ve günlük ortalama yükü: yaklaşık
+  // VDOT'u V (d mesafesinde) olan koşucunun tam bir saat taşıyabildiği hız, m/s
+  function hourV(V, dV, slope) { let lo = 1000, hi = 30000; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; predictTime(V, dV, slope, m) < 3600 ? lo = m : hi = m; } return lo / 3600; }
 
   // ---- rüzgâr ----
   const wind2m = (u10, z0 = 0.1) => u10 * Math.log(2 / z0) / Math.log(10 / z0);
@@ -426,6 +422,12 @@
     const V = vdot(DIST[k], T.oc[k] / T.f[k][Math.round(age) - 5]); return vAtVO2(3.5 + (FAIR_X - 0.015) / 1.03 * (V - 3.5));
   }
 
-  const api = { broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
+  // Stat puanlarının ölçütü: yaşına ve cinsiyetine göre dünya düzeyi. Doğum yılı yoksa en hızlı yaş (28).
+  function worldStd(age, female) {
+    const a = age >= 5 && age <= 100 ? age : 28, T = WMA[female ? 'F' : 'M'], t = k => T.oc[k] / T.f[k][Math.round(a) - 5];
+    return { t5: t('Fastest5k'), t10: t('Fastest10k'), tM: t('FastestMarathon'), vHour: hourV(vdot(20000, t('Fastest20k')), 20000, 0), vFair: fairStd(a, female), km: UST.km * WMA.M.oc.FastestMarathon / t('FastestMarathon') };
+  }
+
+  const api = { broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, puan, kok, UST, hourV, worldStd, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);
