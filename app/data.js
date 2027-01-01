@@ -246,11 +246,12 @@
     }
     if (x.src !== 'icu' && r.src === 'icu') { st.runs[i] = { ...r, gear: x.gear || r.gear, loc: r.loc || x.loc, re: x.re ?? r.re }; return false; } // Strava'dan yalnız ayakkabı ve yer
     if (x.src === 'icu' && r.src !== 'icu' && r.t < (st.icuFrom || 0)) return false; // eski koşu: yalnız kimliği bilinir
-    if (['t', 'time', 'dist', 'v', 'sport'].some(k => r[k] !== x[k])) {
+    const olcu = r.ham && { ...r, ...r.ham }, degisti = ['t', 'time', 'dist', 'v', 'sport'].some(k => (olcu || r)[k] !== x[k]); // ham: kaynağın ölçtüğü mesafe; koşuda yazan, aynı yoldaki öteki koşularla düzeltilmiş olandır
+    if (degisti) { r = { ...r }; delete r.ham;
       if (r.src === x.src || r.src !== 'icu' && x.src !== 'icu') { (st.changed ||= []).push(r.id); for (const k of ['perf', 'lt', 'dec', 'wxh']) if (st[k]) delete st[k][r.id]; }
       else { if (st.perf?.[r.id]) st.perf[r.id].v = 0; if (st.dec?.[r.id]) st.dec[r.id].algo = 0; } // Strava'dan Intervals'a geçen koşu: yenisi okunana kadar eldeki nabız durur
     }
-    st.runs[i] = { ...r, ...x, id: r.id, ...(r.alt ? { alt: r.alt } : {}), gear: x.gear || r.gear || null, loc: x.loc || r.loc, re: x.re ?? r.re, name: x.name || r.name };
+    st.runs[i] = { ...r, ...x, ...(r.ham ? { dist: r.dist, v: r.v } : {}), id: r.id, ...(r.alt ? { alt: r.alt } : {}), gear: x.gear || r.gear || null, loc: x.loc || r.loc, re: x.re ?? r.re, name: x.name || r.name };
     return false;
   }
   // Intervals.icu'daki koşuları alır: ilk seferde ve haftada bir hepsi (eskilerin yalnız kimliği eşlenir), arada son 30 gün
@@ -275,7 +276,8 @@
       asil: r => r.src === 'icu' ? V.icu : V.strava && !icuMu(r.id),
       perf: async id => { const r = bul(id) || { id }; let p = null, k = 'g';
         if (r.src !== 'icu' && !icuMu(r.id) && V.strava) { k = 's'; try { p = await temel.perf(String(r.id)); } catch (e) { if (!r.alt || !V.icu || (e.code ? errCode(e) : 'offline') !== 'tool_error') throw e; } }
-        return { ...(p && p.hr ? p : await oku(id, 'perf', q => q.hr).catch(e => { if (p) return p; throw e; })), v: temel.perfV, k }; }, streams: id => oku(id, 'streams', s => s.velocity_smooth && s.velocity_smooth.length), hrStream: id => oku(id, 'hrStream', s => s.hr),
+        return { ...(p && p.hr ? p : await oku(id, 'perf', q => q.hr).catch(e => { if (p) return p; throw e; })), v: temel.perfV, k }; }, streams: async id => { const s = await oku(id, 'streams', s => s.velocity_smooth && s.velocity_smooth.length), k = (bul(id) || {}).ham?.k;
+        return k && s && s.distance && s.velocity_smooth ? { ...s, hamD: s.distance, distance: RM.rotaKoy(s.distance, k), velocity_smooth: RM.rotaHiz(s.velocity_smooth, s.distance, k) } : s; }, hrStream: id => oku(id, 'hrStream', s => s.hr),
       polys: V.strava ? temel.polys : async () => ({ items: [], next: null }), poly: V.icu ? id => { const r = bul(id), i = r && [r.id, r.alt].find(x => x && icuMu(x)); return i ? icu.poly(i) : ''; } : null,
       profile: V.strava ? temel.profile : icu.profile, allBest: V.strava ? temel.allBest : async () => [], ayak: V.strava ? temel.ayak : null
     });
@@ -432,19 +434,44 @@
   // algo 8 yarım kalan tempoyu ayırır (RM.broken; 7 dalgalı tempoda kaçırıyordu); eski kayıtlardan interval sayılanlar ve sert koşarken nabzı 90 sn içinde 15+ atım düşenler yeniden okunur
   const hsDip = hs => !!hs && hs.some((x, i) => i > 14 && x > 40 && Math.max(hs[i - 1], hs[i - 2], hs[i - 3]) - x >= 15);
   const decCur = q => decFull(q) && (q.algo >= 8 || q.k !== 'int' && !hsDip(q.hs) && (q.algo >= 6 || q.k !== 'prog' && (q.algo === 5 || q.algo === 4 && !hsJump(q.hs))));
-  async function syncDec(src, st, b, cap) {
+  async function syncDec(src, st, b, cap, ps) {
     const RM = root.RM; st.dec = st.dec || {};
     const c = st.runs.filter(r => r.t > Date.now() - 400 * DAY && r.time >= 900 && st.perf[r.id] && (!src.var || src.var(r)) && !(st.dec[r.id] === 0 || decCur(st.dec[r.id]))).sort((a, b) => b.t - a.t).slice(0, 15);
-    let n = 0;
+    let n = 0, iz = 0;
     for (const r of c) {
-      try { st.dec[r.id] = decOf(RM, await src.streams(r.id), r, b, cap); n++; }
+      try { const s = await src.streams(r.id); st.dec[r.id] = decOf(RM, s, r, b, cap); n++; if (ps && !(r.id in ps.z)) { ps.z[r.id] = izAl(s); iz = 1; } }
       catch { break; }
     }
-    if (n) save(st); return n;
+    if (iz) put('polys', ps); if (n) save(st); return n;
+  }
+
+  // ---- Mesafenin aynı yoldaki öteki koşularla düzeltilmesi (RM.rotaOlc) ----
+  // ps.z[id]: koşunun izi (RM.izYaz), '' = GPS'siz ya da seyrek kayıt. r.ham: {dist, v: kaynağın ölçtüğü, n: o sıradaki iz sayısı, k: düzeltme ya da null}. perf.beH: kaynağın en iyi eforları
+  const izAl = s => RM.izYaz(s && s.hamD ? { ...s, distance: s.hamD } : s || {});
+  const izsiz = (src, st, ps) => st.runs.filter(r => r.time > 0 && !(r.id in ps.z) && ps.p[r.id] !== '' && (!src.var || src.var(r)));
+  async function syncIz(src, st, ps, max = 30) {
+    const L = izsiz(src, st, ps).sort((a, b) => b.t - a.t).slice(0, max); let n = 0;
+    for (const r of L) { const k = src.budget?.remaining?.[0]; if (k != null && k < 25) break; // Strava'nın 15 dakikalık sınırı yeni koşulara ve açılan ekranlara da kalsın
+      try { ps.z[r.id] = izAl(await src.streams(r.id)); n++; } catch (e) { if ((e && e.code ? errCode(e) : 'offline') !== 'tool_error') break; ps.z[r.id] = ''; n++; } }
+    if (n) put('polys', ps); return { n, left: izsiz(src, st, ps).length };
+  }
+  // Bütün izler gelince uygulanır: yarısı düzeltilmiş rekor listesi adil olmaz. Bir koşunun mesafesi sonra oynamaz, yalnız iz sayısı iki katına çıkınca yeniden ölçülür. Dönen: değişen koşular
+  function duzelt(src, st, ps) {
+    const L = st.runs.filter(r => ps.z[r.id]), n = L.length, out = []; if (n < 4 || izsiz(src, st, ps).length) return out;
+    const yeni = L.filter(r => !r.ham || r.ham.n * 2 <= n), kalan = L.filter(r => r.ham && r.ham.k && !yeni.includes(r) && st.perf[r.id]?.be && !st.perf[r.id].beH); if (!yeni.length && !kalan.length) return out;
+    const Z = new Map((yeni.length ? L : kalan).map(r => [r.id, RM.izOku(ps.z[r.id])])), B = yeni.length ? RM.rotaAg([...Z]) : null;
+    for (const r of yeni) { const q = RM.rotaOlc(r.id, Z.get(r.id), B), h = r.ham ? { dist: r.ham.dist, v: r.ham.v } : { dist: r.dist, v: r.v }, D = Z.get(r.id).D, k = q && q.k;
+      r.ham = { ...h, n, k: k || null }; r.dist = k ? +(h.dist + RM.rotaKoy([0, D.at(-1)], k)[1] - D.at(-1)).toFixed(1) : h.dist; r.v = h.v * r.dist / h.dist; out.push(r.id); const p = st.perf[r.id]; if (p && p.beH) { p.be = p.beH; delete p.beH; } }
+    // en iyi eforlar: kaynağın süresine, aynı izde düzeltmeyle ve düzeltmesiz bulunan sürelerin farkı eklenir. 3 km'den kısası kaynaktaki gibi kalır: hızlı koşan köşeyi gerçekten
+    // daha içten döner, birkaç yüz metrede bu fark GPS hatasından ayrılamaz (gerçek bir koşuda 400 m 87 yerine 84 sn çıkıyordu)
+    for (const r of [...yeni, ...kalan]) { const p = st.perf[r.id], z = Z.get(r.id); if (!r.ham.k || !p || !p.be) continue; const a = eforlar(z.T, z.D), b = eforlar(z.T, RM.rotaKoy(z.D, r.ham.k)), be = { ...p.be };
+      for (const k of new Set([...Object.keys(p.be), ...Object.keys(b)])) if (EFOR[k] >= 3000) be[k] = Math.round(p.be[k] && a[k] && b[k] ? p.be[k] + b[k] - a[k] : p.be[k] ? p.be[k] * r.ham.dist / r.dist : b[k]); // sınırdaki koşu (5.004 m) düzeltilince efor kaybolmaz, süresi uzar
+      p.beH = p.be; p.be = be; if (!out.includes(r.id)) out.push(r.id); }
+    save(st); return out;
   }
 
   // Tüm koşuların rota çizgileri: ayrı anahtar (büyük), haftada bir tam yenileme, arada yalnız ilk sayfa
-  function polyStore() { return { at: 0, p: {} }; }
+  function polyStore() { return { at: 0, p: {}, z: {} }; }
   async function syncPolys(src, ps, st, force) {
     const full = force || Date.now() - ps.at > 7 * DAY || st.runs.filter(r => !(r.id in ps.p)).length > 100;
     let off = 0; const kim = new Map(st.runs.flatMap(r => [r.id, r.alt].filter(Boolean).map(x => [x, r])));
@@ -502,7 +529,7 @@
   }
   function backup(st, ps, well) {
     const ls = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (ALLOW.includes(k) && /^kl\./.test(k) && !NO_BACKUP.includes(k) && !Object.values(OLD).includes(k)) ls[k] = localStorage.getItem(k); } } catch (e) {}
-    return { kau: 1, units:'m-s-bpm', at: Date.now(), st, polys: ps, well, ls };
+    return { kau: 1, units:'m-s-bpm', at: Date.now(), st, polys: { at: ps.at, p: ps.p }, well, ls }; // izler yedeğe girmez: büyük, kaynaktan yeniden okunur
   }
   // İçe aktarma birleştirir, silmez: telefonda olmayan koşu, nabız, akış özeti, rota ve sağlık günü eklenir; var olan kayıt korunur.
   // Ayarlar yalnız telefonda boşsa yazılır. Dönen sayılar ekrana yazılır.
@@ -531,5 +558,5 @@
     return { n, well: w };
   }
 
-  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, kat, syncIcu, kaynak, eforlar, cizgi, icuAkis, denkle, ayniKosu, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, decCur, errCode, polyStore, syncPolys };
+  root.DATA = { checkpoint:()=>DB.ok?get('beforeImport'):null, checkImport, STRAVA, intervalsSource, kat, syncIcu, kaynak, eforlar, cizgi, icuAkis, denkle, ayniKosu, backup, restore, mcpSource, restSource, store, save, open, put, DB, syncRuns, syncPerf, syncLT, syncDec, decOf, decFull, decCur, errCode, polyStore, syncPolys, syncIz, duzelt };
 })(this);

@@ -426,6 +426,51 @@
     const V = vdot(DIST[k], T.oc[k] / T.f[k][Math.round(age) - 5]); return vAtVO2(3.5 + (FAIR_X - 0.015) / 1.03 * (V - 3.5));
   }
 
-  const api = { broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
+  // ---- Aynı yolu kaç kez koştuysan o kadar ölçüm ----
+  // GPS mesafesi saniyelik noktaların arasının toplamıdır: aynı 2 km her koşuda ±7 m kadar başka çıkar. Aynı bölümden geçen koşuların ölçtüğü uzunlukların ortancası bu oynamayı azaltır.
+  // Çizgileri ortalamak yerine uzunluklar karşılaştırılır: ortalama çizgi köşeleri keser ve mesafeyi kısaltır, ortanca uzunluk genel ölçüyü kaydırmaz.
+  // iz: koşunun ~20 m'de bir noktası, yazı olarak (1e-5 derece, dm, sn; cizgi/decode ile aynı sayı biçimi)
+  const sayiYaz = d => { let v = d < 0 ? ~(d << 1) : d << 1, r = ''; while (v >= 32) { r += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } return r + String.fromCharCode(v + 63); };
+  function izYaz(s) {
+    const P = s.location, D = s.distance, T = s.time, n = P ? P.length : 0; if (n < 60 || !D || D.length !== n || (T[n - 1] - T[0]) / n > 3) return ''; // seyrek kayıtta bölüm uzunluğu ölçülemez
+    let o = '', e = [0, 0, 0, 0], son = -1; const yaz = i => { const q = [Math.round(P[i][0] * 1e5), Math.round(P[i][1] * 1e5), Math.round((D[i] - D[0]) * 10), Math.round(T[i] - T[0])]; q.forEach((x, k) => o += sayiYaz(x - e[k])); e = q; son = i; };
+    for (let i = 0; i < n; i++) if (son < 0 || i === n - 1 || D[i] - D[son] >= 20 || T[i] - T[son] >= 15) yaz(i);
+    return o;
+  }
+  function izOku(str) { const e = [0, 0, 0, 0], P = [], D = [], T = []; let i = 0;
+    while (i < str.length) { for (let k = 0; k < 4; k++) { let b, s = 0, r = 0; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << s; s += 5; } while (b >= 32); e[k] += r & 1 ? ~(r >> 1) : r >> 1; } P.push([e[0] / 1e5, e[1] / 1e5]); D.push(e[2] / 10); T.push(e[3]); }
+    return { P, D, T }; }
+  const IZ_R = 12, IZ_C = 20, IZ_AD = 10, IZ_W = 6, IZ_EN = 40, IZ_MIN = 3, IZ_KM = 6371008.8 * Math.PI / 180; // yana uzaklık, kare, durak aralığı (m), bölüm ±6 durak, en çok koşu, en az geçiş
+  const izBant = p => Math.round(p[0]), izXY = (p, b) => [p[1] * IZ_KM * Math.cos(b * Math.PI / 180), p[0] * IZ_KM], izKare = (x, y) => Math.floor(x / IZ_C) * 1e7 + Math.floor(y / IZ_C);
+  // tracks: [[kimlik, izOku(...)]]. Dönen dizin bütün koşuların parçalarını 20 m'lik karelerde tutar
+  function rotaAg(tracks) {
+    const B = new Map(); tracks.forEach(([id, z]) => { if (!z.P.length) return; const b = izBant(z.P[0]); let G = B.get(b); if (!G) B.set(b, G = new Map()); let q = izXY(z.P[0], b);
+      for (let i = 1; i < z.P.length; i++) { const w = izXY(z.P[i], b), dx = w[0] - q[0], dy = w[1] - q[1], l = Math.hypot(dx, dy), du = z.D[i] - z.D[i - 1];
+        if (l > 0 && du < 100) { const k = Math.ceil(l / 10); for (let j = 0; j < k; j++) { const x = q[0] + dx * j / k, y = q[1] + dy * j / k, c = izKare(x + dx / k / 2, y + dy / k / 2); let g = G.get(c); if (!g) G.set(c, g = []); g.push([id, x, y, dx / k, dy / k, z.D[i - 1] + du * j / k, du / k, l / k]); } }
+        q = w; } });
+    return B;
+  }
+  // Koşunun düzeltmesi: k[i] = ilk i×100 metrede eklenecek desimetre; pay: düzeltilen bölümün payı. Yeterli geçiş yoksa null
+  function rotaOlc(id, z, B) {
+    const P = z.P, D = z.D, n = P.length, b = n && izBant(P[0]), G = n && B.get(b), S = [], X = [], say = new Map(); if (!G) return null;
+    for (let i = 1, k = 0, a = izXY(P[0], b); i < n; i++) { const c = izXY(P[i], b); while (D[i] > D[i - 1] && k * IZ_AD <= D[i]) { const t = (k * IZ_AD - D[i - 1]) / (D[i] - D[i - 1]); S.push([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]); k++; } a = c; }
+    const m = S.length; if (m < 2 * IZ_W + 2) return null;
+    // her durakta koşu yönüne dik doğruyu kesen geçişler: hangi koşu, hangi yönde, kendi yolunun kaçıncı metresinde
+    for (let i = 0; i < m; i++) { const p = S[i], u = S[Math.max(0, i - 1)], w = S[Math.min(m - 1, i + 1)], o = []; X.push(o); let ux = w[0] - u[0], uy = w[1] - u[1]; const l = Math.hypot(ux, uy); if (l < IZ_AD / 2) continue; ux /= l; uy /= l;
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const q of G.get(izKare(p[0] + x * IZ_C, p[1] + y * IZ_C)) || []) { if (q[0] === id) continue; const c = q[3] * ux + q[4] * uy; if (!(Math.abs(c) > 0.64 * q[7])) continue; // 50 dereceden çok ayrılan yol başka yoldur
+        const t = ((p[0] - q[1]) * ux + (p[1] - q[2]) * uy) / c; if (t < 0 || t >= 1 || Math.hypot(q[1] + t * q[3] - p[0], q[2] + t * q[4] - p[1]) > IZ_R) continue; o.push([q[0], c > 0 ? 1 : -1, q[5] + t * q[6]]); say.set(q[0], (say.get(q[0]) || 0) + 1); } }
+    const ok = new Set([...say].sort((x, y) => y[1] - x[1]).slice(0, IZ_EN).map(x => x[0])), L = 2 * IZ_W * IZ_AD, top = new Array(m).fill(0), kac = new Array(m).fill(0);
+    for (let i = IZ_W; i < m - IZ_W; i++) { const v = new Set(), oy = [1]; // bölümün iki ucundan ve ortasından aynı yönde geçen koşular; pistte her tur ayrı oydur
+      for (const [r, s, u] of X[i - IZ_W]) if (ok.has(r)) for (const [r2, s2, u2] of X[i + IZ_W]) { if (r !== r2 || s !== s2) continue; const o = (u2 - u) * s / L; if (!(o > 0.8 && o < 1.25) || !X[i].some(q => q[0] === r && q[1] === s && (q[2] - u) * (u2 - q[2]) > 0)) continue; v.add(r + (s > 0 ? '+' : '-')); oy.push(o); }
+      if (v.size < IZ_MIN) continue; const a = oy.sort((x, y) => x - y), h = a.length >> 1, o = a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; for (let j = i - IZ_W; j < i + IZ_W; j++) { top[j] += o; kac[j]++; } }
+    if (!kac.some(x => x)) return null; const k = [0]; let ek = 0; for (let j = 0; j < m; j++) { if (kac[j]) ek += IZ_AD * (top[j] / kac[j] - 1); if ((j + 1) * IZ_AD % 100 === 0) k.push(Math.round(ek * 10)); } if (m % 10) k.push(Math.round(k.at(-1) + (ek * 10 - k.at(-1)) / (m % 10 / 10)));
+    return { k, pay: kac.filter(x => x).length / m };
+  }
+  // Düzeltmeyi bir mesafe dizisine uygular; her kayıtta (ekranda açılan koşu, iz, rekor) aynı sonuç çıkar
+  const rotaEk = (k, d) => { const x = Math.min(k.length - 1, d / 100), i = Math.min(k.length - 2, Math.floor(x)); return (k[i] + (k[i + 1] - k[i]) * (x - i)) / 10; };
+  const rotaKoy = (D, k) => k ? D.map(d => d + rotaEk(k, d - D[0])) : D;
+  const rotaHiz = (V, D, k) => V.map((v, i) => { const d = D[i] - D[0], a = Math.max(0, d - 50), b = Math.min((k.length - 1) * 100, d + 50); return b > a ? v * (1 + (rotaEk(k, b) - rotaEk(k, a)) / (b - a)) : v; });
+
+  const api = { izYaz, izOku, rotaAg, rotaOlc, rotaKoy, rotaHiz, broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, lin, SCALE, wind2m, rho, cost, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);
