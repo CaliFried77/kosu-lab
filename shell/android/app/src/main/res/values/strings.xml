@@ -10,4 +10,6 @@
     <string name="widget_seviye_desc">Seviyen; altıgen, sıradaki seviyeye yaklaştıkça dolar</string>
     <string name="package_name">com.kerem.kosulab</string>
     <string name="custom_url_scheme">com.kerem.kosulab</string>
+    <string name="saglik_baslik">K.A.U ve sağlık verilerin</string>
+    <string name="saglik_gizlilik">K.A.U, Health Connect\'ten yalnız okur, oraya hiçbir şey yazmaz.\n\nNe okur: koşuların; koşu sırasındaki nabzın, hızın, mesafen, adım sıklığın ve izin verirsen koşunun haritası; gecelerin uykusu, dinlenik nabzın ve HRV\'n.\n\nNe için: seviyeni, antrenman planını, toparlanmanı ve koşularının incelemesini hesaplamak için.\n\nNerede durur: telefonunda. K.A.U\'nun bir sunucusu yoktur, bu veriler hiçbir yere gönderilmez ve reklam için kullanılmaz. Koştuğun yerin haritası OpenStreetMap\'ten, havası Open-Meteo\'dan istenirken yalnız o bölgenin konumu gider.\n\nVazgeçmek istersen K.A.U\'da Ayarlar › Bağlantılar bölümünden bağlantıyı kesebilir ya da telefonunun Health Connect ayarlarından izni geri alabilirsin. Uygulamayı silince telefondaki kayıtlar da silinir.</string>
 </resources>
