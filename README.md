@@ -38,7 +38,7 @@ Eir sana kısa sorular sorar ve öğrendiklerini defterine yazar. Yanlış bir �
 
 **Hava.** Rüzgârın rotana etkisi ve koşmak için en uygun saat.
 
-**Analiz.** Model, antrenman yükü, gelişim, toparlanma ve uyku. Aynı tempoda nabzının ve aynı nabızda gücünün aydan aya nasıl değiştiğini de burada görürsün. Modelin tahminleri senin geçmiş koşularınla sınanır, ne kadar yanıldığı da yazar.
+**Analiz.** Model, antrenman yükü, gelişim, toparlanma ve uyku. Antrenman piramidi koşularının tabanını mı, eşiğini mi yoksa tepeni mi çalıştırdığını tek üçgende gösterir; fazla çalışan kat çizginin dışına taşar. Aynı tempoda nabzının ve aynı nabızda gücünün aydan aya nasıl değiştiğini de burada görürsün. Modelin tahminleri senin geçmiş koşularınla sınanır, ne kadar yanıldığı da yazar.
 
 **Telefonunda.** Koşudan önce plan, koşudan sonra yorum bildirimi; ana ekran için üç widget; bir antrenöre gösterebileceğin PDF raporu (statların, güç ve nabız bölgelerin, en iyi sürelerin, planın); gece ve gündüz görünümü.
 
@@ -46,7 +46,7 @@ Eir sana kısa sorular sorar ve öğrendiklerini defterine yazar. Yanlış bir �
   <a href="docs/gunduz.webp"><img src="docs/gunduz.webp" width="24%" alt="Karakter ekranı, gündüz"></a>
   <a href="docs/hafta.webp"><img src="docs/hafta.webp" width="24%" alt="Bu haftanın planı"></a>
   <a href="docs/kosu.webp"><img src="docs/kosu.webp" width="24%" alt="Bir koşunun sayfası ve antrenör yorumu"></a>
-  <a href="docs/yuk.webp"><img src="docs/yuk.webp" width="24%" alt="Antrenman yükü ve form"></a>
+  <a href="docs/piramit.webp"><img src="docs/piramit.webp" width="24%" alt="Antrenman piramidi: tebeşirle çizilmiş dört katlı üçgen ve dengeli üçgenin çizgisi"></a>
 </p>
 
 <p align="center">
@@ -148,7 +148,8 @@ Uygulamada sayıların yanındaki (?) işareti, o sayının nasıl bulunduğunu 
 | Koşunun mesafesi | Aynı yoldan en az üç başka koşuda geçildiyse, ölçülen uzunlukların ortancası |
 | Antrenman yükü | Banister TRIMP; fitness / yorgunluk / form (CTL 42 gün, ATL 7 gün) |
 | Yarış tahmini | Daniels eşdeğeri ve kişisel dayanıklılık eğimi (mesafe uzadıkça VDOT kaybı) |
-| Nabız kayması | Friel aerobik ayrışma (Pa:HR), en az 40 dakikalık sabit koşular |
+| Nabız kayması | İkinci yarıdaki nabız artışından tempo, yokuş, rüzgâr ve sıcağın payı çıkarılınca kalan (Hunt 2015; Davies 1980; da Silva 2022; Wingo 2005); en az 40 dakikalık koşular |
+| Antrenman piramidi | Koşunun saniyeleri dört kata dağıtılır (Jones 2019; Hill 2002), eski koşuların payı Coyle (1984) ölçümlerine uyan eğriyle azalır; dengeli şekil dayanıklılık sporcularının dağılımından (Filipas 2022; Haugen 2022) |
 | İnterval | Tekrarlar saniye saniye hızdan (iki kümeli eşik); aralar kadansla yürüyüş ya da koşu (140 adım/dk, Chase ve ark. 2023); ara nabzı kişisel modelin beklentisiyle karşılaştırılır. İnterval koşusunun ortalama nabzı modele girmez |
 | Ara verme | Coyle 1984, 1986; Houmard 1992; Mujika & Padilla 2000; ve kendi verinle karşılaştırma |
 | Toparlanma | Dinlenik nabız eğilimi (Buchheit 2014), HRV ln(RMSSD) (Kiviniemi 2007; Plews 2012), uyku ≥ 7 sa (Watson 2015; Van Dongen 2003; Milewski 2014), koşu sonrası toparlanma süresi (Stanley 2013), uyku borcu (Rajdev 2013; Ramakrishnan 2016), uyku düzeni (Huang 2020), koşunun bitiş saati ve uyku (Leota 2025), uyku ve dinlenik nabız (Reichenberger 2023), uyku/sabah nabzı → koşu nabzı (Pearson r, Fisher %95 aralığı) |
@@ -161,7 +162,7 @@ Uygulamada sayıların yanındaki (?) işareti, o sayının nasıl bulunduğunu 
 
 ## Geliştirme
 
-- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `inceleme.js` tek koşunun ölçüleri, `report.js` PDF raporu, `data.js` Intervals.icu / Strava / Open-Meteo bağlantısı, `dosya.js` koşu dosyaları, `saat.js` saat markaları ve Health Connect kaydı, `kurulum.js` ilk kurulum, `app.js` arayüz, `runner.js` koşan figür, `ekip/` antrenör ekibi ve Eir'in soruları.
+- `app/`: uygulamanın kendisi (HTML ve JavaScript, derleme adımı yok). `model.js` saf koşu bilimi, `coach.js` kişisel model ve antrenör, `inceleme.js` tek koşunun ölçüleri, `kayma.js` nabız kaymasının sebepleri, `piramit.js` ve `tebesir.js` antrenman piramidi ve tebeşir çizimi, `report.js` PDF raporu, `data.js` Intervals.icu / Strava / Open-Meteo bağlantısı, `dosya.js` koşu dosyaları, `saat.js` saat markaları ve Health Connect kaydı, `kurulum.js` ilk kurulum, `app.js` arayüz, `runner.js` koşan figür, `ekip/` antrenör ekibi ve Eir'in soruları.
 - `shell/`: Capacitor Android kabuğu. Derlemek için Node, JDK 21 ve Android SDK gerekir:
   ```
   cd shell && npm ci && KOSU_SRC=../app npm run apk
