@@ -97,7 +97,7 @@
   const predictTime = (V, dV, slope, d) => danielsTime(V + (slope ?? EGIM) * Math.log(d / dV), d);
 
   // ---- 0–99 stat puanı (ham değer her zaman yanında gösterilir) ----
-  // Hız statları: aynı yaş ve cinsiyetteki dünya düzeyinin yüzdesi. Başlayan 0 almaz, seçkin koşucu 99'a takılmaz, kadın ve yaşlı koşucu genç erkeğe göre ölçülmez.
+  // Hız statları: dünya düzeyinin yüzdesi, herkes için tek ölçek. Başlayan 0 almaz, seçkin koşucu 99'a takılmaz.
   const puan = x => x == null || !isFinite(x) ? null : Math.round(clamp(x, 0, 99));
   const kok = (x, ust) => 100 * Math.sqrt(Math.max(0, x) / ust); // antrenman miktarı: ilk kilometreler çok, sonrakiler az kazandırır (oyun tasarımı, ölçüm değil)
   const UST = { km: 35, ctl: 120 }; // dünya düzeyinde maratoncunun uzun koşusu (km) ve günlük ortalama yükü: yaklaşık
@@ -422,11 +422,8 @@
     const V = vdot(DIST[k], T.oc[k] / T.f[k][Math.round(age) - 5]); return vAtVO2(3.5 + (FAIR_X - 0.015) / 1.03 * (V - 3.5));
   }
 
-  // Stat puanlarının ölçütü: yaşına ve cinsiyetine göre dünya düzeyi. Doğum yılı yoksa en hızlı yaş (28).
-  function worldStd(age, female) {
-    const a = age >= 5 && age <= 100 ? age : 28, T = WMA[female ? 'F' : 'M'], t = k => T.oc[k] / T.f[k][Math.round(a) - 5];
-    return { t5: t('Fastest5k'), t10: t('Fastest10k'), tM: t('FastestMarathon'), vHour: hourV(vdot(20000, t('Fastest20k')), 20000, 0), vFair: fairStd(a, female), km: UST.km * WMA.M.oc.FastestMarathon / t('FastestMarathon') };
-  }
+  // Stat puanlarının ölçütü: yaş ve cinsiyetten bağımsız tek dünya düzeyi (WMA açık erkek). Oyundaki gibi herkes aynı ölçekte (Kerem, 1 Oca 2027); yaşı ve cinsiyeti harf dereceleri hesaba katar.
+  const STD = (t => ({ t5: t.Fastest5k, t10: t.Fastest10k, tM: t.FastestMarathon, vHour: hourV(vdot(20000, t.Fastest20k), 20000, 0), vFair: fairStd(28, false) }))(WMA.M.oc);
 
   // ---- Aynı yolu kaç kez koştuysan o kadar ölçüm ----
   // GPS mesafesi saniyelik noktaların arasının toplamıdır: aynı 2 km her koşuda ±7 m kadar başka çıkar. Aynı bölümden geçen koşuların ölçtüğü uzunlukların ortancası bu oynamayı azaltır.
@@ -473,6 +470,6 @@
   const rotaKoy = (D, k) => k ? D.map(d => d + rotaEk(k, d - D[0])) : D;
   const rotaHiz = (V, D, k) => V.map((v, i) => { const d = D[i] - D[0], a = Math.max(0, d - 50), b = Math.min((k.length - 1) * 100, d + 50); return b > a ? v * (1 + (rotaEk(k, b) - rotaEk(k, a)) / (b - a)) : v; });
 
-  const api = { izYaz, izOku, rotaAg, rotaOlc, rotaKoy, rotaHiz, broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, puan, kok, UST, hourV, worldStd, wind2m, rho, cost, ETA, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
+  const api = { izYaz, izOku, rotaAg, rotaOlc, rotaKoy, rotaHiz, broken, mixed, pathSamples,samePath,pieces,scaledPath,EASY_MAX, WMA, ageGrade, BANDS, gradeOf, FRIEND, FBANDS, friendRow, friendPct, friendGrade, FAIR_X, fairStd, DIST, clamp, vo2, pct, vdot, vAtVO2, danielsTime, linreg, linreg2, looMAE, intervals, criticalSpeed, MLSS_FRAC, frielWindow, hrZones, zoneRows, paceZones, trimp, loadSeries, enduranceSlope, predictTime, puan, kok, UST, hourV, STD, wind2m, rho, cost, ETA, speedUnderWind, effortEquivalent, decode, segments, windRoute, COMPASS_EN, compassDeg, zoneTime, decoupling, kmSplits, streamKind, strapFault, events };
   if (typeof module !== 'undefined') module.exports = api; else root.RM = api;
 })(this);

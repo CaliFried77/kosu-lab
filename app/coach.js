@@ -295,8 +295,8 @@
       hrFair = rest + RM.FAIR_X * (hrmax - rest), vFair = vAtHr({ reg, regT, Tref, validation }, hrFair); // Verimlilik statının puanı da harfi de bu hızdan (fairEf)
     // En uzun koşu 8 hafta tam sayılır, sonraki 8 haftada payı sıfıra iner: 57. günde puan koşu yapılmadan 16 düşüyordu
     const uz = runs.filter(r => r.t > g1 - 2 * WIN.recent * DAY).map(r => ({ r, km: r.dist / 1000 * Math.min(1, 2 - (g1 - r.t) / DAY / WIN.recent) })).reduce((m, x) => x.km > m.km ? x : m, { r: null, km: 0 });
-    const W = RM.worldStd(yas, !male), vSaat = V.v && !zorsuz ? RM.hourV(V.v, V.e.d, slope) : null; // eğim ölçülmediyse RM beklenen eğimi kullanır
-    const endParts = [RM.kok(uz.km, W.km), V.v ? 100 * W.tM / RM.predictTime(V.v, V.e.d, slope, 42195) : null].filter(x => x != null);
+    const W = RM.STD, vSaat = V.v && !zorsuz ? RM.hourV(V.v, V.e.d, slope) : null; // eğim ölçülmediyse RM beklenen eğimi kullanır
+    const endParts = [RM.kok(uz.km, RM.UST.km), V.v ? 100 * W.tM / RM.predictTime(V.v, V.e.d, slope, 42195) : null].filter(x => x != null);
     const stats = [
       { key: 'aero', name: 'Aerobik motor', score: V.v ? RM.puan(100 * W.t10 / RM.danielsTime(V.v, 10000)) : null, raw: V.v ? 'VDOT ' + num1(V.v) : '–', how: 'VO2max (Daniels VDOT), en iyi eforlarından' },
       { key: 'thr', name: 'Eşik', score: vSaat ? RM.puan(100 * vSaat / W.vHour) : null, raw: vSaat ? 'bir saat taşıyabileceğin tempo tahminen ' + fmtPace(1000 / vSaat) + '/km' : '–', how: 'Bir saat taşıyabileceğin hız: en iyi eforundan, mesafe uzadıkça ne kadar yavaşladığına göre' },
