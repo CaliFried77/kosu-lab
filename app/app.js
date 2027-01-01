@@ -1757,8 +1757,7 @@ function renderLoad() {
 const ynt = rows => '<dl class="ynt">' + rows.map(([k, t]) => '<dt>' + LAT(esc(k)) + '</dt><dd>' + esc(t) + '</dd>').join('') + '</dl>';
 function yontemler() {
   const p = t => '<p>' + esc(t) + '</p>', f = t => '<p class="frm">' + esc(t) + '</p>', ara = t => '<h5>' + esc(t) + '</h5>',
-    liste = a => '<ul>' + a.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>',
-    tablo = (bas, rows) => '<table><tr>' + bas.map((b, i) => '<th' + (i ? ' class="r"' : '') + '>' + esc(b) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c, i) => '<td' + (i ? ' class="r"' : '') + '>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
+    liste = a => '<ul>' + a.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
   const B = [
     ['Formun', [
       ['VDOT', 'En iyi eforundan bulunan koşu gücün', p('1 milden uzun en iyi eforlarının en yükseği alınır. Eskidikçe payı azalır; böylece formun düşmeden puanın birden düşmez.') +
