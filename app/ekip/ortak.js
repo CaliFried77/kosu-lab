@@ -9,6 +9,10 @@
   // Söz ya da karar hesabı hata verirse uygulama durmaz: güvenli söz gösterilir, hata burada birikir. kaydet: app.js telefona yazar (kl.cm.hata), testler listeyi boş ister
   const hatalar = [], guvenli = { hoca: 'Bugünün planı bu kartta yazıyor. Kendini iyi hissetmiyorsan dinlen.', alt: 'Bugün söyleyecek yeni bir şeyim yok.' };
   function hata(yer, e) { const m = String(e && e.message || e); if (hatalar.some(h => h.yer === yer && h.m === m)) return; hatalar.push({ t: Date.now(), yer, m }); if (hatalar.length > 50) hatalar.shift(); console.error('ekip', yer, e); if (api.kaydet) api.kaydet({ t: Date.now(), yer, m }); }
-  const api = { clamp, r1, sayi, saat, rapor, hata, hatalar, guvenli };
+  // Aynı ekranda iki cümle aynı şeyi mi söylüyor: kısa olanın sözcüklerinin çoğu ötekinde de varsa evet (Kerem, 2 Ocak 2027: benzer cümle iki kez görünmesin). Kök yerine sözcüğün ilk beş harfi yeter
+  const DUR = new Set('bir bu da de ve ile için ama çok daha o ne her en gibi sen ben ki ise kadar olur oldu var yok değil bunu sana senin seni bana beni bugün'.split(' ')), kok = s => new Set(s.toLocaleLowerCase('tr').replace(/['’][a-zçğıöşüâîû]*/g, '').split(/[^a-zçğıöşüâîû]+/).filter(w => w.length > 1 && !DUR.has(w)).map(w => w.slice(0, 5)));
+  const cumle = t => String(t || '').split(/(?<=[.?!]) /).filter(Boolean), benzer = (a, b, esik = 0.6) => { const x = kok(a), y = kok(b), o = [...x].filter(w => y.has(w)).length; return o >= 3 && o / Math.min(x.size, y.size) >= esik; };
+  const tekrarsiz = (t, L) => { const B = L.flatMap(cumle); return cumle(t).filter(c => !B.some(b => benzer(c, b))).join(' '); }; // t'nin, L'de zaten söylenenlere benzemeyen cümleleri
+  const api = { benzer, cumle, tekrarsiz, clamp, r1, sayi, saat, rapor, hata, hatalar, guvenli };
   if (typeof module !== 'undefined') module.exports = api; else (root.EKIP = root.EKIP || {}).ortak = api;
 })(this);
