@@ -266,7 +266,7 @@ const GLOSS = {
   tpace: ['Eşik temposu', 'Uzun süre taşıyabildiğin en hızlı tempo. Bundan hızlısında laktat kanda birikmeye başlar ve kısa sürede yavaşlamak zorunda kalırsın. İyi antrenmanlı koşucular bu tempoyu yaklaşık bir saat tutabilir.', 'eşik hızı = VDOT\'unun %88\'ine denk gelen hız'],
   lthr: ['Eşik nabzı', 'Eşik tempondaki nabzın. Nabız bölgelerin ve antrenman yükün bu sayıya göre hesaplanır.', 'En çok iki yöntemin ortalaması alınır:\n1. Kişisel nabız modelinin eşik temposu için beklediği nabız.\n2. En az 30 dakikalık sert bir koşunun 10. ile 30. dakikası arasındaki ortalama nabız (Friel). Böyle bir koşu yoksa en sert 25–70 dakikalık koşunun ortalama nabzı kullanılır.'],
   hrmax: ['Maksimum nabız', 'Son bir yılda göğüs bandının kaydettiği en yüksek nabız. Yanlışsa Ayarlar\'dan (sağ üstteki dişli) kendin yazabilirsin.', ''],
-  form: ['Form', 'Dinç misin, yorgun musun? Kondisyon son altı haftanın, yorgunluk son bir haftanın antrenman yükünü gösterir; form ikisinin farkıdır. Eksideyse son hafta alıştığından çok yüklendin ve yorgunsun, artıdaysa dinlenmişsin (Coggan).', 'form = kondisyon (42 günlük ortalama yük) − yorgunluk (7 günlük ortalama yük)'],
+  form: ['Form', 'Dinç misin, yorgun musun? Kondisyon son altı haftanın, yorgunluk son bir haftanın antrenman yükünü gösterir; form ikisinin farkıdır. Eksideyse son hafta alıştığından çok yüklendin ve yorgunsun, artıdaysa dinlenmişsin (Coggan). Koşun eklenince Form hemen düşer, çünkü yorgunluk o koşuyla bir anda artar. Sonra saat saat geri yükselir: yorgunluk bir haftada yaklaşık üçte birine iner, kondisyon çok daha yavaş azalır. Bu sayı yalnız koşularının süresinden ve nabzından hesaplanır, hissettiklerini bilmez. Grafikte her nokta bir haftanın ortalamasıdır, en sağdaki nokta şu anı gösterir.', 'form = kondisyon (42 günlük ortalama yük) − yorgunluk (7 günlük ortalama yük)'],
   trimp: ['Antrenman yükü (TRIMP)', 'Bir koşunun vücudunu ne kadar yorduğu: ne kadar uzun ve nabzın ne kadar yüksekse yük o kadar büyüktür. Nabız yükseldikçe her dakika daha ağır sayılır. Koşunun nabız kaydı varsa 30 saniyelik parçalar tek tek hesaplanıp toplanır; yalnız ortalama nabza bakmak tekrarlı koşuların yükünü az gösterirdi.', 'Banister\'ın formülü:\nTRIMP = dakika × y × 0,64 × e^(1,92 × y)   (kadınlarda 0,86 ve 1,67)\ny = (nabız − dinlenik nabız) ÷ (maksimum nabız − dinlenik nabız)'],
   pir: ['Antrenman piramidi', 'Koşularının seni hangi yönde geliştirdiğini gösterir. En altta uzun süre koşabilmeni sağlayan aerobik taban var. Üstünde tempo ve eşik, onun üstünde aerobik tavan, tepede de en yüksek hızların olduğu anaerobik tavan durur. Koşunun ortalamasına değil her saniyesine bakılır: bir interval koşusu birkaç kata birden yazılır, tekrarlardan sonra yüksek kalan nabız sayılmaz.\nÜstteki ince çizgi dengeli üçgendir. Çok çalışan kat çizginin dışına taşar, az çalışan içinde kalır. Üçgenin boyu haftada ne kadar koştuğunu gösterir. Koşmadığın günlerde eski koşuların payı azalır ve üçgen küçülür.\nDengeli şekil herkeste aynıdır ve sürenin yaklaşık dörtte üçünü tabana verir. Üst düzey dayanıklılık sporcuları da antrenmanlarının yaklaşık beşte dördünü kolay yapar (Seiler 2010), ama onlar haftada 10 ile 13 kez çalışır. Haftada birkaç kez koşan birinde tempo katının geniş olması olağandır, bu oranlar kesin bir hedef değildir.', 'Aerobik taban: nabız, eşik nabzının %90\'ının altında.\nTempo ve eşik: bunun üstü, eşik hızının biraz üstüne kadar.\nAerobik tavan: hız eşik hızının %5 üstünü geçer ya da nabız eşik nabzının belirgin üstüne çıkar.\nAnaerobik tavan: hız, VO2max hızının %5 üstünü geçer.\nDengeli pay: taban %76, tempo ve eşik %15, aerobik tavan %7, anaerobik tavan %2 (Filipas 2022). Son ikisinin kendi arasındaki bölüşümü bu uygulamanın seçimidir.\nBir koşunun payı 30 günde yaklaşık %30, 60 günde %50 azalır (Coyle 1984).\nTek koşu bir kata en çok 150, 60, 30 ve 10 dakika yazar.'],
   ef: ['Aerobik verimlilik', 'Her kalp atışında kaç metre yol aldığın. Benzer sertlikteki koşularında zamanla yükseliyorsa aynı nabızla daha hızlı koşuyorsun, yani kalbin ve kasların gelişiyor demektir. Sert koşuda kendiliğinden yükselir, kolay koşuda düşer. Kalbin büyüklüğüne de bağlı olduğu için başkasının değeriyle karşılaştırılmaz; onun için Karakter sekmesindeki Verimlilik statı var.', 'aerobik verimlilik = dakikada koştuğun metre ÷ ortalama nabız'],
@@ -331,7 +331,7 @@ function glVal(k) {
   if (!A) return null;
   const s = A.stats.find(x => x.key === k); if (s) return (s.score != null ? s.score + ' puan' : 'henüz yok') + (s.raw ? ' · ' + s.raw : '');
   return {vdot: () => A.V.v ? num(A.V.v, 1) : null, tpace: () => A.mlss ? F(1000 / A.mlss) + '/km' : null, lthr: () => Math.round(A.lthr) + ' atım/dk', hrmax: () => Math.round(A.hrmax) + ' atım/dk',
-    form: () => 'Form ' + num(A.L.tsb), cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
+    form: () => 'Form ' + num(simdiForm().form), cls: () => CL && CL.g ? CL.g + ' · yaş derecesi %' + num(CL.p, 1) : null}[k]?.() ?? null;
 }
 // Renk sözlüğü (Kerem 18 Ara: her rengin tek anlamı olsun, kullanıcı anlamına ulaşabilsin). Yeni renk eklemeden önce buraya bak: anlamı olmayan renk yok.
 const RENK = [
@@ -521,7 +521,9 @@ function gunIsle(sl = ((HC.d && HC.d.days || []).find(x => x.d === bugunYmd()) |
 function gunBak() { if (A && COACH.lday(A.now) !== COACH.lday(Date.now())) recompute(); } // uygulama arka planda açık kalmışken gün değişti: ekrandaki "bugün" eskimesin
 // Dinlenik nabız gün içinde değişir: açılışta, uygulamaya her dönüşte, Yenile'de ve açıkken 15 dakikada bir okunur; Strava'nın sırasını, kotasını ve hatasını beklemez
 setInterval(() => { if (!document.hidden) { gunIsle(); gunBak(); hcSync(); sync(); wxFresh(); } }, 15 * 60e3);
-document.addEventListener('visibilitychange', () => { gunIsle(); if (document.hidden) return; gunBak(); if (A) safe(renderBesin); if (src) hcSync(); if (NOTE && NOTE.slot !== noteSlot() && A) { NOTE = null; shown.antrenor = false; render(); } if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
+// uygulamaya dönünce Form o anın sayısını gösterir; ekranların geri kalanı yeniden kurulmaz
+function formTazele() { if ($('formCip')) $('formCip').innerHTML = formCip(); if (shown.analiz) { renderForm(); renderCn(); } }
+document.addEventListener('visibilitychange', () => { gunIsle(); if (document.hidden) return; gunBak(); if (A) safe(renderBesin, formTazele); if (src) hcSync(); if (NOTE && NOTE.slot !== noteSlot() && A) { NOTE = null; shown.antrenor = false; render(); } if (Date.now() - st.lastSync > 10 * 60e3) sync(); if (src) wxFresh(); });
 $('refresh').addEventListener('click', () => { if (!src) return boot(); hcSync(); sync(true); loadWx(); ensureBase(); });
 
 // 5.6 Ayarlar'daki otomatik değerler tek biçimde: kutu boşsa içinde soluk 'otomatik X', altında hesaplarda hangisinin, nereden kullanıldığı
@@ -814,18 +816,18 @@ function renderChar() {
   const fig = LS.get('kl.fig', 'avg'), last = A.runs[A.runs.length - 1], useLast = fig === 'last' && last && last.v > 0;
   const lc = useLast && last.cad > 120 ? last.cad : null;
   // Etiketler ve alttaki kutular seçime uyar: Ortalama = profil (pencerelerin ortancası), Son koşu = o koşunun kendi değerleri.
-  // Form o günün koşusundan önceki TSB, ara bir önceki koşudan o koşuya geçen gün, lif eğilimi o koşunun yoğunluk bölgesi.
+  // Form o koşu başlarkenki form, ara bir önceki koşudan o koşuya geçen gün, lif eğilimi o koşunun yoğunluk bölgesi.
   let V;
   if (useLast) {
-    const d = A.dec[last.id], dOk = d && d.s && d.p != null, dVar = d === 0 || d && 'ky' in d, k = COACH.lday(last.t), Ld = A.load.find(x => x.t === COACH.ldayT(k)), prev = A.runs[A.runs.length - 2];
+    const d = A.dec[last.id], dOk = d && d.s && d.p != null, dVar = d === 0 || d && 'ky' in d, k = COACH.lday(last.t), prev = A.runs[A.runs.length - 2];
     const m = COACH.mixOf([last], A.measuredHr || A.hrOf, A.lthr), z = m ? m.findIndex(x => x > 0) : -1, why = last.time < 2400 || dVar ? 'ölçülmedi' : 'bekleniyor';
-    V = {tsb: Ld ? Ld.tsb : P.tsb, drift: dOk ? d.p : null, dLbl: dOk ? dTxt(d.p) : why, dSub: dOk ? 'bu koşuda' : last.time < 2400 ? 'koşu 40 dakikadan kısa' : dVar ? 'bu koşu kıyasa uygun değil' : 'koşu verisi bekleniyor', fib: ['Dayanıklılık', 'Dengeli', 'Güç'][z] || '–',
+    V = {tsb: A.formAt(last.t).form, drift: dOk ? d.p : null, dLbl: dOk ? dTxt(d.p) : why, dSub: dOk ? 'bu koşuda' : last.time < 2400 ? 'koşu 40 dakikadan kısa' : dVar ? 'bu koşu kıyasa uygun değil' : 'koşu verisi bekleniyor', fib: ['Dayanıklılık', 'Dengeli', 'Güç'][z] || '–',
       cad: lc, stride: lc ? last.v / (lc / 60) : null, gap: prev ? k - COACH.lday(prev.t) : 99, gSub: 'koşudan önceki ara'};
   } else V = {tsb: P.tsb, drift: P.drift ? P.drift.med : null, dLbl: P.drift ? dTxt(P.drift.med) : P.decN ? 'ölçülmedi' : 'bekleniyor', dSub: P.drift ? P.drift.n + ' koşudan' : P.decN ? 'uygun koşu yok' : 'koşu verisi bekleniyor', fib,
     cad: P.cad, stride: P.stride, gap: P.gap, gSub: P.gap >= 4 ? 'koşucun soluyor' : 'son koşundan beri'};
   const look = useLast ? {...P.look, v: last.v, cad: lc || P.look.cad, bpm: Math.round(A.hrOf(last)) || P.look.bpm, fat: RM.clamp(-(V.tsb + 10) / 25, 0, 1), drift: V.drift || 0, fade: V.gap >= 4 && V.gap < 99 ? RM.clamp((V.gap - 3) / 25, 0, 0.7) : 0} : P.look;
   for (const b of $('figSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === (useLast ? 'last' : 'avg'));
-  RUNNER.mount($('runner'), {...look, kadin: !!S.female}, [{a: 'head', k: 'Form', v: sgnN(V.tsb)}, {a: 'heart', k: 'Nabız kayması', v: V.dLbl}, {a: 'thigh', k: 'Lif eğilimi', v: V.fib}, {a: 'shoe', k: 'Kadans', v: V.cad ? Math.round(V.cad) + ' /dk' : '–'}]);
+  RUNNER.mount($('runner'), {...look, kadin: !!S.female}, [{a: 'head', k: useLast ? 'Önceki form' : 'Form', v: sgnN(V.tsb)}, {a: 'heart', k: 'Nabız kayması', v: V.dLbl}, {a: 'thigh', k: 'Lif eğilimi', v: V.fib}, {a: 'shoe', k: 'Kadans', v: V.cad ? Math.round(V.cad) + ' /dk' : '–'}]);
   $('clsWhy').textContent = P.cls.why;
   const nCad = A.runs.filter(r => r.cad > 120).slice(-20).length;
   $('runLook').textContent = useLast ? 'Koşucu, son koşunun temposuyla (' + F(1000 / last.v) + '/km) ' + (lc ? 've adım hızıyla koşuyor.' : 'koşuyor. O koşuda adım kaydı olmadığı için adım hızı önceki koşularından geliyor.')
@@ -940,7 +942,7 @@ $('rpOut').addEventListener('click', async () => {
   try {
     if (!window.jspdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'pdf/jspdf.umd.min.js'; s.onload = ok; s.onerror = () => no(Error('PDF kütüphanesi yüklenemedi')); document.head.appendChild(s); });
     const [metin, baslik] = await Promise.all(['metin', 'baslik'].map(async f => b64(new Uint8Array(await (await fetch('pdf/' + f + '.ttf')).arrayBuffer()))));
-    const pdf = REPORT.pdf(REPORT.build({A, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, kilo: kgTrend(HC.d && HC.d.days), defter: S.ekip ? COACH.eir.defter(A).map(n => n.metin) : [], memo: $('rpMemo').value, hepsi: $('rpHepsi').checked}), window.jspdf.jsPDF, {metin, baslik}, await REPORT.gorsel(S.ekip ? ekDurum() : COACH.ekipDurum(A), pira()));
+    const pdf = REPORT.pdf(REPORT.build({saat: Date.now(), A, S, st, well: HC.d, prof: PROF, cl: CL, kg: +S.kg || icuKg() || (st.profile && st.profile.weight) || null, kilo: kgTrend(HC.d && HC.d.days), defter: S.ekip ? COACH.eir.defter(A).map(n => n.metin) : [], memo: $('rpMemo').value, hepsi: $('rpHepsi').checked}), window.jspdf.jsPDF, {metin, baslik}, await REPORT.gorsel(S.ekip ? ekDurum() : COACH.ekipDurum(A), pira()));
     const name = 'kau-kosu-raporu-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
     msg(name + ' (' + Math.round(pdf.length / 1024) + ' KB) ' + await shareFile(pdf, name, 'application/pdf', 'Koşu raporu') + '.');
   } catch (e) { if (e && e.name === 'AbortError') return msg(''); msg('Rapor oluşturulamadı: ' + ((e && e.message) || e)); }
@@ -1444,7 +1446,7 @@ function renderAntrenor() {
   kRecord();
   safe(() => renderRec(w));
   const KE = S.ekip && COACH.ekip(A), neden = KE && w.why ? EKIP.ortak.tekrarsiz(w.why.trim(), [KE.metin, ...KE.satir.filter(r => r.acik).map(r => r.metin)]) : w.why; // açık duran sözün dediğini "Neden" bölümü yinelemez
-  $('today').innerHTML = '<span class="gun">Bugün</span><h1>' + esc(w.type) + '</h1><p>' + esc(w.text) + '</p>' + ekHoca() + (S.ekip && COACH.eir.bugunVar(A) ? '<button type="button" class="btn" data-eiris="bugun">' + eirSoz('ay.bugun') + '</button>' : '') + eirSatir() + ekSatir() + (S.ekip ? '<button type="button" class="eirb" data-eirac="sor.ac">' + eirSoz('ay.sor') + '</button>' : '') + eirSaat() + '<div class="chips"><span>Form ' + num(A.L.tsb) + ', ' + formAd(A.L.tsb).split(',')[0].toLocaleLowerCase('tr') + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'iyi' : 'için veri eksik') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', (neden ? '<p class="why">' + esc(neden) + '</p>' : '') + ekSatir());
+  $('today').innerHTML = '<span class="gun">Bugün</span><h1>' + esc(w.type) + '</h1><p>' + esc(w.text) + '</p>' + ekHoca() + (S.ekip && COACH.eir.bugunVar(A) ? '<button type="button" class="btn" data-eiris="bugun">' + eirSoz('ay.bugun') + '</button>' : '') + eirSatir() + ekSatir() + (S.ekip ? '<button type="button" class="eirb" data-eirac="sor.ac">' + eirSoz('ay.sor') + '</button>' : '') + eirSaat() + '<div class="chips"><span id="formCip">' + formCip() + '</span>' + (REC ? '<span' + (REC.level ? ' style="color:var(--' + (REC.level >= 2 ? 'bad' : 'caution') + ')"' : '') + '>Toparlanma ' + (REC.level >= 2 ? 'eksik' : REC.level ? 'orta' : REC.rhr?.fresh && REC.rhr.base != null && REC.sleep?.h!=null ? 'iyi' : 'için veri eksik') + '</span>' : '') + '<span>Kolay nabız ' + COACH.easyLo(A) + '–' + COACH.easyHi(A) + '</span>' + (best ? '<a href="#ruzgar">En uygun saat: ' + esc(hourLab(best.s)) + (best.rev ? ', ters yön' : '') + '</a>' : '') + '</div>' + more(w.kind === 'rest' ? 'Neden dinlenme?' : w.kind === 'done' ? 'Yarın ne var?' : 'Neden bu antrenman?', (neden ? '<p class="why">' + esc(neden) + '</p>' : '') + ekSatir());
   for (const x of $('today').querySelectorAll('.ekb, .ekl')) ekOyna(x);
   const nt = coachNote(); const pp = nt.paras; if (nt.kutu) $('note').innerHTML = '<h3 data-ik="soz">Antrenörlerin notu ' + inf('note') + '</h3>' + nt.kutu.map(b => ekNot(b.kim, b.t.map((x, i) => '<p' + (i ? '' : ' class="lead"') + '>' + esc(x) + '</p>').join(''), b.ac)).join(''); else $('note').innerHTML = '<h3 data-ik="soz">Antrenörün notu ' + inf('note') + '</h3>' + '<div class="cn ses">' + pp.filter(x => x !== nt.side).map(x => '<p class="lead">' + esc(x) + '</p>').join('') + '</div>' + (nt.side ? more('Başka neler var?', '<p>' + esc(nt.side) + '</p>') : '');
   const ak = (q => S.ekip && q && q.f !== 'reason' ? null : q)(COACH.ask(A)); // yeni düzende koşu ve kaçan koşu sorusu Eir'in satırındadır. Antrenörün sorusu, notun hemen altında; cevaplanınca o günün sonuna kadar cevap ve karşılığı görünür
@@ -1499,6 +1501,8 @@ function temIz(s, d) {
     (pace ? '<text class="t" x="' + f1(mid) + '" y="16">' + pace + '/km</text>' : '') + '<text x="0" y="136" style="text-anchor:start">10 dk ısınma</text><text x="' + f1(mid) + '" y="136">' + n + ' × ' + ad + '</text><text x="342" y="136" style="text-anchor:end">8 dk soğuma</text></svg>';
 }
 const formAd = t => t < -30 ? 'Aşırı yorgun' : t < -10 ? 'Yorgun ama gelişiyor' : t < 5 ? 'Dengede' : t < 25 ? 'Dinç, yarışa hazır' : 'Fazla dinlenmiş';
+const simdiForm = () => A.formAt(Date.now()); // ekranda görünen Form her yerde bu: koşu biter bitmez düşer, saatler geçtikçe toparlanır
+const formCip = () => { const f = simdiForm().form; return 'Form ' + num(f) + ', ' + formAd(f).split(',')[0].toLocaleLowerCase('tr'); };
 function gauge(tsb) {
   // −40…+30 aralığı: aşırı yorgun / yorgun ama gelişiyor / dengede / dinç / fazla dinlenmiş (Coggan)
   const lo = -40, hi = 30, a = v => Math.PI * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)), R = 104, g = 1.1, P = v => [Math.cos(a(v)) * R, -Math.sin(a(v)) * R].map(f1).join(' ');
@@ -1764,12 +1768,15 @@ function zoneRows(rows) {
   return rows.map((z, i) => '<div class="zone kal"><span>' + esc(z.name) + '</span><b>' + esc(z.t) + '</b><div class="zb"><i style="left:' + z.a.toFixed(1) + '%;width:0;background:' + ZCOL[Math.min(i, 6)] + '" data-w="' + Math.max(2, z.b - z.a).toFixed(1) + '"></i></div></div>').join('');
 }
 // 5.1 Analiz › Gelişim ve yük: form, yük çeşitliliği, yoğunluk dağılımı, yarış hazırlığı, ayakkabılar (Antrenör'den taşındı)
-function renderLoad() {
-  gauge(A.L.tsb);
-  // Haftada 1–2 koşuda günlük ATL testere dişi çizer; grafik haftalık ortalamaları gösterir (gösterge bugünün gerçek değeri)
+function renderForm() {
+  const an = simdiForm(); gauge(an.form);
+  // Haftada 1–2 koşuda günlük ATL testere dişi çizer; grafik haftalık ortalamaları gösterir (en sağdaki nokta ve gösterge şu an)
   const wk = []; const ld = A.load.slice(-126); for (let i = ld.length % 7; i + 7 <= ld.length; i += 7) { const w = ld.slice(i, i + 7), m = k => w.reduce((s, d) => s + d[k], 0) / 7; wk.push({t: w[6].t, ctl: m('ctl'), tsb: m('tsb')}); }
+  if (wk.length) Object.assign(wk.at(-1), {ctl: an.ctl, tsb: an.form}); // sürmekte olan hafta: göstergedeki sayıyla aynı
   chart('chLoad', [wk.map(d => ({x: d.t, y: d.ctl})), wk.map(d => ({x: d.t, y: d.tsb}))], {multi: true, names: ['Kondisyon', 'Form'], alan: true});
-  safe(renderPir, renderMono, renderReady, renderShoes);
+}
+function renderLoad() {
+  renderForm(); safe(renderPir, renderMono, renderReady, renderShoes);
 }
 /* ---------- Antrenman piramidi: tebeşir üçgen ---------- */
 // Tuval yalnız ekrana girince çizilir; aynı şekil, ölçü ve tema bir kez hesaplanır (telefonda bir çizim yarım saniyeyi bulabilir)
@@ -1832,7 +1839,7 @@ function yontemler() {
         p('İnterval, 15 dakikadan kısa koşu ve o nabızdan 30 atımdan uzak koşu için hesaplanmaz.')],
       ['Antrenman yükü', 'Bir koşunun seni ne kadar yorduğu', f('yük = dakika × y × 0,64 × e^(1,92 × y)') + p('y, nabzının dinlenik nabzınla maksimum nabzın arasındaki yeridir (0 ile 1). Eşik nabzında 1 saat 100 sayılır; Intervals.icu ve TrainingPeaks de aynı ölçeği kullanır.') +
         p('Yük 30 saniyelik nabız parçalarından toplanır. Parça kaydı yoksa ortalama nabızdan, nabız hiç yoksa kişisel modelin tahmininden hesaplanır.') +
-        ynt([['Kondisyon', 'Son 42 günün üstel ortalaması.'], ['Yorgunluk', 'Son 7 günün üstel ortalaması.'], ['Form', 'Kondisyondan yorgunluk çıkarılınca kalan.']]), 'Banister · Coggan'],
+        ynt([['Kondisyon', 'Son 42 günün üstel ortalaması.'], ['Yorgunluk', 'Son 7 günün üstel ortalaması.'], ['Form', 'Kondisyondan yorgunluk çıkarılınca kalan.']]) + p('Koşunun yükü koşu bitince eklenir, sonra saat saat azalır. Plandaki dinlenme kararı için sabahki form kullanılır.'), 'Banister · Coggan'],
       ['Antrenman piramidi', 'Koşularının saniyeleri dört kata dağıtılır', ynt([['Aerobik taban', 'Nabız, eşik nabzının %90\'ının altında.'], ['Tempo ve eşik', 'Bunun üstü, eşik hızının %5 üstüne kadar.'], ['Aerobik tavan', 'Hız eşik hızının %5 üstünü ya da nabız eşik nabzının %2, maksimum nabzının %95 üstünü geçer.'], ['Anaerobik tavan', 'Hız, VO2max hızının %5 üstünü geçer.']]) +
         p('Eşiğin üstünde hıza, altında nabza bakılır, çünkü kısa hızlı bölümlerde nabız geriden gelir. Tekrardan sonraki 90 saniyede yüksek kalan nabız tempoya yazılmaz. Birkaç saniyelik GPS sıçramaları sayılmaz.') +
         ara('Zamanla nasıl küçülür?') + f('kalan pay = 0,7 × e^(−gün ÷ 57) + 0,3 × e^(−gün ÷ 365)') + p('Eğri, antrenmanı bırakan sporcularda ölçülen kayba göre kuruldu. Bir koşunun payı 30 günde yaklaşık %30, 60 günde %50 azalır. Ara verince üçgen küçülür ama şekli bozulmaz.') +
@@ -2030,10 +2037,10 @@ const CN = {
     if (W.dir > 0) return ['Kilon son dört haftada artıyor.' + (fark && dk < 0 ? ' Aynı sürede daha az koştun: haftada ' + num(W.km0) + ' km yerine ' + num(W.km) + ' km. Sebeplerden biri bu olabilir.' : fark && dk > 0 ? ' Bu sürede daha çok koştun; artan antrenmanda vücut kasta daha çok su ve karbonhidrat tutar, artışın bir kısmı bundan olabilir.' : ' Koştuğun kilometre pek değişmedi; sebep daha çok yeme düzenin olabilir.') + ' Sürerse aynı tempo biraz daha ağır gelir.', tempo];
     return ['Kilonda son dört haftada belirgin bir değişim yok. Bu dönemde tempon ya da nabzın değiştiyse sebebi büyük olasılıkla kilon değil; antrenmana, uykuya ve havaya bak.', 'Planını etkilemiyor.']; },
   // Gelişim ve yük
-  chLoad: () => { if (!A) return null; const t = A.L.tsb, c = A.L.ctl, c4 = A.load.length > 28 ? A.load[A.load.length - 29].ctl : null;
+  chLoad: () => { if (!A) return null; const { form: t, ctl: c } = simdiForm(), c4 = A.load.length > 28 ? A.formAt(Date.now() - 28 * DAY).ctl : null, asiri = A.L.tsb < -25; // plan kararı dün geceye kadarki formdan
     return [(t < -25 ? 'Yorgunluğun kondisyonunun çok üstünde; sakatlık riski artar.' : t < -10 ? 'Yorgunsun: son günlerin yükü kondisyonunun üstünde. Birkaç gün hafif tut.' : t > 15 ? 'Çok dinlenmişsin; uzun sürerse kondisyon düşer, yükü artırabilirsin.' : t > 5 ? 'Dinçsin: sert antrenman ya da yarış için iyi bir zaman.' : 'Yükün ve dinlenmen dengede.') +
       (c4 != null && Math.abs(c - c4) >= 2 ? ' Kondisyonun 4 hafta önce ' + Math.round(c4) + ' idi, şimdi ' + Math.round(c) + '.' : ''),
-      t < -25 ? 'Form −25\'in altında olduğu için bugün dinlenme önerdim.' : 'Form −25\'in altına inerse o gün dinlenme öneririm. Haftada birkaç kez koşunca tek bir koşu bile formu çok değiştirir; bu yüzden koşuyu birden artırıp artırmadığına son 14 günün kilometresinden bakıyorum.']; },
+      asiri ? 'Yorgunluğun sınırı aştığı için bugün dinlenme önerdim.' : 'Form sabah −25\'in altındaysa o gün dinlenme öneririm. Haftada birkaç kez koşunca tek bir koşu bile formu çok değiştirir; bu yüzden koşuyu birden artırıp artırmadığına son 14 günün kilometresinden bakıyorum.']; },
   chMono: () => { if (!A) return null; const M = COACH.monotony(A), w = M[M.length - 1]; if (!w || w.mono == null) return null;
     return [w.mono > 2 ? 'Günlerin birbirine çok benziyor. Aynı yükü her gün tekrarlamak yorgunluğu artırır (Foster 1998); bir kolay, bir sert gün yap.' : 'Kolay ve sert günlerin birbirinden ayrılıyor; bu iyi.', 'Planını değiştirmez; haftalık planı zaten kolay ve sert günleri ayıracak şekilde kuruyorum.']; },
   pir: () => [pirSay()],
@@ -2149,8 +2156,8 @@ const EKN = {
     return [B('sabit'), null];
   },
   chLoad() {
-    if (!A) return null; const t = A.L.tsb, c = A.L.ctl, c4 = A.load.length > 28 ? A.load[A.load.length - 29].ctl : null;
-    return [J(N('yuk', 'form.' + (t < -25 ? 'asiri' : t < -10 ? 'yorgun' : t > 15 ? 'dinlenmis' : t > 5 ? 'dinc' : 'denge')), c4 != null && Math.abs(c - c4) >= 2 && N('yuk', 'form.dort', { a: r(c4), b: r(c) }, c > c4 ? 0 : 1)), t < -25 ? ist('yuk') && N('yuk', 'form.plan.asiri', {}, 0) : N('yuk', COACH.weekPlan(A).L30 >= 3 ? 'form.plan.kisa' : 'form.plan.yok')]; // en uzun koşu sınırını haftalık mesafe kartı söylüyor
+    if (!A) return null; const { form: t, ctl: c } = simdiForm(), c4 = A.load.length > 28 ? A.formAt(Date.now() - 28 * DAY).ctl : null;
+    return [J(N('yuk', 'form.' + (t < -25 ? 'asiri' : t < -10 ? 'yorgun' : t > 15 ? 'dinlenmis' : t > 5 ? 'dinc' : 'denge')), c4 != null && Math.abs(c - c4) >= 2 && N('yuk', 'form.dort', { a: r(c4), b: r(c) }, c > c4 ? 0 : 1)), A.L.tsb < -25 ? ist('yuk') && N('yuk', 'form.plan.asiri', {}, 0) : t < -25 ? null : N('yuk', COACH.weekPlan(A).L30 >= 3 ? 'form.plan.kisa' : 'form.plan.yok')]; // en uzun koşu sınırını haftalık mesafe kartı söylüyor
   },
   chMono() { if (!A) return null; const M = COACH.monotony(A), w = M[M.length - 1]; return !w || w.mono == null ? null : [w.mono > 2 ? N('yuk', 'gun.benzer') : w.cv != null && w.cv < 0.15 ? N('yuk', 'gun.kosubenzer') : w.days < 7 ? N('yuk', 'gun.ayri', {}, w.cv > 0.3 ? COACH.gunde(A, 2) : 0) : null, null]; },
   pir: () => [pirSay()],

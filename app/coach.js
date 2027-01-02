@@ -279,6 +279,10 @@
     for (const r of runs) { const k = lday(r.t), value = loadOf(r); if (value) byDay.set(k, (byDay.get(k) || 0) + value); }
     const days = []; if (runs.length) for (let k = lday(runs[0].t); k <= lday(now); k++) days.push({ t: ldayT(k), load: byDay.get(k) || 0 });
     const load = RM.loadSeries(days), L = load[load.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
+    // Ekrandaki Form saat saat (Kerem, 2 Ocak 2027): her koşu yükünü bittiği anda ekler, kondisyon 42, yorgunluk 7 günlük hızla söner; gün sınırında sıçramaz.
+    // Sabitler ve başlangıç loadSeries ile aynı. Günlük seri (A.load, A.L) plan kararlarında ve haftalık ortalamalarda kalır: L.tsb dün geceye kadarki formdur.
+    const yukler = runs.map(r => ({ s: r.t + r.time * 1000, y: loadOf(r) })).filter(x => x.y), yuk0 = days.slice(0, 28).reduce((s, d) => s + d.load, 0) / 28, t0 = runs.length ? dayStart(runs[0].t) : 0;
+    const formAt = t => { const son = g => yukler.reduce((s, x) => x.s <= t ? s + x.y * (1 - Math.exp(-1 / g)) * Math.exp((x.s - t) / DAY / g) : s, yuk0 * Math.exp(Math.min(0, t0 - t) / DAY / g)), ctl = son(42), atl = son(7); return { ctl, atl, form: ctl - atl }; };
 
     // Yoğunluk dağılımı (son 8 hafta): kolay = ortalama nabız < %90 LTHR (Friel Z1–Z2)
     const recent = runs.filter(r => r.t > g1 - WIN.recent * DAY);
@@ -313,7 +317,7 @@
     const decK = Object.fromEntries(Object.entries(dec).map(([id, q]) => [id, q && { ...q, s: 0, p: null }])); for (const r of runs) { const q = decK[r.id], c = q && KAY.coz(q.ky, ruzW(r), kay); if (c) { q.s = 1; q.p = c.p; } }
 
     if (S.ekip) NOT.gec(lday(now), gecBitti({ now, prefs: S, runs }));
-    return { now, kay, zorsuz, yasPay, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec: decK, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
+    return { now, formAt, kay, zorsuz, yasPay, lBok, lthrAuto, part, prefs:S, frielRun, frielConfirmed:!!confirmed.length, validation, manual, warnings, measuredHr, hsOf, loadOf, male, perf, runs, dec: decK, wkN, hrmax, hrmaxAuto, hrmaxAt: hrmaxRun ? hrmaxRun.t : null, rest, lthr, lu, lA, lB, lC, hard, reg, regMAE, regT, Tref, pool, poolWin, eff, effWin, V, cs, mlss, race, slope, pred, load, L, easyShare, longest, perWeek, recent, stats, ovr, vEasy, hrFair, vFair, hrOf, withHr, byDay };
   }
 
   // Koşunun saatindeki hava, kayma hesabının beklediği biçimde
@@ -1965,7 +1969,7 @@
     const decN = A.runs.filter(r => r.t > now - 180 * DAY && r.time >= 2400 && (dec[r.id] === 0 || dec[r.id] && 'ky' in dec[r.id])).length; // yeniden okunmayı bekleyen eski kayıt sayılmaz
     const drift = dl.length ? { med: median(dl.map(x => x.p)), n: dl.length, list: dl, hard: median(dl.filter(x => x.f >= 0.9).map(x => x.p)) } : null;
     const cr = A.runs.filter(r => r.cad > 120).slice(-20), cad = cadence(A).now, stride = cr.length ? median(cr.map(r => r.v / (r.cad / 60))) : null;
-    const last = A.runs[A.runs.length - 1], gap = last ? calDays(now, last.t) : 99, tsb = A.L.tsb;
+    const last = A.runs[A.runs.length - 1], gap = last ? calDays(now, last.t) : 99, tsb = A.formAt(now).form;
     const st = Object.fromEntries(A.stats.map(s => [s.key, s.score]));
     let cls;
     // sınıf metni yoğunluk dağılımının gerçek payını söyler (Antrenör'deki yoğunluk kartıyla aynı tanım, pencere: son 12 hafta)
@@ -2805,7 +2809,7 @@
     if(x.check.state==='stop')return rest(x.reason);
     if(x.ill==='down')return {...rest('Ateş, öksürük ya da kas ağrısı gibi boyun altı belirtilerle koşmak iyileşmeyi uzatır ve nadir de olsa kalp kası iltihabı riskini artırır. Spor hekimlerinin “boyun kontrolü” kuralı: belirti boyun altındaysa antrenman yok.','Bugün koşu yok, tam dinlen. Ateş düşüp belirtiler geçince kısa ve kolay koşularla döneriz.'),health:true};
     if(x.pain>=3)return {...rest('Topallatan ya da yük vermeyi zorlaştıran ağrıyla koşmak küçük bir zorlanmayı sakatlığa çevirebilir.'+(x.doc||' İki üç günde geçmezse bir hekime ya da fizyoterapiste görün.'),'Bugün koşu yok. Ağrıyan yere yük bindirmeyen bir hareket (yüzme, bisiklet) ağrı yapmıyorsa olur.'),health:true};
-    if(A.L.tsb < -25)return {...rest((yeni(A) ? N(A,'hoca','gun.asiri',{},0) : 'Son haftaların yükü alışık olduğunun çok üstünde (form '+sg0(A.L.tsb)+'); böyle günlerde koşmak sakatlık riskini artırır.'),(yeni(A) ? N(A,'hoca','gun.asiri',{},1) : 'Bugün tam dinlen. İstersen 20–30 dk yürüyüş ya da hafif esneme.')),type:'Dinlen'};
+    if(A.L.tsb < -25)return {...rest((yeni(A) ? N(A,'hoca','gun.asiri',{},0) : 'Son haftaların yükü alışık olduğunun çok üstünde; böyle günlerde koşmak sakatlık riskini artırır.'),(yeni(A) ? N(A,'hoca','gun.asiri',{},1) : 'Bugün tam dinlen. İstersen 20–30 dk yürüyüş ya da hafif esneme.')),type:'Dinlen'};
     if(yeni(A)&&x.goal?.left===0)return {...rest(N(A,'hoca','yaris.gun',{},1),N(A,'hoca','yaris.gun',{},0).replace(/^Bugün yarış günün\. /,'')),type:'Yarış günü'};
     if(yeni(A)&&R&&R.hrv&&R.hrv.drop&&R.hrv.both)return {...rest(N(A,'hoca','gun.ikili',{},0),N(A,'hoca','gun.ikili',{},1)),type:'Dinlen',rec:true};
     if(x.goal?.left===0)return {...rest('Yarışa ek bir antrenman koymadım. Yeni ayakkabı, yeni yiyecek ya da yeni tempo denemenin günü değil; alıştığın gibi yap.','Bugün yarış günü. 10–15 dk çok yavaş koşuyla ısın, sonunda 3–4 kez 20 saniyelik hızlanma yap. İlk kilometreyi hedef temponun birkaç saniye yavaşında aç, son üçte birde hızlan.'),type:'Yarış günü'};
